@@ -308,3 +308,11 @@
 - Fix: compute each period's status with `completion_service.get_task_status` so it matches the tracker row counts.
 - Also: `sync_task_statuses_with_data` is imported by the router but missing from `task_engine.py` (admin sync endpoint would fail); `refresh_overdue_tasks` is a stub.
 - Related (not fixed): progress due date uses `due_config.day_of_month` of the quarter's last month, ignoring `quarter_end`, so a quarter can show overdue before it ends.
+
+## P2 - GHG form refactor (remaining)
+- Run the testing agent on the three hooks already split out of `EmissionEntryForm.js` (evidence handlers, C7 employee calculation, edit hydration): add emission, edit emission, evidence upload + duplicate warning, commuting flow. Not yet verified in the app.
+- Split the rest of `EmissionEntryForm.js` (2,223 lines) and `EmissionEditForm.jsx` (about 1,770 lines), one section at a time, testing after each step:
+  - Category / fuel / activity options (`standardCategoriesForScope`, `filteredScope3Activities`, `fuelsForCategory`, `handleCategoryChange`, `buildDecisionInputs`). A first attempt was reverted because these depend on values declared in an interleaved order, so they need reordering first.
+  - Quantity and period inputs, Scope 3 method fields, Scope 1/2 fuel fields, submit and validation.
+- Remove the leftover unused destructured values (value/setter pairs) in `EmissionEntryForm.js` and `Emissions.js`.
+- Add the duplicate-evidence check to `ESGRecords.js` (older ESG records page); tag old ESG uploads with an evidence scope.
