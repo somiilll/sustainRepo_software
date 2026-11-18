@@ -628,7 +628,7 @@ export default function ESGRecordsTracker({
           facilityAssignmentsMap[facilityId] = fa.user_ids;
         }
         
-        await axios.post(
+        const facilityRes = await axios.post(
           `${API}/api/esg-records/assignments`,
           {
             entity_type: 'record_category',
@@ -658,13 +658,14 @@ export default function ESGRecordsTracker({
           { headers }
         );
         
+        notifySkippedSubcategories((facilityRes.data.assignments || []).flatMap(x => x?.errors || []));
         const totalAssignments = facilityAssignments.reduce((sum, [_, fa]) => sum + (fa.user_ids?.length || 0), 0);
         toast.success(`Created ${totalAssignments} assignment(s) across ${facilityAssignments.length} facility(ies)`);
       } else {
         // Organization level - send all users in one request (new V2 API)
         const isParentCategory = !assigningItem.subcategory;
         
-        await axios.post(
+        const orgRes = await axios.post(
           `${API}/api/esg-records/assignments`,
           {
             entity_type: 'record_category',
@@ -716,6 +717,15 @@ export default function ESGRecordsTracker({
   };
 
   // Handle wizard submit - adapts wizard form to existing API
+  const notifySkippedSubcategories = (errors) => {
+    const skipped = errors.filter(e => e?.subcategory);
+    if (skipped.length === 0) return;
+    toast.warning(
+      `Skipped ${skipped.length} subcategor${skipped.length === 1 ? 'y' : 'ies'} that do not allow this frequency: ${skipped.map(e => e.subcategory).join(', ')}`,
+      { duration: 10000 }
+    );
+  };
+
   const handleWizardSubmit = async (wizardForm) => {
     setAssigning(true);
     try {
@@ -837,6 +847,7 @@ export default function ESGRecordsTracker({
           { headers }
         );
         
+        notifySkippedSubcategories(orgRes.data.assignment?.errors || []);
         toast.success(`Assignment saved for ${wizardForm.assigned_user_ids.length} user(s)`);
       }
       

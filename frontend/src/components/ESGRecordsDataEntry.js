@@ -100,6 +100,27 @@ const isOthersCategory = (category) => category === 'Others';
  * @param {string} preFilterCategory - Pre-selected category from URL
  * @param {string} preFilterSubcategory - Pre-selected subcategory from URL
  */
+const ALL_REPORTING_TYPES = ['daily', 'weekly', 'monthly', 'quarterly', 'yearly'];
+const REPORTING_TYPE_LABELS = { daily: 'Daily', weekly: 'Weekly', monthly: 'Monthly', quarterly: 'Quarterly', yearly: 'Yearly' };
+const FREQUENCY_TO_REPORTING_TYPE = { daily: 'daily', weekly: 'weekly', monthly: 'monthly', quarterly: 'quarterly', yearly: 'yearly', annually: 'yearly' };
+const toReportingTypes = (list) => [...new Set((list || []).map(f => FREQUENCY_TO_REPORTING_TYPE[f]).filter(Boolean))];
+
+// Subcategory's ESG-config types, narrowed to what the user is assigned (per facility when one is chosen)
+const reportingTypeOptions = (info, facilityId, keepType) => {
+  if (!info) return ALL_REPORTING_TYPES;
+  const allowed = toReportingTypes(info.allowed_frequencies);
+  let types = allowed.length ? allowed : ALL_REPORTING_TYPES;
+  if (info.by_facility) {
+    const by = info.by_facility;
+    const raw = facilityId === 'org_level' ? by.org_level : (facilityId ? by[facilityId] : Object.values(by).flat());
+    const assigned = toReportingTypes(raw);
+    const narrowed = types.filter(t => assigned.includes(t));
+    if (narrowed.length) types = narrowed;
+  }
+  if (keepType && !types.includes(keepType)) types = [...types, keepType];
+  return ALL_REPORTING_TYPES.filter(t => types.includes(t));
+};
+
 export default function ESGRecordsDataEntry({ 
   section, 
   framework = 'BRSR', 
@@ -353,6 +374,25 @@ export default function ESGRecordsDataEntry({
       .catch((error) => console.error('Failed to fetch assigned facilities:', error));
   }, [metricCategory, metricSubcategory]);
 
+  const [freqInfo, setFreqInfo] = useState(null);
+  useEffect(() => {
+    setFreqInfo(null);
+    if (!metricCategory || !metricSubcategory) return;
+    axios.get(`${API}/api/esg-assignments/kpi-access/frequencies`, {
+      headers, params: { category: metricCategory, subcategory: metricSubcategory },
+    }).then((res) => setFreqInfo(res.data))
+      .catch((error) => console.error('Failed to fetch reporting frequencies:', error));
+  }, [metricCategory, metricSubcategory]);
+
+  const addTypeOptions = useMemo(() => reportingTypeOptions(freqInfo, formData.facility_id), [freqInfo, formData.facility_id]);
+  const editTypeOptions = useMemo(() => reportingTypeOptions(freqInfo, editData?.facility_id, editData?.reporting_type), [freqInfo, editData?.facility_id, editData?.reporting_type]);
+
+  useEffect(() => {
+    if (mode !== 'add' || !freqInfo || addTypeOptions.includes(formData.reporting_type)) return;
+    const preferred = FREQUENCY_TO_REPORTING_TYPE[freqInfo.default_frequency];
+    setFormData(prev => ({ ...prev, reporting_type: addTypeOptions.includes(preferred) ? preferred : addTypeOptions[0] }));
+  }, [mode, freqInfo, addTypeOptions, formData.reporting_type]);
+
   const fetchReportingYearType = async () => {
     try {
       const res = await axios.get(`${API}/api/organizations/my`, { headers });
@@ -565,6 +605,14 @@ export default function ESGRecordsDataEntry({
     
     if (Object.keys(errors).length > 0) {
       setFormErrors(errors);
+      const messages = {
+        category: 'Select a category before saving',
+        subcategory: 'Select a subcategory before saving',
+        reporting_month: 'Select a reporting month before saving',
+        reporting_quarter: 'Select a reporting quarter before saving',
+        reporting_date: 'Select a reporting date before saving',
+      };
+      toast.error(messages[Object.keys(errors)[0]] || 'Please complete the required fields before saving');
       return;
     }
 
@@ -901,6 +949,12 @@ export default function ESGRecordsDataEntry({
   const handleSaveEdit = async (asDraft = false) => {
     if (!selectedRecord) return;
     const yearlyType = reportingYearType === 'calendar_year' ? 'calendar' : 'financial';
+
+    if (!asDraft) {
+      if (editData.reporting_type === 'monthly' && !editData.reporting_month) return toast.error('Select a reporting month before saving');
+      if (editData.reporting_type === 'quarterly' && !editData.reporting_quarter) return toast.error('Select a reporting quarter before saving');
+      if (['daily', 'weekly'].includes(editData.reporting_type) && !editData.reporting_date) return toast.error('Select a reporting date before saving');
+    }
     
     setSaving(prev => ({ ...prev, edit: true }));
     try {
@@ -1193,11 +1247,7 @@ export default function ESGRecordsDataEntry({
             >
               <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="daily">Daily</SelectItem>
-                <SelectItem value="weekly">Weekly</SelectItem>
-                <SelectItem value="monthly">Monthly</SelectItem>
-                <SelectItem value="quarterly">Quarterly</SelectItem>
-                <SelectItem value="yearly">Yearly</SelectItem>
+                {addTypeOptions.map(t => <SelectItem key={t} value={t}>{REPORTING_TYPE_LABELS[t]}</SelectItem>)}
               </SelectContent>
             </Select>
           </div>
@@ -1241,7 +1291,7 @@ export default function ESGRecordsDataEntry({
                 value={formData.reporting_month} 
                 onValueChange={(v) => setFormData(prev => ({ ...prev, reporting_month: v }))}
               >
-                <SelectTrigger className="h-9"><SelectValue placeholder="Select month" /></SelectTrigger>
+                <SelectTrigger className={`h-9 ${formErrors.reporting_month ? 'border-red-500' : ''}`} data-testid="add-metric-month-select"><SelectValue placeholder="Select month" /></SelectTrigger>
                 <SelectContent>
                   {MONTHS.map((month, idx) => <SelectItem key={month} value={String(idx + 1)}>{month}</SelectItem>)}
                 </SelectContent>
@@ -2021,11 +2071,7 @@ export default function ESGRecordsDataEntry({
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="daily">Daily</SelectItem>
-                      <SelectItem value="weekly">Weekly</SelectItem>
-                      <SelectItem value="monthly">Monthly</SelectItem>
-                      <SelectItem value="quarterly">Quarterly</SelectItem>
-                      <SelectItem value="yearly">Yearly</SelectItem>
+                      {editTypeOptions.map(t => <SelectItem key={t} value={t}>{REPORTING_TYPE_LABELS[t]}</SelectItem>)}
                     </SelectContent>
                   </Select>
                 </div>

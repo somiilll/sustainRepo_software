@@ -599,6 +599,33 @@ class KPIAccessHelper:
             return []
         return await self._facilities.find({"organization_id": organization_id, "id": {"$in": list(facility_ids)}}, fields).to_list(500)
 
+    async def get_assigned_frequencies(
+        self,
+        user_id: str,
+        organization_id: str,
+        category: str,
+        subcategory: Optional[str] = None,
+    ) -> Optional[Dict[str, List[str]]]:
+        """Filling frequencies of the user's assignments for a KPI, keyed by facility id or 'org_level'. None for admins (unrestricted)."""
+        if await self.is_admin(user_id, organization_id):
+            return None
+        assignee_ids = [a["assignment_id"] for a in await db["esg_assignment_assignees"].find(
+            {"user_id": user_id, "removed_at": None}, {"_id": 0, "assignment_id": 1}).to_list(500)]
+        query = {"organization_id": organization_id, "category": category, "entity_type": "record_category",
+                 "status": {"$nin": ["completed", "cancelled"]},
+                 "$and": [{"$or": [{"id": {"$in": assignee_ids}}, {"approver_id": user_id}, {"approval_chain": user_id}]}]}
+        if subcategory:
+            query["$and"].append({"$or": [{"subcategory": subcategory}, {"subcategory": None}, {"subcategory": {"$exists": False}}]})
+        result: Dict[str, set] = {}
+        for a in await self._assignments.find(
+                query, {"_id": 0, "assignment_level": 1, "facility_id": 1, "filling_frequency": 1}).to_list(200):
+            freq = a.get("filling_frequency")
+            if not freq:
+                continue
+            key = a["facility_id"] if a.get("facility_id") and a.get("assignment_level") != "organization" else "org_level"
+            result.setdefault(key, set()).add(freq)
+        return {k: sorted(v) for k, v in result.items()}
+
     async def get_accessible_facilities_list(
         self,
         user_id: str,

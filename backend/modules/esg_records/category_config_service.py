@@ -91,6 +91,16 @@ class CategoryConfigService:
         5. All frequencies (ultimate fallback)
         """
         
+        esg_config = await self._esg_config_frequencies(category, subcategory)
+        if esg_config:
+            return {
+                "category": category,
+                "subcategory": subcategory,
+                "allowed_frequencies": esg_config,
+                "default_frequency": "monthly" if "monthly" in esg_config else esg_config[0],
+                "source": "esg_config"
+            }
+
         # Try org-specific config first
         if org_id:
             config = await self._collection.find_one({
@@ -139,6 +149,20 @@ class CategoryConfigService:
             "source": "fallback"
         }
     
+    async def _esg_config_frequencies(
+        self, category: str, subcategory: Optional[str] = None
+    ) -> Optional[List[str]]:
+        """Reporting types set in ESG Config (esg_record_categories): per subcategory, or the union across a category's subcategories."""
+        query: Dict[str, Any] = {"category": category, "is_active": {"$ne": False}}
+        if subcategory:
+            query["subcategory"] = subcategory
+        rows = await self._db["esg_record_categories"].find(
+            query, {"_id": 0, "allowed_reporting_types": 1}
+        ).to_list(500)
+        found = {t for r in rows for t in (r.get("allowed_reporting_types") or [])}
+        ordered = [f for f in ALL_FREQUENCIES if f in found]
+        return ordered or None
+
     async def set_frequency_config(
         self,
         category: str,

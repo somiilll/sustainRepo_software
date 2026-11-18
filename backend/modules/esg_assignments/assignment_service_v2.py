@@ -264,6 +264,9 @@ class AssignmentServiceV2:
         # Check for existing assignment
         existing = await self._assignments.find_one(unique_key, {"_id": 0})
         
+        if not existing or data.get("filling_frequency") != existing.get("filling_frequency"):
+            await self._validate_frequency_allowed(data)
+        
         if existing:
             # =========================================================================
             # ASSIGNMENT VERSIONING: Smart update with audit trail
@@ -1214,6 +1217,22 @@ class AssignmentServiceV2:
     # CATEGORY EXPANSION
     # =========================================================================
     
+    async def _validate_frequency_allowed(self, data: Dict[str, Any]) -> None:
+        """Reject a filling frequency that ESG Config does not allow for the subcategory."""
+        from fastapi import HTTPException
+        from modules.esg_records.category_config_service import category_config_service
+
+        frequency = data.get("filling_frequency")
+        category, subcategory = data.get("category"), data.get("subcategory")
+        if data.get("entity_type", "record_category") != "record_category" or not (frequency and category and subcategory):
+            return
+        allowed = await category_config_service._esg_config_frequencies(category, subcategory)
+        if allowed and frequency not in allowed:
+            raise HTTPException(
+                status_code=400,
+                detail=f"'{frequency}' is not an allowed reporting frequency for {category} - {subcategory}. Allowed: {', '.join(allowed)}",
+            )
+
     async def _get_subcategories_for_category(
         self,
         category: str,

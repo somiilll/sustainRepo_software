@@ -621,6 +621,26 @@ async def get_accessible_facilities(
     return {"facilities": facilities, "total": len(facilities), "approval_workflow_enabled": bool(settings.get("approval_workflow_enabled"))}
 
 
+@router.get("/kpi-access/frequencies")
+async def get_accessible_frequencies(
+    category: str,
+    subcategory: Optional[str] = None,
+    current_user: dict = Depends(get_current_user),
+):
+    """Reporting frequencies allowed for a subcategory (ESG Config) and the user's assigned frequencies per facility."""
+    from modules.esg_records.category_config_service import category_config_service
+    from .kpi_access_helper import kpi_access_helper
+    org_id = current_user["organization_id"]
+    config = await category_config_service.get_frequency_config(category=category, subcategory=subcategory, org_id=org_id)
+    by_facility = await kpi_access_helper.get_assigned_frequencies(
+        user_id=current_user["id"], organization_id=org_id, category=category, subcategory=subcategory)
+    return {
+        "allowed_frequencies": config["allowed_frequencies"],
+        "default_frequency": config["default_frequency"],
+        "by_facility": by_facility,
+    }
+
+
 # ============================================
 # COMPLETION TRACKING ENDPOINTS
 # ============================================
