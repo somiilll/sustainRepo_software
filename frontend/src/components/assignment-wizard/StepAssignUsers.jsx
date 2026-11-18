@@ -177,7 +177,7 @@ function AssigneesBlock({ subtitle, emptyText, assignedIds, users, onAdd, onRemo
   const available = users.filter(u => !assignedIds.includes(u.id));
   return (
     <div className="space-y-5" data-testid={`assignees-block-${testId}`}>
-      <div>
+      <div className="mb-4">
         <div className="text-sm font-semibold text-text-primary">Assignees</div>
         <div className="text-xs text-text-muted">{subtitle}</div>
       </div>
@@ -251,7 +251,7 @@ function ApprovalBlock({ requires, onToggle, approverId, onApprover, chain, onAd
       </div>
 
       {requires && !multiLevel && (
-        <div className="pl-12">
+        <div>
           <Label className="text-xs text-text-muted">Approver *</Label>
           <Select value={approverId || ''} onValueChange={onApprover}>
             <SelectTrigger className="h-9 mt-1 w-full sm:w-1/2 rounded-xl bg-violet-50 border-violet-300 text-violet-700" data-testid={`approver-select-${testId}`}>
@@ -265,7 +265,7 @@ function ApprovalBlock({ requires, onToggle, approverId, onApprover, chain, onAd
       )}
 
       {requires && multiLevel && (
-        <div className="pl-12 space-y-3" data-testid={`approval-chain-${testId}`}>
+        <div className="space-y-3" data-testid={`approval-chain-${testId}`}>
           {chain.map((approverId, index) => {
             const approver = users.find(u => u.id === approverId);
             return (
