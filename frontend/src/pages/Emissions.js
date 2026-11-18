@@ -131,9 +131,7 @@ export default function Emissions({ organizationGhgOverrides = null }) {
   // ============================================================================
   const {
     accessInfo: kpiAccessInfo,
-    loading: kpiAccessLoading,
     canAccessScope: kpiCanAccessScope,
-    canAccessFacility: kpiCanAccessFacility,
     canAccessPeriod: kpiCanAccessPeriod,
     getPeriodRestrictions: kpiGetPeriodRestrictions,
     filterFacilitiesByScope,
@@ -151,8 +149,6 @@ export default function Emissions({ organizationGhgOverrides = null }) {
   const [supplierSubmissionPeriods, setSupplierSubmissionPeriods] = useState([]);
   const [historyDialogOpen, setHistoryDialogOpen] = useState(false);
   const [selectedEmissionHistory, setSelectedEmissionHistory] = useState([]);
-  // OCR Prefill Data - from AI Invoice Extractor workflow
-  const [ocrPrefillData, setOcrPrefillData] = useState(null);
   // Drive the active scope from the route so /ghg/scope1, /ghg/scope2, etc.
   // each show only their own scope. Clicking a tab still works (in-page nav).
   const location = useLocation();
@@ -170,15 +166,6 @@ export default function Emissions({ organizationGhgOverrides = null }) {
       : dynamicScopes
   ), [dynamicScopes, isSupplierUser, supplierEnabledScopes]);
   
-  // Handle OCR prefill from location state (when navigating from OCR Invoice page)
-  useEffect(() => {
-    if (location.state?.openAddForm && location.state?.ocrPrefill) {
-      setOcrPrefillData(location.state.ocrPrefill);
-      setDialogOpen(true);
-      // Clear the state to prevent re-triggering on refresh
-      navigate(location.pathname, { replace: true, state: {} });
-    }
-  }, [location.state, navigate, location.pathname]);
   
   useEffect(() => {
     if (pathScope && pathScope !== activeScope) setActiveScope(pathScope);
@@ -293,9 +280,7 @@ export default function Emissions({ organizationGhgOverrides = null }) {
   // C7 always uses multi-employee mode - no toggle needed
   const editEmployees = editDraft.employees;
   const setEditEmployees = useCallback((value) => setDraftField('employees', value), [setDraftField]);
-  const editEmployeeMonthlyTotals = editDraft.employeeMonthlyTotals;
   const setEditEmployeeMonthlyTotals = useCallback((value) => setDraftField('employeeMonthlyTotals', value), [setDraftField]);
-  const editEmployeeYearlyTotal = editDraft.employeeYearlyTotal;
   const setEditEmployeeYearlyTotal = useCallback((value) => setDraftField('employeeYearlyTotal', value), [setDraftField]);
   const [isCalculatingEditEmployee, setIsCalculatingEditEmployee] = useState(false);
   const editC7Month = editDraft.c7Month;
@@ -309,8 +294,6 @@ export default function Emissions({ organizationGhgOverrides = null }) {
   // Backend calc engine hook
   const { 
     executeCalculation: executeBackendCalc, 
-    isCalculating: isBackendCalculating, 
-    error: calcEngineError 
   } = useCalcEngine(getAuthHeader);
   
   // ============================================================================
@@ -681,7 +664,6 @@ export default function Emissions({ organizationGhgOverrides = null }) {
     // pass 'biogenic' as subcategory_selection to satisfy the decision tree
     // (biogenic skips subcategory UI but backend decision tree still expects it)
     if (isBiogenicScope3 && !decisionInputs['subcategory_selection']) {
-      const catLower = (formData.category || selectedCategory)?.toLowerCase() || '';
       const isSubcategoryCategory = editCapabilities.subcategory;
       if (isSubcategoryCategory) {
         decisionInputs['subcategory_selection'] = 'biogenic';
@@ -1076,7 +1058,6 @@ export default function Emissions({ organizationGhgOverrides = null }) {
     handleRemoveEvidence,
     commitEvidenceChanges,
     discardEvidenceChanges,
-    handleViewEvidence,
     handleDownloadEvidence,
   } = useEvidenceManagement({
     existingEvidences,
@@ -2005,9 +1986,7 @@ export default function Emissions({ organizationGhgOverrides = null }) {
   const {
     backendCalcResult,
     setBackendCalcResult,
-    calcEngineUsed,
     setCalcEngineUsed,
-    isCalculatingNetwork,
     calculationError,
     setCalculationError,
     calculate: triggerCalcEngine,
@@ -3071,8 +3050,6 @@ export default function Emissions({ organizationGhgOverrides = null }) {
       }
       
       // Use the matched activity's emission factor for supplier_basis if no custom EF provided (or null for custom activity)
-      const efFromActivity = matchedActivity?.emission_factor || null;
-      const efUnitFromActivity = matchedActivity?.ef_unit || null;
 
       // Build decision_inputs for decision tree traversal
       const decisionInputs = {
@@ -3758,19 +3735,12 @@ export default function Emissions({ organizationGhgOverrides = null }) {
                   kpiPeriodRestrictions={kpiPeriodRestrictions}
                   filterFacilitiesByScope={filterFacilitiesByScope}
                   hasFullKPIAccess={hasFullKPIAccess}
-                  ocrPrefillData={ocrPrefillData}
                   onSuccess={async () => {
-                    // Note: OCR finalize-import is now handled in useEmissionSubmit hook
-                    // which captures the actual emission_record_ids and calls finalize-import
-                    console.log('[OCR Debug] onSuccess called, ocrPrefillData:', ocrPrefillData);
-                    
                     setDialogOpen(false);
                     setIsFormDirty(false);
-                    setOcrPrefillData(null);
                     fetchData();
                   }}
                   onCancel={() => {
-                    setOcrPrefillData(null);
                     handleDialogChange(false);
                   }}
                 />

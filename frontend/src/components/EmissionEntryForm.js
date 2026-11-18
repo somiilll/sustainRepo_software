@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
+import React, { useMemo, useCallback, useEffect, useRef } from 'react';
 import axios from 'axios';
 import { Button } from './ui/button';
 import { Check, Loader2 } from 'lucide-react';
@@ -113,8 +113,6 @@ export default function EmissionEntryForm({
   // Supplier context for supplier portal emissions
   supplierContext = null,
   assignedReportingPeriod = null,
-  // OCR Prefill Data - from AI Invoice Extractor workflow
-  ocrPrefillData = null,
   // Future organization-specific GHG configuration. `null` today, which makes
   // resolveGhgConfig return the standard configuration untouched.
   organizationGhgOverrides = null,
@@ -485,328 +483,12 @@ export default function EmissionEntryForm({
     
   }, [editingEmission?.id, fuelDatabase]);
 
-  // ============================================================================
-  // OCR PREFILL HELPERS
-  // Isolated helper functions for OCR quantity prefill logic.
-  // Structured for easy replacement with a generic mapping engine in the future.
-  // ============================================================================
-  
-  /**
-   * Find the primary activity/quantity field from formConfig fields.
-   * This is typically the main numeric input field (e.g., energy_consumed, quantity, consumption).
-   * @param {Array} fields - Array of field configurations from dynamicInputFields
-   * @returns {Object|null} - The primary field config or null if not found
-   */
-  const findPrimaryActivityField = useCallback((fields) => {
-    console.log('[OCR Debug] findPrimaryActivityField called with fields:', fields);
-    
-    if (!fields || fields.length === 0) {
-      console.log('[OCR Debug] No fields provided');
-      return null;
-    }
-    
-    // Patterns to EXCLUDE (emission factors, override fields)
-    const excludePatterns = [
-      'ef_', 'emission_factor', 'ef_quantity', 'co2_ef', 'ch4_ef', 'n2o_ef',
-      'gwp', 'density', 'cv', 'calorific'
-    ];
-    
-    // Filter out emission factor and override fields
-    const quantityFields = fields.filter(f => {
-      const key = f.fieldKey?.toLowerCase() || '';
-      return !excludePatterns.some(pattern => key.includes(pattern));
-    });
-    
-    console.log('[OCR Debug] Filtered quantity fields:', quantityFields.map(f => f.fieldKey));
-    
-    // Priority order for identifying the primary quantity field
-    const primaryFieldPatterns = [
-      'qty',              // Main quantity field for Scope 1 (Stationary/Mobile Combustion)
-      'qty_energy',       // Energy consumed for Scope 2
-      'energy_consumed',
-      'quantity',
-      'activity_value',   // Scope 3 activity quantity
-      'consumption',
-      'amount',
-      'volume',
-      'mass',
-      'fuel_consumed',
-      'electricity_consumed',
-      'gas_consumed'
-    ];
-    
-    // Log all field keys for debugging (using fieldKey - camelCase)
-    console.log('[OCR Debug] Available field keys:', fields.map(f => f.fieldKey));
-    
-    // First, try to find by fieldKey matching known patterns (in filtered fields)
-    for (const pattern of primaryFieldPatterns) {
-      const match = quantityFields.find(f => 
-        f.fieldKey?.toLowerCase() === pattern ||
-        f.fieldKey?.toLowerCase().includes(pattern)
-      );
-      if (match) {
-        console.log('[OCR Debug] Found primary field by pattern:', pattern, '→', match.fieldKey);
-        return match;
-      }
-    }
-    
-    // Fallback: find the first numeric field that has an associated unit field (from filtered)
-    const numericField = quantityFields.find(f => 
-      f.fieldType === 'number' && 
-      fields.some(uf => uf.fieldKey === `${f.fieldKey}_unit`)
-    );
-    if (numericField) {
-      console.log('[OCR Debug] Found primary field by numeric+unit fallback:', numericField.fieldKey);
-      return numericField;
-    }
-    
-    // Last resort: first numeric field from filtered list
-    const firstNumeric = quantityFields.find(f => f.fieldType === 'number');
-    if (firstNumeric) {
-      console.log('[OCR Debug] Found primary field by first numeric fallback:', firstNumeric.fieldKey);
-      return firstNumeric;
-    }
-    
-    console.log('[OCR Debug] No primary field found!');
-    return null;
-  }, []);
-
-  /**
-   * Apply OCR quantity to the primary activity field in monthlyData.
-   * @param {string} monthKey - The month key (e.g., '01', '06', '12')
-   * @param {number} quantity - The OCR extracted quantity
-   * @param {string} unit - The OCR extracted unit
-   * @param {Object} primaryField - The primary field config from findPrimaryActivityField
-   * @param {Function} setMonthlyData - State setter for monthlyData
-   */
-  const applyOcrQuantityToField = useCallback((monthKey, quantity, unit, primaryField, setMonthlyDataFn, availableUnits = []) => {
-    console.log('[OCR Debug] applyOcrQuantityToField called:', { monthKey, quantity, unit, primaryField, availableUnits });
-    
-    if (!primaryField?.fieldKey || !monthKey) {
-      console.log('[OCR Debug] Missing primaryField.fieldKey or monthKey, aborting');
-      return;
-    }
-    
-    const fieldKey = primaryField.fieldKey;
-    const unitFieldKey = `${fieldKey}_unit`;
-    
-    // Normalize unit: find case-insensitive match in available units
-    let normalizedUnit = unit || '';
-    if (unit && availableUnits.length > 0) {
-      const matchedUnit = availableUnits.find(u => u.toLowerCase() === unit.toLowerCase());
-      if (matchedUnit) {
-        normalizedUnit = matchedUnit;
-        console.log(`[OCR Prefill] Normalized unit from "${unit}" to "${normalizedUnit}"`);
-      }
-    }
-    
-    console.log(`[OCR Prefill] Applying quantity ${quantity} ${normalizedUnit} to field: ${fieldKey}, unit field: ${unitFieldKey}`);
-    
-    setMonthlyDataFn(prev => {
-      const updated = {
-        ...prev,
-        [monthKey]: {
-          ...prev[monthKey],
-          [fieldKey]: quantity,
-          [unitFieldKey]: normalizedUnit
-        }
-      };
-      console.log('[OCR Debug] Updated monthlyData:', updated);
-      return updated;
-    });
-  }, []);
-
-  // ============================================================================
-  // OCR PREFILL HYDRATION
-  // Auto-populate form fields from OCR Invoice Extractor workflow
-  // ============================================================================
-  
-  // Store OCR month/quantity info for deferred application after formConfig loads
-  const [ocrPendingQuantity, setOcrPendingQuantity] = useState(null);
   const [checkDuplicateEvidence, duplicateEvidenceDialog] = useDuplicateEvidenceCheck();
   const confirmDuplicateEvidence = useCallback(
     async (file, sha256Hash, evidences) => (await checkDuplicateEvidence(file, 'ghg', evidences, sha256Hash)).proceed,
     [checkDuplicateEvidence],
   );
-  
-  // Phase 1: Set scope, category, fuel, and other metadata (runs immediately)
-  useEffect(() => {
-    if (!ocrPrefillData) return;
-    
-    console.log('[OCR Debug] Phase 1 - ocrPrefillData:', ocrPrefillData);
-    console.log('[OCR Debug] Phase 1 - fuelDatabase length:', fuelDatabase?.length);
-    
-    // Set scope (scope1, scope2, scope3)
-    if (ocrPrefillData.scope) {
-      console.log('[OCR Debug] Setting scope:', ocrPrefillData.scope);
-      setScope(ocrPrefillData.scope);
-    }
-    
-    // Set category
-    if (ocrPrefillData.category) {
-      console.log('[OCR Debug] Setting category:', ocrPrefillData.category);
-      setCategory(ocrPrefillData.category);
-    }
 
-    if (ocrPrefillData.facility_id && facilities.some((facility) => facility.id === ocrPrefillData.facility_id)) {
-      setFacilityId(ocrPrefillData.facility_id);
-    }
-
-    if (ocrPrefillData.scope === 'scope3') {
-      if (ocrPrefillData.calculation_method_scope3) setScope3Method(ocrPrefillData.calculation_method_scope3);
-      if (ocrPrefillData.scope3_activity_type) setScope3ActivityType(ocrPrefillData.scope3_activity_type);
-      if (ocrPrefillData.scope3_subcategory) setScope3Subcategory(ocrPrefillData.scope3_subcategory);
-      if (ocrPrefillData.scope3_ef_id) setScope3ActivityId(ocrPrefillData.scope3_ef_id);
-      if (ocrPrefillData.supplier_name) setSupplierName(ocrPrefillData.supplier_name);
-    }
-    
-    // Set fuel type by looking up fuelId from fuelDatabase
-    // For Scope 2 electricity, look for subcategory match (e.g., "Non-Renewable Electricity")
-    if (fuelDatabase?.length > 0) {
-      const fuelNameLower = (ocrPrefillData.fuel_name || '').toLowerCase();
-      const subcategoryLower = (ocrPrefillData.subcategory || '').toLowerCase();
-      const categoryLower = (ocrPrefillData.category || '').toLowerCase();
-      
-      console.log('[OCR Debug] Looking for fuel match:', { fuelNameLower, subcategoryLower, categoryLower });
-      // Log first 10 fuels to understand the structure
-      console.log('[OCR Debug] Sample fuels (first 10):', fuelDatabase.slice(0, 10).map(f => ({ 
-        id: f.id, 
-        name: f.name, 
-        activity: f.activity,
-        fuel_name: f.fuel_name,
-        category: f.category,
-        subcategory: f.subcategory
-      })));
-      
-      let matchedFuel = ocrPrefillData.fuel_id
-        ? fuelDatabase.find((fuel) => fuel.id === ocrPrefillData.fuel_id)
-        : null;
-      
-      // Helper function to check if any field matches the search term
-      const fuelMatches = (fuel, searchTerm) => {
-        if (!searchTerm) return false;
-        const searchLower = searchTerm.toLowerCase();
-        
-        // Check all possible name fields
-        const fieldsToCheck = [
-          fuel.name,
-          fuel.activity,
-          fuel.fuel_name,
-          fuel.subcategory,
-          fuel.label,
-          fuel.display_name
-        ];
-        
-        for (const field of fieldsToCheck) {
-          if (!field) continue;
-          const fieldLower = field.toLowerCase();
-          // Exact match
-          if (fieldLower === searchLower) return true;
-          // Contains match
-          if (fieldLower.includes(searchLower) || searchLower.includes(fieldLower)) return true;
-        }
-        return false;
-      };
-      
-      // For Scope 2, try to match by subcategory first (e.g., "Non-Renewable Electricity")
-      if (!matchedFuel && subcategoryLower) {
-        matchedFuel = fuelDatabase.find(f => fuelMatches(f, subcategoryLower));
-        if (matchedFuel) {
-          console.log('[OCR Debug] Matched fuel by subcategory:', matchedFuel.name || matchedFuel.activity);
-        }
-      }
-      
-      // Try matching by fuel_name (e.g., "Electricity")
-      if (!matchedFuel && fuelNameLower) {
-        matchedFuel = fuelDatabase.find(f => fuelMatches(f, fuelNameLower));
-        if (matchedFuel) {
-          console.log('[OCR Debug] Matched fuel by fuel_name:', matchedFuel.name || matchedFuel.activity);
-        }
-      }
-      
-      // Try matching common variations for electricity
-      if (!matchedFuel && (fuelNameLower.includes('electric') || subcategoryLower.includes('electric'))) {
-        const electricityVariations = [
-          'non-renewable electricity',
-          'non renewable electricity', 
-          'nonrenewable electricity',
-          'grid electricity',
-          'purchased electricity',
-          'electricity - non-renewable',
-          'electricity (non-renewable)',
-          'electricity'
-        ];
-        
-        for (const variation of electricityVariations) {
-          matchedFuel = fuelDatabase.find(f => fuelMatches(f, variation));
-          if (matchedFuel) {
-            console.log('[OCR Debug] Matched fuel by electricity variation:', variation, '→', matchedFuel.name || matchedFuel.activity);
-            break;
-          }
-        }
-      }
-      
-      if (matchedFuel?.id) {
-        console.log('[OCR Prefill] Setting fuelId:', matchedFuel.id, matchedFuel.name || matchedFuel.activity);
-        setFuelId(matchedFuel.id);
-      } else {
-        console.log('[OCR Debug] No fuel match found. Available fuel names:', 
-          fuelDatabase.slice(0, 20).map(f => f.name || f.activity || f.fuel_name).filter(Boolean)
-        );
-      }
-    }
-    
-    // Set responsible person (current user from OCR accept)
-    if (ocrPrefillData.responsible_person) {
-      setResponsiblePerson(ocrPrefillData.responsible_person);
-    }
-    
-    // Set record source (invoice info)
-    if (ocrPrefillData.source_of_information) {
-      setRecordSource(ocrPrefillData.source_of_information);
-    }
-    
-    // Store quantity info for Phase 2 (after formConfig loads)
-    const periodMatch = String(
-      ocrPrefillData.reporting_period || ocrPrefillData.billing_period?.start_date || '',
-    ).match(/^(\d{4})-(0[1-9]|1[0-2])/);
-    const hasOcrInput = [ocrPrefillData.quantity, ocrPrefillData.cost, ocrPrefillData.distance_km]
-      .some((value) => value !== undefined && value !== null && value !== '');
-    if (hasOcrInput && periodMatch) {
-      const [, extractedYear, extractedMonth] = periodMatch;
-      const monthKey = extractedMonth;
-      const calendarYear = Number(extractedYear);
-      const year = reportingYearType === 'financial' && Number(extractedMonth) <= 3
-        ? calendarYear - 1
-        : calendarYear;
-      
-      console.log('[OCR Debug] Phase 1 - Setting up pending quantity:', { monthKey, year, quantity: ocrPrefillData.quantity });
-      
-      // Set reporting year immediately
-      setReportingYear(String(year));
-      
-      // Expand the month immediately
-      setExpandedMonths(prev => {
-        if (Array.isArray(prev) && !prev.includes(monthKey)) {
-          return [...prev, monthKey];
-        }
-        return prev;
-      });
-      
-      // Store for Phase 2
-      setOcrPendingQuantity({
-        monthKey,
-        quantity: ocrPrefillData.quantity,
-        unit: ocrPrefillData.unit || '',
-        cost: ocrPrefillData.cost,
-        currency: ocrPrefillData.currency || '',
-        distance: ocrPrefillData.distance_km,
-        method: ocrPrefillData.calculation_method_scope3 || '',
-      });
-    }
-
-    // Process Name and Description are intentionally left empty for review.
-  }, [facilities, fuelDatabase, ocrPrefillData, reportingYearType]);
 
   // Sync decisionFieldValues + custom-activity auto-enable now live inside
   // useEmissionFormState (F2 integration). The corresponding inline useEffects
@@ -1004,8 +686,8 @@ export default function EmissionEntryForm({
   // C6 Create supports multiple independent trips in one reporting period.
   // Existing records continue through the standard single-record Edit flow.
   const isC6MultiTrip = useMemo(() => (
-    !editingEmission && !ocrPrefillData && scope === 'scope3' && /^c6\b/i.test(category || '')
-  ), [category, editingEmission, ocrPrefillData, scope]);
+    !editingEmission && scope === 'scope3' && /^c6\b/i.test(category || '')
+  ), [category, editingEmission, scope]);
   
   // Check if current category requires subcategory
   // Note: Biogenic Scope 3 does NOT require subcategory - it uses direct activity selection like C3
@@ -1575,105 +1257,6 @@ export default function EmissionEntryForm({
       setMatchedFormulaId(currentFormulaId);
     }
   }, [currentFormulaId, matchedFormulaId]);
-
-  // ============================================================================
-  // OCR PREFILL PHASE 2
-  // Apply quantity to the correct field after formConfig/dynamicInputFields are available
-  // ============================================================================
-  useEffect(() => {
-    console.log('[OCR Debug] Phase 2 effect triggered:', { 
-      ocrPendingQuantity, 
-      dynamicInputFieldsLength: dynamicInputFields?.length,
-      dynamicInputFields: dynamicInputFields?.map(f => f.fieldKey)
-    });
-    
-    if (!ocrPendingQuantity) {
-      console.log('[OCR Debug] Phase 2 - No pending quantity, skipping');
-      return;
-    }
-    const hasNumericValue = (value) => value !== undefined && value !== null && value !== '' && Number.isFinite(Number(value));
-    if (!dynamicInputFields || dynamicInputFields.length === 0) {
-      console.log('[OCR Debug] Phase 2 - No dynamicInputFields yet, waiting...');
-      if (loadingFormConfig) return;
-      if (hasNumericValue(ocrPendingQuantity.quantity) && ocrPendingQuantity.method !== 'spend_basis') {
-        setMonthlyData((previous) => ({
-          ...previous,
-          [ocrPendingQuantity.monthKey]: {
-            ...(previous[ocrPendingQuantity.monthKey] || {}),
-            quantity: Number(ocrPendingQuantity.quantity),
-            unit: ocrPendingQuantity.unit || '',
-          },
-        }));
-        setOcrPendingQuantity(null);
-      }
-      return;
-    }
-    
-    console.log('[OCR Debug] Phase 2 - Finding primary field...');
-    const isSpendImport = ocrPendingQuantity.method === 'spend_basis';
-    const primaryField = !isSpendImport && hasNumericValue(ocrPendingQuantity.quantity)
-      ? findPrimaryActivityField(dynamicInputFields)
-      : null;
-
-    if (primaryField) {
-      console.log('[OCR Prefill] Phase 2 - Found primary field:', primaryField.fieldKey);
-      
-      // Get available units for the primary field (for unit normalization)
-      let availableUnits = [];
-      const isScope3Like = scope === 'scope3' || (scope === 'biogenic' && biogenicScopeSelection === 'scope3');
-      if (primaryField.unitSource === 'fuel') {
-        if (isScope3Like && requiresSubcategory && !selectedFuel && scope3ActivityId) {
-          const matchedActivity = filteredScope3Activities.find(a => a.id === scope3ActivityId);
-          availableUnits = matchedActivity?.allowed_units || [];
-        } else {
-          availableUnits = selectedFuel?.allowed_units || [];
-        }
-      } else if (primaryField.unitSource === 'all_units') {
-        availableUnits = centralizedUnits.map(u => u.symbol);
-      } else if (primaryField.unitSource === 'scope3_ef') {
-        const matchedEF = scope3ActivityId ? filteredScope3Activities.find(a => a.id === scope3ActivityId) : null;
-        if (matchedEF?.allowed_units?.length > 0) {
-          availableUnits = matchedEF.allowed_units;
-        } else if (primaryField.allowedUnits?.length > 0) {
-          availableUnits = primaryField.allowedUnits;
-        } else if (primaryField.expectedUnit) {
-          availableUnits = [primaryField.expectedUnit];
-        }
-      } else {
-        availableUnits = primaryField.allowedUnits?.length > 0 ? primaryField.allowedUnits : [primaryField.expectedUnit].filter(Boolean);
-      }
-      
-      applyOcrQuantityToField(
-        ocrPendingQuantity.monthKey,
-        ocrPendingQuantity.quantity,
-        ocrPendingQuantity.unit,
-        primaryField,
-        setMonthlyData,
-        availableUnits
-      );
-    } else {
-      console.log('[OCR Debug] Phase 2 - No primary quantity field found or quantity is not applicable.');
-    }
-
-    setMonthlyData((previous) => {
-      const currentMonth = { ...(previous[ocrPendingQuantity.monthKey] || {}) };
-      const assignMappedValue = (patterns, value, unit) => {
-        if (!hasNumericValue(value)) return;
-        const field = dynamicInputFields.find((candidate) => {
-          const key = String(candidate.variable || candidate.fieldKey || '').toLowerCase();
-          return patterns.some((pattern) => key === pattern || key.includes(pattern));
-        });
-        if (!field) return;
-        const key = field.variable || field.fieldKey;
-        currentMonth[key] = Number(value);
-        if (unit) currentMonth[`${key}_unit`] = unit;
-      };
-      if (isSpendImport) assignMappedValue(['spent_value'], ocrPendingQuantity.cost, ocrPendingQuantity.currency);
-      assignMappedValue(['distance', 'km_travelled'], ocrPendingQuantity.distance, 'km');
-      return { ...previous, [ocrPendingQuantity.monthKey]: currentMonth };
-    });
-    setOcrPendingQuantity(null);
-  }, [ocrPendingQuantity, dynamicInputFields, loadingFormConfig, findPrimaryActivityField, applyOcrQuantityToField, scope, biogenicScopeSelection, requiresSubcategory, selectedFuel, scope3ActivityId, filteredScope3Activities, centralizedUnits]);
 
   // Initialize unit values in monthlyData when dynamicInputFields or selectedFuel changes
   // This ensures that units are always explicitly set, not relying on dropdown display fallbacks
@@ -3163,8 +2746,6 @@ export default function EmissionEntryForm({
     // Supplier context (optional)
     supplierContext,
     assignedReportingPeriod,
-    // OCR context (for finalize-import after save)
-    ocrPrefillData,
   });
 
   const activeCreateModule = useMemo(() => {
@@ -3193,29 +2774,6 @@ export default function EmissionEntryForm({
   return (
     <div className="min-w-0 space-y-6" data-testid="single-page-emission-form">
       {duplicateEvidenceDialog}
-      {/* OCR Import Notice Banner */}
-      {ocrPrefillData && (
-        <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 flex items-start gap-3">
-          <div className="flex-shrink-0 mt-0.5">
-            <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-blue-500" viewBox="0 0 20 20" fill="currentColor">
-              <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clipRule="evenodd" />
-            </svg>
-          </div>
-          <div className="flex-1">
-            <p className="text-sm font-medium text-blue-800">
-              AI-Assisted Entry from Invoice
-            </p>
-            <p className="text-sm text-blue-600 mt-1">
-              This form has been pre-filled from your uploaded invoice
-              {ocrPrefillData.invoice_filename && (
-                <span className="font-medium"> ({ocrPrefillData.invoice_filename})</span>
-              )}. 
-              The invoice will be automatically attached as evidence when you save.
-            </p>
-          </div>
-        </div>
-      )}
-
       <EmissionFormSection
         title="Primary information"
         description="Choose the facility, emission source, and calculation path."
