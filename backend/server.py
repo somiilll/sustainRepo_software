@@ -250,6 +250,8 @@ api_router.include_router(kpi_engine_router)
 from modules.notifications.router import router as notifications_router
 api_router.include_router(notifications_router, tags=["Notifications"])
 # SBTi Targets Module
+from modules.evidence.router import router as evidence_router
+api_router.include_router(evidence_router, tags=["Evidence"])
 from modules.sbti_targets.router import router as sbti_targets_router
 api_router.include_router(sbti_targets_router, prefix="/sbti-targets", tags=["SBTi Targets"], dependencies=[Depends(require_entitlement("targets"))])
 # Repo Pilot Module
@@ -2825,6 +2827,7 @@ async def upload_evidence_file(
     bucket_type: str = Query(default="emission_evidence", description="Bucket type: emission_evidence, sinks_evidence, org_facility, superadmin, esg_records_evidence"),
     organization_id: Optional[str] = Query(default=None, description="Organization ID for file path (used by super admin)"),
     folder: Optional[str] = Query(default=None, description="Folder path prefix (e.g., environment, social, governance)"),
+    evidence_scope: Optional[str] = Query(default=None, description="Duplicate-check scope, e.g. ghg, esg:environment:Water, brsr, gri"),
     current_user: dict = Depends(get_current_user)
 ):
     """
@@ -2921,6 +2924,7 @@ async def upload_evidence_file(
             "r2_key": result['key'],
             "file_size": len(file_content),
             "sha256_hash": sha256_hash,
+            "evidence_scope": evidence_scope,
             "organization_id": org_id,
             "content_type": file.content_type,
             "uploaded_by": current_user["id"],
@@ -2967,6 +2971,7 @@ async def attach_emission_evidence(
         organization_id=organization_id,
         folder=None,
         expected_sha256=sha256_hash,
+        evidence_scope="ghg",
         current_user=current_user,
     )
     evidence = {
@@ -3016,6 +3021,29 @@ async def attach_emission_evidence(
         except Exception:
             logger.exception("Could not clean up evidence after attachment failed")
         raise
+
+    now_iso = datetime.now(timezone.utc).isoformat()
+    await db.emission_history.insert_one({
+        "id": str(uuid.uuid4()),
+        "emission_id": emission_id,
+        "facility_id": emission.get("facility_id"),
+        "organization_id": organization_id,
+        "scope": emission.get("scope"),
+        "category": emission.get("category"),
+        "changed_by": current_user["id"],
+        "changed_by_email": current_user.get("email", ""),
+        "changed_by_name": current_user.get("full_name", ""),
+        "changed_at": now_iso,
+        "version": emission.get("version", 0),
+        "field_changes": [{
+            "field": "evidence",
+            "old_value": "—",
+            "new_value": f"Evidence added: {uploaded['filename']}",
+            "field_type": "evidence",
+        }],
+        "changes_summary": f"Evidence added: {uploaded['filename']}",
+        "changes": {"action": "evidence_added", "file_id": uploaded["file_id"], "filename": uploaded["filename"]},
+    })
 
     return {**uploaded, "evidence": evidence}
 

@@ -1,4 +1,5 @@
 import { useLinkedFrameworks, LinkedFromTag } from '../modules/framework-links';
+import QuestionEvidence from './QuestionEvidence';
 import React, { useState, useEffect, useMemo } from 'react';
 import axios from 'axios';
 import { useAuth } from '../contexts/AuthContext';
@@ -873,16 +874,19 @@ export function QuestionRenderer({ config, value, onChange, isEditing: isEditing
   // Version history button for header
   const renderVersionHistoryButton = () => {
     return (
-      <Button
-        variant="ghost"
-        size="sm"
-        data-testid={`question-history-btn-${config.question_key}`}
-        onClick={onOpenTimeline}
-        className="h-7 px-2 text-xs"
-        title="View history"
-      >
-        <Clock className="w-3 h-3" />
-      </Button>
+      <>
+        <QuestionEvidence framework={allResponses?.framework} questionKey={config.question_key} reportingPeriod={allResponses?.reporting_year ? String(allResponses.reporting_year) : null} canEdit={canEditQuestion} />
+        <Button
+          variant="ghost"
+          size="sm"
+          data-testid={`question-history-btn-${config.question_key}`}
+          onClick={onOpenTimeline}
+          className="h-7 px-2 text-xs"
+          title="View history"
+        >
+          <Clock className="w-3 h-3" />
+        </Button>
+      </>
     );
   };
 

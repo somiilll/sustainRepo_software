@@ -9,6 +9,8 @@
  * - Discard draft option
  */
 
+import { useDuplicateEvidenceCheck } from './DuplicateEvidenceDialog';
+import { esgEvidenceScope } from '../lib/evidenceHash';
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import axios from 'axios';
 import { useAuth } from '../contexts/AuthContext';
@@ -247,6 +249,7 @@ export default function ESGRecordsDataEntry({
   }, [mode, ocrWaterPrefill, categories]);
 
   // Evidence file states
+  const [checkDuplicate, duplicateDialog] = useDuplicateEvidenceCheck();
   const [formEvidences, setFormEvidences] = useState([]);
   const [editEvidences, setEditEvidences] = useState([]);
   const [uploadingEvidence, setUploadingEvidence] = useState(false);
@@ -262,7 +265,9 @@ export default function ESGRecordsDataEntry({
         toast.error(`${file.name} exceeds 5MB limit`);
         continue;
       }
-      newEvidences.push(createDraftEvidence(file));
+      const { proceed, sha256 } = await checkDuplicate(file, esgEvidenceScope(section, metricCategory), [...(isEdit ? editEvidences : formEvidences), ...newEvidences]);
+      if (!proceed) continue;
+      newEvidences.push(createDraftEvidence(file, { sha256_hash: sha256 }));
     }
     if (newEvidences.length > 0) {
       if (isEdit) {
@@ -621,7 +626,7 @@ export default function ESGRecordsDataEntry({
       const recordId = response.data?.record?.id;
       const uploadResult = await uploadDraftEvidences({
         items: draftEvidence(formEvidences),
-        uploadUrl: `${API}/api/upload/evidence?bucket_type=esg_metrics&folder=${section}`,
+        uploadUrl: `${API}/api/upload/evidence?bucket_type=esg_metrics&folder=${section}&evidence_scope=${encodeURIComponent(esgEvidenceScope(section, metricCategory))}`,
         headers,
         mapUploaded: (uploaded, draft) => ({
           id: uploaded.file_id,
@@ -952,7 +957,7 @@ export default function ESGRecordsDataEntry({
       );
       const uploadResult = await uploadDraftEvidences({
         items: draftEvidence(editEvidences),
-        uploadUrl: `${API}/api/upload/evidence?bucket_type=esg_metrics&folder=${section}`,
+        uploadUrl: `${API}/api/upload/evidence?bucket_type=esg_metrics&folder=${section}&evidence_scope=${encodeURIComponent(esgEvidenceScope(section, metricCategory))}`,
         headers,
         mapUploaded: (uploaded, draft) => ({
           id: uploaded.file_id,
@@ -1409,6 +1414,7 @@ export default function ESGRecordsDataEntry({
   // Render List View
   return (
     <div className="space-y-5" data-testid="esg-metrics-ledger">
+      {duplicateDialog}
       {/* Stats */}
       {stats && (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">

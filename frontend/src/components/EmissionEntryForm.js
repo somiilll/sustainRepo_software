@@ -5,7 +5,7 @@ import { Check, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { validateFileSize } from '../lib/uploadUtils';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from './ui/alert-dialog';
-import { calculateFileSha256 } from '../lib/evidenceHash';
+import { calculateFileSha256, findRecordedDuplicate } from '../lib/evidenceHash';
 
 // Import Step components for modular form rendering
 import { Step1BasicSelection } from '../modules/ghg/emissions/shared/components/steps/Step1BasicSelection';
@@ -650,17 +650,14 @@ export default function EmissionEntryForm({
     setDuplicateEvidencePrompt(null);
   }, []);
 
-  const confirmDuplicateEvidence = useCallback((file, sha256Hash, evidences, periodLabel) => {
-    const duplicate = evidences.find((evidence) => (
-      evidence?.filename === file.name
-      && evidence?.sha256_hash
-      && evidence.sha256_hash === sha256Hash
-    ));
-    if (!duplicate) return Promise.resolve(true);
+  const confirmDuplicateEvidence = useCallback(async (file, sha256Hash, evidences) => {
+    const staged = evidences.some((evidence) => evidence?.sha256_hash && evidence.sha256_hash === sha256Hash);
+    const recorded = staged ? null : await findRecordedDuplicate(sha256Hash, 'ghg');
+    if (!staged && !recorded) return true;
 
     return new Promise((resolve) => {
       duplicateEvidenceResolverRef.current = resolve;
-      setDuplicateEvidencePrompt({ filename: file.name, periodLabel });
+      setDuplicateEvidencePrompt({ filename: file.name, where: staged ? 'this entry' : recorded.location });
     });
   }, []);
   
@@ -3653,7 +3650,7 @@ export default function EmissionEntryForm({
         <AlertDialogContent data-testid="duplicate-evidence-dialog">
           <AlertDialogHeader>
             <AlertDialogTitle data-testid="duplicate-evidence-dialog-title">Duplicate evidence detected</AlertDialogTitle>
-            <AlertDialogDescription data-testid="duplicate-evidence-dialog-description">“{duplicateEvidencePrompt?.filename}” has the same filename and SHA-256 content hash as evidence already attached to {duplicateEvidencePrompt?.periodLabel}. Do you want to upload it again?</AlertDialogDescription>
+            <AlertDialogDescription data-testid="duplicate-evidence-dialog-description">“{duplicateEvidencePrompt?.filename}” has the same content as a file already uploaded as evidence for {duplicateEvidencePrompt?.where}. Do you want to upload it again?</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel onClick={() => resolveDuplicateEvidencePrompt(false)} data-testid="duplicate-evidence-cancel-button">Cancel</AlertDialogCancel>

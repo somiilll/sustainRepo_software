@@ -1169,3 +1169,8 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 ## Targets KPI catalog
 - `backend/scripts/target_catalog.py` + `apply_target_catalog.py [--apply]`: enables exactly the catalog KPIs for targets and sets `target_label`/`target_order` on `esg_kpi_definitions` (89 enabled). Run the same script on production.
 - `/api/esg-targets/lookup/categories` returns `target_label` (fallback `metric_name`), sorted by `target_order`. GHG, Total Energy and Renewable Energy divisions stay synthetic; Non-Renewable Energy removed.
+
+## Evidence integrity (Nov 2026)
+- Server-side duplicate-evidence lookup `GET /api/evidence/duplicates` (scopes: `ghg`, `esg:<section>:<category>`, `brsr`, `gri`); uploads tagged with `evidence_scope`. Wired into GHG add/edit forms and ESG metrics data entry (not yet: EmissionProposalForm, ESGRecords.js).
+- Question-level BRSR/GRI evidence (`/api/report-evidence/...`, `QuestionEvidence.jsx`) with upload/view/download/delete, duplicate check within the framework and activity history.
+- GHG evidence add/remove now written to `emission_history` (file names).

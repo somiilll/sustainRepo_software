@@ -184,7 +184,16 @@ def compute_field_changes(old_values: dict, new_values: dict, fields_to_track: l
     # Track evidence separately - normalize empty string and None to avoid false changes
     old_evidence = old_values.get("evidence_url") or None
     new_evidence = new_values.get("evidence_url") or None
-    if old_evidence != new_evidence:
+    old_names = [e.get("filename") for e in (old_values.get("evidence_files") or []) if e.get("filename")]
+    new_names = [e.get("filename") for e in (new_values.get("evidence_files") or []) if e.get("filename")]
+    removed_names = [n for n in old_names if n not in new_names]
+    added_names = [n for n in new_names if n not in old_names]
+    if old_evidence != new_evidence and (removed_names or added_names):
+        for name in removed_names:
+            changes.append({"field": "evidence", "old_value": name, "new_value": "Evidence removed", "field_type": "evidence"})
+        for name in added_names:
+            changes.append({"field": "evidence", "old_value": "—", "new_value": f"Evidence added: {name}", "field_type": "evidence"})
+    elif old_evidence != new_evidence:
         changes.append({
             "field": "evidence",
             "old_value": "Evidence attached" if old_evidence else "No evidence",

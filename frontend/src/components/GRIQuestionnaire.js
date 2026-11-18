@@ -1,4 +1,5 @@
 import { useLinkedFrameworks, LinkedFromTag } from '../modules/framework-links';
+import QuestionEvidence from './QuestionEvidence';
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import axios from 'axios';
 import { useAuth } from '../contexts/AuthContext';
@@ -619,6 +620,7 @@ export default function GRIQuestionnaire({ section, reportingPeriod: externalPer
             )}
             {getStatusBadge(question.status)}
             <LinkedFromTag questionKey={question.question_key} />
+            <QuestionEvidence framework="gri" questionKey={question.question_key} reportingPeriod={reportingPeriod} canEdit={canEditQuestion} />
             {!hasSubQuestions && <Button
               variant="ghost"
               size="sm"

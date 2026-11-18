@@ -68,7 +68,7 @@ import { getCategoryFuelAllowedUnits } from '../modules/ghg/emissions/shared/uti
 import { selectClosestScope3Factors } from '../modules/ghg/emissions/shared/utils/scope3FactorYear';
 import { toast } from 'sonner';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from './ui/alert-dialog';
-import { calculateFileSha256 } from '../lib/evidenceHash';
+import { calculateFileSha256, findRecordedDuplicate } from '../lib/evidenceHash';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 
@@ -324,9 +324,11 @@ export default function EmissionEditForm(props) {
     } catch (error) {
       console.warn('[Evidence] Unable to calculate duplicate-check hash', error);
     }
-    const duplicate = sha256Hash && evidences.some((evidence) => evidence?.filename === file.name && evidence?.sha256_hash === sha256Hash);
-    if (!duplicate) return { shouldUpload: true, sha256Hash };
-    setDuplicateEvidencePrompt({ file, sha256Hash, ...context });
+    if (!sha256Hash) return { shouldUpload: true, sha256Hash };
+    const staged = evidences.some((evidence) => evidence?.sha256_hash === sha256Hash);
+    const recorded = staged ? null : await findRecordedDuplicate(sha256Hash, 'ghg');
+    if (!staged && !recorded) return { shouldUpload: true, sha256Hash };
+    setDuplicateEvidencePrompt({ file, sha256Hash, where: staged ? 'this entry' : recorded.location, ...context });
     return { shouldUpload: false, sha256Hash };
   }, []);
   const handleEditEvidenceUpload = useCallback(async (file) => {
@@ -465,7 +467,7 @@ export default function EmissionEditForm(props) {
                     <AlertDialogContent data-testid="edit-duplicate-evidence-dialog">
                       <AlertDialogHeader>
                         <AlertDialogTitle data-testid="edit-duplicate-evidence-dialog-title">Duplicate evidence detected</AlertDialogTitle>
-                        <AlertDialogDescription data-testid="edit-duplicate-evidence-dialog-description">“{duplicateEvidencePrompt?.file?.name}” has the same filename and SHA-256 content hash as evidence already staged for this emission period. Do you want to upload it again?</AlertDialogDescription>
+                        <AlertDialogDescription data-testid="edit-duplicate-evidence-dialog-description">“{duplicateEvidencePrompt?.file?.name}” has the same content as a file already uploaded as evidence for {duplicateEvidencePrompt?.where}. Do you want to upload it again?</AlertDialogDescription>
                       </AlertDialogHeader>
                       <AlertDialogFooter>
                         <AlertDialogCancel onClick={() => resolveDuplicateEvidence(false)} data-testid="edit-duplicate-evidence-cancel-button">Cancel</AlertDialogCancel>
