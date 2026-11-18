@@ -273,32 +273,31 @@ export default function ESGRecordsDataEntry({
   const [checkDuplicate, duplicateDialog] = useDuplicateEvidenceCheck();
   const [formEvidences, setFormEvidences] = useState([]);
   const [editEvidences, setEditEvidences] = useState([]);
-  const [uploadingEvidence, setUploadingEvidence] = useState(false);
+  const [uploadingCount, setUploadingCount] = useState(0);
+  const uploadingEvidence = uploadingCount > 0;
   const pendingEditEvidenceDeletionIds = useRef(new Set());
 
   const handleEvidenceUpload = async (files, isEdit = false) => {
     if (!files || files.length === 0) return;
-    setUploadingEvidence(true);
-    const newEvidences = [];
-
-    for (const file of Array.from(files)) {
-      if (file.size > 5 * 1024 * 1024) {
-        toast.error(`${file.name} exceeds 5MB limit`);
-        continue;
+    setUploadingCount(c => c + 1);
+    const addedThisBatch = [];
+    try {
+      for (const file of Array.from(files)) {
+        if (file.size > 5 * 1024 * 1024) {
+          toast.error(`${file.name} exceeds 5MB limit`);
+          continue;
+        }
+        const { proceed, sha256 } = await checkDuplicate(file, esgEvidenceScope(section, metricCategory), [...(isEdit ? editEvidences : formEvidences), ...addedThisBatch]);
+        if (!proceed) continue;
+        const evidence = createDraftEvidence(file, { sha256_hash: sha256 });
+        addedThisBatch.push(evidence);
+        if (isEdit) setEditEvidences(prev => [...prev, evidence]);
+        else setFormEvidences(prev => [...prev, evidence]);
+        toast.success(`${file.name} uploaded`);
       }
-      const { proceed, sha256 } = await checkDuplicate(file, esgEvidenceScope(section, metricCategory), [...(isEdit ? editEvidences : formEvidences), ...newEvidences]);
-      if (!proceed) continue;
-      newEvidences.push(createDraftEvidence(file, { sha256_hash: sha256 }));
+    } finally {
+      setUploadingCount(c => c - 1);
     }
-    if (newEvidences.length > 0) {
-      if (isEdit) {
-        setEditEvidences(prev => [...prev, ...newEvidences]);
-      } else {
-        setFormEvidences(prev => [...prev, ...newEvidences]);
-      }
-      toast.success(`${newEvidences.length} file(s) uploaded`);
-    }
-    setUploadingEvidence(false);
   };
 
   const removeEvidence = async (evidenceId, isEdit = false) => {
@@ -1177,6 +1176,7 @@ export default function ESGRecordsDataEntry({
 
     return (
       <div className="flex gap-6 items-start rounded-xl bg-white p-5" data-testid="add-metric-layout">
+        {duplicateDialog}
         {/* ── Left Panel: Selection ── */}
         <Card className="w-[320px] shrink-0 p-5 sticky top-4 space-y-4 bg-stone-50/70" data-testid="add-metric-left-panel">
           <h3 className="text-base font-semibold flex items-center gap-2">
@@ -1189,6 +1189,7 @@ export default function ESGRecordsDataEntry({
             <Select 
               value={formData.category} 
               onValueChange={(v) => {
+                setFormErrors(prev => ({ ...prev, category: undefined }));
                 setFormData(prev => ({ ...prev, category: v, subcategory: '', field_values: {} }));
                 setAddFormCategory(null);
               }}
@@ -1212,6 +1213,7 @@ export default function ESGRecordsDataEntry({
             <Select 
               value={formData.subcategory} 
               onValueChange={(v) => {
+                setFormErrors(prev => ({ ...prev, subcategory: undefined }));
                 setFormData(prev => ({ ...prev, subcategory: v, field_values: {} }));
                 fetchAddFormCategory(formData.category, v);
               }}
@@ -1279,7 +1281,7 @@ export default function ESGRecordsDataEntry({
                 className="h-9"
                 type="date" 
                 value={formData.reporting_date || ''} 
-                onChange={(e) => setFormData(prev => ({ ...prev, reporting_date: e.target.value }))}
+                onChange={(e) => { setFormErrors(prev => ({ ...prev, reporting_date: undefined })); setFormData(prev => ({ ...prev, reporting_date: e.target.value })); }}
               />
             </div>
           )}
@@ -1289,7 +1291,7 @@ export default function ESGRecordsDataEntry({
               <Label className="text-xs">Month *</Label>
               <Select 
                 value={formData.reporting_month} 
-                onValueChange={(v) => setFormData(prev => ({ ...prev, reporting_month: v }))}
+                onValueChange={(v) => { setFormErrors(prev => ({ ...prev, reporting_month: undefined })); setFormData(prev => ({ ...prev, reporting_month: v })); }}
               >
                 <SelectTrigger className={`h-9 ${formErrors.reporting_month ? 'border-red-500' : ''}`} data-testid="add-metric-month-select"><SelectValue placeholder="Select month" /></SelectTrigger>
                 <SelectContent>
@@ -1306,7 +1308,7 @@ export default function ESGRecordsDataEntry({
               <Label className="text-xs">Quarter *</Label>
               <Select 
                 value={formData.reporting_quarter} 
-                onValueChange={(v) => setFormData(prev => ({ ...prev, reporting_quarter: v }))}
+                onValueChange={(v) => { setFormErrors(prev => ({ ...prev, reporting_quarter: undefined })); setFormData(prev => ({ ...prev, reporting_quarter: v })); }}
               >
                 <SelectTrigger className="h-9"><SelectValue placeholder="Select quarter" /></SelectTrigger>
                 <SelectContent>
@@ -1443,12 +1445,12 @@ export default function ESGRecordsDataEntry({
 
               {/* Actions */}
               <div className="flex justify-end gap-3 pt-4 border-t">
-                <Button variant="outline" onClick={() => handleSaveRecord(true)} disabled={saving.form}
+                <Button variant="outline" onClick={() => handleSaveRecord(true)} disabled={saving.form || uploadingEvidence}
                   className="border-yellow-300 text-yellow-700 hover:bg-yellow-50" data-testid="add-metric-save-draft-button">
                   {saving.form ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <FileEdit className="w-4 h-4 mr-2" />}
                   Save as Draft
                 </Button>
-                <Button onClick={() => handleSaveRecord(false)} disabled={saving.form}
+                <Button onClick={() => handleSaveRecord(false)} disabled={saving.form || uploadingEvidence}
                   className="bg-emerald-600 hover:bg-emerald-700" data-testid="add-metric-save-button">
                   {saving.form ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Save className="w-4 h-4 mr-2" />}
                   Save Metric
@@ -2311,7 +2313,7 @@ export default function ESGRecordsDataEntry({
             <Button
               variant="outline"
               onClick={() => handleSaveEdit(true)}
-              disabled={saving.edit}
+              disabled={saving.edit || uploadingEvidence}
               className="border-yellow-300 text-yellow-700 hover:bg-yellow-50"
               data-testid="edit-metric-save-draft-button"
             >
@@ -2320,7 +2322,7 @@ export default function ESGRecordsDataEntry({
             </Button>
             <Button
               onClick={() => handleSaveEdit(false)}
-              disabled={saving.edit}
+              disabled={saving.edit || uploadingEvidence}
               className="bg-emerald-600 hover:bg-emerald-700"
               data-testid="edit-metric-save-button"
             >
