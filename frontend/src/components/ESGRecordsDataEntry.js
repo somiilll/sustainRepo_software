@@ -598,9 +598,9 @@ export default function ESGRecordsDataEntry({
     const errors = {};
     if (!formData.category) errors.category = 'Required';
     if (!formData.subcategory) errors.subcategory = 'Required';
-    if (!asDraft && formData.reporting_type === 'monthly' && !formData.reporting_month) errors.reporting_month = 'Month is required';
-    if (!asDraft && formData.reporting_type === 'quarterly' && !formData.reporting_quarter) errors.reporting_quarter = 'Quarter is required';
-    if (!asDraft && ['daily', 'weekly'].includes(formData.reporting_type) && !formData.reporting_date) errors.reporting_date = 'Date is required';
+    if (formData.reporting_type === 'monthly' && !formData.reporting_month) errors.reporting_month = 'Month is required';
+    if (formData.reporting_type === 'quarterly' && !formData.reporting_quarter) errors.reporting_quarter = 'Quarter is required';
+    if (['daily', 'weekly'].includes(formData.reporting_type) && !formData.reporting_date) errors.reporting_date = 'Date is required';
     
     if (Object.keys(errors).length > 0) {
       setFormErrors(errors);
@@ -949,11 +949,9 @@ export default function ESGRecordsDataEntry({
     if (!selectedRecord) return;
     const yearlyType = reportingYearType === 'calendar_year' ? 'calendar' : 'financial';
 
-    if (!asDraft) {
-      if (editData.reporting_type === 'monthly' && !editData.reporting_month) return toast.error('Select a reporting month before saving');
-      if (editData.reporting_type === 'quarterly' && !editData.reporting_quarter) return toast.error('Select a reporting quarter before saving');
-      if (['daily', 'weekly'].includes(editData.reporting_type) && !editData.reporting_date) return toast.error('Select a reporting date before saving');
-    }
+    if (editData.reporting_type === 'monthly' && !editData.reporting_month) return toast.error('Select a reporting month before saving');
+    if (editData.reporting_type === 'quarterly' && !editData.reporting_quarter) return toast.error('Select a reporting quarter before saving');
+    if (['daily', 'weekly'].includes(editData.reporting_type) && !editData.reporting_date) return toast.error('Select a reporting date before saving');
     
     setSaving(prev => ({ ...prev, edit: true }));
     try {

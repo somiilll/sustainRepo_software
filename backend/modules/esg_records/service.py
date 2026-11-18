@@ -15,6 +15,7 @@ from modules.approval_workflow.approver_chain import approvers_at_level, normali
 from modules.esg_assignments.assignment_resolver import assignment_requires_approval
 
 from .contracts import (
+    _validate_reporting_period,
     ESG_SECTION, REPORTING_TYPE, CreateRecordRequest, 
     UpdateRecordRequest, RecordListFilters
 )
@@ -26,6 +27,10 @@ from .version_utils import compare_versions, deletion_version_event, get_changed
 
 class RecordAccessError(ValueError):
     """Raised when a user is not permitted to submit an ESG record."""
+
+
+class RecordPeriodError(RecordAccessError):
+    """Raised when a record's reporting period has no matching assigned task."""
 
 
 def previous_applied_version(versions: List[Dict[str, Any]], index: int) -> Optional[Dict[str, Any]]:
@@ -220,6 +225,9 @@ class ESGRecordsService:
             data.category, data.subcategory, data.field_values, is_draft=data.status == "draft"
         )
         
+        if data.status == "draft" and not is_admin and data.reporting_period:
+            _validate_reporting_period(data.reporting_period)
+
         # ACCESS CONTROL: Check if user has valid assignment
         assignment = None
         requires_approval = False
@@ -288,7 +296,7 @@ class ESGRecordsService:
                             if 0 <= month_idx < 12:
                                 month_display = month_names[month_idx]
                     period_str = f"{month_display} {rp.year}" if month_display else str(rp.year)
-                    raise RecordAccessError(
+                    raise RecordPeriodError(
                         f"No task assigned for period {period_str}. "
                         f"You can only submit data for periods assigned to you."
                     )
