@@ -2357,7 +2357,8 @@ class ESGRecordsService:
         for v in versions:
             approvals = v.get("level_approvals") or []
             proposal = proposals_by_id.get(v.get("proposal_id")) or {}
-            if not approvals or v.get("change_type") != "approved":
+            final_type = v.get("change_type")
+            if not approvals or final_type not in ("approved", "rejected"):
                 result.append(v)
                 continue
             total = approvals[0]["total_levels"]
@@ -2367,19 +2368,26 @@ class ESGRecordsService:
                      "level_approvals": [], "approver_stages": []}
             rows = [{**v, **blank, "id": f"{v['id']}-submitted", "change_type": "submitted", "event_title": "Update Submitted",
                      "created_at": proposal.get("submitted_at") or v.get("created_at"), "changed_by_name": v.get("requested_by_name"),
-                     "field_diffs": v.get("submitted_field_diffs") or []}]
+                     "field_diffs": v.get("submitted_field_diffs") or [], "change_reason": None}]
             for la in approvals:
                 stage = stages.get(la["level"])
+                comment = (la.get("comment") or "").strip()
                 rows.append({**v, **blank, "id": f"{v['id']}-level-{la['level']}", "change_type": "level_approved",
                              "event_title": f"Level {la['level']} of {total} Approved", "created_at": la.get("at") or v.get("created_at"),
                              "changed_by_name": la["by"], "approver_modification_title": "Modified by approver" if stage else None,
                              "field_diffs": (stage or {}).get("diffs") or [],
+                             "change_reason": comment if comment and comment.lower() != "approved" else None,
                              "no_changes_note": None if stage else (f"Edited: {legacy_edits[la['level']]}" if la["level"] in legacy_edits else "Approved without changes")})
-            final_stage = stages.get(total)
-            rows.append({**v, **blank, "event_title": f"Level {total} of {total} Approved (Final)",
-                         "approver_modification_title": "Modified by approver" if final_stage else None,
-                         "field_diffs": (final_stage or {}).get("diffs") or [],
-                         "no_changes_note": None if final_stage else (f"Edited: {legacy_edits[total]}" if total in legacy_edits else "Approved without changes")})
+            if final_type == "rejected":
+                reject_step = next((st for st in reversed(proposal.get("steps_completed") or []) if st.get("action") == "reject"), {})
+                reject_level = reject_step.get("level") or total
+                rows.append({**v, **blank, "event_title": f"Level {reject_level} of {total} Rejected"})
+            else:
+                final_stage = stages.get(total)
+                rows.append({**v, **blank, "event_title": f"Level {total} of {total} Approved (Final)",
+                             "approver_modification_title": "Modified by approver" if final_stage else None,
+                             "field_diffs": (final_stage or {}).get("diffs") or [],
+                             "no_changes_note": None if final_stage else (f"Edited: {legacy_edits[total]}" if total in legacy_edits else "Approved without changes")})
             result.extend(rows if ascending else reversed(rows))
         return result
     

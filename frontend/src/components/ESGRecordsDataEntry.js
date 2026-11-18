@@ -1879,17 +1879,18 @@ export default function ESGRecordsDataEntry({
                 const isApproved = version.change_type === 'approved' || approvalDiff?.new_value === 'approved';
                 const isRejected = version.change_type === 'rejected' || version.change_type === 'deletion_rejected' || approvalDiff?.new_value === 'rejected';
                 const eventTitle = version.event_title || (version.change_type === 'deletion_rejected' ? 'Deletion Rejected' : version.change_type === 'deletion_requested' ? 'Deletion Requested' : isRejected ? 'Update Rejected' : isApproved ? 'Update Approved' : version.change_type === 'created' ? 'Created' : 'Updated');
+                const isGreen = isApproved || version.change_type === 'created' || version.change_type === 'level_approved';
                 const hasApproverOverride = isApproved && version.approver_edited && (version.submitted_field_diffs || []).length > 0;
                 const visibleDiffs = hasApproverOverride ? [] : (version.field_diffs || []).filter(diff => diff.field !== 'approval_status');
                 return (
                 <Card key={version.id} className="p-4 border border-stone-200">
                   <div className="flex items-start gap-3">
-                    <div className={`p-2 rounded-lg ${isRejected ? 'bg-red-100' : isApproved || version.change_type === 'created' ? 'bg-green-100' : 'bg-blue-100'}`}>
-                      <History className={`w-4 h-4 ${isRejected ? 'text-red-600' : isApproved || version.change_type === 'created' ? 'text-green-600' : 'text-blue-600'}`} />
+                    <div className={`p-2 rounded-lg ${isRejected ? 'bg-red-100' : isGreen ? 'bg-green-100' : 'bg-blue-100'}`}>
+                      <History className={`w-4 h-4 ${isRejected ? 'text-red-600' : isGreen ? 'text-green-600' : 'text-blue-600'}`} />
                     </div>
                     <div className="flex-1">
                       <div className="flex items-center justify-between mb-2">
-                        <Badge className={isRejected ? 'bg-red-100 text-red-700' : isApproved || version.change_type === 'created' ? 'bg-green-100 text-green-700' : 'bg-blue-100 text-blue-700'}>
+                        <Badge className={isRejected ? 'bg-red-100 text-red-700' : isGreen ? 'bg-green-100 text-green-700' : 'bg-blue-100 text-blue-700'}>
                           {eventTitle}
                         </Badge>
                         <span className="text-xs text-text-muted">
