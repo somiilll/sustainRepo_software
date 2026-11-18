@@ -48,7 +48,7 @@ import {
   ChevronLeft, ChevronRight, Loader2, Building2, Calendar,
   Trash2, Edit2, Eye, X, Save, FileEdit, RefreshCw,
   CheckCircle2, Clock, AlertTriangle, Lock, Link2, Paperclip, Download, TrendingUp, Send,
-  ArrowUpDown, ArrowUp, ArrowDown
+  ArrowUpDown, ArrowUp, ArrowDown, Undo2
 } from 'lucide-react';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
@@ -100,6 +100,19 @@ const isOthersCategory = (category) => category === 'Others';
  * @param {string} preFilterCategory - Pre-selected category from URL
  * @param {string} preFilterSubcategory - Pre-selected subcategory from URL
  */
+const isFuturePeriodStart = (startYear, startMonth) => {
+  const now = new Date();
+  return startYear > now.getFullYear() || (startYear === now.getFullYear() && startMonth > now.getMonth() + 1);
+};
+const isFutureMonthOption = (monthNum, year, isFinancial) =>
+  isFuturePeriodStart(isFinancial && monthNum <= 3 ? Number(year) + 1 : Number(year), monthNum);
+const isFutureQuarterOption = (quarter, year, isFinancial) => {
+  const index = ['Q1', 'Q2', 'Q3', 'Q4'].indexOf(quarter);
+  const startMonth = (isFinancial ? [4, 7, 10, 1] : [1, 4, 7, 10])[index];
+  return isFuturePeriodStart(isFinancial && quarter === 'Q4' ? Number(year) + 1 : Number(year), startMonth);
+};
+const todayIso = () => new Date().toISOString().slice(0, 10);
+
 const ALL_REPORTING_TYPES = ['daily', 'weekly', 'monthly', 'quarterly', 'yearly'];
 const REPORTING_TYPE_LABELS = { daily: 'Daily', weekly: 'Weekly', monthly: 'Monthly', quarterly: 'Quarterly', yearly: 'Yearly' };
 const FREQUENCY_TO_REPORTING_TYPE = { daily: 'daily', weekly: 'weekly', monthly: 'monthly', quarterly: 'quarterly', yearly: 'yearly', annually: 'yearly' };
@@ -382,6 +395,13 @@ export default function ESGRecordsDataEntry({
     }).then((res) => setFreqInfo(res.data))
       .catch((error) => console.error('Failed to fetch reporting frequencies:', error));
   }, [metricCategory, metricSubcategory]);
+
+  useEffect(() => {
+    const isFinancial = reportingYearType === 'financial_year';
+    const { reporting_month: month, reporting_quarter: quarter, reporting_year: year } = formData;
+    if (month && isFutureMonthOption(Number(month), year, isFinancial)) setFormData(prev => ({ ...prev, reporting_month: '' }));
+    if (quarter && isFutureQuarterOption(quarter, year, isFinancial)) setFormData(prev => ({ ...prev, reporting_quarter: '' }));
+  }, [formData.reporting_year, formData.reporting_month, formData.reporting_quarter, reportingYearType]);
 
   const addTypeOptions = useMemo(() => reportingTypeOptions(freqInfo, formData.facility_id), [freqInfo, formData.facility_id]);
   const editTypeOptions = useMemo(() => reportingTypeOptions(freqInfo, editData?.facility_id, editData?.reporting_type), [freqInfo, editData?.facility_id, editData?.reporting_type]);
@@ -1025,13 +1045,14 @@ export default function ESGRecordsDataEntry({
         try {
           await axios.put(`${API}/api/esg-records/records/${section}/${selectedRecord.id}`, {
             evidence_files: [...baseEvidence, ...uploadResult.uploaded],
+            ...(asDraft ? { status: 'draft' } : {}),
           }, { headers });
         } catch (error) {
           await deleteEvidenceFiles(uploadResult.uploaded.map(getEvidenceFileId), `${API}/api`, headers);
           throw error;
         }
       }
-      const deletionFailures = await deleteEvidenceFiles(pendingEditEvidenceDeletionIds.current, `${API}/api`, headers);
+      const deletionFailures = asDraft ? 0 : await deleteEvidenceFiles(pendingEditEvidenceDeletionIds.current, `${API}/api`, headers);
       pendingEditEvidenceDeletionIds.current.clear();
       revokeDraftEvidences(editEvidences);
       if (uploadResult.failed.length || deletionFailures) {
@@ -1278,6 +1299,7 @@ export default function ESGRecordsDataEntry({
               <Input 
                 className="h-9"
                 type="date" 
+                max={todayIso()}
                 value={formData.reporting_date || ''} 
                 onChange={(e) => { setFormErrors(prev => ({ ...prev, reporting_date: undefined })); setFormData(prev => ({ ...prev, reporting_date: e.target.value })); }}
               />
@@ -1293,7 +1315,7 @@ export default function ESGRecordsDataEntry({
               >
                 <SelectTrigger className={`h-9 ${formErrors.reporting_month ? 'border-red-500' : ''}`} data-testid="add-metric-month-select"><SelectValue placeholder="Select month" /></SelectTrigger>
                 <SelectContent>
-                  {MONTHS.map((month, idx) => <SelectItem key={month} value={String(idx + 1)}>{month}</SelectItem>)}
+                  {MONTHS.map((month, idx) => <SelectItem key={month} value={String(idx + 1)} disabled={isFutureMonthOption(idx + 1, formData.reporting_year, reportingYearType === 'financial_year')}>{month}</SelectItem>)}
                 </SelectContent>
               </Select>
               {formErrors.reporting_month && <p className="text-xs text-red-500">{formErrors.reporting_month}</p>}
@@ -1310,7 +1332,7 @@ export default function ESGRecordsDataEntry({
               >
                 <SelectTrigger className="h-9"><SelectValue placeholder="Select quarter" /></SelectTrigger>
                 <SelectContent>
-                  {['Q1', 'Q2', 'Q3', 'Q4'].map(q => <SelectItem key={q} value={q}>{q}</SelectItem>)}
+                  {['Q1', 'Q2', 'Q3', 'Q4'].map(q => <SelectItem key={q} value={q} disabled={isFutureQuarterOption(q, formData.reporting_year, reportingYearType === 'financial_year')}>{q}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
@@ -1657,7 +1679,8 @@ export default function ESGRecordsDataEntry({
               </TableRow>
             ) : (
               sortedRecords.map(record => {
-                const hasDraft = drafts.some(d => d.record_id === record.id);
+                const hasDraft = record._user_draft || drafts.some(d => d.record_id === record.id);
+                const hasEditDraft = record._user_draft && record.status !== 'draft';
                 const isImported = ['ghg_import', 'ghg_derived'].includes(record.source_type);
                 const isLocked = record.is_locked || isImported;
                 const reportingPeriod = record.reporting_period || {};
@@ -1760,6 +1783,19 @@ export default function ESGRecordsDataEntry({
                           >
                             <Edit2 className="w-4 h-4" />
                           </Button>
+                          {hasEditDraft && (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => discardDraft(record.id)}
+                              disabled={saving[`discard_${record.id}`]}
+                              title="Discard draft and revert to saved values"
+                              className="text-amber-700 hover:text-amber-800"
+                              data-testid={`discard-draft-button-${record.id}`}
+                            >
+                              {saving[`discard_${record.id}`] ? <Loader2 className="w-4 h-4 animate-spin" /> : <Undo2 className="w-4 h-4" />}
+                            </Button>
+                          )}
                           <Button
                             variant="ghost"
                             size="sm"
@@ -1795,6 +1831,19 @@ export default function ESGRecordsDataEntry({
                           >
                             <Edit2 className="w-4 h-4" />
                           </Button>
+                          {hasEditDraft && (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => discardDraft(record.id)}
+                              disabled={saving[`discard_${record.id}`]}
+                              title="Discard draft and revert to saved values"
+                              className="text-amber-700 hover:text-amber-800"
+                              data-testid={`discard-draft-button-${record.id}`}
+                            >
+                              {saving[`discard_${record.id}`] ? <Loader2 className="w-4 h-4 animate-spin" /> : <Undo2 className="w-4 h-4" />}
+                            </Button>
+                          )}
                           <Button
                             variant="ghost"
                             size="sm"
@@ -2111,7 +2160,7 @@ export default function ESGRecordsDataEntry({
                       </SelectTrigger>
                       <SelectContent>
                         {MONTHS.map((month, idx) => (
-                          <SelectItem key={month} value={String(idx + 1)}>{month}</SelectItem>
+                          <SelectItem key={month} value={String(idx + 1)} disabled={isFutureMonthOption(idx + 1, editData.reporting_year, reportingYearType === 'financial_year')}>{month}</SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
@@ -2130,10 +2179,11 @@ export default function ESGRecordsDataEntry({
                         <SelectValue placeholder="Select quarter" />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="Q1">Q1 (Jan-Mar)</SelectItem>
-                        <SelectItem value="Q2">Q2 (Apr-Jun)</SelectItem>
-                        <SelectItem value="Q3">Q3 (Jul-Sep)</SelectItem>
-                        <SelectItem value="Q4">Q4 (Oct-Dec)</SelectItem>
+                        {[['Q1', 'Jan-Mar', 'Apr-Jun'], ['Q2', 'Apr-Jun', 'Jul-Sep'], ['Q3', 'Jul-Sep', 'Oct-Dec'], ['Q4', 'Oct-Dec', 'Jan-Mar']].map(([q, calendarLabel, fiscalLabel]) => (
+                          <SelectItem key={q} value={q} disabled={isFutureQuarterOption(q, editData.reporting_year, reportingYearType === 'financial_year')}>
+                            {q} ({reportingYearType === 'financial_year' ? fiscalLabel : calendarLabel})
+                          </SelectItem>
+                        ))}
                       </SelectContent>
                     </Select>
                   </div>
@@ -2146,6 +2196,7 @@ export default function ESGRecordsDataEntry({
                     <Input
                       type="date"
                       className="h-9"
+                      max={todayIso()}
                       value={editData.reporting_date || ''}
                       onChange={(e) => setEditData(prev => ({ ...prev, reporting_date: e.target.value }))}
                     />

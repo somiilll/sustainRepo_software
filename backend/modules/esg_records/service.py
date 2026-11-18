@@ -25,6 +25,14 @@ from .history_presenter import FieldHistoryPresenter
 from .version_utils import compare_versions, deletion_version_event, get_changed_field_paths, format_field_display_name
 
 
+DRAFT_OVERLAY_FIELDS = ("field_values", "notes", "source_of_information", "evidence_files", "reporting_period", "facility_id", "record_level")
+
+
+def own_drafts_clause(user_id: str) -> Dict[str, Any]:
+    """Records still in draft belong to their creator only."""
+    return {"$or": [{"status": {"$ne": "draft"}}, {"created_by": user_id}]}
+
+
 class RecordAccessError(ValueError):
     """Raised when a user is not permitted to submit an ESG record."""
 
@@ -1219,6 +1227,9 @@ class ESGRecordsService:
             except ValueError as exc:
                 raise HTTPException(status_code=400, detail=str(exc))
         
+        if data.status == "draft" and current.get("status") != "draft":
+            return await self._save_user_edit_draft(section, current, user_id, data)
+
         # =========================================================================
         # ADMIN OVERRIDE: Delete any pending approval requests and proceed with edit
         # =========================================================================
@@ -1831,6 +1842,8 @@ class ESGRecordsService:
         
         if visibility:
             query = {"$and": [query, visibility]}
+        if user_id:
+            query = {"$and": [query, own_drafts_clause(user_id)]}
 
         # Count total
         total = await collection.count_documents(query)
@@ -1848,6 +1861,9 @@ class ESGRecordsService:
                 if record.get("facility_id") and not record.get("facility_name"):
                     record["facility_name"] = names.get(record["facility_id"])
         
+        if user_id:
+            await self._apply_user_drafts(section, org_id, user_id, records)
+
         # Enrich records with user's pending proposals (if user_id provided)
         if user_id and records:
             from modules.approval_workflow.proposal_service import proposal_service
@@ -2416,6 +2432,7 @@ class ESGRecordsService:
         subcategory: str = None,
         category_list: List[str] = None,
         visibility: Optional[Dict[str, Any]] = None,
+        user_id: Optional[str] = None,
     ) -> Dict[str, Any]:
         """Get record statistics for an organization.
         
@@ -2435,6 +2452,8 @@ class ESGRecordsService:
             base_filter["subcategory"] = subcategory
         if visibility:
             base_filter = {"$and": [base_filter, visibility]}
+        if user_id:
+            base_filter = {"$and": [base_filter, own_drafts_clause(user_id)]}
         
         # Total records
         total = await collection.count_documents(base_filter)
@@ -2458,7 +2477,13 @@ class ESGRecordsService:
             by_reporting_type[doc["_id"]] = doc["count"]
         
         # By status
-        drafts = await collection.count_documents({**base_filter, "status": "draft"})
+        drafts = await collection.count_documents({"$and": [base_filter, {"status": "draft"}]})
+        if user_id:
+            edit_draft_ids = [d["record_id"] for d in await db.esg_record_drafts.find(
+                {"organization_id": org_id, "section": section, "user_id": user_id}, {"_id": 0, "record_id": 1}).to_list(1000)]
+            if edit_draft_ids:
+                drafts += await collection.count_documents(
+                    {"$and": [base_filter, {"id": {"$in": edit_draft_ids}, "status": {"$ne": "draft"}}]})
         completed = await collection.count_documents({**base_filter, "status": "completed"})
         
         # By approval_status
@@ -3157,6 +3182,45 @@ class ESGRecordsService:
     # =========================================================================
     # Draft Methods
     # =========================================================================
+
+    async def _save_user_edit_draft(
+        self, section: str, current: Dict[str, Any], user_id: str, data: UpdateRecordRequest
+    ) -> Dict[str, Any]:
+        """Keep an edit of a saved record as the user's private draft; the live record stays untouched."""
+        overlay = {}
+        for key in data.model_fields_set & set(DRAFT_OVERLAY_FIELDS):
+            value = getattr(data, key)
+            overlay[key] = value.model_dump() if hasattr(value, "model_dump") else value
+        now = datetime.now(timezone.utc)
+        key = {"organization_id": current.get("org_id"), "section": section, "record_id": current["id"], "user_id": user_id}
+        existing = await db.esg_record_drafts.find_one(key, {"_id": 0, "draft_data": 1})
+        merged = {**(existing or {}).get("draft_data", {}), **overlay}
+        await db.esg_record_drafts.update_one(
+            key,
+            {"$set": {"draft_data": merged, "status": "draft", "updated_at": now},
+             "$setOnInsert": {"id": str(uuid.uuid4()), "created_at": now}},
+            upsert=True,
+        )
+        return {**current, **merged, "_user_draft": True}
+
+    async def _apply_user_drafts(
+        self, section: str, org_id: str, user_id: str, records: List[Dict[str, Any]]
+    ) -> None:
+        """Show the user's own edit drafts over the saved values (others keep seeing the saved record)."""
+        if not records:
+            return
+        drafts = await db.esg_record_drafts.find(
+            {"organization_id": org_id, "section": section, "user_id": user_id,
+             "record_id": {"$in": [r["id"] for r in records]}},
+            {"_id": 0, "record_id": 1, "draft_data": 1, "updated_at": 1},
+        ).to_list(len(records))
+        by_record = {d["record_id"]: d for d in drafts}
+        for record in records:
+            draft = by_record.get(record["id"])
+            if draft:
+                record.update(draft.get("draft_data") or {})
+                record["_user_draft"] = True
+                record["_draft_updated_at"] = draft.get("updated_at")
 
     async def get_user_drafts(
         self,

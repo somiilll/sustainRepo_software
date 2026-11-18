@@ -762,6 +762,7 @@ async def list_records(
                 org_id=org_id,
                 filters=unpaginated_filters,
                 assigned_categories=assigned_categories,
+                user_id=user_id,
                 visibility=visibility,
             )
             native_records = unpaginated_result.get("records", [])
@@ -825,8 +826,9 @@ async def get_record(
             org_id=org_id
         )
     
-    if not record:
+    if not record or (record.get("status") == "draft" and record.get("created_by") != user_id):
         raise HTTPException(status_code=404, detail="Record not found")
+    await esg_records_service._apply_user_drafts(section, org_id, user_id, [record])
     
     return record
 
@@ -863,7 +865,7 @@ async def update_record(
     
     # Verify record exists and belongs to org
     existing = await esg_records_service.get_record(section, record_id, org_id)
-    if not existing:
+    if not existing or (existing.get("status") == "draft" and existing.get("created_by") != user_id):
         raise HTTPException(status_code=404, detail="Record not found")
     # Assigned approvers edit their category's records directly, like admins
     start_level = 1
@@ -882,6 +884,8 @@ async def update_record(
         is_admin_override=is_admin_override,
         start_level=start_level,
     )
+    if data.status in ("completed", "submitted"):
+        await esg_records_service.discard_draft(org_id=org_id, section=section, record_id=record_id, user_id=user_id)
     
     return {"message": "Record updated", "record": updated}
 
@@ -1003,6 +1007,7 @@ async def get_record_stats(
         subcategory=subcategory,
         category_list=category_list,
         visibility=await resolve_record_visibility(current_user),
+        user_id=current_user.get("id"),
     )
     
     return stats
