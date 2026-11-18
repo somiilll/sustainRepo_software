@@ -54,7 +54,7 @@ export function StepAssignUsers({
   if (form.assignment_level !== 'facility') {
     return (
       <div className="space-y-4" data-testid="assign-users-org">
-        <div className="rounded-2xl border border-emerald-200 bg-stone-50/60 p-4 space-y-4">
+        <div className="rounded-2xl border border-emerald-200 bg-stone-50/60 p-5 space-y-6">
           <AssigneesBlock
             subtitle="People who submit data for this category"
             emptyText="Add at least one person who will submit data for this category."
@@ -135,7 +135,7 @@ export function StepAssignUsers({
       </div>
 
       {/* Facility Cards */}
-      <div className="space-y-2 max-h-[400px] overflow-y-auto pr-1">
+      <div className="space-y-4 max-h-[460px] overflow-y-auto pr-1">
         {facilities.map(facility => (
           <FacilityCard
             key={facility.id}
@@ -176,7 +176,7 @@ function AssigneesBlock({ subtitle, emptyText, assignedIds, users, onAdd, onRemo
   const assigned = assignedIds.map(id => users.find(u => u.id === id)).filter(Boolean);
   const available = users.filter(u => !assignedIds.includes(u.id));
   return (
-    <div className="space-y-3" data-testid={`assignees-block-${testId}`}>
+    <div className="space-y-5" data-testid={`assignees-block-${testId}`}>
       <div>
         <div className="text-sm font-semibold text-text-primary">Assignees</div>
         <div className="text-xs text-text-muted">{subtitle}</div>
@@ -192,7 +192,7 @@ function AssigneesBlock({ subtitle, emptyText, assignedIds, users, onAdd, onRemo
           </div>
         </div>
       ) : (
-        <div className="space-y-1.5">
+        <div className="space-y-3">
           {assigned.map(user => (
             <div key={user.id} className="flex items-center gap-3 rounded-xl border bg-white px-3 py-2" data-testid={`assignee-${testId}-${user.id}`}>
               <div className="w-7 h-7 rounded-full bg-emerald-100 text-emerald-700 text-xs font-medium flex items-center justify-center flex-shrink-0">
@@ -218,9 +218,11 @@ function AssigneesBlock({ subtitle, emptyText, assignedIds, users, onAdd, onRemo
 
       <Select value="" onValueChange={(v) => v && onAdd(v)} disabled={available.length === 0}>
         <SelectTrigger className="h-10 w-full sm:w-1/2 text-sm bg-white rounded-xl whitespace-nowrap" data-testid={`add-person-${testId}`}>
-          <span className="flex items-center gap-2 whitespace-nowrap">
-            <Plus className="w-4 h-4" />
-            <SelectValue placeholder={available.length === 0 ? 'Everyone is assigned' : 'Add a person'} />
+          <span>
+            <span className="inline-flex items-center gap-2 whitespace-nowrap">
+              <Plus className="w-4 h-4" />
+              <SelectValue placeholder={available.length === 0 ? 'Everyone is assigned' : 'Add a person'} />
+            </span>
           </span>
         </SelectTrigger>
         <SelectContent>
@@ -235,9 +237,9 @@ function AssigneesBlock({ subtitle, emptyText, assignedIds, users, onAdd, onRemo
 
 function ApprovalBlock({ requires, onToggle, approverId, onApprover, chain, onAddApprover, onRemoveApprover, multiLevel, users, testId }) {
   return (
-    <div className="space-y-3 border-t pt-4" data-testid={`approval-block-${testId}`}>
+    <div className="space-y-5 border-t pt-6 mt-2" data-testid={`approval-block-${testId}`}>
       <div className="flex items-start gap-3">
-        <Switch checked={!!requires} onCheckedChange={onToggle} data-testid={`approval-toggle-${testId}`} />
+        <Switch className="mt-0.5 data-[state=unchecked]:bg-stone-300 data-[state=checked]:bg-emerald-600 [&>span]:bg-white" checked={!!requires} onCheckedChange={onToggle} data-testid={`approval-toggle-${testId}`} />
         <div>
           <div className="text-sm font-semibold text-text-primary">Requires approval</div>
           <div className="text-xs text-text-muted">
@@ -263,7 +265,7 @@ function ApprovalBlock({ requires, onToggle, approverId, onApprover, chain, onAd
       )}
 
       {requires && multiLevel && (
-        <div className="pl-12 space-y-2" data-testid={`approval-chain-${testId}`}>
+        <div className="pl-12 space-y-3" data-testid={`approval-chain-${testId}`}>
           {chain.map((approverId, index) => {
             const approver = users.find(u => u.id === approverId);
             return (
@@ -358,7 +360,7 @@ function FacilityCard({
       </button>
 
       {isExpanded && (
-        <div className="px-4 pb-4 pt-4 space-y-4 border-t">
+        <div className="px-5 pb-5 pt-5 space-y-6 border-t">
           <AssigneesBlock
             subtitle="People who submit data for this facility"
             emptyText="Add at least one person who will submit data for this facility."
