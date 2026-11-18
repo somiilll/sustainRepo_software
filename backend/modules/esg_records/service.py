@@ -2368,7 +2368,9 @@ class ESGRecordsService:
     @staticmethod
     def _split_multi_level_versions(versions: List[Dict[str, Any]], proposals_by_id: Dict[str, Any]) -> List[Dict[str, Any]]:
         """Show submission, each intermediate approval and the final approval as separate history entries."""
-        ascending = len(versions) < 2 or (versions[0].get("version") or 0) <= (versions[-1].get("version") or 0)
+        ascending = len(versions) < 2 or str(versions[0].get("created_at")) <= str(versions[-1].get("created_at"))
+        created_at_times = [datetime.fromisoformat(str(x["created_at"])) for x in versions
+                            if x.get("change_type") == "created" and x.get("created_at")]
         result: List[Dict[str, Any]] = []
         for v in versions:
             approvals = v.get("level_approvals") or []
@@ -2382,8 +2384,10 @@ class ESGRecordsService:
             legacy_edits = {e.get("level"): ", ".join(e.get("fields") or []) for e in v.get("approver_edits") or []}
             blank = {"submitted_field_diffs": [], "approver_field_diffs": [], "approver_edited": False, "approver_edits": [],
                      "level_approvals": [], "approver_stages": []}
-            rows = [{**v, **blank, "id": f"{v['id']}-submitted", "change_type": "submitted", "event_title": "Update Submitted",
-                     "created_at": proposal.get("submitted_at") or v.get("created_at"), "changed_by_name": v.get("requested_by_name"),
+            submitted_at = proposal.get("submitted_at") or v.get("created_at")
+            is_new_record = any(abs((datetime.fromisoformat(str(submitted_at)) - t).total_seconds()) < 10 for t in created_at_times)
+            rows = [] if is_new_record else [{**v, **blank, "id": f"{v['id']}-submitted", "change_type": "submitted", "event_title": "Update Submitted",
+                     "created_at": submitted_at, "changed_by_name": v.get("requested_by_name"),
                      "field_diffs": v.get("submitted_field_diffs") or [], "change_reason": None}]
             for la in approvals:
                 stage = stages.get(la["level"])
