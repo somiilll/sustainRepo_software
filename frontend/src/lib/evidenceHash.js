@@ -9,7 +9,7 @@ export const calculateFileSha256 = async (file) => {
 export const findRecordedDuplicate = async (sha256Hash, scope) => {
   if (!sha256Hash || !scope) return null;
   try {
-    const response = await axios.get(`${process.env.REACT_APP_BACKEND_URL}/api/evidence/duplicates`, { params: { sha256: sha256Hash, scope } });
+    const response = await axios.get(`${process.env.REACT_APP_BACKEND_URL}/api/evidence/duplicates`, { params: { sha256: sha256Hash, scope }, timeout: 3000 });
     return response.data?.duplicates?.[0] || null;
   } catch (error) {
     console.warn('[Evidence] Duplicate lookup failed', error);

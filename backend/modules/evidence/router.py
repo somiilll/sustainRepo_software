@@ -53,7 +53,7 @@ async def find_duplicate_evidence(
 ):
     org_id = _org_id(current_user)
     query = {"organization_id": org_id, "sha256_hash": sha256.lower(), **_scope_filter(scope)}
-    files = await db.uploaded_files.find(query, {"_id": 0, "id": 1, "original_filename": 1, "uploaded_at": 1}).limit(5).to_list(5)
+    files = await db.uploaded_files.find(query, {"_id": 0, "id": 1, "original_filename": 1, "uploaded_at": 1}).limit(1).to_list(1)
     duplicates = [
         {"file_id": f["id"], "filename": f.get("original_filename"), "uploaded_at": f.get("uploaded_at"),
          "location": await _location(scope, org_id, f["id"])}
