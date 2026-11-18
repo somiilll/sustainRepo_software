@@ -1,12 +1,12 @@
 import React, { useEffect, useState, useMemo, useCallback, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import axios from 'axios';
-import { format } from 'date-fns';
+
 import { motion } from 'framer-motion';
 import { useAuth } from '../contexts/AuthContext';
 import { Button } from '../components/ui/button';
-import { Input } from '../components/ui/input';
-import { Label } from '../components/ui/label';
+
+
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../components/ui/dialog';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '../components/ui/alert-dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
@@ -22,12 +22,7 @@ import { useCalcEngine } from '../hooks/useCalcEngine';
 import { useEmissionsCoreData } from '../hooks/useEmissionsCoreData';
 import { useEmissionsCalculator } from '../hooks/useEmissionsCalculator';
 import { useGHGAccess } from '../hooks/useKPIAccess';
-import {
-  unitsMatch as unitsMatchShared,
-  isVolumeUnit as isVolumeUnitShared,
-  getConversionFactor as getConversionFactorShared,
-  hasConversionDefined as hasConversionDefinedShared,
-} from './emissions/utils/units';
+import { unitsMatch as unitsMatchShared } from './emissions/utils/units';
 import useEvidenceManagement from './emissions/useEvidenceManagement';
 import { persistCalcAuditLog as persistCalcAuditLogShared } from './emissions/utils/persistCalcAuditLog';
 import { buildCustomFuelCalculationPayload } from './emissions/utils/customFuelCalcAdapter';
@@ -38,15 +33,7 @@ import { MONTHS } from '../modules/ghg/emissions/shared/constants/emission-form-
 import { categoryRegistry } from '../modules/emissions';
 import { formatEmissionQuantity, resolveEmissionQuantity } from '../modules/ghg/emissions/shared/utils/emissionQuantity';
 import { selectClosestScope3Factors } from '../modules/ghg/emissions/shared/utils/scope3FactorYear';
-import {
-  deriveGhgFields,
-  resolveGhgFormContext,
-  resolveGhgFormArchitecture,
-  resolveGhgCategoryOptions,
-  resolveGhgScope3Options,
-  resolveEffectiveScopeCode,
-  GHG_FIELD_OPTION_KEYS,
-} from '../modules/ghg/config';
+import { deriveGhgFields, resolveGhgFormContext, resolveGhgFormArchitecture, resolveGhgCategoryOptions, resolveGhgScope3Options, resolveEffectiveScopeCode } from '../modules/ghg/config';
 import {
   createEmptyEmissionDraft,
   resetEmissionDraftForScope3MethodChange,
@@ -211,8 +198,8 @@ export default function Emissions({ organizationGhgOverrides = null }) {
   const [filterDateRange, setFilterDateRange] = useState({ from: null, to: null });
   const [searchQuery, setSearchQuery] = useState(''); // Search query for emissions
   const [showFilters, setShowFilters] = useState(false);
-  const [sortBy, setSortBy] = useState('updated_at'); // Sort options: date, facility, fuel, emissions
-  const [sortOrder, setSortOrder] = useState('desc'); // asc or desc
+  const [sortBy] = useState('updated_at'); // Sort options: date, facility, fuel, emissions
+  const [sortOrder] = useState('desc'); // asc or desc
   const [editingEmission, setEditingEmission] = useState(null);
   const [isCalculating, setIsCalculating] = useState(false); // Track calculation state for save button
 
@@ -254,14 +241,14 @@ export default function Emissions({ organizationGhgOverrides = null }) {
     setEditDraft((currentDraft) => updateDraftField(currentDraft, field, nextValueOrUpdater));
   }, []);
   const selectedCategory = editDraft.selectedCategory;
-  const setSelectedCategory = useCallback((value) => setDraftField('selectedCategory', value), [setDraftField]);
+  
   const overrideCalorificValue = editDraft.overrideCalorificValue;
   const setOverrideCalorificValue = useCallback((value) => setDraftField('overrideCalorificValue', value), [setDraftField]);
   const overrideDensity = editDraft.overrideDensity;
   const setOverrideDensity = useCallback((value) => setDraftField('overrideDensity', value), [setDraftField]);
   const overrideEmissionFactorHeat = editDraft.overrideEmissionFactorHeat;
   const overrideJustification = editDraft.overrideJustification;
-  const setOverrideJustification = useCallback((value) => setDraftField('overrideJustification', value), [setDraftField]);
+  
   
   // Scope 3 specific state for inline edit form
   // Initial data hydrated from useEmissionsCoreData (so dropdowns work for Edit
@@ -270,28 +257,28 @@ export default function Emissions({ organizationGhgOverrides = null }) {
   const emissionDataGridRef = useRef(null);
   const [hasCustomizedColumnWidths, setHasCustomizedColumnWidths] = useState(false);
   const scope3Method = editDraft.scope3Method;
-  const setScope3Method = useCallback((value) => setDraftField('scope3Method', value), [setDraftField]);
+  
   const spendCurrencyConversionMethod = editDraft.spendCurrencyConversionMethod;
   const scope3ActivityId = editDraft.scope3ActivityId;
   const setScope3ActivityId = useCallback((value) => setDraftField('scope3ActivityId', value), [setDraftField]);
   const scope3ActivityType = editDraft.scope3ActivityType;
-  const setScope3ActivityType = useCallback((value) => setDraftField('scope3ActivityType', value), [setDraftField]);
+  
   const scope3Subcategory = editDraft.scope3Subcategory;
-  const setScope3Subcategory = useCallback((value) => setDraftField('scope3Subcategory', value), [setDraftField]);
+  
   const typeOfProduct = editDraft.typeOfProduct;
-  const setTypeOfProduct = useCallback((value) => setDraftField('typeOfProduct', value), [setDraftField]);
+  
   const editCalcMethodology = editDraft.calculationMethodology;
   const setEditCalcMethodology = useCallback((value) => setDraftField('calculationMethodology', value), [setDraftField]);
   const editProcessType = editDraft.processType;
   const setEditProcessType = useCallback((value) => setDraftField('processType', value), [setDraftField]);
   const scope3CustomActivity = editDraft.scope3CustomActivity;
-  const setScope3CustomActivity = useCallback((value) => setDraftField('scope3CustomActivity', value), [setDraftField]);
+  
   const useCustomActivity = editDraft.useCustomActivity;
-  const setUseCustomActivity = useCallback((value) => setDraftField('useCustomActivity', value), [setDraftField]);
+  
   const editUseCustomFuel = editDraft.useCustomFuel;
-  const setEditUseCustomFuel = useCallback((value) => setDraftField('useCustomFuel', value), [setDraftField]);
+  
   const editCustomFuelName = editDraft.customFuelName;
-  const setEditCustomFuelName = useCallback((value) => setDraftField('customFuelName', value), [setDraftField]);
+  
   const [fugitiveEmissionsData, setFugitiveEmissionsData] = useState([]); // Fugitive emissions from fuel_database
   const [loadingScope3EF, setLoadingScope3EF] = useState(false);
   const [activitySearchTerm, setActivitySearchTerm] = useState(''); // Search filter for activities in edit dialog
@@ -317,7 +304,7 @@ export default function Emissions({ organizationGhgOverrides = null }) {
   // Frequency type state for edit mode (monthly vs yearly)
   // This is locked once a record is saved and cannot be changed
   const editFrequencyType = editDraft.frequencyType;
-  const setEditFrequencyType = useCallback((value) => setDraftField('frequencyType', value), [setDraftField]);
+  
   
   // Backend calc engine hook
   const { 
@@ -347,9 +334,9 @@ export default function Emissions({ organizationGhgOverrides = null }) {
   const [emissionAuditLog, setEmissionAuditLog] = useState([]);
 
   // New: Monthly data structure for year-based entry
-  const [reportingYear, setReportingYear] = useState(new Date().getFullYear().toString());
-  const [monthlyData, setMonthlyData] = useState({});
-  const [formStep, setFormStep] = useState(1); // Step-based form
+  
+  
+   // Step-based form
 
 
   // Synchronously identifies the latest record-opening request so delayed
@@ -1079,7 +1066,7 @@ export default function Emissions({ organizationGhgOverrides = null }) {
   const unitsMatch = (unit1, unit2) => unitsMatchShared(unit1, unit2, centralizedUnits);
 
   // E1: Pure volume-unit check (delegates to shared util)
-  const isVolumeUnit = (unitStr) => isVolumeUnitShared(unitStr, centralizedUnits);
+  
 
   // E2: Evidence + history handlers extracted to useEvidenceManagement hook.
   const {
@@ -1869,19 +1856,7 @@ export default function Emissions({ organizationGhgOverrides = null }) {
   }, [getFuelsForScope, selectedCategory, formData.fuel_id, fuelDatabase]);
 
   // Group fuels by category for better organization (keeping for filter dropdown)
-  const getFuelsByCategory = useMemo(() => {
-    const grouped = {};
-    getFuelsForScope.forEach(fuel => {
-      const fuelCategories = fuel.categories?.length > 0 ? fuel.categories : (fuel.category ? [fuel.category] : []);
-      fuelCategories.forEach(cat => {
-        if (!grouped[cat]) {
-          grouped[cat] = [];
-        }
-        grouped[cat].push(fuel);
-      });
-    });
-    return grouped;
-  }, [getFuelsForScope]);
+  
 
   // Get available quantity units from centralized units module, filtered by fuel's allowed units
   const availableQuantityUnits = useMemo(() => {
@@ -1931,43 +1906,20 @@ export default function Emissions({ organizationGhgOverrides = null }) {
   }, [centralizedUnits, fuelDatabase, formData.fuel_id]);
 
   // Determine if current quantity unit is a mass or volume unit
-  const currentUnitType = useMemo(() => {
-    const unit = availableQuantityUnits.find(u => 
-      u.value.toLowerCase() === formData.quantity_unit.toLowerCase()
-    );
-    return unit?.type || 'mass';
-  }, [availableQuantityUnits, formData.quantity_unit]);
+  
 
   // Get the conversion factor for a parameter based on the selected unit
   // The Super Admin defines conversions as: "X from_unit = 1 to_unit" (e.g., 1000 g = 1 kg)
   // So the multiplier represents how many from_units make 1 to_unit
   // To convert: divide the value by the multiplier (e.g., 1000g / 1000 = 1kg)
   // E1: Conversion factor lookup (delegates to shared util)
-  const getConversionFactor = (paramKey, selectedUnit) =>
-    getConversionFactorShared(paramKey, selectedUnit, formulaParameters);
+  
 
   // E1: Conversion-defined check (delegates to shared util)
-  const hasConversionDefined = (paramKey, selectedUnit) =>
-    hasConversionDefinedShared(paramKey, selectedUnit, formulaParameters);
+  
 
   // Convert quantity to kg based on selected unit (now uses dynamic units)
-  const getQuantityInKg = useMemo(() => {
-    const quantity = parseFloat(formData.quantity) || 0;
-    const unit = availableQuantityUnits.find(u => u.value.toLowerCase() === formData.quantity_unit.toLowerCase());
-    
-    if (!unit) return quantity; // Default to assuming kg
-    
-    if (unit.requiresDensity) {
-      const density = parseFloat(formData.density) || 1;
-      // Use the conversion factor from Super Admin
-      const convFactor = getConversionFactor('quantity_fuel', formData.quantity_unit);
-      return quantity * convFactor * density;
-    }
-    
-    // Use the conversion factor from Super Admin
-    const convFactor = getConversionFactor('quantity_fuel', formData.quantity_unit);
-    return quantity * convFactor;
-  }, [formData.quantity, formData.quantity_unit, formData.density, availableQuantityUnits]);
+  
 
   // Get the selected fuel data for dynamic mappings
   const selectedFuel = useMemo(() => {
@@ -2042,7 +1994,7 @@ export default function Emissions({ organizationGhgOverrides = null }) {
 
 
   // Legacy calculation removed - using backend calc engine exclusively
-  const calculatedEmissions = null;
+  
 
   // ============================================================================
   // Backend Calculation Engine Integration (Phase 3) - NOW ACTIVE
@@ -2062,7 +2014,7 @@ export default function Emissions({ organizationGhgOverrides = null }) {
     clearResult: clearCalcResult
   } = useEmissionsCalculator(getAuthHeader);
   
-  const [useBackendCalc, setUseBackendCalc] = useState(true);
+  const [useBackendCalc] = useState(true);
   const [liveCalculationValidationError, setLiveCalculationValidationError] = useState('');
 
   const resetEditCalculationPreview = useCallback(() => {
@@ -3030,10 +2982,7 @@ export default function Emissions({ organizationGhgOverrides = null }) {
   }, [isFormDirty]);
 
   // Wrapper to update form data and mark as dirty
-  const updateFormData = useCallback((updates) => {
-    setFormData(prev => ({ ...prev, ...updates }));
-    markFormDirty();
-  }, [markFormDirty]);
+  
 
   // Handler for calculating emissions for a specific employee and month in edit mode
   const handleCalculateEditEmployeeMonth = useCallback(async (employeeId, monthKey, employee) => {
@@ -3433,18 +3382,7 @@ export default function Emissions({ organizationGhgOverrides = null }) {
   }, [dynamicCategories, dynamicInputFields, editEmployees, editingEmission, filteredScope3Activities, formData.category, formData.reporting_period_start, getAuthHeader, scope3ActivityId, scope3ActivityType, scope3CustomActivity, scope3Method, useCustomActivity]);
 
   // Get unique categories from emissions for filtering
-  const getCategories = useMemo(() => {
-    const categories = {};
-    fuelDatabase
-      .filter(f => f.scope === formData.scope)
-      .forEach(f => {
-        if (!categories[f.category]) {
-          categories[f.category] = {};
-        }
-        categories[f.category][f.fuel_name] = f;
-      });
-    return categories;
-  }, [formData.scope, fuelDatabase]);
+  
 
   // Check if organization has scope 3 access - needed for filtering biogenic scope3 records
   const hasScope3Access = useMemo(() => {

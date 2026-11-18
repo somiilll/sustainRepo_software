@@ -12,9 +12,9 @@ export function useDuplicateEvidenceCheck() {
     setPrompt(null);
   }, []);
 
-  const check = useCallback(async (file, scope, stagedEvidence = []) => {
-    let sha256 = null;
-    try { sha256 = await calculateFileSha256(file); } catch (error) { console.warn('[Evidence] Hash failed', error); }
+  const check = useCallback(async (file, scope, stagedEvidence = [], knownSha256 = null) => {
+    let sha256 = knownSha256;
+    try { if (!sha256) sha256 = await calculateFileSha256(file); } catch (error) { console.warn('[Evidence] Hash failed', error); }
     if (!sha256) return { proceed: true, sha256 };
     const staged = stagedEvidence.find((item) => item?.sha256_hash === sha256);
     const recorded = staged ? null : await findRecordedDuplicate(sha256, scope);

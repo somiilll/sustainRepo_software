@@ -4,8 +4,9 @@ import { Button } from './ui/button';
 import { Check, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { validateFileSize } from '../lib/uploadUtils';
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from './ui/alert-dialog';
-import { calculateFileSha256, findRecordedDuplicate } from '../lib/evidenceHash';
+
+import { calculateFileSha256 } from '../lib/evidenceHash';
+import { useDuplicateEvidenceCheck } from './DuplicateEvidenceDialog';
 
 // Import Step components for modular form rendering
 import { Step1BasicSelection } from '../modules/ghg/emissions/shared/components/steps/Step1BasicSelection';
@@ -42,24 +43,11 @@ const EMPTY_SPEND_CURRENCY_MAP = {};
 
 
 // Helper to check if unit is volume-based (from centralized units)
-const isVolumeUnit = (unit, centralizedUnits = []) => {
-  const unitDef = centralizedUnits.find(u => u.symbol?.toLowerCase() === unit?.toLowerCase());
-  return unitDef?.unit_type === 'volume';
-};
+
 
 // Density dimension-mismatch helpers (canonical source: shared/utils/unitHelpers.js)
 // isDensityRequiredForQtyBasis moved with the field derivation into modules/ghg/config.
-import {
-  isDensityRequiredForHeatBasis,
-  isDensityRequiredForCarbonComposition,
-  prepareDensityAwareCalculationInputs,
-  normalizeCustomFuelCalorificValueUnit,
-  normalizeCustomFuelCompoundUnit,
-  normalizeCustomFuelDensityUnit,
-  normalizeCustomFuelQuantityUnit,
-  resolveCompoundDenominatorBasis,
-  resolveProcessEfDenominatorBasis,
-} from '../modules/ghg/emissions/shared/utils/unitHelpers';
+import { normalizeCustomFuelCalorificValueUnit, normalizeCustomFuelCompoundUnit, normalizeCustomFuelDensityUnit, normalizeCustomFuelQuantityUnit, resolveCompoundDenominatorBasis, resolveProcessEfDenominatorBasis } from '../modules/ghg/emissions/shared/utils/unitHelpers';
 import { isMonthlyEntryComplete } from '../modules/ghg/emissions/shared/utils/monthlyCompletion';
 import { normalizeFuelBackedFieldUnits } from '../modules/ghg/emissions/shared/utils/monthlyFieldUnits';
 // Shared GHG configuration layer: resolved config + explicit context -> fields
@@ -73,7 +61,7 @@ import {
   resolveScope3MethodsForCategory,
   GHG_FIELD_OPTION_KEYS,
 } from '../modules/ghg/config';
-import { buildCustomFuelCalculationPayload } from '../pages/emissions/utils/customFuelCalcAdapter';
+
 import { filterSupplierVisibleCategories } from '../modules/supplier-assessment/utils/supplierScopeAccess';
 
 // Helper to check if a month/year combination is in the future
@@ -143,13 +131,7 @@ export default function EmissionEntryForm({
   }, [configLabels]);
   
   // Helper to get subcategory labels from centralized config
-  const getSubcategoryLabel = useCallback((subcategory) => {
-    if (!subcategory) return '-';
-    if (configLabels?.subcategories) {
-      return configLabels.subcategories[subcategory] || subcategory.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
-    }
-    return subcategory.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
-  }, [configLabels]);
+  
 
   // ============================================================================
   // F2: Centralized form state — replaces ~60 inline useState calls.
@@ -641,25 +623,11 @@ export default function EmissionEntryForm({
   
   // Store OCR month/quantity info for deferred application after formConfig loads
   const [ocrPendingQuantity, setOcrPendingQuantity] = useState(null);
-  const [duplicateEvidencePrompt, setDuplicateEvidencePrompt] = useState(null);
-  const duplicateEvidenceResolverRef = useRef(null);
-
-  const resolveDuplicateEvidencePrompt = useCallback((shouldUpload) => {
-    duplicateEvidenceResolverRef.current?.(shouldUpload);
-    duplicateEvidenceResolverRef.current = null;
-    setDuplicateEvidencePrompt(null);
-  }, []);
-
-  const confirmDuplicateEvidence = useCallback(async (file, sha256Hash, evidences) => {
-    const staged = evidences.some((evidence) => evidence?.sha256_hash && evidence.sha256_hash === sha256Hash);
-    const recorded = staged ? null : await findRecordedDuplicate(sha256Hash, 'ghg');
-    if (!staged && !recorded) return true;
-
-    return new Promise((resolve) => {
-      duplicateEvidenceResolverRef.current = resolve;
-      setDuplicateEvidencePrompt({ filename: file.name, where: staged ? 'this entry' : recorded.location });
-    });
-  }, []);
+  const [checkDuplicateEvidence, duplicateEvidenceDialog] = useDuplicateEvidenceCheck();
+  const confirmDuplicateEvidence = useCallback(
+    async (file, sha256Hash, evidences) => (await checkDuplicateEvidence(file, 'ghg', evidences, sha256Hash)).proceed,
+    [checkDuplicateEvidence],
+  );
   
   // Phase 1: Set scope, category, fuel, and other metadata (runs immediately)
   useEffect(() => {
@@ -1277,9 +1245,7 @@ export default function EmissionEntryForm({
   // editingEmission frequency_type/yearlyData hydration useEffect.
 
   // Helper function to update yearly data with validation
-  const updateYearlyData = useCallback((field, value) => {
-    setYearlyData(prev => ({ ...prev, [field]: value }));
-  }, [setYearlyData]);
+  
 
   // Get active months based on reporting year type
   const activeMonths = useMemo(() => {
@@ -2072,179 +2038,7 @@ export default function EmissionEntryForm({
   }, [dynamicInputFields, scope, scope3Method, decisionFieldValues, biogenicScopeSelection, centralizedUnits, useCustomFuel, selectedFuel]);
 
   // Execute yearly calculation (dry_run) - similar to executeCalcEngine but for yearly data
-  const executeYearlyCalcEngine = useCallback(async () => {
-    if (!formConfig || frequencyType !== 'yearly') {
-      return null;
-    }
-    
-    const isScope3Like = scope === 'scope3' || (scope === 'biogenic' && biogenicScopeSelection === 'scope3');
-    const effectiveScope = isScope3Like ? 'scope3' : scope;
-    
-    if (isScope3Like) {
-      if (!scope3Method) return null;
-      if (scope3Method === 'supplier_basis' && useCustomActivity) {
-        if (!scope3CustomActivity?.trim()) return null;
-      } else {
-        if (!scope3ActivityId) return null;
-      }
-    } else {
-      if (!useCustomFuel && (!selectedFuel || !fuelId)) return null;
-    }
-    
-    const categoryObj = dynamicCategories.find(c => c.name === category && c.scope_code === effectiveScope);
-    if (!categoryObj?.id) return null;
-    
-    // Check if we have any yearly data to calculate
-    const hasYearlyData = Object.entries(yearlyData).some(([key, val]) => 
-      !key.endsWith('_unit') && val !== '' && val !== null && val !== undefined
-    );
-    if (!hasYearlyData) return null;
-    
-    setIsCalculatingYearly(true);
-    try {
-      // Build inputs from yearly data
-      const inputs = {};
-      const matchedActivityForYearly = scope3ActivityId ? filteredScope3Activities.find(a => a.id === scope3ActivityId) : null;
-      
-      dynamicInputFields.forEach(field => {
-        const value = yearlyData[field.variable];
-        if (value !== undefined && value !== null && value !== '') {
-          // Determine base unit
-          let baseUnit = field.expectedUnit;
-          
-          if (field.unitSource === 'fuel') {
-            if (isScope3Like && requiresSubcategory && !selectedFuel && scope3ActivityId) {
-              baseUnit = yearlyData[`${field.variable}_unit`] || matchedActivityForYearly?.allowed_units?.[0] || matchedActivityForYearly?.default_unit || field.expectedUnit || 'kg';
-            } else {
-              baseUnit = yearlyData[`${field.variable}_unit`] || selectedFuel?.allowed_units?.[0] || field.expectedUnit;
-            }
-          } else if (field.unitSource === 'scope3_ef') {
-            // For scope3_ef: use yearlyData unit, or fallback to matched activity's default/allowed units
-            baseUnit = yearlyData[`${field.variable}_unit`] || matchedActivityForYearly?.default_unit || matchedActivityForYearly?.allowed_units?.[0] || field.expectedUnit || 'kg';
-          } else {
-            baseUnit = yearlyData[`${field.variable}_unit`] || field.expectedUnit || '';
-          }
-          
-          // Count-based fields should not have units
-          const isUnitlessCountField = ['qty_passenger', 'qty_passengers', 'qty_nights', 'qty_room', 'qty_rooms', 
-            'number_of_passengers', 'number_of_nights', 'number_of_rooms', 'qty_days_travelled', 'working_days',
-            'units_produced', 'products_expected_usage', 'no_of_employees'].includes(field.variable);
-          
-          // Apply compound suffix if field has compoundWithVariable
-          let finalUnit = isUnitlessCountField ? '' : (baseUnit || 'kg');
-          if (!isUnitlessCountField && field.compoundWithVariable) {
-            const linkedUnit = yearlyData[`${field.compoundWithVariable}_unit`];
-            if (linkedUnit && typeof linkedUnit === 'string' && linkedUnit.trim()) {
-              // Only add suffix if baseUnit doesn't already contain it
-              if (!finalUnit.includes('/')) {
-                finalUnit = `${finalUnit}/${linkedUnit.trim()}`;
-              }
-            }
-          }
-          
-          inputs[field.variable] = { value: parseFloat(value), unit: finalUnit };
-        }
-      });
-      
-      // Build context
-      const matchedEFForContext = filteredScope3Activities.find(a => a.id === scope3ActivityId);
-      
-      // For Scope 3 subcategory categories (C8, C10, C11, C13, C14) with fugitive emissions,
-      // use the activity name as fuel_name since the activity IS the fuel (e.g., "HFC-32")
-      // Skip this for supplier_basis as it uses a basic formula without fuel_database lookup
-      let fuelNameForContext = useCustomFuel ? customFuelName : (selectedFuel?.fuel_name || '');
-      if (isScope3Like && requiresSubcategory && scope3Method !== 'supplier_basis' && scope3Subcategory === 'fugitive_emissions' && matchedEFForContext?.activity) {
-        fuelNameForContext = matchedEFForContext.activity;
-      }
-      
-      // Build yearly reporting period for currency conversion lookup
-      const yearlyReportingPeriodForCalc = reportingYearType === 'financial' 
-        ? `FY ${reportingYear}-${(parseInt(reportingYear) + 1).toString().slice(-2)}`
-        : `CY${reportingYear}`;
-      
-      const context = {
-        fuel_name: fuelNameForContext,
-        fuel_id: useCustomFuel ? null : (fuelId || ''),
-        scope: effectiveScope,
-        category: category,
-        facility_id: facilityId,
-        reporting_period: yearlyReportingPeriodForCalc, // For currency conversion year lookup
-        reporting_year: Number.parseInt(reportingYear, 10),
-        reporting_year_type: reportingYearType,
-        is_custom_fuel: useCustomFuel || false,
-        ...(isScope3Like && {
-          calculation_method_scope3: scope3Method,
-          scope3_ef_id: scope3ActivityId,
-          scope3_ef_default_unit: matchedEFForContext?.default_unit || '',
-          // For supplier_basis with custom activity, use the custom activity name
-          activity: (scope3Method === 'supplier_basis' && useCustomActivity) 
-            ? scope3CustomActivity 
-            : matchedEFForContext?.activity,
-        }),
-      };
-      
-      // Build user overrides (for fields marked as is_override)
-      const userOverrides = {};
-      dynamicInputFields.forEach(field => {
-        if (field.isOverride && yearlyData[`override_${field.variable}`]) {
-          const value = yearlyData[field.variable] || yearlyData[field.fieldKey];
-          if (value !== undefined && value !== null) {
-            userOverrides[field.variable] = {
-              value: parseFloat(value),
-              unit: yearlyData[`${field.variable}_unit`] || field.expectedUnit || 'kg'
-            };
-          }
-        }
-      });
-      
-      // Build decision inputs AUTOMATICALLY based on what's filled
-      const baseDecisionInputs = buildDecisionInputs(yearlyData);
-      const preparedCalculation = prepareDensityAwareCalculationInputs({
-        inputs,
-        calculationMethodology: baseDecisionInputs.calculation_methodology,
-        fields: dynamicInputFields,
-        data: yearlyData,
-        selectedFuel: useCustomFuel ? null : selectedFuel,
-        centralizedUnits,
-      });
-      if (preparedCalculation.error) {
-        setYearlyCalcResult(null);
-        return null;
-      }
-      const decisionInputs = {
-        ...baseDecisionInputs,
-        ...preparedCalculation.decisionInputs,
-      };
-      
-      const response = await axios.post(
-        `${API}/calc-engine/execute-by-category`,
-        {
-          category_id: categoryObj.id,
-          decision_inputs: decisionInputs,
-          inputs: preparedCalculation.inputs,
-          context: context,
-          user_overrides: userOverrides,
-          dry_run: true,
-          // Pass scope3_ef_id at top level for backend to lookup fuel_database (fugitive emissions)
-          ...(isScope3Like && scope3ActivityId && { scope3_ef_id: scope3ActivityId }),
-        },
-        { headers: getAuthHeader() }
-      );
-      
-      if (response.data.ok) {
-        setYearlyCalcResult(response.data);
-        return response.data;
-      }
-      setYearlyCalcResult(null);
-      return null;
-    } catch (error) {
-      console.error('Yearly calc engine error:', error);
-      setYearlyCalcResult(null);
-      return null;
-    } finally {
-      setIsCalculatingYearly(false);
-    }
-  }, [formConfig, frequencyType, selectedFuel, fuelId, dynamicCategories, category, scope, facilityId, dynamicInputFields, yearlyData, buildDecisionInputs, getAuthHeader, scope3Method, scope3ActivityId, filteredScope3Activities, useCustomActivity, scope3CustomActivity, requiresSubcategory, scope3Subcategory, biogenicScopeSelection, reportingYearType, reportingYear]);
+  
 
   // Get fuels for selected category and scope with region + year priority
   const fuelsForCategory = useMemo(() => {
@@ -2394,264 +2188,16 @@ export default function EmissionEntryForm({
   const defaultUnit = allowedUnits[0] || '';
 
   // Get conversion factor from formula parameters (SuperAdmin configured)
-  const getConversionFactor = useCallback((paramKey, selectedUnit) => {
-    // Find the parameter definition from SuperAdmin
-    let param = formulaParameters.find(p => p.parameter_key === paramKey);
-    
-    // Try common variations if no exact match
-    if (!param) {
-      param = formulaParameters.find(p => 
-        p.parameter_key === paramKey.replace('_fuel', '') ||
-        p.parameter_key === paramKey.replace('quantity', 'quantity_fuel')
-      );
-    }
-    
-    if (!param || !param.unit_conversions || param.unit_conversions.length === 0) {
-      return 1; // No conversion defined
-    }
-    
-    // Find the conversion rule for the selected unit
-    const conversion = param.unit_conversions.find(c => 
-      c.from_unit?.toLowerCase() === selectedUnit?.toLowerCase()
-    );
-    
-    if (conversion && conversion.multiplier !== 0) {
-      // multiplier represents "how many from_unit = 1 to_unit"
-      // To convert from from_unit to to_unit, we DIVIDE by multiplier
-      return 1 / conversion.multiplier;
-    }
-    
-    return 1;
-  }, [formulaParameters]);
+  
 
   // Find formula for scope using SuperAdmin-configured emission configurations
-  const findFormulaForScope = useCallback((targetScope, targetCategory = null, gasType = null) => {
-    // Use emission configurations (SuperAdmin-defined mappings)
-    let matchingConfigs = emissionConfigurations.filter(c => 
-      c.is_active && c.scope === targetScope
-    );
-    
-    // If category specified, prefer configs that match the category
-    if (targetCategory) {
-      const categoryMatches = matchingConfigs.filter(c => {
-        const configCategories = c.categories || (c.category ? [c.category] : []);
-        if (configCategories.length === 0) return true; // Config applies to all categories
-        return configCategories.some(cat => cat.toLowerCase() === targetCategory.toLowerCase());
-      });
-      
-      if (categoryMatches.length > 0) {
-        matchingConfigs = categoryMatches;
-      }
-    }
-    
-    // Sort by priority (highest first)
-    matchingConfigs.sort((a, b) => (b.priority || 0) - (a.priority || 0));
-    
-    // Find formula matching the gas type
-    for (const config of matchingConfigs) {
-      const formula = formulaDefinitions.find(f => f.id === config.formula_id);
-      if (!formula) continue;
-      
-      if (!gasType) return formula;
-      
-      const keyLower = (formula.formula_key || '').toLowerCase();
-      // Check for specific gas type formulas
-      if (gasType === 'co2' && keyLower.includes('co2') && !keyLower.includes('co2e')) return formula;
-      if (gasType === 'ch4' && keyLower.includes('ch4')) return formula;
-      if (gasType === 'n2o' && keyLower.includes('n2o')) return formula;
-      if (gasType === 'co2e' && (keyLower.includes('co2e') || keyLower.includes('total'))) return formula;
-      if (gasType === 'electricity' && keyLower.includes('electricity')) return formula;
-    }
-    
-    return null;
-  }, [emissionConfigurations, formulaDefinitions]);
+  
 
   // Get parameter value dynamically from input_mappings (SuperAdmin configured)
-  const getParameterValue = useCallback((paramKey, fuel, customParams = {}, inputMappings = []) => {
-    // PRIORITY 1: Check for override values in customParams FIRST
-    // These are explicitly set when user enables override checkboxes
-    // This mirrors the logic in Emissions.js getParameterValueDynamic
-    
-    // Check for CO2 emission factor override (Custom CO2 Emission Factor Heat Basis)
-    // Must check for ALL possible parameter keys used in formulas
-    const isEmissionFactorCO2 = paramKey.includes('emission_factor_co2') || 
-                                 paramKey.includes('emission_factor_heat') ||
-                                 paramKey.includes('ef_co2') ||
-                                 paramKey.includes('ef_heat') ||
-                                 paramKey === 'co2_emission_factor' ||
-                                 paramKey === 'co2_emission_factor_heat' ||
-                                 paramKey === 'ef' ||
-                                 paramKey.toLowerCase().includes('co2') && paramKey.toLowerCase().includes('emission') && paramKey.toLowerCase().includes('heat');
-    
-    if (isEmissionFactorCO2) {
-      if (customParams.emission_factor_co2 !== undefined && customParams.emission_factor_co2 !== null) {
-        return customParams.emission_factor_co2;
-      }
-    }
-    
-    // Check for calorific value override
-    if (paramKey.includes('calorific') || paramKey === 'ncv' || paramKey === 'cv') {
-      if (customParams.calorific_value !== undefined && customParams.calorific_value !== null) {
-        return customParams.calorific_value;
-      }
-      if (customParams.ncv !== undefined && customParams.ncv !== null) {
-        return customParams.ncv;
-      }
-      if (customParams.cv !== undefined && customParams.cv !== null) {
-        return customParams.cv;
-      }
-    }
-    
-    // Check for density override
-    if (paramKey.includes('density')) {
-      if (customParams.density !== undefined && customParams.density !== null) {
-        return customParams.density;
-      }
-    }
-    
-    // Find the input mapping for this parameter
-    const mapping = inputMappings.find(m => m.parameter_key === paramKey);
-    
-    if (mapping) {
-      const sourceType = mapping.source_type;
-      const sourceField = mapping.source_field;
-      
-      switch (sourceType) {
-        case 'user_input':
-          // Get from user-entered values (customParams)
-          if (customParams[sourceField] !== undefined && customParams[sourceField] !== null) {
-            return customParams[sourceField];
-          }
-          if (customParams[paramKey] !== undefined && customParams[paramKey] !== null) {
-            return customParams[paramKey];
-          }
-          break;
-          
-        case 'fuel_database':
-          // Get from selected fuel, BUT check customParams first for overrides
-          if (customParams[sourceField] !== undefined && customParams[sourceField] !== null) {
-            return customParams[sourceField];
-          }
-          if (customParams[paramKey] !== undefined && customParams[paramKey] !== null) {
-            return customParams[paramKey];
-          }
-          // Fallback to fuel database value
-          if (fuel && fuel[sourceField] !== undefined && fuel[sourceField] !== null) {
-            return fuel[sourceField];
-          }
-          break;
-          
-        case 'formula_parameter':
-          // Get from formula parameters (SuperAdmin configured)
-          const formulaParam = formulaParameters.find(p => p.parameter_key === sourceField || p.parameter_key === paramKey);
-          if (formulaParam?.default_value !== undefined && formulaParam.default_value !== null) {
-            return formulaParam.default_value;
-          }
-          break;
-          
-        case 'constant':
-          // Use the default_value from the mapping as a constant
-          if (mapping.default_value !== undefined && mapping.default_value !== null && mapping.default_value !== '') {
-            return parseFloat(mapping.default_value) || mapping.default_value;
-          }
-          break;
-      }
-      
-      // Fallback to default_value if source not found
-      if (mapping.default_value !== undefined && mapping.default_value !== null && mapping.default_value !== '') {
-        return parseFloat(mapping.default_value) || mapping.default_value;
-      }
-    }
-    
-    // Legacy fallback: Check formula parameters directly (for parameters not in input_mappings)
-    const formulaParam = formulaParameters.find(p => p.parameter_key === paramKey);
-    if (formulaParam?.default_value !== undefined && formulaParam.default_value !== null) {
-      return formulaParam.default_value;
-    }
-    
-    // Legacy fallback: Check customParams directly
-    if (customParams[paramKey] !== undefined && customParams[paramKey] !== null) {
-      return customParams[paramKey];
-    }
-    
-    // Legacy fallback: Check fuel data directly
-    if (fuel && fuel[paramKey] !== undefined && fuel[paramKey] !== null) {
-      return fuel[paramKey];
-    }
-    
-    return 0;
-  }, [formulaParameters]);
+  
 
   // Execute formula using SuperAdmin-configured components and input_mappings
-  const executeFormula = useCallback((formula, fuel, customParams = {}) => {
-    if (!formula || !formula.components || formula.components.length === 0) {
-      return null;
-    }
-    
-    const selectedUnit = customParams.unit || '';
-    const selectedUnitIsVolume = isVolumeUnit(selectedUnit, centralizedUnits);
-    
-    // Get input_mappings from the formula (SuperAdmin configured)
-    const inputMappings = formula.input_mappings || {};
-    
-    let result = null;
-    const steps = [];
-    
-    for (const comp of formula.components) {
-      const condition = comp.condition || 'always';
-      
-      // Check condition
-      let shouldApply = true;
-      if (condition === 'volume_units' && !selectedUnitIsVolume) shouldApply = false;
-      if (condition === 'mass_units' && selectedUnitIsVolume) shouldApply = false;
-      
-      if (!shouldApply) continue;
-      
-      // Use input_mappings to get the value dynamically
-      const value = getParameterValue(comp.parameter_key, fuel, customParams, inputMappings);
-      
-      if (result === null || comp.operation === 'base') {
-        result = value;
-        // For quantity parameters, add "(Unit Conversion Applied)" to the label
-        const isQuantityParam = comp.parameter_key?.includes('quantity') || comp.parameter_name?.toLowerCase().includes('quantity');
-        const conversionNote = isQuantityParam ? ' (Unit Conversion Applied)' : '';
-        // Format value to 6 decimal places max
-        const displayValue = Number.isInteger(value) ? value : parseFloat(value.toFixed(6));
-        steps.push(`${comp.parameter_name}${conversionNote} = ${displayValue}`);
-      } else {
-        // Format value and result to 6 decimal places max
-        const displayValue = Number.isInteger(value) ? value : parseFloat(value.toFixed(6));
-        switch (comp.operation) {
-          case 'multiply':
-            result = result * value;
-            const displayResultMul = Number.isInteger(result) ? result : parseFloat(result.toFixed(6));
-            steps.push(`× ${comp.parameter_name} (${displayValue}) = ${displayResultMul}`);
-            break;
-          case 'divide':
-            result = value !== 0 ? result / value : result;
-            const displayResultDiv = Number.isInteger(result) ? result : parseFloat(result.toFixed(6));
-            steps.push(`÷ ${comp.parameter_name} (${displayValue}) = ${displayResultDiv}`);
-            break;
-          case 'add':
-            result = result + value;
-            const displayResultAdd = Number.isInteger(result) ? result : parseFloat(result.toFixed(6));
-            steps.push(`+ ${comp.parameter_name} (${displayValue}) = ${displayResultAdd}`);
-            break;
-          case 'subtract':
-            result = result - value;
-            const displayResultSub = Number.isInteger(result) ? result : parseFloat(result.toFixed(6));
-            steps.push(`- ${comp.parameter_name} (${displayValue}) = ${displayResultSub}`);
-            break;
-          default:
-            result = result * value;
-            const displayResultDef = Number.isInteger(result) ? result : parseFloat(result.toFixed(6));
-            steps.push(`× ${comp.parameter_name} (${displayValue}) = ${displayResultDef}`);
-        }
-      }
-    }
-    
-    return result !== null ? { result, steps, formula_name: formula.formula_name } : null;
-  }, [centralizedUnits, getParameterValue]);
+  
 
   // Handle process names
   const addProcessName = () => {
@@ -3646,18 +3192,7 @@ export default function EmissionEntryForm({
 
   return (
     <div className="min-w-0 space-y-6" data-testid="single-page-emission-form">
-      <AlertDialog open={Boolean(duplicateEvidencePrompt)} onOpenChange={(open) => { if (!open) resolveDuplicateEvidencePrompt(false); }}>
-        <AlertDialogContent data-testid="duplicate-evidence-dialog">
-          <AlertDialogHeader>
-            <AlertDialogTitle data-testid="duplicate-evidence-dialog-title">Duplicate evidence detected</AlertDialogTitle>
-            <AlertDialogDescription data-testid="duplicate-evidence-dialog-description">“{duplicateEvidencePrompt?.filename}” has the same content as a file already uploaded as evidence for {duplicateEvidencePrompt?.where}. Do you want to upload it again?</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel onClick={() => resolveDuplicateEvidencePrompt(false)} data-testid="duplicate-evidence-cancel-button">Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={() => resolveDuplicateEvidencePrompt(true)} className="bg-emerald-700 hover:bg-emerald-800" data-testid="duplicate-evidence-confirm-button">Upload anyway</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {duplicateEvidenceDialog}
       {/* OCR Import Notice Banner */}
       {ocrPrefillData && (
         <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 flex items-start gap-3">

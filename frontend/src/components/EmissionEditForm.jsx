@@ -67,8 +67,8 @@ import {
 import { getCategoryFuelAllowedUnits } from '../modules/ghg/emissions/shared/utils/fuelUnits';
 import { selectClosestScope3Factors } from '../modules/ghg/emissions/shared/utils/scope3FactorYear';
 import { toast } from 'sonner';
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from './ui/alert-dialog';
-import { calculateFileSha256, findRecordedDuplicate } from '../lib/evidenceHash';
+
+import { useDuplicateEvidenceCheck } from './DuplicateEvidenceDialog';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 
@@ -84,9 +84,7 @@ const FIELD_HELP = {
 
 // Helper function to download files (kept byte-identical to the legacy
 // inline helper in Emissions.js).
-const downloadFileHelper = (url, filename) => {
-  window.location.href = url;
-};
+
 
 // Local alias used in the JSX below (matches the legacy inline reference).
 const isVolumeUnit = isVolumeUnitShared;
@@ -316,46 +314,23 @@ export default function EmissionEditForm(props) {
   const editEmployeeYearlyTotal = draft.employeeYearlyTotal;
   const dynamicFieldValues = draft.dynamicFieldValues;
   const existingEvidences = draft.existingEvidences;
-  const [duplicateEvidencePrompt, setDuplicateEvidencePrompt] = useState(null);
-  const confirmDuplicateEvidence = useCallback(async (file, evidences, context) => {
-    let sha256Hash = null;
-    try {
-      sha256Hash = await calculateFileSha256(file);
-    } catch (error) {
-      console.warn('[Evidence] Unable to calculate duplicate-check hash', error);
-    }
-    if (!sha256Hash) return { shouldUpload: true, sha256Hash };
-    const staged = evidences.some((evidence) => evidence?.sha256_hash === sha256Hash);
-    const recorded = staged ? null : await findRecordedDuplicate(sha256Hash, 'ghg');
-    if (!staged && !recorded) return { shouldUpload: true, sha256Hash };
-    setDuplicateEvidencePrompt({ file, sha256Hash, where: staged ? 'this entry' : recorded.location, ...context });
-    return { shouldUpload: false, sha256Hash };
-  }, []);
+  const [checkDuplicateEvidence, duplicateEvidenceDialog] = useDuplicateEvidenceCheck();
   const handleEditEvidenceUpload = useCallback(async (file) => {
-    const { shouldUpload, sha256Hash } = await confirmDuplicateEvidence(file, existingEvidences, { type: 'standard' });
-    if (shouldUpload) await handleFileUpload(file, sha256Hash);
-  }, [confirmDuplicateEvidence, existingEvidences, handleFileUpload]);
+    const { proceed, sha256 } = await checkDuplicateEvidence(file, 'ghg', existingEvidences);
+    if (proceed) await handleFileUpload(file, sha256);
+  }, [checkDuplicateEvidence, existingEvidences, handleFileUpload]);
   const handleEditC7EvidenceUpload = useCallback(async (employeeId, periodKey, file) => {
     const employee = editEmployees.find((entry) => entry.id === employeeId);
     const evidences = periodKey === 'yearly' ? employee?.yearly_data?.evidences || [] : employee?.monthly_data?.[periodKey]?.evidences || [];
-    const { shouldUpload, sha256Hash } = await confirmDuplicateEvidence(file, evidences, { type: 'c7', employeeId, periodKey });
-    if (shouldUpload) await handleC7EvidenceUpload(employeeId, periodKey, file, sha256Hash);
-  }, [confirmDuplicateEvidence, editEmployees, handleC7EvidenceUpload]);
-  const resolveDuplicateEvidence = useCallback((shouldUpload) => {
-    const prompt = duplicateEvidencePrompt;
-    setDuplicateEvidencePrompt(null);
-    if (!shouldUpload || !prompt) return;
-    const upload = prompt.type === 'c7'
-      ? handleC7EvidenceUpload(prompt.employeeId, prompt.periodKey, prompt.file, prompt.sha256Hash)
-      : handleFileUpload(prompt.file, prompt.sha256Hash);
-    void upload.catch((error) => toast.error(error?.message || 'Unable to stage evidence file'));
-  }, [duplicateEvidencePrompt, handleC7EvidenceUpload, handleFileUpload]);
+    const { proceed, sha256 } = await checkDuplicateEvidence(file, 'ghg', evidences);
+    if (proceed) await handleC7EvidenceUpload(employeeId, periodKey, file, sha256);
+  }, [checkDuplicateEvidence, editEmployees, handleC7EvidenceUpload]);
   const overrideCalorificValue = draft.overrideCalorificValue;
   const overrideDensity = draft.overrideDensity;
   const overrideEmissionFactorHeat = draft.overrideEmissionFactorHeat;
   const overrideJustification = draft.overrideJustification;
   const setBiogenicScopeSelection = (value) => setDraftField('biogenicScopeSelection', value);
-  const setScope3Method = (value) => setDraftField('scope3Method', value);
+  
   const setSpendCurrencyConversionMethod = (value) => setDraftField('spendCurrencyConversionMethod', value);
   const allocationMethod = draft.allocationMethod || '';
   const setScope3ActivityType = (value) => setDraftField('scope3ActivityType', value);
@@ -463,18 +438,7 @@ export default function EmissionEditForm(props) {
 
   return (
                 <form onSubmit={readOnly ? (event) => event.preventDefault() : handleSubmit} className="space-y-5" data-testid="emission-form">
-                  <AlertDialog open={Boolean(duplicateEvidencePrompt)} onOpenChange={(open) => { if (!open) resolveDuplicateEvidence(false); }}>
-                    <AlertDialogContent data-testid="edit-duplicate-evidence-dialog">
-                      <AlertDialogHeader>
-                        <AlertDialogTitle data-testid="edit-duplicate-evidence-dialog-title">Duplicate evidence detected</AlertDialogTitle>
-                        <AlertDialogDescription data-testid="edit-duplicate-evidence-dialog-description">“{duplicateEvidencePrompt?.file?.name}” has the same content as a file already uploaded as evidence for {duplicateEvidencePrompt?.where}. Do you want to upload it again?</AlertDialogDescription>
-                      </AlertDialogHeader>
-                      <AlertDialogFooter>
-                        <AlertDialogCancel onClick={() => resolveDuplicateEvidence(false)} data-testid="edit-duplicate-evidence-cancel-button">Cancel</AlertDialogCancel>
-                        <AlertDialogAction onClick={() => resolveDuplicateEvidence(true)} className="bg-emerald-700 hover:bg-emerald-800" data-testid="edit-duplicate-evidence-confirm-button">Upload anyway</AlertDialogAction>
-                      </AlertDialogFooter>
-                    </AlertDialogContent>
-                  </AlertDialog>
+                  {duplicateEvidenceDialog}
                 {readOnly && <p className="sr-only" data-testid="emission-form-read-only-status">This emission record is read-only.</p>}
                 <fieldset disabled={readOnly} className="min-w-0 space-y-5 disabled:opacity-100" data-testid={readOnly ? "emission-form-read-only-fields" : undefined}>
                 <section className="space-y-5 rounded-xl border border-stone-200 bg-white p-5 shadow-sm" data-testid="edit-form-inputs-section">

@@ -98,3 +98,8 @@ frontend/node_modules/.cache/default-development/1.pack_
 
 # Test credentials
 memory/test_credentials.md
+
+# Database backups, local test runs and credentials
+/backups/
+.emergent/testing/
+memory/test_credentials.md
