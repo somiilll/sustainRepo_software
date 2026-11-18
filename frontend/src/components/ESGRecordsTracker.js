@@ -665,7 +665,7 @@ export default function ESGRecordsTracker({
         // Organization level - send all users in one request (new V2 API)
         const isParentCategory = !assigningItem.subcategory;
         
-        const orgRes = await axios.post(
+        const assignmentRes = await axios.post(
           `${API}/api/esg-records/assignments`,
           {
             entity_type: 'record_category',
@@ -696,6 +696,7 @@ export default function ESGRecordsTracker({
           { headers }
         );
         
+        notifySkippedSubcategories(assignmentRes.data.assignment?.errors || []);
         toast.success(`Assignment saved for ${assignForm.assigned_user_ids.length} user(s)`);
       }
       
@@ -780,7 +781,7 @@ export default function ESGRecordsTracker({
           };
         }
         
-        await axios.post(
+        const assignmentRes = await axios.post(
           `${API}/api/esg-records/assignments`,
           {
             entity_type: 'record_category',
@@ -810,13 +811,14 @@ export default function ESGRecordsTracker({
           { headers }
         );
         
+        notifySkippedSubcategories((assignmentRes.data.assignments || []).flatMap(x => x?.errors || []));
         const totalAssignments = facilityAssignments.reduce((sum, [_, fa]) => sum + (fa.user_ids?.length || 0), 0);
         toast.success(`Created ${totalAssignments} assignment(s) across ${facilityAssignments.length} facility(ies)`);
       } else {
         // Organization level
         const isParentCategory = !assigningItem.subcategory;
         
-        await axios.post(
+        const assignmentRes = await axios.post(
           `${API}/api/esg-records/assignments`,
           {
             entity_type: 'record_category',
@@ -847,7 +849,7 @@ export default function ESGRecordsTracker({
           { headers }
         );
         
-        notifySkippedSubcategories(orgRes.data.assignment?.errors || []);
+        notifySkippedSubcategories(assignmentRes.data.assignment?.errors || []);
         toast.success(`Assignment saved for ${wizardForm.assigned_user_ids.length} user(s)`);
       }
       
