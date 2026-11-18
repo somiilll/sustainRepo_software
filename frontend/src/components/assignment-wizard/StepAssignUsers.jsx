@@ -54,7 +54,7 @@ export function StepAssignUsers({
   if (form.assignment_level !== 'facility') {
     return (
       <div className="space-y-4" data-testid="assign-users-org">
-        <div className="rounded-xl border border-emerald-200 bg-stone-50/60 p-4 space-y-4">
+        <div className="rounded-2xl border border-emerald-200 bg-stone-50/60 p-4 space-y-4">
           <AssigneesBlock
             subtitle="People who submit data for this category"
             emptyText="Add at least one person who will submit data for this category."
@@ -96,10 +96,10 @@ export function StepAssignUsers({
       </div>
 
       {/* Bulk Actions Toolbar */}
-      <div className="flex items-center gap-2 p-3 bg-stone-50 rounded-lg border">
+      <div className="flex items-center gap-2 p-3 bg-stone-50 rounded-xl border">
         <span className="text-xs text-text-muted whitespace-nowrap">Bulk actions:</span>
         <Select value={bulkUserId} onValueChange={setBulkUserId}>
-          <SelectTrigger className="h-8 text-xs flex-1 max-w-[180px]">
+          <SelectTrigger className="h-8 text-xs flex-1 max-w-[180px] rounded-xl">
             <SelectValue placeholder="Select user..." />
           </SelectTrigger>
           <SelectContent>
@@ -113,7 +113,7 @@ export function StepAssignUsers({
         <Button 
           size="sm" 
           variant="outline" 
-          className="h-8 text-xs"
+          className="h-8 text-xs rounded-xl"
           onClick={() => {
             bulkAssignToFacilities(bulkUserId);
             setBulkUserId('');
@@ -126,7 +126,7 @@ export function StepAssignUsers({
           <Button 
             size="sm" 
             variant="outline" 
-            className="h-8 text-xs"
+            className="h-8 text-xs rounded-xl"
             onClick={() => bulkEnableApproval(true)}
           >
             Enable All Approval
@@ -154,7 +154,7 @@ export function StepAssignUsers({
       </div>
 
       {/* Assignment Summary */}
-      <div className="flex items-center justify-between p-2 bg-emerald-50 rounded-lg border border-emerald-200">
+      <div className="flex items-center justify-between p-2 bg-emerald-50 rounded-xl border border-emerald-200">
         <span className="text-xs text-emerald-700">
           <CheckCircle2 className="w-3.5 h-3.5 inline mr-1" />
           {assignedCount} of {facilities.length} facilities have assignees
@@ -183,7 +183,7 @@ function AssigneesBlock({ subtitle, emptyText, assignedIds, users, onAdd, onRemo
       </div>
 
       {assigned.length === 0 ? (
-        <div className="flex items-center gap-3 rounded-lg border border-dashed border-stone-300 bg-white p-4" data-testid={`assignees-empty-${testId}`}>
+        <div className="flex items-center gap-3 rounded-xl border border-dashed border-stone-300 bg-white p-4" data-testid={`assignees-empty-${testId}`}>
           <div className="w-9 h-9 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center flex-shrink-0">
             <Users className="w-4 h-4" />
           </div>
@@ -194,7 +194,7 @@ function AssigneesBlock({ subtitle, emptyText, assignedIds, users, onAdd, onRemo
       ) : (
         <div className="space-y-1.5">
           {assigned.map(user => (
-            <div key={user.id} className="flex items-center gap-3 rounded-lg border bg-white px-3 py-2" data-testid={`assignee-${testId}-${user.id}`}>
+            <div key={user.id} className="flex items-center gap-3 rounded-xl border bg-white px-3 py-2" data-testid={`assignee-${testId}-${user.id}`}>
               <div className="w-7 h-7 rounded-full bg-emerald-100 text-emerald-700 text-xs font-medium flex items-center justify-center flex-shrink-0">
                 {userLabel(user)?.charAt(0)?.toUpperCase()}
               </div>
@@ -217,8 +217,8 @@ function AssigneesBlock({ subtitle, emptyText, assignedIds, users, onAdd, onRemo
       )}
 
       <Select value="" onValueChange={(v) => v && onAdd(v)} disabled={available.length === 0}>
-        <SelectTrigger className="h-10 text-sm bg-white" data-testid={`add-person-${testId}`}>
-          <span className="flex items-center gap-2">
+        <SelectTrigger className="h-10 w-full sm:w-1/2 text-sm bg-white rounded-xl whitespace-nowrap" data-testid={`add-person-${testId}`}>
+          <span className="flex items-center gap-2 whitespace-nowrap">
             <Plus className="w-4 h-4" />
             <SelectValue placeholder={available.length === 0 ? 'Everyone is assigned' : 'Add a person'} />
           </span>
@@ -252,7 +252,7 @@ function ApprovalBlock({ requires, onToggle, approverId, onApprover, chain, onAd
         <div className="pl-12">
           <Label className="text-xs text-text-muted">Approver *</Label>
           <Select value={approverId || ''} onValueChange={onApprover}>
-            <SelectTrigger className="h-9 mt-1 bg-white" data-testid={`approver-select-${testId}`}>
+            <SelectTrigger className="h-9 mt-1 w-full sm:w-1/2 rounded-xl bg-violet-50 border-violet-300 text-violet-700" data-testid={`approver-select-${testId}`}>
               <SelectValue placeholder="Choose approver..." />
             </SelectTrigger>
             <SelectContent>
@@ -264,11 +264,10 @@ function ApprovalBlock({ requires, onToggle, approverId, onApprover, chain, onAd
 
       {requires && multiLevel && (
         <div className="pl-12 space-y-2" data-testid={`approval-chain-${testId}`}>
-          <Label className="text-xs text-text-muted">Approval Chain (in order) *</Label>
           {chain.map((approverId, index) => {
             const approver = users.find(u => u.id === approverId);
             return (
-              <div key={approverId} className="flex items-center gap-2 p-2 bg-white rounded border">
+              <div key={approverId} className="flex items-center gap-2 p-2 bg-white rounded-xl border">
                 <Badge variant="outline" className="text-xs bg-violet-100 text-violet-700">L{index + 1}</Badge>
                 <span className="text-xs flex-1">{approver?.full_name || approver?.email}</span>
                 <button
@@ -283,7 +282,7 @@ function ApprovalBlock({ requires, onToggle, approverId, onApprover, chain, onAd
             );
           })}
           <Select value="" onValueChange={(v) => v && onAddApprover(v)}>
-            <SelectTrigger className="h-9 bg-white" data-testid={`approver-add-${testId}`}>
+            <SelectTrigger className="h-9 w-full sm:w-1/2 rounded-xl bg-violet-50 border-violet-300 text-violet-700 hover:border-violet-400 focus:ring-violet-300" data-testid={`approver-add-${testId}`}>
               <SelectValue placeholder={`+ Add Level ${chain.length + 1} Approver`} />
             </SelectTrigger>
             <SelectContent>
@@ -318,7 +317,7 @@ function FacilityCard({
   return (
     <div
       className={cn(
-        "border rounded-xl transition-colors",
+        "border rounded-2xl transition-colors",
         hasAssignees ? "border-emerald-300 bg-white" : "border-stone-200 bg-stone-50/60"
       )}
       data-testid={`facility-card-${facility.id}`}
@@ -329,7 +328,7 @@ function FacilityCard({
         className="w-full flex items-center gap-3 p-3 text-left"
         data-testid={`facility-card-toggle-${facility.id}`}
       >
-        <div className="flex-shrink-0 w-9 h-9 rounded-lg bg-stone-100 text-stone-500 flex items-center justify-center">
+        <div className="flex-shrink-0 w-9 h-9 rounded-xl bg-stone-100 text-stone-500 flex items-center justify-center">
           <Building2 className="w-4 h-4" />
         </div>
         <div className="flex-1 min-w-0">
