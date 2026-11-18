@@ -4,23 +4,20 @@
  * - For Facility Level: Collapsible facility cards with per-facility assignment
  */
 
-import React, { useState, useMemo } from 'react';
+import React, { useState } from 'react';
 import { 
   ChevronDown, 
   ChevronRight, 
   X, 
-  Search, 
   Users, 
-  Factory,
+  Building2,
+  MapPin,
+  Plus,
   AlertTriangle,
   CheckCircle2,
-  UserPlus,
-  CheckSquare,
 } from 'lucide-react';
-import { Input } from '../ui/input';
 import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
-import { Checkbox } from '../ui/checkbox';
 import { Label } from '../ui/label';
 import { Switch } from '../ui/switch';
 import { 
@@ -51,104 +48,37 @@ export function StepAssignUsers({
   addApprover,
   removeApprover,
 }) {
-  const [searchQuery, setSearchQuery] = useState('');
   const [bulkUserId, setBulkUserId] = useState('');
-
-  const filteredUsers = useMemo(() => {
-    if (!searchQuery) return users;
-    const q = searchQuery.toLowerCase();
-    return users.filter(u => 
-      (u.full_name || '').toLowerCase().includes(q) ||
-      (u.name || '').toLowerCase().includes(q) ||
-      (u.email || '').toLowerCase().includes(q)
-    );
-  }, [users, searchQuery]);
 
   // Organization Level UI
   if (form.assignment_level !== 'facility') {
     return (
-      <div className="space-y-4">
-        <div className="space-y-1">
-          <h3 className="text-sm font-medium text-text-primary">Select Assignees</h3>
-          <p className="text-xs text-text-muted">
-            Choose users who will be responsible for this category
-          </p>
-        </div>
-
-        {/* Selected Users */}
-        <div className="min-h-[44px] p-2 bg-stone-50 rounded-lg border">
-          {form.assigned_user_ids.length > 0 ? (
-            <div className="flex flex-wrap gap-1.5">
-              {form.assigned_user_ids.map(id => {
-                const user = users.find(u => u.id === id);
-                if (!user) return null;
-                return (
-                  <Badge 
-                    key={id} 
-                    variant="secondary" 
-                    className="flex items-center gap-1 pr-1"
-                  >
-                    <span className="w-5 h-5 rounded-full bg-emerald-100 text-emerald-700 text-xs flex items-center justify-center font-medium">
-                      {(user.full_name || user.name || user.email)?.charAt(0)?.toUpperCase()}
-                    </span>
-                    <span className="text-xs">{user.full_name || user.name || user.email}</span>
-                    <button
-                      type="button"
-                      onClick={() => removeUser(id)}
-                      className="ml-1 p-0.5 hover:bg-stone-200 rounded"
-                    >
-                      <X className="w-3 h-3" />
-                    </button>
-                  </Badge>
-                );
-              })}
-            </div>
-          ) : (
-            <span className="text-xs text-text-muted">No assignees selected</span>
-          )}
-        </div>
-
-        {/* Search */}
-        <div className="relative">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-text-muted" />
-          <Input
-            type="text"
-            placeholder="Search users..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-9 h-9"
-          />
-        </div>
-
-        {/* User List */}
-        <div className="border rounded-lg max-h-48 overflow-y-auto">
-          {filteredUsers
-            .filter(u => !form.assigned_user_ids.includes(u.id))
-            .map(user => (
-              <UserRow 
-                key={user.id} 
-                user={user} 
-                onClick={() => addUser(user.id)} 
-              />
-            ))}
-          {filteredUsers.filter(u => !form.assigned_user_ids.includes(u.id)).length === 0 && (
-            <div className="p-4 text-center text-text-muted text-sm">
-              {searchQuery ? 'No users match your search' : 'All users have been assigned'}
-            </div>
-          )}
-        </div>
-
-        {/* Approval Workflow Section for Org Level */}
-        {approvalWorkflowEnabled && (
-          <ApprovalSection
-            form={form}
-            updateForm={updateForm}
+      <div className="space-y-4" data-testid="assign-users-org">
+        <div className="rounded-xl border border-emerald-200 bg-stone-50/60 p-4 space-y-4">
+          <AssigneesBlock
+            subtitle="People who submit data for this category"
+            emptyText="Add at least one person who will submit data for this category."
+            assignedIds={form.assigned_user_ids}
             users={users}
-            multiLevelApprovalEnabled={multiLevelApprovalEnabled}
-            addApprover={addApprover}
-            removeApprover={removeApprover}
+            onAdd={addUser}
+            onRemove={removeUser}
+            testId="org"
           />
-        )}
+          {approvalWorkflowEnabled && (
+            <ApprovalBlock
+              requires={form.requires_approval}
+              onToggle={(checked) => updateForm({ requires_approval: checked, approver_id: '', approval_chain: [] })}
+              approverId={form.approver_id}
+              onApprover={(v) => updateForm({ approver_id: v })}
+              chain={form.approval_chain}
+              onAddApprover={addApprover}
+              onRemoveApprover={removeApprover}
+              multiLevel={multiLevelApprovalEnabled}
+              users={users}
+              testId="org"
+            />
+          )}
+        </div>
       </div>
     );
   }
@@ -240,27 +170,134 @@ export function StepAssignUsers({
   );
 }
 
-// User Row Component
-function UserRow({ user, onClick }) {
+const userLabel = (u) => u.full_name || u.name || u.email;
+
+function AssigneesBlock({ subtitle, emptyText, assignedIds, users, onAdd, onRemove, testId }) {
+  const assigned = assignedIds.map(id => users.find(u => u.id === id)).filter(Boolean);
+  const available = users.filter(u => !assignedIds.includes(u.id));
   return (
-    <div
-      className="flex items-center gap-3 p-2.5 hover:bg-stone-50 cursor-pointer border-b last:border-b-0 transition-colors"
-      onClick={onClick}
-    >
-      <div className="w-8 h-8 rounded-full bg-emerald-100 flex items-center justify-center text-sm font-medium text-emerald-700">
-        {(user.full_name || user.name || user.email)?.charAt(0)?.toUpperCase() || '?'}
+    <div className="space-y-3" data-testid={`assignees-block-${testId}`}>
+      <div>
+        <div className="text-sm font-semibold text-text-primary">Assignees</div>
+        <div className="text-xs text-text-muted">{subtitle}</div>
       </div>
-      <div className="flex-1 min-w-0">
-        <div className="font-medium text-sm truncate">{user.full_name || user.name || 'No Name'}</div>
-        <div className="text-xs text-text-muted truncate">{user.email}</div>
-      </div>
-      <Badge variant="outline" className="text-xs flex-shrink-0">{user.role}</Badge>
-      <UserPlus className="w-4 h-4 text-stone-400" />
+
+      {assigned.length === 0 ? (
+        <div className="flex items-center gap-3 rounded-lg border border-dashed border-stone-300 bg-white p-4" data-testid={`assignees-empty-${testId}`}>
+          <div className="w-9 h-9 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center flex-shrink-0">
+            <Users className="w-4 h-4" />
+          </div>
+          <div className="text-xs text-text-muted">
+            <span className="font-medium text-text-primary">No one is assigned yet.</span> {emptyText}
+          </div>
+        </div>
+      ) : (
+        <div className="space-y-1.5">
+          {assigned.map(user => (
+            <div key={user.id} className="flex items-center gap-3 rounded-lg border bg-white px-3 py-2" data-testid={`assignee-${testId}-${user.id}`}>
+              <div className="w-7 h-7 rounded-full bg-emerald-100 text-emerald-700 text-xs font-medium flex items-center justify-center flex-shrink-0">
+                {userLabel(user)?.charAt(0)?.toUpperCase()}
+              </div>
+              <div className="flex-1 min-w-0">
+                <div className="text-sm font-medium truncate">{userLabel(user)}</div>
+                {user.email && <div className="text-xs text-text-muted truncate">{user.email}</div>}
+              </div>
+              <button
+                type="button"
+                onClick={() => onRemove(user.id)}
+                className="p-1 rounded text-stone-400 hover:text-red-600 hover:bg-stone-100"
+                aria-label="Remove assignee"
+                data-testid={`assignee-remove-${testId}-${user.id}`}
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <Select value="" onValueChange={(v) => v && onAdd(v)} disabled={available.length === 0}>
+        <SelectTrigger className="h-10 text-sm bg-white" data-testid={`add-person-${testId}`}>
+          <span className="flex items-center gap-2">
+            <Plus className="w-4 h-4" />
+            <SelectValue placeholder={available.length === 0 ? 'Everyone is assigned' : 'Add a person'} />
+          </span>
+        </SelectTrigger>
+        <SelectContent>
+          {available.map(u => (
+            <SelectItem key={u.id} value={u.id}>{userLabel(u)}{u.email ? ` — ${u.email}` : ''}</SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
     </div>
   );
 }
 
-// Facility Card Component
+function ApprovalBlock({ requires, onToggle, approverId, onApprover, chain, onAddApprover, onRemoveApprover, multiLevel, users, testId }) {
+  return (
+    <div className="space-y-3 border-t pt-4" data-testid={`approval-block-${testId}`}>
+      <div className="flex items-start gap-3">
+        <Switch checked={!!requires} onCheckedChange={onToggle} data-testid={`approval-toggle-${testId}`} />
+        <div>
+          <div className="text-sm font-semibold text-text-primary">Requires approval</div>
+          <div className="text-xs text-text-muted">
+            {multiLevel
+              ? 'Submitted data goes through multi-level review before it becomes final.'
+              : 'Submitted data is reviewed and approved before it becomes final.'}
+          </div>
+        </div>
+      </div>
+
+      {requires && !multiLevel && (
+        <div className="pl-12">
+          <Label className="text-xs text-text-muted">Approver *</Label>
+          <Select value={approverId || ''} onValueChange={onApprover}>
+            <SelectTrigger className="h-9 mt-1 bg-white" data-testid={`approver-select-${testId}`}>
+              <SelectValue placeholder="Choose approver..." />
+            </SelectTrigger>
+            <SelectContent>
+              {users.map(u => (<SelectItem key={u.id} value={u.id}>{userLabel(u)}</SelectItem>))}
+            </SelectContent>
+          </Select>
+        </div>
+      )}
+
+      {requires && multiLevel && (
+        <div className="pl-12 space-y-2" data-testid={`approval-chain-${testId}`}>
+          <Label className="text-xs text-text-muted">Approval Chain (in order) *</Label>
+          {chain.map((approverId, index) => {
+            const approver = users.find(u => u.id === approverId);
+            return (
+              <div key={approverId} className="flex items-center gap-2 p-2 bg-white rounded border">
+                <Badge variant="outline" className="text-xs bg-violet-100 text-violet-700">L{index + 1}</Badge>
+                <span className="text-xs flex-1">{approver?.full_name || approver?.email}</span>
+                <button
+                  type="button"
+                  onClick={() => onRemoveApprover(index)}
+                  className="text-red-500 hover:text-red-700"
+                  data-testid={`approver-remove-${testId}-${index}`}
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </div>
+            );
+          })}
+          <Select value="" onValueChange={(v) => v && onAddApprover(v)}>
+            <SelectTrigger className="h-9 bg-white" data-testid={`approver-add-${testId}`}>
+              <SelectValue placeholder={`+ Add Level ${chain.length + 1} Approver`} />
+            </SelectTrigger>
+            <SelectContent>
+              {users.filter(u => !chain.includes(u.id)).map(u => (
+                <SelectItem key={u.id} value={u.id}>{userLabel(u)}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function FacilityCard({
   facility,
   assignment,
@@ -279,292 +316,73 @@ function FacilityCard({
   const requiresApproval = assignment?.requires_approval || false;
 
   return (
-    <div className={cn(
-      "border rounded-lg transition-all",
-      hasAssignees ? "border-emerald-200 bg-white" : "border-stone-200 bg-stone-50/50"
-    )}>
-      {/* Header - Always visible */}
+    <div
+      className={cn(
+        "border rounded-xl transition-colors",
+        hasAssignees ? "border-emerald-300 bg-white" : "border-stone-200 bg-stone-50/60"
+      )}
+      data-testid={`facility-card-${facility.id}`}
+    >
       <button
         type="button"
         onClick={onToggle}
         className="w-full flex items-center gap-3 p-3 text-left"
+        data-testid={`facility-card-toggle-${facility.id}`}
       >
-        <div className={cn(
-          "flex-shrink-0 w-8 h-8 rounded-lg flex items-center justify-center",
-          hasAssignees ? "bg-emerald-100 text-emerald-600" : "bg-stone-100 text-stone-400"
-        )}>
-          <Factory className="w-4 h-4" />
+        <div className="flex-shrink-0 w-9 h-9 rounded-lg bg-stone-100 text-stone-500 flex items-center justify-center">
+          <Building2 className="w-4 h-4" />
         </div>
-        
         <div className="flex-1 min-w-0">
-          <div className="font-medium text-sm">{facility.name}</div>
+          <div className="font-semibold text-sm truncate">{facility.name}</div>
           {facility.address && (
-            <div className="text-xs text-text-muted truncate">{facility.address}</div>
+            <div className="flex items-center gap-1 text-xs text-text-muted truncate">
+              <MapPin className="w-3 h-3 flex-shrink-0" />
+              <span className="truncate">{facility.address}</span>
+            </div>
           )}
         </div>
-
-        {/* Quick Status */}
         <div className="flex items-center gap-2 flex-shrink-0">
           {hasAssignees ? (
-            <Badge variant="secondary" className="text-xs bg-emerald-100 text-emerald-700">
-              <Users className="w-3 h-3 mr-1" />
-              {assignedUsers.length}
+            <Badge variant="secondary" className="text-xs bg-emerald-100 text-emerald-700 rounded-full">
+              {assignedUsers.length} {assignedUsers.length === 1 ? 'assignee' : 'assignees'}
             </Badge>
           ) : (
-            <Badge variant="outline" className="text-xs text-amber-600 border-amber-300">
+            <Badge variant="outline" className="text-xs bg-amber-50 text-amber-700 border-amber-200 rounded-full">
               No assignee
             </Badge>
           )}
           {requiresApproval && (
-            <Badge variant="outline" className="text-xs text-violet-600 border-violet-300">
-              Approval
-            </Badge>
+            <Badge variant="outline" className="text-xs text-violet-600 border-violet-300 rounded-full">Approval</Badge>
           )}
-          {isExpanded ? (
-            <ChevronDown className="w-4 h-4 text-stone-400" />
-          ) : (
-            <ChevronRight className="w-4 h-4 text-stone-400" />
-          )}
+          {isExpanded ? <ChevronDown className="w-4 h-4 text-stone-500" /> : <ChevronRight className="w-4 h-4 text-stone-500" />}
         </div>
       </button>
 
-      {/* Expanded Content */}
       {isExpanded && (
-        <div className="px-3 pb-3 pt-0 space-y-3 border-t">
-          {/* Assigned Users */}
-          <div className="pt-3">
-            <Label className="text-xs text-text-muted">Assignees</Label>
-            <div className="flex flex-wrap gap-1.5 mt-1.5 min-h-[32px] p-2 bg-stone-50 rounded border">
-              {assignedUsers.length > 0 ? (
-                assignedUsers.map(uid => {
-                  const user = users.find(u => u.id === uid);
-                  if (!user) return null;
-                  return (
-                    <Badge key={uid} variant="secondary" className="text-xs flex items-center gap-1 pr-1">
-                      {user.full_name || user.name || user.email}
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onRemoveUser(uid);
-                        }}
-                        className="ml-1 p-0.5 hover:bg-stone-200 rounded"
-                      >
-                        <X className="w-3 h-3" />
-                      </button>
-                    </Badge>
-                  );
-                })
-              ) : (
-                <span className="text-xs text-text-muted">No assignees yet</span>
-              )}
-            </div>
-          </div>
-
-          {/* Add User Select */}
-          <Select
-            value="__select__"
-            onValueChange={(v) => {
-              if (v && v !== '__select__') onAddUser(v);
-            }}
-          >
-            <SelectTrigger className="h-8 text-xs">
-              <SelectValue placeholder="+ Add assignee" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="__select__" disabled>Select user...</SelectItem>
-              {users
-                .filter(u => !assignedUsers.includes(u.id))
-                .map(u => (
-                  <SelectItem key={u.id} value={u.id}>
-                    {u.full_name || u.name || u.email}
-                  </SelectItem>
-                ))}
-            </SelectContent>
-          </Select>
-
-          {/* Approval Toggle */}
+        <div className="px-4 pb-4 pt-4 space-y-4 border-t">
+          <AssigneesBlock
+            subtitle="People who submit data for this facility"
+            emptyText="Add at least one person who will submit data for this facility."
+            assignedIds={assignedUsers}
+            users={users}
+            onAdd={onAddUser}
+            onRemove={onRemoveUser}
+            testId={facility.id}
+          />
           {approvalWorkflowEnabled && (
-            <div className="flex items-center justify-between pt-2 border-t">
-              <div className="flex items-center gap-2">
-                <Checkbox
-                  id={`approval-${facility.id}`}
-                  checked={requiresApproval}
-                  onCheckedChange={(checked) => onUpdateAssignment({ requires_approval: checked })}
-                />
-                <Label htmlFor={`approval-${facility.id}`} className="text-xs cursor-pointer">
-                  Requires approval
-                </Label>
-              </div>
-              
-              {requiresApproval && !multiLevelApprovalEnabled && (
-                <Select
-                  value={assignment?.approver_id || '__none__'}
-                  onValueChange={(v) => onUpdateAssignment({ approver_id: v === '__none__' ? '' : v })}
-                >
-                  <SelectTrigger className="h-7 text-xs w-40">
-                    <SelectValue placeholder="Select approver" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="__none__">Select approver...</SelectItem>
-                    {users.map(u => (
-                      <SelectItem key={u.id} value={u.id}>
-                        {u.full_name || u.name || u.email}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              )}
-            </div>
+            <ApprovalBlock
+              requires={requiresApproval}
+              onToggle={(checked) => onUpdateAssignment({ requires_approval: checked })}
+              approverId={assignment?.approver_id}
+              onApprover={(v) => onUpdateAssignment({ approver_id: v })}
+              chain={chain}
+              onAddApprover={(v) => onUpdateAssignment({ approval_chain: [...chain, v] })}
+              onRemoveApprover={(i) => onUpdateAssignment({ approval_chain: chain.filter((_, idx) => idx !== i) })}
+              multiLevel={multiLevelApprovalEnabled}
+              users={users}
+              testId={facility.id}
+            />
           )}
-          {approvalWorkflowEnabled && requiresApproval && multiLevelApprovalEnabled && (
-            <div className="space-y-2 pt-2" data-testid={`facility-approval-chain-${facility.id}`}>
-              <Label className="text-xs text-text-muted">Approval Chain (in order) *</Label>
-              {chain.map((approverId, index) => {
-                const approver = users.find(u => u.id === approverId);
-                return (
-                  <div key={approverId} className="flex items-center gap-2 p-2 bg-white rounded border">
-                    <Badge variant="outline" className="text-xs bg-violet-100 text-violet-700">L{index + 1}</Badge>
-                    <span className="text-xs flex-1">{approver?.full_name || approver?.email}</span>
-                    <button
-                      type="button"
-                      onClick={() => onUpdateAssignment({ approval_chain: chain.filter((_, i) => i !== index) })}
-                      className="text-red-500 hover:text-red-700"
-                      data-testid={`facility-approver-remove-${facility.id}-${index}`}
-                    >
-                      <X className="w-3 h-3" />
-                    </button>
-                  </div>
-                );
-              })}
-              <Select value="" onValueChange={(v) => v && onUpdateAssignment({ approval_chain: [...chain, v] })}>
-                <SelectTrigger className="h-8 text-xs" data-testid={`facility-approver-add-${facility.id}`}>
-                  <SelectValue placeholder={`+ Add Level ${chain.length + 1} Approver`} />
-                </SelectTrigger>
-                <SelectContent>
-                  {users.filter(u => !chain.includes(u.id)).map(u => (
-                    <SelectItem key={u.id} value={u.id}>{u.full_name || u.name || u.email}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          )}
-        </div>
-      )}
-    </div>
-  );
-}
-
-
-// Approval Section Component for Org-Level
-function ApprovalSection({ 
-  form, 
-  updateForm, 
-  users, 
-  multiLevelApprovalEnabled,
-  addApprover,
-  removeApprover,
-}) {
-  return (
-    <div className={cn(
-      "p-4 rounded-lg border transition-all",
-      form.requires_approval ? "bg-violet-50 border-violet-200" : "bg-stone-50 border-stone-200"
-    )}>
-      <div className="flex items-start justify-between gap-4">
-        <div className="flex items-start gap-3">
-          <div className={cn(
-            "w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0",
-            form.requires_approval ? "bg-white" : "bg-stone-100"
-          )}>
-            <CheckSquare className={cn(
-              "w-4 h-4", 
-              form.requires_approval ? "text-violet-600" : "text-stone-400"
-            )} />
-          </div>
-          <div>
-            <div className="font-medium text-sm">Approval Workflow</div>
-            <div className="text-xs text-text-muted">
-              {multiLevelApprovalEnabled 
-                ? "Multi-level manager approval before completion" 
-                : "Manager approval before completion"}
-            </div>
-          </div>
-        </div>
-        <Switch
-          checked={form.requires_approval}
-          onCheckedChange={(checked) => updateForm({ 
-            requires_approval: checked,
-            approver_id: '',
-            approval_chain: [],
-          })}
-        />
-      </div>
-
-      {/* Single-level approval */}
-      {form.requires_approval && !multiLevelApprovalEnabled && (
-        <div className="mt-3 pt-3 border-t border-violet-200">
-          <Label className="text-xs text-text-muted">Select Approver *</Label>
-          <Select 
-            value={form.approver_id} 
-            onValueChange={(v) => updateForm({ approver_id: v })}
-          >
-            <SelectTrigger className="h-8 mt-1">
-              <SelectValue placeholder="Choose approver..." />
-            </SelectTrigger>
-            <SelectContent>
-              {users.map(u => (
-                <SelectItem key={u.id} value={u.id}>
-                  {u.full_name || u.name || u.email}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-      )}
-
-      {/* Multi-level approval chain */}
-      {form.requires_approval && multiLevelApprovalEnabled && (
-        <div className="mt-3 pt-3 border-t border-violet-200 space-y-2">
-          <Label className="text-xs text-text-muted">Approval Chain (in order) *</Label>
-          {form.approval_chain.length > 0 && (
-            <div className="space-y-1">
-              {form.approval_chain.map((approverId, index) => {
-                const approver = users.find(u => u.id === approverId);
-                return (
-                  <div key={approverId} className="flex items-center gap-2 p-2 bg-white rounded border">
-                    <Badge variant="outline" className="text-xs bg-violet-100 text-violet-700">
-                      L{index + 1}
-                    </Badge>
-                    <span className="text-xs flex-1">{approver?.full_name || approver?.email}</span>
-                    <button
-                      type="button"
-                      onClick={() => removeApprover(index)}
-                      className="text-red-500 hover:text-red-700"
-                    >
-                      <X className="w-3 h-3" />
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-          <Select 
-            value="" 
-            onValueChange={(v) => v && addApprover(v)}
-          >
-            <SelectTrigger className="h-8">
-              <SelectValue placeholder={`+ Add Level ${form.approval_chain.length + 1} Approver`} />
-            </SelectTrigger>
-            <SelectContent>
-              {users
-                .filter(u => !form.approval_chain.includes(u.id))
-                .map(u => (
-                  <SelectItem key={u.id} value={u.id}>
-                    {u.full_name || u.name || u.email}
-                  </SelectItem>
-                ))}
-            </SelectContent>
-          </Select>
         </div>
       )}
     </div>
