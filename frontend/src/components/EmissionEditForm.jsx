@@ -316,14 +316,16 @@ export default function EmissionEditForm(props) {
   const existingEvidences = draft.existingEvidences;
   const [checkDuplicateEvidence, duplicateEvidenceDialog] = useDuplicateEvidenceCheck();
   const handleEditEvidenceUpload = useCallback(async (file) => {
-    const { proceed, sha256 } = await checkDuplicateEvidence(file, 'ghg', existingEvidences);
-    if (proceed) await handleFileUpload(file, sha256);
+    const { proceed, sha256, reuse } = await checkDuplicateEvidence(file, 'ghg', existingEvidences);
+    if (reuse) await handleFileUpload(file, sha256, reuse);
+    else if (proceed) await handleFileUpload(file, sha256);
   }, [checkDuplicateEvidence, existingEvidences, handleFileUpload]);
   const handleEditC7EvidenceUpload = useCallback(async (employeeId, periodKey, file) => {
     const employee = editEmployees.find((entry) => entry.id === employeeId);
     const evidences = periodKey === 'yearly' ? employee?.yearly_data?.evidences || [] : employee?.monthly_data?.[periodKey]?.evidences || [];
-    const { proceed, sha256 } = await checkDuplicateEvidence(file, 'ghg', evidences);
-    if (proceed) await handleC7EvidenceUpload(employeeId, periodKey, file, sha256);
+    const { proceed, sha256, reuse } = await checkDuplicateEvidence(file, 'ghg', evidences);
+    if (reuse) await handleC7EvidenceUpload(employeeId, periodKey, file, sha256, reuse);
+    else if (proceed) await handleC7EvidenceUpload(employeeId, periodKey, file, sha256);
   }, [checkDuplicateEvidence, editEmployees, handleC7EvidenceUpload]);
   const overrideCalorificValue = draft.overrideCalorificValue;
   const overrideDensity = draft.overrideDensity;

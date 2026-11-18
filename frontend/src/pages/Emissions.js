@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useMemo, useCallback, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { ghgDraftEvidence, isCommittableGhgDraft, commitGhgDraft } from '../lib/draftEvidence';
 import axios from 'axios';
 
 import { motion } from 'framer-motion';
@@ -1068,16 +1069,11 @@ export default function Emissions({ organizationGhgOverrides = null }) {
     getAuthHeader,
   });
 
-  const handleC7EditEvidenceUpload = useCallback(async (employeeId, periodKey, file, sha256Hash = null) => {
+  const handleC7EditEvidenceUpload = useCallback(async (employeeId, periodKey, file, sha256Hash = null, reuse = null) => {
     const sizeError = validateFileSize(file);
     if (sizeError) throw new Error(sizeError);
 
-    const uploadedEvidence = {
-      filename: file.name,
-      file,
-      is_draft: true,
-      sha256_hash: sha256Hash,
-    };
+    const uploadedEvidence = ghgDraftEvidence(file, sha256Hash, reuse);
       setEditEmployees((currentEmployees) => currentEmployees.map((employee) => {
         if (employee.id !== employeeId) return employee;
         if (periodKey === 'yearly') {
@@ -1151,16 +1147,8 @@ export default function Emissions({ organizationGhgOverrides = null }) {
         (monthData?.evidences || []).map((evidence) => ({ evidence, employeeId: employee.id, periodKey }))
       ));
       return [...yearly, ...monthly];
-    }).filter(({ evidence }) => evidence?.is_draft && evidence?.file);
-    const uploads = await Promise.allSettled(drafts.map(({ evidence, employeeId, periodKey }) => {
-      const uploadData = new FormData();
-      uploadData.append('file', evidence.file);
-      if (evidence.sha256_hash) uploadData.append('sha256_hash', evidence.sha256_hash);
-      const query = new URLSearchParams({ employee_id: employeeId, period_key: periodKey });
-      return axios.post(`${API}/emissions/${emissionId}/evidence?${query.toString()}`, uploadData, {
-        headers: { ...getAuthHeader(), 'Content-Type': 'multipart/form-data' },
-      });
-    }));
+    }).filter(({ evidence }) => isCommittableGhgDraft(evidence));
+    const uploads = await Promise.allSettled(drafts.map(({ evidence, employeeId, periodKey }) => commitGhgDraft(API, emissionId, evidence, getAuthHeader(), { employeeId, periodKey })));
     // C7 record persistence owns evidence cleanup; do not bypass shared-file checks via /files.
     const deletions = [];
     const failures = [...uploads, ...deletions].filter((result) => result.status === 'rejected').length;

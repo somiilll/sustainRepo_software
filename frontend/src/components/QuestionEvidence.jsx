@@ -38,7 +38,18 @@ export default function QuestionEvidence({ framework, questionKey, reportingPeri
   const upload = async (file) => {
     if (!file) return;
     if (file.size > 5 * 1024 * 1024) { toast.error(`${file.name} exceeds the 5MB limit`); return; }
-    const { proceed, sha256 } = await checkDuplicate(file, fw);
+    const { proceed, sha256, reuse } = await checkDuplicate(file, fw);
+    if (reuse) {
+      setBusy(true);
+      try {
+        await axios.post(`${API}/report-evidence/${fw}/${questionKey}/reuse`, { file_id: reuse.file_id }, { params: { reporting_period: reportingPeriod || undefined } });
+        toast.success('Linked to the existing file');
+        listeners.forEach((fn) => fn());
+      } catch (error) {
+        toast.error(error.response?.data?.detail || 'Could not reuse the file');
+      } finally { setBusy(false); if (inputRef.current) inputRef.current.value = ''; }
+      return;
+    }
     if (!proceed) return;
     setBusy(true);
     try {
@@ -54,7 +65,7 @@ export default function QuestionEvidence({ framework, questionKey, reportingPeri
   };
 
   const remove = async (item) => {
-    if (!window.confirm(`Remove “${item.filename}”? This deletes the file.`)) return;
+    if (!window.confirm(`Remove “${item.filename}” from this question? The file itself is deleted only if nothing else uses it.`)) return;
     try {
       await axios.delete(`${API}/report-evidence/item/${item.id}`);
       toast.success('Evidence removed');

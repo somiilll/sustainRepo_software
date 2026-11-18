@@ -21,6 +21,26 @@ export const createDraftEvidence = (file, extra = {}) => ({
   ...extra,
 });
 
+export const ghgDraftEvidence = (file, sha256Hash, reuse = null) => (reuse
+  ? { filename: reuse.filename || file.name, reuse_file_id: reuse.file_id, size: reuse.size || file.size, content_type: reuse.content_type || file.type, is_draft: true, sha256_hash: sha256Hash }
+  : { filename: file.name, file, size: file.size, content_type: file.type, is_draft: true, sha256_hash: sha256Hash });
+
+export const isCommittableGhgDraft = (evidence) => Boolean(evidence?.is_draft && (evidence.file || evidence.reuse_file_id));
+
+export function commitGhgDraft(apiBaseUrl, emissionId, evidence, headers, { employeeId, periodKey } = {}) {
+  const query = new URLSearchParams();
+  if (employeeId) query.set('employee_id', employeeId);
+  if (periodKey) query.set('period_key', periodKey);
+  const suffix = query.size ? `?${query.toString()}` : '';
+  if (evidence.reuse_file_id) {
+    return axios.post(`${apiBaseUrl}/emissions/${emissionId}/evidence/reuse${suffix}`, { file_id: evidence.reuse_file_id }, { headers });
+  }
+  const body = new FormData();
+  body.append('file', evidence.file);
+  if (evidence.sha256_hash) body.append('sha256_hash', evidence.sha256_hash);
+  return axios.post(`${apiBaseUrl}/emissions/${emissionId}/evidence${suffix}`, body, { headers: { ...headers, 'Content-Type': 'multipart/form-data' } });
+}
+
 export const persistedEvidence = (items = []) => items.filter((item) => !item?.is_draft);
 export const draftEvidence = (items = []) => items.filter((item) => item?.is_draft && item?.file);
 

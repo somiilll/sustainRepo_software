@@ -300,7 +300,20 @@ export default function ESGRecordsDataEntry({
           toast.error(`${file.name} exceeds 5MB limit`);
           continue;
         }
-        const { proceed, sha256 } = await checkDuplicate(file, esgEvidenceScope(section, metricCategory), [...(isEdit ? editEvidences : formEvidences), ...addedThisBatch]);
+        const { proceed, sha256, reuse } = await checkDuplicate(file, esgEvidenceScope(section, metricCategory), [...(isEdit ? editEvidences : formEvidences), ...addedThisBatch]);
+        if (reuse) {
+          const reused = {
+            id: reuse.file_id, file_id: reuse.file_id, filename: reuse.filename || file.name,
+            file_type: reuse.content_type?.split('/')[1] || file.name.split('.').pop() || 'unknown',
+            file_size: reuse.size || file.size, upload_url: reuse.url, sha256_hash: sha256,
+            uploaded_at: new Date().toISOString(), uploaded_by: user?.id || '', reused: true,
+          };
+          addedThisBatch.push(reused);
+          if (isEdit) setEditEvidences(prev => [...prev, reused]);
+          else setFormEvidences(prev => [...prev, reused]);
+          toast.success(`${file.name} linked to the existing file`);
+          continue;
+        }
         if (!proceed) continue;
         const evidence = createDraftEvidence(file, { sha256_hash: sha256 });
         addedThisBatch.push(evidence);

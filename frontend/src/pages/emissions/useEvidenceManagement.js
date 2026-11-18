@@ -18,6 +18,7 @@
 import axios from 'axios';
 import { useRef } from 'react';
 import { toast } from 'sonner';
+import { ghgDraftEvidence, isCommittableGhgDraft, commitGhgDraft } from '../../lib/draftEvidence';
 
 import { validateFileSize } from '../../lib/uploadUtils';
 import { downloadSecureFile, openSecureFile } from '../../lib/secureFileAccess';
@@ -51,19 +52,12 @@ export function useEvidenceManagement({
 }) {
   const pendingDeletionIds = useRef(new Set());
 
-  const handleFileUpload = async (file, sha256Hash = null) => {
+  const handleFileUpload = async (file, sha256Hash = null, reuse = null) => {
     const sizeErr = validateFileSize(file);
     if (sizeErr) {
       throw new Error(sizeErr);
     }
-    setExistingEvidences(prev => [...prev, {
-      filename: file.name,
-      file,
-      size: file.size,
-      content_type: file.type,
-      is_draft: true,
-      sha256_hash: sha256Hash,
-    }]);
+    setExistingEvidences(prev => [...prev, ghgDraftEvidence(file, sha256Hash, reuse)]);
     toast.success('File uploaded');
   };
 
@@ -107,15 +101,8 @@ export function useEvidenceManagement({
   };
 
   const commitEvidenceChanges = async (emissionId) => {
-    const drafts = existingEvidences.filter((evidence) => evidence?.is_draft && evidence?.file);
-    const uploadResults = await Promise.allSettled(drafts.map((evidence) => {
-      const formDataUpload = new FormData();
-      formDataUpload.append('file', evidence.file);
-      if (evidence.sha256_hash) formDataUpload.append('sha256_hash', evidence.sha256_hash);
-      return axios.post(`${API}/emissions/${emissionId}/evidence`, formDataUpload, {
-        headers: { ...getAuthHeader(), 'Content-Type': 'multipart/form-data' },
-      });
-    }));
+    const drafts = existingEvidences.filter(isCommittableGhgDraft);
+    const uploadResults = await Promise.allSettled(drafts.map((evidence) => commitGhgDraft(API, emissionId, evidence, getAuthHeader())));
     // The emission save already removes deleted URLs and performs reference-aware R2 cleanup.
     // Calling the generic file-delete endpoint here would bypass that shared-evidence safeguard.
     const deletionResults = [];

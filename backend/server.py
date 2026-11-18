@@ -2818,7 +2818,7 @@ async def _validate_base_year_for_report(
 
 # File upload endpoint for evidence documents
 from r2_storage import get_r2_storage, R2Storage
-from shared.helpers.uploaded_files import delete_uploaded_files
+from shared.helpers.uploaded_files import delete_uploaded_files, delete_unreferenced_files, is_file_referenced
 
 @api_router.post("/upload/evidence")
 async def upload_evidence_file(
@@ -2974,6 +2974,42 @@ async def attach_emission_evidence(
         evidence_scope="ghg",
         current_user=current_user,
     )
+    return await _attach_evidence_to_emission(emission, uploaded, current_user, employee_id, period_key, cleanup_on_failure=True)
+
+
+class EmissionEvidenceReuseRequest(BaseModel):
+    file_id: str
+    employee_id: Optional[str] = None
+    period_key: Optional[str] = None
+
+
+@api_router.post("/emissions/{emission_id}/evidence/reuse")
+async def reuse_emission_evidence(
+    emission_id: str,
+    data: EmissionEvidenceReuseRequest,
+    current_user: dict = Depends(get_current_user),
+):
+    """Attach an already-uploaded GHG evidence file to this emission without storing a second copy."""
+    emission = await db.emission_records.find_one({"id": emission_id}, {"_id": 0})
+    if not emission:
+        raise HTTPException(status_code=404, detail="Emission record not found")
+    organization_id = emission.get("organization_id")
+    if current_user.get("role") != "super_admin" and current_user.get("organization_id") != organization_id:
+        raise HTTPException(status_code=403, detail="Not authorized to add evidence to this emission")
+    file_record = await db.uploaded_files.find_one(
+        {"id": data.file_id, "organization_id": organization_id, "bucket_type": "emission_evidence"}, {"_id": 0})
+    if not file_record:
+        raise HTTPException(status_code=404, detail="Evidence file not found")
+    reused = {
+        "file_id": file_record["id"], "filename": file_record.get("original_filename"),
+        "url": f"/api/files/{file_record['id']}", "sha256_hash": file_record.get("sha256_hash"),
+    }
+    return await _attach_evidence_to_emission(emission, reused, current_user, data.employee_id, data.period_key, cleanup_on_failure=False)
+
+
+async def _attach_evidence_to_emission(emission, uploaded, current_user, employee_id, period_key, cleanup_on_failure):
+    emission_id = emission["id"]
+    organization_id = emission.get("organization_id")
     evidence = {
         "url": uploaded["url"],
         "filename": uploaded["filename"],
@@ -3016,10 +3052,11 @@ async def attach_emission_evidence(
                 }},
             )
     except Exception:
-        try:
-            await delete_uploaded_files(db, [uploaded["file_id"]])
-        except Exception:
-            logger.exception("Could not clean up evidence after attachment failed")
+        if cleanup_on_failure:
+            try:
+                await delete_uploaded_files(db, [uploaded["file_id"]])
+            except Exception:
+                logger.exception("Could not clean up evidence after attachment failed")
         raise
 
     now_iso = datetime.now(timezone.utc).isoformat()
@@ -3038,10 +3075,10 @@ async def attach_emission_evidence(
         "field_changes": [{
             "field": "evidence",
             "old_value": "—",
-            "new_value": f"Evidence added: {uploaded['filename']}",
+            "new_value": f"Evidence {'reused' if not cleanup_on_failure else 'added'}: {uploaded['filename']}",
             "field_type": "evidence",
         }],
-        "changes_summary": f"Evidence added: {uploaded['filename']}",
+        "changes_summary": f"Evidence {'reused' if not cleanup_on_failure else 'added'}: {uploaded['filename']}",
         "changes": {"action": "evidence_added", "file_id": uploaded["file_id"], "filename": uploaded["filename"]},
     })
 
@@ -3217,6 +3254,9 @@ async def delete_file(
     if not file_record:
         raise HTTPException(status_code=404, detail="File not found")
     
+    if await is_file_referenced(db, file_id, file_record.get("organization_id")):
+        return {"message": "File is still used elsewhere and was kept", "kept": True}
+
     # Check permissions
     if current_user["role"] == "user" and file_record["uploaded_by"] != current_user["id"]:
         raise HTTPException(status_code=403, detail="Not authorized to delete this file")

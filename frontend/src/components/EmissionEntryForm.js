@@ -239,7 +239,7 @@ export default function EmissionEntryForm({
 
   const [checkDuplicateEvidence, duplicateEvidenceDialog] = useDuplicateEvidenceCheck();
   const confirmDuplicateEvidence = useCallback(
-    async (file, sha256Hash, evidences) => (await checkDuplicateEvidence(file, 'ghg', evidences, sha256Hash)).proceed,
+    (file, sha256Hash, evidences) => checkDuplicateEvidence(file, 'ghg', evidences, sha256Hash),
     [checkDuplicateEvidence],
   );
 

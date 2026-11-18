@@ -50,23 +50,56 @@ async def delete_uploaded_files(database, file_ids: Iterable[str]) -> int:
     return result.deleted_count
 
 
+_REFERENCE_COLLECTIONS = (
+    ("emission_records", "organization_id"), ("approved_emission_records", "organization_id"),
+    ("environment_records", "org_id"), ("social_records", "org_id"), ("governance_records", "org_id"),
+    ("esg_record_drafts", "organization_id"),
+)
+
+
+async def is_file_referenced(
+    database, file_id: str, organization_id: Optional[str],
+    excluding: Iterable[tuple] = (), excluding_report_evidence_ids: Iterable[str] = (),
+) -> bool:
+    """True when any record, draft or report-evidence row (other than the excluded ones) still points at the file."""
+    excluded = set(excluding)
+    org_filter = {"organization_id": organization_id} if organization_id else {}
+    if await database.report_evidence.find_one(
+        {**org_filter, "file_id": file_id, "id": {"$nin": list(excluding_report_evidence_ids)}}, {"_id": 0, "id": 1}
+    ):
+        return True
+    for name, org_key in _REFERENCE_COLLECTIONS:
+        query = {org_key: organization_id} if organization_id else {}
+        async for doc in database[name].find(query, {"_id": 0}):
+            if (name, doc.get("id")) in excluded:
+                continue
+            if file_id in extract_uploaded_file_ids(doc):
+                return True
+    return False
+
+
+async def delete_unreferenced_files(
+    database, file_ids: Iterable[str], excluding: Iterable[tuple] = (), excluding_report_evidence_ids: Iterable[str] = (),
+) -> tuple:
+    """Delete files nothing else uses from R2; shared files are kept. Returns (deleted_count, kept_ids)."""
+    ids = list(dict.fromkeys(file_id for file_id in file_ids if file_id))
+    unreferenced, kept = [], []
+    for file_id in ids:
+        file_doc = await database.uploaded_files.find_one({"id": file_id}, {"_id": 0, "organization_id": 1})
+        if await is_file_referenced(database, file_id, (file_doc or {}).get("organization_id"), excluding, excluding_report_evidence_ids):
+            kept.append(file_id)
+        else:
+            unreferenced.append(file_id)
+    return await delete_uploaded_files(database, unreferenced), kept
+
+
 async def delete_unreferenced_emission_files(
     database, file_ids: Iterable[str], excluding_record_id: str | None = None, excluding_record_ids: Optional[Iterable[str]] = None,
 ) -> int:
-    """Delete evidence only when no other emission record still references its file URL."""
-    unreferenced_ids = []
-    for file_id in dict.fromkeys(file_id for file_id in file_ids if file_id):
-        query = {"evidence_url": {"$regex": re.escape(f"/api/files/{file_id}")}}
-        excluded_ids = set(excluding_record_ids or [])
-        if excluding_record_id:
-            excluded_ids.add(excluding_record_id)
-        if excluded_ids:
-            query["id"] = {"$nin": list(excluded_ids)}
-        referenced = False
-        for collection_name in ("emission_records", "approved_emission_records"):
-            if await database[collection_name].find_one(query, {"_id": 0, "id": 1}):
-                referenced = True
-                break
-        if not referenced:
-            unreferenced_ids.append(file_id)
-    return await delete_uploaded_files(database, unreferenced_ids)
+    """Delete evidence only when nothing else (any record in the org) still references its file."""
+    excluded_ids = set(excluding_record_ids or [])
+    if excluding_record_id:
+        excluded_ids.add(excluding_record_id)
+    excluding = [(name, record_id) for record_id in excluded_ids for name in ("emission_records", "approved_emission_records")]
+    deleted, _ = await delete_unreferenced_files(database, file_ids, excluding)
+    return deleted

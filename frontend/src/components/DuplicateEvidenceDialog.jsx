@@ -6,8 +6,8 @@ export function useDuplicateEvidenceCheck() {
   const [prompt, setPrompt] = useState(null);
   const resolverRef = useRef(null);
 
-  const settle = useCallback((proceed) => {
-    resolverRef.current?.(proceed);
+  const settle = useCallback((choice) => {
+    resolverRef.current?.(choice);
     resolverRef.current = null;
     setPrompt(null);
   }, []);
@@ -20,25 +20,29 @@ export function useDuplicateEvidenceCheck() {
     const recorded = staged ? null : await findRecordedDuplicate(sha256, scope);
     if (!staged && !recorded) return { proceed: true, sha256 };
     const where = staged ? 'the files you have already added in this form' : recorded.location;
-    const proceed = await new Promise((resolve) => {
+    const choice = await new Promise((resolve) => {
       resolverRef.current = resolve;
-      setPrompt({ filename: file.name, where });
+      setPrompt({ filename: file.name, where, canReuse: Boolean(recorded) });
     });
-    return { proceed, sha256 };
+    if (choice === 'reuse') return { proceed: false, sha256, reuse: recorded };
+    return { proceed: choice === 'upload', sha256 };
   }, []);
 
   const dialog = (
-    <AlertDialog open={Boolean(prompt)} onOpenChange={(open) => { if (!open) settle(false); }}>
+    <AlertDialog open={Boolean(prompt)} onOpenChange={(open) => { if (!open) settle('cancel'); }}>
       <AlertDialogContent data-testid="duplicate-evidence-dialog">
         <AlertDialogHeader>
           <AlertDialogTitle data-testid="duplicate-evidence-dialog-title">Duplicate evidence detected</AlertDialogTitle>
           <AlertDialogDescription data-testid="duplicate-evidence-dialog-description">
-            “{prompt?.filename}” has the same content as a file already uploaded as evidence for {prompt?.where}. Do you want to upload it again?
+            “{prompt?.filename}” has the same content as a file already uploaded as evidence for {prompt?.where}. {prompt?.canReuse ? 'You can reuse the existing file (no second copy is stored) or upload it again.' : 'Do you want to upload it again?'}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel onClick={() => settle(false)} data-testid="duplicate-evidence-cancel-button">Cancel</AlertDialogCancel>
-          <AlertDialogAction onClick={() => settle(true)} className="bg-emerald-700 hover:bg-emerald-800" data-testid="duplicate-evidence-confirm-button">Upload anyway</AlertDialogAction>
+          <AlertDialogCancel onClick={() => settle('cancel')} data-testid="duplicate-evidence-cancel-button">Cancel</AlertDialogCancel>
+          {prompt?.canReuse && (
+            <AlertDialogAction onClick={() => settle('reuse')} className="bg-emerald-700 hover:bg-emerald-800" data-testid="duplicate-evidence-reuse-button">Reuse existing file</AlertDialogAction>
+          )}
+          <AlertDialogAction onClick={() => settle('upload')} className={prompt?.canReuse ? 'bg-stone-200 text-stone-900 hover:bg-stone-300' : 'bg-emerald-700 hover:bg-emerald-800'} data-testid="duplicate-evidence-confirm-button">Upload anyway</AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

@@ -5,10 +5,11 @@ from datetime import datetime, timezone
 from typing import Optional
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
+from pydantic import BaseModel
 
 from modules.auth.dependencies import get_current_user
 from shared.database.mongo import db
-from shared.helpers.uploaded_files import delete_uploaded_files
+from shared.helpers.uploaded_files import delete_unreferenced_files
 
 router = APIRouter()
 
@@ -53,9 +54,10 @@ async def find_duplicate_evidence(
 ):
     org_id = _org_id(current_user)
     query = {"organization_id": org_id, "sha256_hash": sha256.lower(), **_scope_filter(scope)}
-    files = await db.uploaded_files.find(query, {"_id": 0, "id": 1, "original_filename": 1, "uploaded_at": 1}).limit(1).to_list(1)
+    files = await db.uploaded_files.find(query, {"_id": 0, "id": 1, "original_filename": 1, "uploaded_at": 1, "file_size": 1, "content_type": 1}).limit(1).to_list(1)
     duplicates = [
         {"file_id": f["id"], "filename": f.get("original_filename"), "uploaded_at": f.get("uploaded_at"),
+         "size": f.get("file_size"), "content_type": f.get("content_type"), "url": f"/api/files/{f['id']}",
          "location": await _location(scope, org_id, f["id"])}
         for f in files
     ]
@@ -106,6 +108,40 @@ async def upload_report_evidence(
     return ev
 
 
+class ReportEvidenceReuseRequest(BaseModel):
+    file_id: str
+
+
+@router.post("/report-evidence/{framework}/{question_key}/reuse")
+async def reuse_report_evidence(
+    framework: str,
+    question_key: str,
+    data: ReportEvidenceReuseRequest,
+    reporting_period: Optional[str] = Query(default=None),
+    current_user: dict = Depends(get_current_user),
+):
+    fw = _framework(framework)
+    org_id = _org_id(current_user)
+    file_record = await db.uploaded_files.find_one(
+        {"id": data.file_id, "organization_id": org_id, "evidence_scope": fw}, {"_id": 0})
+    if not file_record:
+        raise HTTPException(status_code=404, detail="Evidence file not found")
+    if await db.report_evidence.find_one(
+        {"organization_id": org_id, "framework": fw, "question_key": question_key,
+         "reporting_period": reporting_period, "file_id": data.file_id}, {"_id": 0, "id": 1}):
+        raise HTTPException(status_code=400, detail="This file is already attached to this question")
+    ev = {
+        "id": str(uuid.uuid4()), "organization_id": org_id, "framework": fw, "question_key": question_key,
+        "reporting_period": reporting_period, "file_id": file_record["id"], "filename": file_record.get("original_filename"),
+        "size": file_record.get("file_size"), "sha256_hash": file_record.get("sha256_hash"), "url": f"/api/files/{file_record['id']}",
+        "uploaded_by": current_user["id"], "uploaded_by_name": current_user.get("full_name") or current_user.get("email", ""),
+        "uploaded_at": datetime.now(timezone.utc).isoformat(), "reused": True,
+    }
+    await db.report_evidence.insert_one(dict(ev))
+    await _log("reused", ev, current_user)
+    return ev
+
+
 @router.get("/report-evidence/{framework}")
 async def list_report_evidence(
     framework: str,
@@ -137,7 +173,7 @@ async def delete_report_evidence(evidence_id: str, current_user: dict = Depends(
     if ev["uploaded_by"] != current_user["id"] and current_user.get("role") not in ADMIN_ROLES:
         raise HTTPException(status_code=403, detail="Only the uploader or an admin can remove this evidence")
     try:
-        await delete_uploaded_files(db, [ev["file_id"]])
+        _, kept = await delete_unreferenced_files(db, [ev["file_id"]], excluding_report_evidence_ids=[evidence_id])
     except Exception as error:
         raise HTTPException(status_code=502, detail="Could not remove the file from storage. Evidence was not removed.") from error
     await db.report_evidence.delete_one({"id": evidence_id})
