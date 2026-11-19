@@ -1,6 +1,7 @@
 """Evidence: duplicate lookup (per category) and question-level BRSR/GRI report evidence."""
 import re
 import uuid
+from modules.evidence.snapshot import report_evidence_snapshot
 from datetime import datetime, timezone
 from typing import Optional
 
@@ -74,6 +75,20 @@ async def _log(action: str, ev: dict, user: dict):
     })
 
 
+def _pending_request_query(ev: dict) -> dict:
+    return {
+        "organization_id": ev["organization_id"], "entity_type": "esg_response", "entity_id": ev["question_key"],
+        "framework": {"$regex": f"^{ev['framework']}$", "$options": "i"}, "status": {"$in": ["pending", "in_review"]},
+        "entity_snapshot.reporting_year": ev.get("reporting_period"),
+    }
+
+
+async def _sync_pending_snapshot(ev: dict):
+    """Keep the evidence copy on a pending approval request in step with the question's evidence."""
+    files = await report_evidence_snapshot(ev["organization_id"], ev["framework"], ev["question_key"], ev.get("reporting_period"))
+    await db.approval_requests.update_many(_pending_request_query(ev), {"$set": {"entity_snapshot.evidence_files": files}})
+
+
 def _framework(value: str) -> str:
     if value.lower() not in FRAMEWORKS:
         raise HTTPException(status_code=404, detail="Unknown framework")
@@ -105,6 +120,7 @@ async def upload_report_evidence(
     }
     await db.report_evidence.insert_one(dict(ev))
     await _log("added", ev, current_user)
+    await _sync_pending_snapshot(ev)
     return ev
 
 
@@ -139,6 +155,7 @@ async def reuse_report_evidence(
     }
     await db.report_evidence.insert_one(dict(ev))
     await _log("reused", ev, current_user)
+    await _sync_pending_snapshot(ev)
     return ev
 
 
@@ -171,11 +188,14 @@ async def delete_report_evidence(evidence_id: str, current_user: dict = Depends(
     if not ev:
         raise HTTPException(status_code=404, detail="Evidence not found")
     if ev["uploaded_by"] != current_user["id"] and current_user.get("role") not in ADMIN_ROLES:
-        raise HTTPException(status_code=403, detail="Only the uploader or an admin can remove this evidence")
+        is_approver = await db.approval_requests.find_one({**_pending_request_query(ev), "current_approvers": current_user["id"]}, {"_id": 0, "id": 1})
+        if not is_approver:
+            raise HTTPException(status_code=403, detail="Only the uploader, an admin or the current approver can remove this evidence")
     try:
         _, kept = await delete_unreferenced_files(db, [ev["file_id"]], excluding_report_evidence_ids=[evidence_id])
     except Exception as error:
         raise HTTPException(status_code=502, detail="Could not remove the file from storage. Evidence was not removed.") from error
     await db.report_evidence.delete_one({"id": evidence_id})
     await _log("removed", ev, current_user)
+    await _sync_pending_snapshot(ev)
     return {"message": "Evidence removed"}

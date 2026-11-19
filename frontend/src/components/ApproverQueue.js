@@ -2239,6 +2239,7 @@ function BRSRApprovalPanel({ item, onClose, onApproved, getAuthHeader, showQuest
         framework={item.framework}
         questionKey={item.question_key || item.entity_id}
         reportingPeriod={item.reporting_period || item.entity_snapshot?.reporting_year}
+        canEdit
       />
 
       {/* Comment */}
@@ -2559,6 +2560,7 @@ function GRIApprovalPanel({ item, onClose, onApproved, getAuthHeader }) {
         framework={item.framework}
         questionKey={item.question_key || item.entity_id}
         reportingPeriod={item.reporting_period || item.entity_snapshot?.reporting_year}
+        canEdit
       />
 
       {/* Comment */}
