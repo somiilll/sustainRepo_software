@@ -93,7 +93,7 @@ async def upload_report_evidence(
     org_id = _org_id(current_user)
     import server
     uploaded = await server.upload_evidence_file(
-        file=file, expected_sha256=sha256_hash, bucket_type="esg_records_evidence",
+        file=file, expected_sha256=sha256_hash, bucket_type="esg_reporting_evidence",
         organization_id=org_id, folder=fw, evidence_scope=fw, current_user=current_user,
     )
     ev = {
