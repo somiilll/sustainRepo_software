@@ -40,7 +40,7 @@ class QuestionResponseTimelineService:
         evidence_events: list[dict] | None = None,
     ) -> QuestionResponseTimeline:
         events: list[QuestionTimelineEvent] = []
-        evidence_types = {"added": "EVIDENCE_ADDED", "reused": "EVIDENCE_LINKED", "removed": "EVIDENCE_REMOVED"}
+        evidence_types = {"added": "EVIDENCE_ADDED", "reused": "EVIDENCE_LINKED", "removed": "EVIDENCE_REMOVED", "remove_requested": "EVIDENCE_REMOVAL_PROPOSED", "discarded": "EVIDENCE_DISCARDED", "restored": "EVIDENCE_RESTORED", "approved": "EVIDENCE_APPROVED"}
         for entry in evidence_events or []:
             events.append(QuestionTimelineEvent(
                 event_type=evidence_types.get(entry.get("action"), "EVIDENCE_UPDATED"),

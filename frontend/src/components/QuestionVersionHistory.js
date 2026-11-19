@@ -178,6 +178,10 @@ const EVENT_STYLES = {
   FRAMEWORK_LINKED: { label: 'Updated from linked framework', icon: RefreshCw, tone: 'text-violet-700 bg-violet-50 border-violet-200' },
   EVIDENCE_ADDED: { label: 'Evidence added', icon: Paperclip, tone: 'text-teal-700 bg-teal-50 border-teal-200' },
   EVIDENCE_LINKED: { label: 'Evidence linked', icon: Paperclip, tone: 'text-teal-700 bg-teal-50 border-teal-200' },
+  EVIDENCE_REMOVAL_PROPOSED: { label: 'Evidence removal proposed', icon: Paperclip, tone: 'text-amber-700 bg-amber-50 border-amber-200' },
+  EVIDENCE_APPROVED: { label: 'Evidence change approved', icon: Paperclip, tone: 'text-emerald-700 bg-emerald-50 border-emerald-200' },
+  EVIDENCE_DISCARDED: { label: 'Evidence discarded (rejected)', icon: Paperclip, tone: 'text-red-700 bg-red-50 border-red-200' },
+  EVIDENCE_RESTORED: { label: 'Evidence kept (removal rejected)', icon: Paperclip, tone: 'text-stone-700 bg-stone-50 border-stone-200' },
   EVIDENCE_REMOVED: { label: 'Evidence removed', icon: Paperclip, tone: 'text-orange-700 bg-orange-50 border-orange-200' },
 };
 

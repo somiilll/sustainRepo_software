@@ -65,7 +65,7 @@ async def is_file_referenced(
     excluded = set(excluding)
     org_filter = {"organization_id": organization_id} if organization_id else {}
     if await database.report_evidence.find_one(
-        {**org_filter, "file_id": file_id, "id": {"$nin": list(excluding_report_evidence_ids)}}, {"_id": 0, "id": 1}
+        {**org_filter, "file_id": file_id, "id": {"$nin": list(excluding_report_evidence_ids)}, "state": {"$ne": "removed"}}, {"_id": 0, "id": 1}
     ):
         return True
     for name, org_key in _REFERENCE_COLLECTIONS:

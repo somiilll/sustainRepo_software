@@ -1397,6 +1397,8 @@ class ApprovalWorkflowService:
                     entity_snapshot = request.get("entity_snapshot", {})
                     org_id = request.get("organization_id")
                     reporting_year = entity_snapshot.get("reporting_year") or entity_snapshot.get("reporting_period")
+                    from modules.evidence.staging import finalize_report_evidence
+                    await finalize_report_evidence(org_id, request.get("framework"), question_key, reporting_year, approved=True)
                     
                     # Get the edited value if approver made changes
                     final_value = entity_snapshot.get("value")
@@ -1810,13 +1812,19 @@ class ApprovalWorkflowService:
                     else:
                         framework = "BRSR"
                 
+                from modules.evidence.staging import finalize_report_evidence
+                await finalize_report_evidence(org_id, framework, question_key, reporting_year, approved=False)
+                evidence_only = bool(request.get("entity_snapshot", {}).get("evidence_only"))
+                
                 # Check if there's a last_approved_value to revert to
                 existing_doc = await db.organization_esg_responses.find_one(
                     {"org_id": org_id, "question_key": question_key, "reporting_year": reporting_year},
                     {"_id": 0, "last_approved_value": 1}
                 )
                 
-                if existing_doc and existing_doc.get("last_approved_value") is not None:
+                if evidence_only:
+                    pass  # only evidence was proposed; the approved answer is untouched
+                elif existing_doc and existing_doc.get("last_approved_value") is not None:
                     # Revert to previously approved value
                     await db.organization_esg_responses.update_one(
                         {"org_id": org_id, "question_key": question_key, "reporting_year": reporting_year},
@@ -2119,6 +2127,11 @@ class ApprovalWorkflowService:
             previous_status=previous_status,
             new_status=new_status,
         )
+        
+        if request.get("entity_type") == "esg_response":
+            from modules.evidence.staging import finalize_report_evidence
+            snapshot = request.get("entity_snapshot") or {}
+            await finalize_report_evidence(request.get("organization_id"), request.get("framework"), request.get("entity_id"), snapshot.get("reporting_year"), approved=False)
         
         updated = await db[REQUESTS_COLLECTION].find_one({"id": request_id}, {"_id": 0})
         return (True, "Request cancelled", updated)

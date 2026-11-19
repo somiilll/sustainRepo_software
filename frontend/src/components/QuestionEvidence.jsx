@@ -62,8 +62,8 @@ export default function QuestionEvidence({ framework, questionKey, reportingPeri
   const remove = async (item) => {
     if (!window.confirm(`Remove “${item.filename}” from this question? The file itself is deleted only if nothing else uses it.`)) return;
     try {
-      await axios.delete(`${API}/report-evidence/item/${item.id}`);
-      toast.success('Evidence removed');
+      const response = await axios.delete(`${API}/report-evidence/item/${item.id}`);
+      toast.success(response.data?.pending ? 'Removal sent for approval' : 'Evidence removed');
       listeners.forEach((fn) => fn());
     } catch (error) { toast.error(error.response?.data?.detail || 'Could not remove evidence'); }
   };
@@ -81,13 +81,14 @@ export default function QuestionEvidence({ framework, questionKey, reportingPeri
             {items.map((item) => (
               <div key={item.id} className="flex items-center justify-between gap-3 rounded-lg border border-stone-200 p-3" data-testid={`evidence-item-${item.id}`}>
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-medium text-stone-900">{item.filename}</p>
+                  <p className={`truncate text-sm font-medium text-stone-900 ${item.state === 'pending_remove' ? 'line-through' : ''}`}>{item.filename}</p>
+                  {item.state && <p className="text-xs font-medium text-amber-700" data-testid={`evidence-state-${item.id}`}>{item.state === 'pending_add' ? 'Waiting for approval' : 'Removal waiting for approval'}</p>}
                   <p className="text-xs text-stone-500">{sizeLabel(item.size)} · {item.uploaded_by_name} · {orgFormatDate(item.uploaded_at)}</p>
                 </div>
                 <div className="flex shrink-0 gap-1">
                   <Button type="button" variant="ghost" size="sm" className="h-8 w-8 p-0" title="View" onClick={() => openSecureFile(item.file_id).catch(() => toast.error('Unable to open file'))}><Eye className="w-4 h-4" /></Button>
                   <Button type="button" variant="ghost" size="sm" className="h-8 w-8 p-0" title="Download" onClick={() => downloadSecureFile(item.file_id).catch(() => toast.error('Unable to download file'))}><Download className="w-4 h-4" /></Button>
-                  {canEdit && <Button type="button" variant="ghost" size="sm" className="h-8 w-8 p-0 text-red-500" title="Remove" onClick={() => remove(item)} data-testid={`evidence-remove-${item.id}`}><Trash2 className="w-4 h-4" /></Button>}
+                  {canEdit && item.state !== 'pending_remove' && <Button type="button" variant="ghost" size="sm" className="h-8 w-8 p-0 text-red-500" title="Remove" onClick={() => remove(item)} data-testid={`evidence-remove-${item.id}`}><Trash2 className="w-4 h-4" /></Button>}
                 </div>
               </div>
             ))}

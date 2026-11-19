@@ -2,6 +2,7 @@
 import re
 import uuid
 from modules.evidence.snapshot import report_evidence_snapshot
+from modules.evidence.staging import ensure_pending_request, should_stage
 from datetime import datetime, timezone
 from typing import Optional
 
@@ -118,8 +119,12 @@ async def upload_report_evidence(
         "uploaded_by": current_user["id"], "uploaded_by_name": current_user.get("full_name") or current_user.get("email", ""),
         "uploaded_at": datetime.now(timezone.utc).isoformat(),
     }
+    if await should_stage(org_id, fw, question_key, reporting_period, current_user):
+        ev["state"] = "pending_add"
     await db.report_evidence.insert_one(dict(ev))
     await _log("added", ev, current_user)
+    if ev.get("state"):
+        await ensure_pending_request(ev, current_user)
     await _sync_pending_snapshot(ev)
     return ev
 
@@ -153,8 +158,12 @@ async def reuse_report_evidence(
         "uploaded_by": current_user["id"], "uploaded_by_name": current_user.get("full_name") or current_user.get("email", ""),
         "uploaded_at": datetime.now(timezone.utc).isoformat(), "reused": True,
     }
+    if await should_stage(org_id, fw, question_key, reporting_period, current_user):
+        ev["state"] = "pending_add"
     await db.report_evidence.insert_one(dict(ev))
     await _log("reused", ev, current_user)
+    if ev.get("state"):
+        await ensure_pending_request(ev, current_user)
     await _sync_pending_snapshot(ev)
     return ev
 
@@ -171,6 +180,7 @@ async def list_report_evidence(
         query["reporting_period"] = reporting_period
     if question_key:
         query["question_key"] = question_key
+    query["state"] = {"$ne": "removed"}
     items = await db.report_evidence.find(query, {"_id": 0}).sort("uploaded_at", -1).to_list(2000)
     return {"evidence": items}
 
@@ -191,6 +201,14 @@ async def delete_report_evidence(evidence_id: str, current_user: dict = Depends(
         is_approver = await db.approval_requests.find_one({**_pending_request_query(ev), "current_approvers": current_user["id"]}, {"_id": 0, "id": 1})
         if not is_approver:
             raise HTTPException(status_code=403, detail="Only the uploader, an admin or the current approver can remove this evidence")
+    if ev.get("state") == "pending_remove":
+        return {"message": "Removal is already waiting for approval"}
+    if ev.get("state") != "pending_add" and await should_stage(org_id, ev["framework"], ev["question_key"], ev.get("reporting_period"), current_user):
+        await db.report_evidence.update_one({"id": evidence_id}, {"$set": {"state": "pending_remove"}})
+        await _log("remove_requested", ev, current_user)
+        await ensure_pending_request(ev, current_user)
+        await _sync_pending_snapshot(ev)
+        return {"message": "Removal sent for approval", "pending": True}
     try:
         _, kept = await delete_unreferenced_files(db, [ev["file_id"]], excluding_report_evidence_ids=[evidence_id])
     except Exception as error:
