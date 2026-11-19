@@ -39,6 +39,7 @@ const proposalToEmission = (proposal, formConfig) => {
 export default function EmissionProposalForm({ proposal, editing, onCancel, onSaved }) {
   const { getAuthHeader } = useAuth();
   const [formConfig, setFormConfig] = useState(null);
+  const [facilities, setFacilities] = useState([]);
   const [draft, setDraft] = useState(null);
   const [saving, setSaving] = useState(false);
   const snapshot = proposal.entity_snapshot || {};
@@ -62,6 +63,14 @@ export default function EmissionProposalForm({ proposal, editing, onCancel, onSa
     })();
     return () => { active = false; };
   }, [snapshot.category_id, snapshot.category, snapshot.scope, getAuthHeader]);
+
+  useEffect(() => {
+    let active = true;
+    axios.get(`${API}/api/facilities`, { headers: getAuthHeader() })
+      .then(({ data }) => { if (active) setFacilities(data || []); })
+      .catch((err) => console.error('Failed to load facilities', err));
+    return () => { active = false; };
+  }, [getAuthHeader]);
 
   const emission = useMemo(() => proposalToEmission(proposal, formConfig), [proposal, formConfig]);
   const isC7 = emission.scope === 'scope3' && /^C7\b/.test(emission.category || '') && Array.isArray(emission.employees);
@@ -179,7 +188,7 @@ export default function EmissionProposalForm({ proposal, editing, onCancel, onSa
         draft={draft} onDraftChange={setDraft} editingEmission={emission} activitySearchTerm="" loadingScope3EF={false} loadingBiogenicCategories={false}
         isCalculatingEditEmployee={false} isEditLoading={false} editFormConfigLoading={false} dynamicInputFields={dynamicInputFields}
         effectiveCalculatedEmissions={calculated} isCalculating={false} isSaving={saving} setActivitySearchTerm={noop}
-        facilities={[{ id: draft.values.facility_id, name: emission.facility_name || 'Facility', is_active: true }]}
+        facilities={facilities.some((f) => f.id === draft.values.facility_id) ? facilities : [{ id: draft.values.facility_id, name: emission.facility_name || 'Facility', is_active: true }, ...facilities]}
         dynamicScopes={[{ code: emission.scope, name: titleCase(emission.scope) }]} hasScope3Access centralizedUnits={[]}
         fuelDatabase={[fuel]} selectedFuel={fuel} isEditC7EmployeeCommuting={isC7} editActiveMonths={c7Months} ModuleDynamicFieldsRenderer={null}
         getCategoriesForScope={[emission.category].filter(Boolean)} getFuelsForCategory={[fuel]} availableScope3Methods={[]} availableScope3ActivityTypes={[]}
