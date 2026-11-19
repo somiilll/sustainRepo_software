@@ -33,6 +33,16 @@ def own_drafts_clause(user_id: str) -> Dict[str, Any]:
     return {"$or": [{"status": {"$ne": "draft"}}, {"created_by": user_id}]}
 
 
+def _content_snapshot(snapshot: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    """The user-entered content of a record snapshot, used to diff versions."""
+    snapshot = snapshot or {}
+    content = {key: snapshot.get(key) for key in ("field_values", "reporting_period", "notes", "source_of_information", "facility_id", "record_level")}
+    content["evidence_files"] = ", ".join(sorted(
+        str((e or {}).get("filename") or (e or {}).get("name") or (e or {}).get("file_id") or "")
+        for e in snapshot.get("evidence_files") or [] if isinstance(e, dict))) or None
+    return {key: value for key, value in content.items() if value not in (None, {}, "")}
+
+
 class RecordAccessError(ValueError):
     """Raised when a user is not permitted to submit an ESG record."""
 
@@ -2350,7 +2360,15 @@ class ESGRecordsService:
             previous = previous_applied_version(versions, i)
             previous_values = ((previous or {}).get("snapshot") or {}).get("field_values")
             current_values = (v.get("snapshot") or {}).get("field_values")
-            if v.get("field_diffs") is None:
+            if not v.get("field_diffs") and v.get("change_type") in ("approved", "updated") and v.get("version", 1) > 1 and previous:
+                content_changes = compare_versions(_content_snapshot(previous.get("snapshot")), _content_snapshot(v.get("snapshot")))
+                v["field_diffs"] = [
+                    {"field": c["field"], "display_name": format_field_display_name(c["field"]), "old_value": c["old"], "new_value": c["new"]}
+                    for c in content_changes
+                ]
+                if proposal and not v.get("submitted_field_diffs") and not v.get("approver_edited"):
+                    v["submitted_field_diffs"] = list(v["field_diffs"])
+            elif v.get("field_diffs") is None:
                 if v.get("version", 1) > 1 and previous:
                     changes = compare_versions(previous.get("snapshot", {}), v.get("snapshot", {}))
                     v["field_diffs"] = [
