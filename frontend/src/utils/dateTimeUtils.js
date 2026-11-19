@@ -54,6 +54,11 @@ const DEFAULT_DATE_SHORT_OPTIONS = {
 // This provides a consistent format across all users regardless of browser settings
 const DEFAULT_LOCALE = 'en-GB';
 
+// Org timezone when configured (set by OrganizationProvider), otherwise the browser's timezone
+let activeTimezone = null;
+export const setActiveTimezone = (timezone) => { activeTimezone = timezone || null; };
+export const getActiveTimezone = () => activeTimezone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+
 /**
  * Format a timestamp as a full date and time string
  * 
@@ -62,7 +67,7 @@ const DEFAULT_LOCALE = 'en-GB';
  * @param {object} options - Optional Intl.DateTimeFormat options to override defaults
  * @returns {string} Formatted date/time string (e.g., "15 Dec 2025, 02:30 PM")
  */
-export const formatDateTime = (timestamp, timezone = 'UTC', options = {}) => {
+export const formatDateTime = (timestamp, timezone = getActiveTimezone(), options = {}) => {
   if (!timestamp) return '-';
   
   try {
@@ -90,7 +95,7 @@ export const formatDateTime = (timestamp, timezone = 'UTC', options = {}) => {
  * @param {object} options - Optional Intl.DateTimeFormat options
  * @returns {string} Formatted date string (e.g., "15 Dec 2025")
  */
-export const formatDate = (timestamp, timezone = 'UTC', options = {}) => {
+export const formatDate = (timestamp, timezone = getActiveTimezone(), options = {}) => {
   if (!timestamp) return '-';
   
   try {
@@ -118,7 +123,7 @@ export const formatDate = (timestamp, timezone = 'UTC', options = {}) => {
  * @param {object} options - Optional Intl.DateTimeFormat options
  * @returns {string} Formatted time string (e.g., "02:30 PM")
  */
-export const formatTime = (timestamp, timezone = 'UTC', options = {}) => {
+export const formatTime = (timestamp, timezone = getActiveTimezone(), options = {}) => {
   if (!timestamp) return '-';
   
   try {
@@ -145,7 +150,7 @@ export const formatTime = (timestamp, timezone = 'UTC', options = {}) => {
  * @param {string} timezone - IANA timezone string
  * @returns {string} Formatted long date (e.g., "Monday, 15 December 2025")
  */
-export const formatDateLong = (timestamp, timezone = 'UTC') => {
+export const formatDateLong = (timestamp, timezone = getActiveTimezone()) => {
   if (!timestamp) return '-';
   
   try {
@@ -169,7 +174,7 @@ export const formatDateLong = (timestamp, timezone = 'UTC') => {
  * @param {string} timezone - IANA timezone string
  * @returns {string} Formatted short date (e.g., "Dec 15")
  */
-export const formatDateShort = (timestamp, timezone = 'UTC') => {
+export const formatDateShort = (timestamp, timezone = getActiveTimezone()) => {
   if (!timestamp) return '-';
   
   try {
@@ -239,7 +244,7 @@ export const formatRelativeTime = (timestamp) => {
  * @param {string} timezone - IANA timezone string
  * @returns {string} ISO date string (YYYY-MM-DD)
  */
-export const formatDateForInput = (timestamp, timezone = 'UTC') => {
+export const formatDateForInput = (timestamp, timezone = getActiveTimezone()) => {
   if (!timestamp) return '';
   
   try {
@@ -312,7 +317,7 @@ export const formatCurrency = (value, currency = 'INR') => {
  * @param {string} timezone - IANA timezone string
  * @returns {string} Timezone abbreviation (e.g., "IST", "EST")
  */
-export const getTimezoneAbbreviation = (timezone = 'UTC') => {
+export const getTimezoneAbbreviation = (timezone = getActiveTimezone()) => {
   try {
     const now = new Date();
     const parts = new Intl.DateTimeFormat(DEFAULT_LOCALE, {
@@ -333,7 +338,7 @@ export const getTimezoneAbbreviation = (timezone = 'UTC') => {
  * @param {string} timezone - IANA timezone string
  * @returns {Date} UTC Date object
  */
-export const parseLocalDate = (dateStr, timezone = 'UTC') => {
+export const parseLocalDate = (dateStr, timezone = getActiveTimezone()) => {
   if (!dateStr) return null;
   
   try {

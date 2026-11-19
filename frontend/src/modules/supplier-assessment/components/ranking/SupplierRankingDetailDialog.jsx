@@ -1,3 +1,4 @@
+import { formatDate as orgFormatDate } from '../../../../utils/dateTimeUtils';
 import React from 'react';
 import { Factory, FileText, GraduationCap, Leaf } from 'lucide-react';
 import { Badge } from '../../../../components/ui/badge';
@@ -5,7 +6,7 @@ import { Button } from '../../../../components/ui/button';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '../../../../components/ui/dialog';
 import { hasValue, scoreText } from './rankingUtils';
 
-const formatDate = (value) => (value ? new Date(value).toLocaleDateString() : '—');
+const formatDate = (value) => (value ? orgFormatDate(value) : '—');
 const isPastDue = (dueDate) => dueDate && new Date(`${dueDate}T23:59:59`).getTime() < Date.now();
 const statusStyle = (status) => (['locked', 'submitted', 'completed'].includes(status) ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : status === 'in_progress' ? 'border-blue-200 bg-blue-50 text-blue-800' : status === 'overdue' ? 'border-rose-200 bg-rose-50 text-rose-800' : status === 'clarification_pending' ? 'border-amber-200 bg-amber-50 text-amber-800' : 'border-amber-200 bg-amber-50 text-amber-800');
 

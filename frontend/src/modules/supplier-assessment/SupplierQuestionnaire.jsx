@@ -1,3 +1,4 @@
+import { formatDate as orgFormatDate } from '../../utils/dateTimeUtils';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import axios from 'axios';
@@ -435,7 +436,7 @@ export default function SupplierQuestionnaire() {
           </Button>}
         aside={<>
         {questionnaire.reporting_period && <Badge variant="outline" className="border-stone-200 bg-stone-50 text-stone-700" data-testid="supplier-questionnaire-reporting-period">Reporting period: {questionnaire.reporting_period}</Badge>}
-        {questionnaire.due_date && <Badge variant="outline" className="border-amber-300 bg-amber-50 text-amber-900" data-testid="supplier-questionnaire-due-date"><Calendar className="mr-1 h-3 w-3" />Due {new Date(questionnaire.due_date).toLocaleDateString()}</Badge>}{!isReadOnly && submissionDeadlinePassed && <Badge className="bg-rose-100 text-rose-800" data-testid="supplier-questionnaire-overdue-badge">Submission overdue</Badge>}
+        {questionnaire.due_date && <Badge variant="outline" className="border-amber-300 bg-amber-50 text-amber-900" data-testid="supplier-questionnaire-due-date"><Calendar className="mr-1 h-3 w-3" />Due {orgFormatDate(questionnaire.due_date)}</Badge>}{!isReadOnly && submissionDeadlinePassed && <Badge className="bg-rose-100 text-rose-800" data-testid="supplier-questionnaire-overdue-badge">Submission overdue</Badge>}
         {isReadOnly && (
           <Badge className="bg-green-100 text-green-800" data-testid="supplier-questionnaire-locked-badge">
             <CheckCircle className="h-3 w-3 mr-1" />

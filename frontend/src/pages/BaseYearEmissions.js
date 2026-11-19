@@ -1,3 +1,4 @@
+import { formatDateTime as orgFormatDateTime } from '../utils/dateTimeUtils';
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { useAuth } from '../contexts/AuthContext';
@@ -194,7 +195,7 @@ const historyEventCopy = {
   deleted: { title: 'Base year deleted', badge: 'bg-red-50 text-red-700 border-red-200' },
 };
 
-const formatAuditDate = (value) => value ? new Date(value).toLocaleString() : 'Date unavailable';
+const formatAuditDate = (value) => value ? orgFormatDateTime(value) : 'Date unavailable';
 
 function BaseYearHistoryTimeline({ events, loading, error, onRetry }) {
   if (loading) return <div className="py-10 text-center text-sm text-text-muted" data-testid="base-year-history-loading">Loading history…</div>;
@@ -3282,7 +3283,7 @@ export default function BaseYearEmissions({ hideTopHeader = false } = {}) {
                           )}
                         </div>
                         <span className="text-xs text-text-muted">
-                          {new Date(deletion.deleted_at).toLocaleString()}
+                          {orgFormatDateTime(deletion.deleted_at)}
                         </span>
                       </div>
                       <div className="text-xs space-y-1">
@@ -3322,7 +3323,7 @@ export default function BaseYearEmissions({ hideTopHeader = false } = {}) {
                             )}
                           </div>
                           <span className="text-xs text-text-muted">
-                            {new Date(version.changed_at).toLocaleString()}
+                            {orgFormatDateTime(version.changed_at)}
                           </span>
                         </div>
                         

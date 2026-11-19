@@ -1,3 +1,4 @@
+import { formatDate as orgFormatDate } from '../../utils/dateTimeUtils';
 import React, { useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -72,7 +73,7 @@ const RequirementDeadline = ({ dueDate, testId }) => {
   const deadline = new Date(`${datePart}T23:59:59`);
   if (Number.isNaN(deadline.getTime())) return null;
   const isPastDue = deadline.getTime() < Date.now();
-  return <span className="ml-auto shrink-0 inline-flex items-center gap-1.5 text-xs text-stone-500" data-testid={`${testId}-due-date`}><span>Due {new Date(`${datePart}T12:00:00`).toLocaleDateString()}</span>{isPastDue && <Badge variant="outline" className="border-rose-200 bg-rose-50 text-rose-700" data-testid={`${testId}-deadline-passed`}>Deadline passed</Badge>}</span>;
+  return <span className="ml-auto shrink-0 inline-flex items-center gap-1.5 text-xs text-stone-500" data-testid={`${testId}-due-date`}><span>Due {orgFormatDate(`${datePart}T12:00:00`)}</span>{isPastDue && <Badge variant="outline" className="border-rose-200 bg-rose-50 text-rose-700" data-testid={`${testId}-deadline-passed`}>Deadline passed</Badge>}</span>;
 };
 
 const createSupplierForm = (reportingPeriod) => ({
@@ -507,7 +508,7 @@ export default function SupplierList() {
                     {supplier.access_revoke_date ? (
                       <div className="flex items-center gap-1.5 text-sm text-stone-600">
                         <Calendar className="h-3.5 w-3.5 text-stone-400" aria-hidden="true" />
-                        {new Date(supplier.access_revoke_date).toLocaleDateString()}
+                        {orgFormatDate(supplier.access_revoke_date)}
                       </div>
                     ) : (
                       <span className="text-stone-400">-</span>
@@ -542,7 +543,7 @@ export default function SupplierList() {
                   <TableCell className="px-4 py-4" data-testid={`supplier-last-reminder-${supplier.id}`}>
                     {supplier.last_reminder_sent ? (
                       <div className="text-sm text-stone-500">
-                        {new Date(supplier.last_reminder_sent).toLocaleDateString()}
+                        {orgFormatDate(supplier.last_reminder_sent)}
                         <span className="text-xs ml-1">({supplier.reminder_count})</span>
                       </div>
                     ) : (
@@ -1013,7 +1014,7 @@ export default function SupplierList() {
                   <Label className="text-stone-500">Access Revoke Date</Label>
                   <p className="font-medium" data-testid="view-supplier-access-revoke-date">
                     {selectedSupplier.access_revoke_date
-                      ? new Date(selectedSupplier.access_revoke_date).toLocaleDateString() 
+                      ? orgFormatDate(selectedSupplier.access_revoke_date) 
                       : '-'}
                   </p>
                 </div>
@@ -1028,7 +1029,7 @@ export default function SupplierList() {
               </div>
               
               <ViewSupplierProgress supplier={selectedSupplier} submissionStatus={submissionStatus} />
-              {selectedSupplier.revenue_submission_status === 'submitted' && <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4" data-testid="supplier-org-information-unlock-controls"><div><Label className="text-stone-500">Org Information</Label><p className="mt-1 text-sm text-stone-600" data-testid="supplier-org-information-lock-status">Submitted {selectedSupplier.revenue_submitted_at ? new Date(selectedSupplier.revenue_submitted_at).toLocaleDateString() : ''}{selectedSupplier.revenue_submitted_at ? ' · ' : ''}locked</p></div><Button variant="outline" size="sm" disabled={unlockingOrgInformation} onClick={unlockOrgInformation} data-testid="unlock-supplier-org-information-button"><LockOpen className="mr-1 h-4 w-4" />{unlockingOrgInformation ? 'Unlocking…' : 'Unlock'}</Button></div>}
+              {selectedSupplier.revenue_submission_status === 'submitted' && <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4" data-testid="supplier-org-information-unlock-controls"><div><Label className="text-stone-500">Org Information</Label><p className="mt-1 text-sm text-stone-600" data-testid="supplier-org-information-lock-status">Submitted {selectedSupplier.revenue_submitted_at ? orgFormatDate(selectedSupplier.revenue_submitted_at) : ''}{selectedSupplier.revenue_submitted_at ? ' · ' : ''}locked</p></div><Button variant="outline" size="sm" disabled={unlockingOrgInformation} onClick={unlockOrgInformation} data-testid="unlock-supplier-org-information-button"><LockOpen className="mr-1 h-4 w-4" />{unlockingOrgInformation ? 'Unlocking…' : 'Unlock'}</Button></div>}
               
             </div>
           )}

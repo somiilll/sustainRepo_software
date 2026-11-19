@@ -1,3 +1,4 @@
+import { formatDate as orgFormatDate } from '../utils/dateTimeUtils';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import axios from 'axios';
 import { useAuth } from '../contexts/AuthContext';
@@ -1764,7 +1765,7 @@ function VersionHistoryModal({ open, onClose, record, versions }) {
                   <div className="flex items-center justify-between">
                     <Badge variant={v.version === record.version ? 'default' : 'outline'}>v{v.version}</Badge>
                     <span className="text-xs text-text-muted">
-                      {new Date(v.created_at).toLocaleDateString()}
+                      {orgFormatDate(v.created_at)}
                     </span>
                   </div>
                   {v.changed_fields?.filter(field => field !== 'approval_status').length > 0 && (

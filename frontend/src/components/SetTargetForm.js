@@ -7,6 +7,7 @@
  * Does NOT touch environment_records, workflow tasks, or approval system.
  */
 
+import { formatDate as orgFormatDate } from '../utils/dateTimeUtils';
 import React, { useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
 import { useAuth } from '../contexts/AuthContext';
@@ -306,7 +307,7 @@ export default function SetTargetForm({ section = 'environment', preFilterCatego
                       <TableCell className="text-xs font-mono">
                         {Object.entries(rec.field_values || {}).slice(0, 3).map(([k, v]) => `${k}: ${v}`).join(', ')}
                       </TableCell>
-                      <TableCell className="text-xs text-stone-500">{rec.created_at ? new Date(rec.created_at).toLocaleDateString() : '—'}</TableCell>
+                      <TableCell className="text-xs text-stone-500">{rec.created_at ? orgFormatDate(rec.created_at) : '—'}</TableCell>
                       <TableCell>
                         <Button variant="ghost" size="sm" className="text-red-500" onClick={() => deleteRecord(rec.id)}>
                           <Trash2 className="h-3.5 w-3.5" />

@@ -5,6 +5,7 @@
  * - For Metrics (ESG): Category, Subcategory, Facility, Period, Due, Status, Approval
  */
 
+import { getActiveTimezone as orgTimezone } from '../../utils/dateTimeUtils';
 import React from 'react';
 import { Card } from '../ui/card';
 import { Badge } from '../ui/badge';
@@ -277,7 +278,7 @@ function TaskLedgerRow({ task, isQuestionsOnly, isMetricsOnly }) {
             dueInfo.isUrgent ? 'text-orange-600' : 'text-text-primary'
           }`}>
             {task.due_at 
-              ? new Date(task.due_at).toLocaleString('en-US', { 
+              ? new Date(task.due_at).toLocaleString('en-US', { timeZone: orgTimezone(), 
                   month: 'short', 
                   day: 'numeric',
                   hour: 'numeric',
@@ -363,7 +364,7 @@ function TaskLedgerRow({ task, isQuestionsOnly, isMetricsOnly }) {
           dueInfo.isUrgent ? 'text-orange-600' : 'text-text-primary'
         }`}>
           {task.due_at 
-            ? new Date(task.due_at).toLocaleString('en-US', { 
+            ? new Date(task.due_at).toLocaleString('en-US', { timeZone: orgTimezone(), 
                 month: 'short', 
                 day: 'numeric',
                 hour: 'numeric',

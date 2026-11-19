@@ -75,7 +75,7 @@ class OrgModuleConfig(BaseModel):
     esg_frameworks_enabled: Optional[list] = None
     approval_workflow_enabled: bool = False  # Single-level approval workflow
     multi_level_approval_enabled: bool = False  # Multi-level approval chain feature flag
-    timezone: str = "UTC"  # Organization's IANA timezone
+    timezone: Optional[str] = None  # Organization's IANA timezone; unset means clients use the browser timezone
     entitlements: Dict[str, bool] = {}
     permissions: Dict[str, bool] = {}
 
@@ -121,7 +121,7 @@ async def get_org_module_config(current_user: dict = Depends(get_current_user)):
         esg_frameworks_enabled=organization_settings["esg_frameworks_enabled"],
         approval_workflow_enabled=organization_settings["approval_workflow_enabled"],
         multi_level_approval_enabled=organization_settings["multi_level_approval_enabled"],
-        timezone=org.get("timezone") or "Asia/Kolkata",  # Default to IST
+        timezone=org.get("timezone") or None,
         entitlements=entitlements,
         permissions=permissions,
     )
@@ -143,8 +143,6 @@ async def get_my_organization(current_user: dict = Depends(get_current_user)):
     # Apply defaults for existing orgs without these fields
     if "org_type" not in org or not org.get("org_type"):
         org["org_type"] = "customer"
-    if "timezone" not in org or not org.get("timezone"):
-        org["timezone"] = "Asia/Kolkata"  # IST
     org = await enrich_organization_response(org)
     
     return OrganizationResponse(**org)

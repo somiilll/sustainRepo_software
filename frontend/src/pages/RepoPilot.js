@@ -1,3 +1,4 @@
+import { formatDate as orgFormatDate } from '../utils/dateTimeUtils';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import axios from 'axios';
 import { useAuth } from '../contexts/AuthContext';
@@ -201,7 +202,7 @@ function ChatMessage({ msg, documents }) {
                     <p className="text-xs font-medium text-stone-800 truncate">{f.filename}</p>
                     <p className="text-[10px] text-stone-500">
                       {f.uploaded_by && `By ${f.uploaded_by} · `}
-                      {f.uploaded_at && new Date(f.uploaded_at).toLocaleDateString()}
+                      {f.uploaded_at && orgFormatDate(f.uploaded_at)}
                       {f.entity_type && ` · ${f.entity_type}`}
                     </p>
                   </div>

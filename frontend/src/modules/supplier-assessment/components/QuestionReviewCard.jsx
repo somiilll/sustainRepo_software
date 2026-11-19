@@ -1,3 +1,4 @@
+import { getActiveTimezone as orgTimezone } from '../../../utils/dateTimeUtils';
 import React, { useState } from 'react';
 import { AlertCircle, CheckCircle2, RotateCcw, XCircle } from 'lucide-react';
 import { Button } from '../../../components/ui/button';
@@ -26,7 +27,7 @@ export const QuestionReviewCard = ({
   const isAccepted = currentStatus === 'accepted';
 
   const timestamps = question.timestamps || {};
-  const submittedAt = timestamps.submitted_at ? new Date(timestamps.submitted_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : null;
+  const submittedAt = timestamps.submitted_at ? new Date(timestamps.submitted_at).toLocaleDateString(undefined, { timeZone: orgTimezone(), month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : null;
 
   const handleAccept = () => {
     onReviewSubmit(question.id, {

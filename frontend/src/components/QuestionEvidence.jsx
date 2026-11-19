@@ -1,3 +1,4 @@
+import { formatDateTime as orgFormatDateTime, formatDate as orgFormatDate } from '../utils/dateTimeUtils';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import axios from 'axios';
 import { toast } from 'sonner';
@@ -87,7 +88,7 @@ export default function QuestionEvidence({ framework, questionKey, reportingPeri
               <div key={item.id} className="flex items-center justify-between gap-3 rounded-lg border border-stone-200 p-3" data-testid={`evidence-item-${item.id}`}>
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium text-stone-900">{item.filename}</p>
-                  <p className="text-xs text-stone-500">{sizeLabel(item.size)} · {item.uploaded_by_name} · {new Date(item.uploaded_at).toLocaleDateString()}</p>
+                  <p className="text-xs text-stone-500">{sizeLabel(item.size)} · {item.uploaded_by_name} · {orgFormatDate(item.uploaded_at)}</p>
                 </div>
                 <div className="flex shrink-0 gap-1">
                   <Button type="button" variant="ghost" size="sm" className="h-8 w-8 p-0" title="View" onClick={() => openSecureFile(item.file_id).catch(() => toast.error('Unable to open file'))}><Eye className="w-4 h-4" /></Button>
@@ -110,7 +111,7 @@ export default function QuestionEvidence({ framework, questionKey, reportingPeri
             <div className="border-t border-stone-100 pt-3" data-testid={`evidence-history-${questionKey}`}>
               <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-stone-500">Activity</p>
               <ul className="max-h-28 space-y-1 overflow-y-auto text-xs text-stone-600">
-                {history.map((h) => <li key={h.id}>{h.performed_by_name} {h.action} “{h.filename}” · {new Date(h.performed_at).toLocaleString()}</li>)}
+                {history.map((h) => <li key={h.id}>{h.performed_by_name} {h.action} “{h.filename}” · {orgFormatDateTime(h.performed_at)}</li>)}
               </ul>
             </div>
           )}

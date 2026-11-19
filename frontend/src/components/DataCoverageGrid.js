@@ -5,6 +5,7 @@
  * Visual grid showing which periods have data vs missing.
  */
 
+import { formatDate as orgFormatDate } from '../utils/dateTimeUtils';
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { useAuth } from '../contexts/AuthContext';
@@ -194,7 +195,7 @@ export default function DataCoverageGrid({
                           <div className="space-y-1">
                             <div className="font-medium">{period.period_label}</div>
                             <div>Status: {config.label}</div>
-                            <div>Due: {new Date(period.due_date).toLocaleDateString()}</div>
+                            <div>Due: {orgFormatDate(period.due_date)}</div>
                             {period.days_until_due !== undefined && (
                               <div>
                                 {period.days_until_due >= 0 

@@ -3,6 +3,7 @@
  * Renders a single category/subcategory row with assignees and actions
  */
 
+import { getActiveTimezone as orgTimezone } from '../../utils/dateTimeUtils';
 import React, { useState } from 'react';
 import axios from 'axios';
 import { useAuth } from '../../contexts/AuthContext';
@@ -162,10 +163,12 @@ export default function TrackerTableRow({
         {lastUpdated ? (
           <span className="text-xs text-text-muted">
             {new Date(lastUpdated).toLocaleDateString('en-IN', { 
+              timeZone: orgTimezone(),
               day: '2-digit', 
               month: 'short', 
               year: 'numeric' 
             })}, {new Date(lastUpdated).toLocaleTimeString('en-IN', {
+              timeZone: orgTimezone(),
               hour: 'numeric',
               minute: '2-digit',
               hour12: true

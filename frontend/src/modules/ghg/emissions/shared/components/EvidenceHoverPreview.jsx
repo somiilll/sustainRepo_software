@@ -1,3 +1,4 @@
+import { getActiveTimezone as orgTimezone } from '../../../../../utils/dateTimeUtils';
 import React from 'react';
 import { FileText, X } from 'lucide-react';
 import { toast } from 'sonner';
@@ -14,7 +15,7 @@ const formatEvidenceSize = (bytes) => {
 const getEvidenceMetadata = (evidence) => {
   const size = formatEvidenceSize(evidence?.size || evidence?.file?.size);
   const timestamp = evidence?.file?.lastModified || evidence?.uploaded_at || evidence?.created_at;
-  const date = timestamp ? new Date(timestamp).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : null;
+  const date = timestamp ? new Date(timestamp).toLocaleDateString(undefined, { timeZone: orgTimezone(), month: 'short', day: 'numeric', year: 'numeric' }) : null;
   return [size, date].filter(Boolean).join(' · ') || (evidence?.is_draft ? 'Ready to upload' : 'Attached evidence');
 };
 

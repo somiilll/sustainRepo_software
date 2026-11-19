@@ -1,3 +1,4 @@
+import { getActiveTimezone as orgTimezone } from '../../utils/dateTimeUtils';
 export const STATUS_LABEL = { ready: 'Ready', check: 'Check', input: 'Needs input', unreadable: "Couldn't read", approved: 'Approved', rejected: 'Rejected' };
 export const STATUS_ORDER = ['approved', 'ready', 'check', 'input', 'unreadable', 'rejected'];
 export const STATUS_CLASS = {
@@ -18,7 +19,7 @@ export const PENDING = ['input', 'check', 'unreadable', 'ready'];
 
 export const fmtN = (n, d = 2) => (n == null ? '' : Number(n).toLocaleString('en-IN', { maximumFractionDigits: d }));
 export const fmtCr = (n) => (n == null ? '-' : Number(n).toLocaleString('en-IN', { maximumFractionDigits: n < 10 ? 2 : n < 100 ? 1 : 0 }));
-export const fmtDate = (t) => (t ? new Date(t * 1000).toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
+export const fmtDate = (t) => (t ? new Date(t * 1000).toLocaleString('en-GB', { timeZone: orgTimezone(), day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
 export const ago = (t) => {
   const s = Date.now() / 1000 - t;
   return s < 60 ? 'just now' : s < 3600 ? `${Math.round(s / 60)} min ago` : s < 86400 ? `${Math.round(s / 3600)} h ago` : fmtDate(t);
