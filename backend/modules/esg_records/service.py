@@ -2395,8 +2395,9 @@ class ESGRecordsService:
                                       "no_changes_note": f"Edited: {edits[level]}" if level in edits else "Approved without changes"})
             submitted_at = proposal.get("submitted_at")
             is_new_record = submitted_at and any(abs((datetime.fromisoformat(str(submitted_at)) - t).total_seconds()) < 10 for t in created_times)
+            is_first_submission = not any(x.get("change_type") == "approved" and str(x.get("created_at")) < str(submitted_at) for x in versions)
             if not is_new_record:
-                proposal_rows.append({**base, "id": f"{proposal['id']}-submitted", "change_type": "submitted", "event_title": "Update Submitted",
+                proposal_rows.append({**base, "id": f"{proposal['id']}-submitted", "change_type": "submitted", "event_title": "Submitted for Approval" if is_first_submission else "Update Submitted",
                                       "created_at": submitted_at, "changed_by_name": proposal.get("submitted_by_name")})
             rows.extend(proposal_rows)
         return rows
@@ -2422,7 +2423,8 @@ class ESGRecordsService:
                      "level_approvals": [], "approver_stages": []}
             submitted_at = proposal.get("submitted_at") or v.get("created_at")
             is_new_record = any(abs((datetime.fromisoformat(str(submitted_at)) - t).total_seconds()) < 10 for t in created_at_times)
-            rows = [] if is_new_record else [{**v, **blank, "id": f"{v['id']}-submitted", "change_type": "submitted", "event_title": "Update Submitted",
+            is_first_submission = not any(x.get("change_type") == "approved" and str(x.get("created_at")) < str(submitted_at) for x in versions)
+            rows = [] if is_new_record else [{**v, **blank, "id": f"{v['id']}-submitted", "change_type": "submitted", "event_title": "Submitted for Approval" if is_first_submission else "Update Submitted",
                      "created_at": submitted_at, "changed_by_name": v.get("requested_by_name"),
                      "field_diffs": v.get("submitted_field_diffs") or [], "change_reason": None}]
             for la in approvals:

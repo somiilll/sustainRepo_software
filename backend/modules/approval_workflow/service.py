@@ -721,16 +721,16 @@ class ApprovalWorkflowService:
             ApprovalStatus.REJECTED.value,
             "cancelled",
         ]
-        query = {
-            "organization_id": organization_id,
-            "status": {"$in": [status] if status and status in completed_statuses else completed_statuses},
-        }
+        in_progress = {"status": {"$in": [ApprovalStatus.PENDING.value, ApprovalStatus.IN_REVIEW.value]},
+                       "steps_completed": {"$elemMatch": {"action": "approve", **({"actor_id": user_id} if user_id else {})}}}
+        finished = {"status": {"$in": [status] if status and status in completed_statuses else completed_statuses}}
+        query = {"organization_id": organization_id, "$or": [finished] if status else [finished, in_progress]}
         if user_id:
-            query["$or"] = [
+            query["$and"] = [{"$or": [
                 {"current_approvers": user_id},
                 {"history.actor_id": user_id},
                 {"steps_completed.actor_id": user_id},
-            ]
+            ]}]
         requests = await db[REQUESTS_COLLECTION].find(query, {"_id": 0}).sort("submitted_at", -1).to_list(500)
         
         # Enrich with rejection_reason from steps_completed, history, or resolution_comment
@@ -772,6 +772,19 @@ class ApprovalWorkflowService:
                     req["rejected_by_name"] = rejected_by_name
                 if rejected_at:
                     req["rejected_at"] = rejected_at
+                reject_step = next((st for st in reversed(req.get("steps_completed") or []) if st.get("action") == "reject"), None)
+                if reject_step:
+                    req["rejected_level"] = reject_step.get("level")
+                    req["rejected_by_name"] = req.get("rejected_by_name") or reject_step.get("actor_name")
+                    req["rejected_at"] = req.get("rejected_at") or reject_step.get("timestamp")
+            elif req.get("status") in (ApprovalStatus.PENDING.value, ApprovalStatus.IN_REVIEW.value):
+                req["awaiting_level"] = req.get("current_level")
+            if user_id:
+                mine = [st for st in req.get("steps_completed") or [] if st.get("actor_id") == user_id]
+                if mine:
+                    last = mine[-1]
+                    req["viewer_action"] = {"action": last.get("action"), "level": last.get("level"),
+                                            "timestamp": last.get("timestamp"), "comment": last.get("comment")}
         
         return requests
 

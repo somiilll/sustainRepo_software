@@ -93,6 +93,8 @@ const HISTORY_STATUS_UI = {
   approved: { label: 'Approved', badge: 'bg-green-100 text-green-800', iconBg: 'bg-green-100', iconColor: 'text-green-600', Icon: CheckCircle2 },
   rejected: { label: 'Rejected', badge: 'bg-red-100 text-red-800', iconBg: 'bg-red-100', iconColor: 'text-red-600', Icon: XCircle },
   cancelled: { label: 'Cancelled', badge: 'bg-stone-100 text-stone-700', iconBg: 'bg-stone-100', iconColor: 'text-stone-500', Icon: XCircle },
+  pending: { label: 'Awaiting next level', badge: 'bg-amber-100 text-amber-800', iconBg: 'bg-amber-100', iconColor: 'text-amber-600', Icon: Clock },
+  in_review: { label: 'Awaiting next level', badge: 'bg-amber-100 text-amber-800', iconBg: 'bg-amber-100', iconColor: 'text-amber-600', Icon: Clock },
 };
 
 export default function ApproverQueue() {
@@ -799,6 +801,19 @@ export default function ApproverQueue() {
                               {formatDateTime(item.updated_at || item.created_at)}
                             </span>
                           </div>
+                          {item.viewer_action?.action === 'approve' && (
+                            <p className="mt-1 text-xs font-medium text-green-700" data-testid="history-your-action">
+                              You approved at Level {item.viewer_action.level} · {formatDateTime(item.viewer_action.timestamp)}
+                            </p>
+                          )}
+                          {item._historyStatus === 'rejected' && item.rejected_by_name && (
+                            <p className="mt-1 text-xs font-medium text-red-700" data-testid="history-rejected-by">
+                              Rejected by {item.rejected_by_name}{item.rejected_level ? ` at Level ${item.rejected_level}` : ''}{item.rejected_at ? ` · ${formatDateTime(item.rejected_at)}` : ''}
+                            </p>
+                          )}
+                          {['pending', 'in_review'].includes(item._historyStatus) && (
+                            <p className="mt-1 text-xs text-amber-700">Awaiting Level {item.awaiting_level || ''} approval</p>
+                          )}
                           {item._historyStatus === 'rejected' && item.rejection_reason && (
                             <div className="mt-2 text-xs text-red-600 bg-red-50 p-2 rounded">
                               <strong>Rejection Reason:</strong> {item.rejection_reason}
