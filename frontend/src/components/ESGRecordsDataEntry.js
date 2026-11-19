@@ -12,6 +12,8 @@
 import { useDuplicateEvidenceCheck } from './DuplicateEvidenceDialog';
 import { esgEvidenceScope } from '../lib/evidenceHash';
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { useOrganization } from '../contexts/OrganizationContext';
+import { formatDateTime as formatDateTimeUtil } from '../utils/dateTimeUtils';
 import axios from 'axios';
 import { useAuth } from '../contexts/AuthContext';
 import { Card } from './ui/card';
@@ -57,13 +59,13 @@ const API = BACKEND_URL;
 // Months for monthly reporting
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
-const formatUpdatedAt = (timestamp) => {
+const formatUpdatedAt = (timestamp, timezone) => {
   if (!timestamp) return null;
   const date = new Date(timestamp);
   if (Number.isNaN(date.getTime())) return null;
   return {
-    date: date.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }),
-    time: date.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true }).toLowerCase(),
+    date: formatDateTimeUtil(date, timezone, { hour: undefined, minute: undefined, hour12: undefined, day: '2-digit' }),
+    time: new Intl.DateTimeFormat('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true, timeZone: timezone }).format(date).toLowerCase(),
   };
 };
 
@@ -147,6 +149,7 @@ export default function ESGRecordsDataEntry({
   onOcrWaterImported = null,
 }) {
   const { token, user } = useAuth();
+  const { timezone } = useOrganization();
   const [loading, setLoading] = useState(true);
   const [records, setRecords] = useState([]);
   const [drafts, setDrafts] = useState([]);
@@ -1699,7 +1702,7 @@ export default function ESGRecordsDataEntry({
                 const reportingPeriod = record.reporting_period || {};
                 const reportingMonth = reportingPeriod.month;
                 const reportingYear = reportingPeriod.year;
-                const updatedAt = formatUpdatedAt(record.updated_at || record.created_at);
+                const updatedAt = formatUpdatedAt(record.updated_at || record.created_at, timezone);
                 
                 // For monthly/quarterly: show simple "Month Year" or "Q1 Year" format
                 // For yearly: show "FY XXXX-XX" or "CY XXXX"
@@ -1956,7 +1959,7 @@ export default function ESGRecordsDataEntry({
                           {eventTitle}
                         </Badge>
                         <span className="text-xs text-text-muted">
-                          {new Date(version.created_at).toLocaleString()}
+                          {formatDateTimeUtil(version.created_at, timezone, { second: '2-digit' })}
                         </span>
                       </div>
                       {isRejected ? (

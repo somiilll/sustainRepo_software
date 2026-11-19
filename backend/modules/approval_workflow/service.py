@@ -777,6 +777,11 @@ class ApprovalWorkflowService:
                     req["rejected_level"] = reject_step.get("level")
                     req["rejected_by_name"] = req.get("rejected_by_name") or reject_step.get("actor_name")
                     req["rejected_at"] = req.get("rejected_at") or reject_step.get("timestamp")
+            elif req.get("status") == ApprovalStatus.APPROVED.value:
+                approve_step = next((st for st in reversed(req.get("steps_completed") or []) if st.get("action") == "approve"), None)
+                if approve_step:
+                    req["approved_by_name"] = req.get("resolved_by_name") or approve_step.get("actor_name")
+                    req["approved_at"] = req.get("resolved_at") or approve_step.get("timestamp")
             elif req.get("status") in (ApprovalStatus.PENDING.value, ApprovalStatus.IN_REVIEW.value):
                 req["awaiting_level"] = req.get("current_level")
             if user_id:

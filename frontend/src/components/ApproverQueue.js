@@ -803,7 +803,12 @@ export default function ApproverQueue() {
                           </div>
                           {item.viewer_action?.action === 'approve' && (
                             <p className="mt-1 text-xs font-medium text-green-700" data-testid="history-your-action">
-                              You approved at Level {item.viewer_action.level} · {formatDateTime(item.viewer_action.timestamp)}
+                              You approved · {formatDateTime(item.viewer_action.timestamp)}
+                            </p>
+                          )}
+                          {item._historyStatus === 'approved' && (item.approved_by_name || item.resolved_by_name) && (
+                            <p className="mt-1 text-xs font-medium text-green-700" data-testid="history-approved-by">
+                              Approved by {item.approved_by_name || item.resolved_by_name}
                             </p>
                           )}
                           {item._historyStatus === 'rejected' && item.rejected_by_name && (
