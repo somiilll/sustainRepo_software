@@ -45,6 +45,7 @@ import { toast } from 'sonner';
 import SubmissionReviewPanel from './SubmissionReviewPanel';
 import EmissionApprovalWrapper from './EmissionApprovalWrapper';
 import MultiProposalReview from './MultiProposalReview';
+import ApprovalStepsTimeline from './ApprovalStepsTimeline';
 import { applyCoverageField } from './PolicyMatrixValue';
 import { getCurrentReportingYear, generateReportingYears } from '../utils/reportingYearUtils';
 
@@ -943,19 +944,21 @@ export default function ApproverQueue() {
       ) : null}
       
       {/* History View Dialog - Read Only */}
-      {selectedHistoryItem && selectedHistoryItem.entity_type === 'esg_record' && (
+      {selectedHistoryItem && ['esg_record', 'emission_record'].includes(selectedHistoryItem.entity_type) && (
         <Dialog open={true} onOpenChange={() => setSelectedHistoryItem(null)}>
-          <DialogContent className="max-w-5xl max-h-[90vh] overflow-y-auto">
+          <DialogContent className={`max-h-[90vh] overflow-y-auto overflow-x-hidden ${selectedHistoryItem.entity_type === 'emission_record' ? 'w-[96vw] max-w-6xl' : 'max-w-5xl'}`}>
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2">
                 <History className="w-5 h-5 text-stone-600" />
                 {(HISTORY_STATUS_UI[selectedHistoryItem._historyStatus] || HISTORY_STATUS_UI.rejected).label} Submission:{' '}
-                {selectedHistoryItem.entity_snapshot?.category}{selectedHistoryItem.entity_snapshot?.subcategory ? ` → ${selectedHistoryItem.entity_snapshot.subcategory}` : ''}
+                {selectedHistoryItem.entity_type === 'emission_record'
+                  ? `GHG ${(selectedHistoryItem.entity_snapshot?.scope || '').toUpperCase()} - ${selectedHistoryItem.entity_snapshot?.category || 'Emissions'}`
+                  : <>{selectedHistoryItem.entity_snapshot?.category}{selectedHistoryItem.entity_snapshot?.subcategory ? ` → ${selectedHistoryItem.entity_snapshot.subcategory}` : ''}</>}
               </DialogTitle>
             </DialogHeader>
             <MultiProposalReview
               recordId={selectedHistoryItem.entity_id}
-              entityType="esg_record"
+              entityType={selectedHistoryItem.entity_type}
               section={selectedHistoryItem.entity_subtype || 'environment'}
               historyProposal={selectedHistoryItem}
               onClose={() => setSelectedHistoryItem(null)}
@@ -963,7 +966,7 @@ export default function ApproverQueue() {
           </DialogContent>
         </Dialog>
       )}
-      {selectedHistoryItem && selectedHistoryItem.entity_type !== 'esg_record' && (
+      {selectedHistoryItem && !['esg_record', 'emission_record'].includes(selectedHistoryItem.entity_type) && (
         <Dialog open={true} onOpenChange={() => setSelectedHistoryItem(null)}>
           <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
             <DialogHeader>
@@ -1016,6 +1019,7 @@ export default function ApproverQueue() {
 function HistoryViewPanel({ item, onClose, formatDateTime }) {
   const isApproved = item._historyStatus === 'approved';
   const isCancelled = item._historyStatus === 'cancelled';
+  const isPending = ['pending', 'in_review'].includes(item.status);
   const snapshot = item.entity_snapshot || {};
   const isEmissionRecord = item.entity_type === 'emission_record';
   const isBRSR = item.framework?.toUpperCase() === 'BRSR';
@@ -1031,16 +1035,18 @@ function HistoryViewPanel({ item, onClose, formatDateTime }) {
   return (
     <div className="space-y-6">
       {/* Status Banner */}
-      <div className={`p-4 rounded-lg ${isApproved ? 'bg-green-50 border border-green-200' : isCancelled ? 'bg-stone-50 border border-stone-200' : 'bg-red-50 border border-red-200'}`}>
+      <div className={`p-4 rounded-lg ${isPending ? 'bg-amber-50 border border-amber-200' : isApproved ? 'bg-green-50 border border-green-200' : isCancelled ? 'bg-stone-50 border border-stone-200' : 'bg-red-50 border border-red-200'}`} data-testid="history-status-banner">
         <div className="flex items-center gap-3">
-          {isApproved ? (
+          {isApproved && !isPending ? (
             <CheckCircle2 className="w-6 h-6 text-green-600" />
           ) : (
-            <XCircle className={`w-6 h-6 ${isCancelled ? 'text-stone-500' : 'text-red-600'}`} />
+            <XCircle className={`w-6 h-6 ${isPending ? 'text-amber-600' : isCancelled ? 'text-stone-500' : 'text-red-600'}`} />
           )}
           <div>
-            <p className={`font-semibold ${isApproved ? 'text-green-800' : isCancelled ? 'text-stone-700' : 'text-red-800'}`}>
-              {isApproved ? 'Approved' : isCancelled ? 'Cancelled' : 'Rejected'}
+            <p className={`font-semibold ${isPending ? 'text-amber-800' : isApproved ? 'text-green-800' : isCancelled ? 'text-stone-700' : 'text-red-800'}`}>
+              {isPending
+                ? `Awaiting Level ${item.awaiting_level || ''} approval`
+                : `${isApproved ? 'Approved' : isCancelled ? 'Cancelled' : 'Rejected'}${!isApproved && !isCancelled && item.rejected_by_name ? ` by ${item.rejected_by_name}${item.rejected_level ? ` at Level ${item.rejected_level}` : ''}` : isApproved && (item.approved_by_name || item.resolved_by_name) ? ` by ${item.approved_by_name || item.resolved_by_name}` : ''}`}
             </p>
             <p className="text-sm text-stone-600">
               {formatDateTime(item.updated_at || item.created_at)}
@@ -1054,6 +1060,7 @@ function HistoryViewPanel({ item, onClose, formatDateTime }) {
             <p className="text-sm text-red-600">{item.rejection_reason}</p>
           </div>
         )}
+        <ApprovalStepsTimeline steps={item.steps_completed} formatDateTime={formatDateTime} />
       </div>
       
       {/* Submission Details */}

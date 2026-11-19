@@ -36,6 +36,7 @@ import EvidenceFileLink from './EvidenceFileLink';
 import { createDraftEvidence, draftEvidence, persistedEvidence, revokeDraftEvidences, toEvidencePayload, uploadDraftEvidences } from '../lib/draftEvidence';
 import CategoryFieldsForm, { hasCategoryForm } from './CategoryFieldsForm';
 import EmissionProposalForm from './EmissionProposalForm';
+import ApprovalStepsTimeline from './ApprovalStepsTimeline';
 
 const API = process.env.REACT_APP_BACKEND_URL;
 
@@ -405,6 +406,7 @@ export default function MultiProposalReview({
           {historyProposal.status === 'rejected' && (historyProposal.rejection_reason || historyProposal.resolution_comment) && (
             <p className="mt-2 text-sm text-red-700"><strong>Rejection reason:</strong> {historyProposal.rejection_reason || historyProposal.resolution_comment}</p>
           )}
+          <ApprovalStepsTimeline steps={historyProposal.steps_completed} formatDateTime={formatDateTime} />
         </div>
       ) : (
       <div className="flex items-center justify-between">
@@ -568,8 +570,8 @@ export default function MultiProposalReview({
                     Proposal by {proposal.submitted_by_name || `User ${idx + 1}`}
                   </CardTitle>
                   {historyProposal ? (
-                    <Badge className={historyProposal.status === 'approved' ? 'bg-green-100 text-green-800' : historyProposal.status === 'cancelled' ? 'bg-stone-100 text-stone-700' : 'bg-red-100 text-red-800'}>
-                      {historyProposal.status === 'approved' ? 'Approved' : historyProposal.status === 'cancelled' ? 'Cancelled' : 'Rejected'}
+                    <Badge className={historyProposal.status === 'approved' ? 'bg-green-100 text-green-800' : historyProposal.status === 'cancelled' ? 'bg-stone-100 text-stone-700' : ['pending', 'in_review'].includes(historyProposal.status) ? 'bg-yellow-100 text-yellow-800' : 'bg-red-100 text-red-800'}>
+                      {historyProposal.status === 'approved' ? 'Approved' : historyProposal.status === 'cancelled' ? 'Cancelled' : ['pending', 'in_review'].includes(historyProposal.status) ? 'In review' : 'Rejected'}
                     </Badge>
                   ) : proposal.request_type === 'delete' ? (
                     <Badge className="bg-red-100 text-red-800" data-testid="delete-request-badge">Delete request</Badge>
