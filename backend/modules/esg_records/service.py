@@ -2367,12 +2367,12 @@ class ESGRecordsService:
                 v["no_changes_note"] = self._describe_empty_update(versions, v, previous)
         
         pending_rows = await self._pending_proposal_rows(record_id, versions)
-        superseded_rows = await self._auto_rejected_rows(record_id)
+        superseded_rows = await self._auto_rejected_rows(record_id, presenter)
         rows = pending_rows + superseded_rows + self._split_multi_level_versions(versions, proposals_by_id)
         rows.sort(key=lambda r: str(r.get("created_at") or ""), reverse=True)
         return rows
 
-    async def _auto_rejected_rows(self, record_id: str) -> List[Dict[str, Any]]:
+    async def _auto_rejected_rows(self, record_id: str, presenter) -> List[Dict[str, Any]]:
         """History rows for edits the system rejected because another edit for the record was approved first."""
         proposals = await db.approval_requests.find(
             {"entity_id": record_id, "entity_type": "esg_record", "status": "rejected", "auto_rejected": True}, {"_id": 0}).to_list(50)
@@ -2381,13 +2381,16 @@ class ESGRecordsService:
             diffs = [{"field": i.get("field_key"), "display_name": (i.get("field_key") or "").replace("_", " ").title(),
                       "old_value": i.get("old_value"), "new_value": i.get("new_value")}
                      for i in (proposal.get("entity_snapshot") or {}).get("changes_summary", []) if i.get("field_key")]
-            winner = await db.approval_requests.find_one({"id": proposal.get("auto_rejected_because")}, {"_id": 0, "submitted_by_name": 1})
+            diffs = presenter.present(diffs, None, None) if diffs else diffs
+            winner = await db.approval_requests.find_one({"id": proposal.get("auto_rejected_because")}, {"_id": 0, "submitted_by_name": 1, "steps_completed": 1, "resolved_by_name": 1})
+            approver_step = next((st for st in reversed((winner or {}).get("steps_completed") or []) if st.get("action") == "approve"), {})
+            approver_name = approver_step.get("actor_name") or (winner or {}).get("resolved_by_name") or "System"
             base = {"record_id": record_id, "proposal_id": proposal.get("id"), "submitted_field_diffs": [], "approver_field_diffs": [],
                     "approver_edits": [], "level_approvals": [], "approver_stages": [], "snapshot": {}}
             rows.append({**base, "id": f"{proposal['id']}-submitted", "change_type": "submitted", "event_title": "Update Submitted",
-                         "created_at": proposal.get("submitted_at"), "changed_by_name": proposal.get("submitted_by_name"), "field_diffs": []})
+                         "created_at": proposal.get("submitted_at"), "changed_by_name": proposal.get("submitted_by_name"), "field_diffs": diffs})
             rows.append({**base, "id": f"{proposal['id']}-auto-rejected", "change_type": "rejected", "event_title": "Update Rejected (automatic)",
-                         "created_at": proposal.get("resolved_at"), "changed_by_name": "System", "rejected_by_name": "System",
+                         "created_at": proposal.get("resolved_at"), "changed_by_name": approver_name, "rejected_by_name": approver_name,
                          "requested_by_name": proposal.get("submitted_by_name"), "field_diffs": diffs,
                          "rejection_reason": "Another update for this record" + (f" (by {winner['submitted_by_name']})" if winner and winner.get("submitted_by_name") else "") + " was approved first",
                          "change_reason": None})
