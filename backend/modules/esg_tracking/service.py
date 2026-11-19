@@ -9,7 +9,7 @@ import logging
 from typing import Optional, List, Dict, Any, Tuple
 from datetime import datetime, timezone, timedelta
 from shared.database.mongo import db
-from modules.esg_questionnaire.status_rules import mirror_hidden_dependents, merge_tracker_children, TRACKER_EXCLUDED
+from modules.esg_questionnaire.status_rules import mirror_hidden_dependents, merge_tracker_children, resolved_status, TRACKER_EXCLUDED
 from shared.helpers.email import send_email
 
 from .models import (
@@ -29,6 +29,16 @@ DEFAULT_STALE_THRESHOLD_DAYS = 90
 
 # Due soon threshold
 DUE_SOON_DAYS = 7
+
+
+
+def _unfinished_status(response: Optional[dict], config: Optional[dict]) -> Optional[str]:
+    """BRSR answers the reporting module counts as in progress, draft or still pending are not complete."""
+    frameworks = {str(f).upper() for f in ([config.get("framework")] + list(config.get("frameworks") or [])) if f} if config else set()
+    if not response or not response.get("value") or (frameworks and "BRSR" not in frameworks):
+        return None
+    status = response.get("resolved_status") or resolved_status({"question_key": (config or {}).get("question_key"), **response}, (config or {}).get("table_config"))
+    return status if status in ("in_progress", "draft", "pending") else None
 
 
 class TrackingService:
@@ -187,7 +197,7 @@ class TrackingService:
                 ],
                 "reporting_year": reporting_period,
             },
-            {"_id": 0, "question_key": 1, "updated_at": 1, "value": 1}
+            {"_id": 0, "question_key": 1, "updated_at": 1, "value": 1, "status": 1, "approval_status": 1, "auto_fill": 1, "resolved_status": 1}
         ).to_list(5000)
         
         response_map = {r["question_key"]: r for r in responses if r.get("question_key")}
@@ -232,7 +242,7 @@ class TrackingService:
                 # Check completion - value must be non-empty (not None, not "", not [], not {})
                 response_value = response.get("value") if response else None
                 value_is_empty = response_value is None or response_value == "" or response_value == [] or response_value == {}
-                is_completed = response is not None and not value_is_empty
+                is_completed = response is not None and not value_is_empty and not _unfinished_status(response, config)
                 if is_completed:
                     completed += 1
                     
@@ -389,7 +399,7 @@ class TrackingService:
                 ],
                 "reporting_year": reporting_period,
             },
-            {"_id": 0, "question_key": 1, "updated_at": 1, "value": 1, "approval_status": 1, "status": 1, "sub_responses": 1}
+            {"_id": 0, "question_key": 1, "updated_at": 1, "value": 1, "approval_status": 1, "status": 1, "sub_responses": 1, "auto_fill": 1, "resolved_status": 1}
         ).to_list(5000)
         
         # Build response_map handling both flat docs and legacy nested sub_responses
@@ -467,7 +477,7 @@ class TrackingService:
                 # Completion - value must be non-empty
                 response_value = response.get("value") if response else None
                 value_is_empty = response_value is None or response_value == "" or response_value == [] or response_value == {}
-                is_completed = response is not None and not value_is_empty
+                is_completed = response is not None and not value_is_empty and not _unfinished_status(response, config)
                 if is_completed:
                     completed += 1
                     
@@ -652,6 +662,8 @@ class TrackingService:
             }
         
         configs = await self._configs.find(config_query, {"_id": 0}).to_list(500)
+        if framework_id.lower() == "brsr":
+            configs.sort(key=lambda c: c.get("order") or 0)
         
         # Get responses from organization_esg_responses (unified collection, flat storage)
         raw_responses = await self._responses.find(
@@ -903,7 +915,8 @@ class TrackingService:
                     response_value == [] or 
                     response_value == {}
                 )
-                is_completed = response is not None and not value_is_empty
+                progress_status = _unfinished_status(response, config)
+                is_completed = response is not None and not value_is_empty and not progress_status
                 resp_updated = None
                 days_since = None
                 is_stale = False
@@ -1048,6 +1061,7 @@ class TrackingService:
                     domain=item_domain,  # The actual ESG domain (environment/social/governance)
                     framework_id=framework_id,
                     is_completed=is_completed,
+                    progress_status=progress_status,
                     completion_status=comp_status,
                     # Handle both dict and string response values (GRI uses strings, BRSR uses dicts)
                     response_data=response.get("value") if response and isinstance(response.get("value"), dict) else ({"value": response.get("value")} if response and response.get("value") is not None else None),

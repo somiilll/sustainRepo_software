@@ -26,6 +26,8 @@ def _question_status(item: Any) -> str:
         return "pending_approval"
     if approval in ("approved", "rejected"):
         return approval
+    if item.progress_status:
+        return item.progress_status
     if item.is_completed:
         return "completed"
     return "overdue" if item.is_overdue else "pending"

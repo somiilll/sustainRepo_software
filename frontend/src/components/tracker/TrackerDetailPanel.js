@@ -2,7 +2,7 @@
  * Tracker expanded panel: Periods / Assignment and approvers / Activity.
  * Data: GET /api/esg-records/tracker-detail (period status is the synced task status).
  */
-import { getActiveTimezone as orgTimezone, getTimezoneAbbreviation } from '../../utils/dateTimeUtils';
+import { getActiveTimezone as orgTimezone } from '../../utils/dateTimeUtils';
 import React, { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import axios from 'axios';
@@ -28,7 +28,7 @@ export const fmt = (iso, withTime = false) => {
   if (!withTime) return date;
   const zone = { timeZone: orgTimezone() };
   const zoneDate = d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', ...zone });
-  return `${zoneDate}, ${d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true, ...zone })} ${getTimezoneAbbreviation(orgTimezone())}`;
+  return `${zoneDate}, ${d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true, ...zone })}`;
 };
 
 const range = (a, b) => {

@@ -7,6 +7,7 @@ import axios from 'axios';
 import { Loader2, Pencil, UserPlus } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { ActivityTab, Empty, fmt, NotificationSettings } from './TrackerDetailPanel';
+import { numberBrsrQuestions, isAssuranceNote } from '../../utils/brsrNumbering';
 
 const API = process.env.REACT_APP_BACKEND_URL;
 
@@ -16,6 +17,8 @@ const Q_STATUS = {
   pending_approval: ['Completed, Awaiting Approval', 'bg-amber-50 text-amber-700 border-amber-200'],
   rejected: ['Completed, Rejected', 'bg-red-50 text-red-700 border-red-200'],
   overdue: ['Overdue', 'bg-red-50 text-red-700 border-red-200'],
+  in_progress: ['In progress', 'bg-sky-50 text-sky-700 border-sky-200'],
+  draft: ['Draft', 'bg-stone-100 text-stone-600 border-stone-200'],
   pending: ['Pending', 'bg-stone-100 text-stone-600 border-stone-200'],
 };
 
@@ -26,29 +29,46 @@ const person = (u) => (
   </li>
 );
 
-const QuestionsTab = ({ items, onAssignQuestion }) => (
+const QuestionRow = ({ q, badge, name, onAssignQuestion }) => {
+  const [label, cls] = Q_STATUS[q.status] || Q_STATUS.pending;
+  return (
+    <li className="flex flex-wrap items-center gap-3 py-3 text-sm" data-testid={`section-panel-question-${q.question_key}`}>
+      <span className="flex h-6 min-w-6 shrink-0 items-center justify-center rounded-md border border-stone-200 bg-white px-1 text-xs font-semibold tabular-nums text-stone-600">{badge}</span>
+      <span className="min-w-0 flex-1 text-stone-900 line-clamp-2" title={name}>{name}</span>
+      <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${cls}`}>
+        <span className="h-1.5 w-1.5 rounded-full bg-current opacity-70" />{label}
+      </span>
+      <span className="w-40 text-right text-xs text-stone-500">{q.assigned ? (q.updated_at ? `Updated ${fmt(q.updated_at)}` : (q.due_date ? `Due ${fmt(q.due_date)}` : 'Assigned')) : 'Not assigned'}</span>
+      {onAssignQuestion && (
+        <button type="button" onClick={() => onAssignQuestion(q)} data-testid={`section-panel-assign-${q.question_key}`}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-stone-200 px-2.5 py-1 text-xs font-medium text-stone-700 transition-colors hover:bg-stone-100">
+          {q.assigned ? <><Pencil className="h-3 w-3" />Edit</> : <><UserPlus className="h-3 w-3" />Assign</>}
+        </button>
+      )}
+    </li>
+  );
+};
+
+const NumberedQuestions = ({ items, onAssignQuestion }) => {
+  const byKey = Object.fromEntries(items.map((q) => [q.question_key, q]));
+  return numberBrsrQuestions(items.map((q) => q.question_key)).map((group) => (
+    <React.Fragment key={group.title}>
+      <li className="rounded-md bg-stone-100 py-1.5 text-center text-xs font-bold text-stone-800" data-testid={`section-panel-group-${group.title.split(' ')[0].toLowerCase()}`}>{group.title}</li>
+      {group.items.map(({ key, number }) => (
+        <QuestionRow key={key} q={byKey[key]} badge={number ?? '•'} onAssignQuestion={onAssignQuestion}
+                     name={isAssuranceNote({ question_key: key }) ? `Note: ${byKey[key].name}` : byKey[key].name} />
+      ))}
+    </React.Fragment>
+  ));
+};
+
+const QuestionsTab = ({ items, onAssignQuestion, numbered }) => (
   <ul className="max-h-[26rem] divide-y divide-stone-100 overflow-y-auto pt-2" data-testid="section-panel-questions">
     {items.length === 0 && <Empty>No questions in this section</Empty>}
-    {(items.every((q) => /_[a-z]$/.test(q.question_key)) ? [...items].sort((x, y) => x.question_key.localeCompare(y.question_key)) : items).map((q, index) => {
-      const [label, cls] = Q_STATUS[q.status] || Q_STATUS.pending;
-      const letter = (q.question_key || '').match(/_([a-z])$/)?.[1];
-      return (
-        <li key={q.question_key} className="flex flex-wrap items-center gap-3 py-3 text-sm" data-testid={`section-panel-question-${q.question_key}`}>
-          <span className="flex h-6 min-w-6 shrink-0 items-center justify-center rounded-md border border-stone-200 bg-white px-1 text-xs font-semibold tabular-nums text-stone-600">{letter || index + 1}</span>
-          <span className="min-w-0 flex-1 text-stone-900 line-clamp-2" title={q.name}>{q.name}</span>
-          <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${cls}`}>
-            <span className="h-1.5 w-1.5 rounded-full bg-current opacity-70" />{label}
-          </span>
-          <span className="w-40 text-right text-xs text-stone-500">{q.assigned ? (q.updated_at ? `Updated ${fmt(q.updated_at)}` : (q.due_date ? `Due ${fmt(q.due_date)}` : 'Assigned')) : 'Not assigned'}</span>
-          {onAssignQuestion && (
-            <button type="button" onClick={() => onAssignQuestion(q)} data-testid={`section-panel-assign-${q.question_key}`}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-stone-200 px-2.5 py-1 text-xs font-medium text-stone-700 transition-colors hover:bg-stone-100">
-              {q.assigned ? <><Pencil className="h-3 w-3" />Edit</> : <><UserPlus className="h-3 w-3" />Assign</>}
-            </button>
-          )}
-        </li>
-      );
-    })}
+    {numbered ? <NumberedQuestions items={items} onAssignQuestion={onAssignQuestion} />
+      : (items.every((q) => /_[a-z]$/.test(q.question_key)) ? [...items].sort((x, y) => x.question_key.localeCompare(y.question_key)) : items).map((q, index) => (
+        <QuestionRow key={q.question_key} q={q} badge={(q.question_key || '').match(/_([a-z])$/)?.[1] || index + 1} name={q.name} onAssignQuestion={onAssignQuestion} />
+      ))}
   </ul>
 );
 
@@ -120,7 +140,7 @@ export default function FrameworkSectionPanel({ domain, frameworkId, sectionId, 
           </button>
         ))}
       </div>
-      {tab === 'questions' && <QuestionsTab items={data.questions} onAssignQuestion={onAssignQuestion} />}
+      {tab === 'questions' && <QuestionsTab items={data.questions} onAssignQuestion={onAssignQuestion} numbered={frameworkId.toUpperCase() === 'BRSR' && /^P\d$/.test(sectionId)} />}
       {tab === 'assignment' && <AssignmentTab a={data.assignment} onEdit={onEditAssignment} saveParams={{ reporting_period: reportingPeriod }}
         saveUrl={`${API}/api/tracking/${domain}/frameworks/${frameworkId}/sections/${encodeURIComponent(sectionId)}/notifications`} />}
       {tab === 'activity' && <ActivityTab items={data.activity} />}

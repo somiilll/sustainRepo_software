@@ -74,6 +74,7 @@ class DisclosureTrackingItem(BaseModel):
     
     # Completion status
     is_completed: bool = False
+    progress_status: Optional[str] = None  # 'in_progress' or 'draft' for BRSR answers saved in part
     completion_status: CompletionStatus = CompletionStatus.NOT_STARTED
     response_data: Optional[Dict[str, Any]] = None
     last_response_updated_at: Optional[datetime] = None

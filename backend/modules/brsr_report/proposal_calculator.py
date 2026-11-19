@@ -253,7 +253,7 @@ async def calculate_kpi_contribution(
     source_type = kpi.get("source_type")
     if source_type == "constant":
         value = ((kpi.get("source_config") or {}).get("constant") or {}).get("value")
-        return (float(value), [{"id": f"constant:{kpi_id}", "field_values": {"value": value}}]) if value is not None else (None, [])
+        return (float(value), [{"id": f"constant:{kpi_id}", "field_values": {"value": value}}]) if value else (None, [])
 
     if source_type in {"base_year", "org_profile"}:
         config = (kpi.get("source_config") or {}).get(source_type) or {}
@@ -328,6 +328,8 @@ async def calculate_kpi_contribution(
         kpi.get("value_field") or None,
         aggregation_target_unit,
     )
+    if result.get("valid_record_count") == 0:
+        return None, []
     return result.get("value"), records
 
 
