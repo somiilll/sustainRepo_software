@@ -1972,7 +1972,7 @@ export default function ESGRecordsDataEntry({
                           ))}
                           <p>Approved by: <span className="font-medium">{version.approved_by_name || version.changed_by_name || 'Unknown'}</span></p>
                         </div>
-                      ) : <p className="text-sm text-text-secondary">{version.change_type === 'level_approved' ? 'Approved by' : version.change_type === 'submitted' ? 'Requested by' : 'By'}: <span className="font-medium">{version.changed_by_name || 'Unknown'}</span></p>}
+                      ) : version.change_type === 'awaiting' ? <p className="text-sm text-text-muted italic">Pending review</p> : <p className="text-sm text-text-secondary">{version.change_type === 'level_approved' ? 'Approved by' : version.change_type === 'submitted' ? 'Requested by' : 'By'}: <span className="font-medium">{version.changed_by_name || 'Unknown'}</span></p>}
                       {version.no_changes_note && <p className="text-xs text-text-muted mt-1" data-testid="version-no-changes-note">{version.no_changes_note}</p>}
                       {version.change_reason && (
                         <p className="text-sm text-text-muted mt-1">Reason: {version.change_reason}</p>

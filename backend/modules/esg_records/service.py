@@ -2363,7 +2363,43 @@ class ESGRecordsService:
                 if v.get(diff_key):
                     v[diff_key] = presenter.present(v[diff_key], previous_values, current_values)
         
-        return self._split_multi_level_versions(versions, proposals_by_id)
+        pending_rows = await self._pending_proposal_rows(record_id, versions)
+        return pending_rows + self._split_multi_level_versions(versions, proposals_by_id)
+
+    async def _pending_proposal_rows(self, record_id: str, versions: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+        """History rows for approvals still in progress (newest first): submitted, each approved level, awaiting next level."""
+        proposals = await db.approval_requests.find(
+            {"entity_id": record_id, "entity_type": "esg_record", "request_type": {"$ne": "delete"}, "status": {"$in": ["pending", "in_review"]}},
+            {"_id": 0},
+        ).sort("submitted_at", -1).to_list(10)
+        created_times = [datetime.fromisoformat(str(v["created_at"])) for v in versions if v.get("change_type") == "created" and v.get("created_at")]
+        rows: List[Dict[str, Any]] = []
+        for proposal in proposals:
+            total = proposal.get("total_levels") or 1
+            approvals = [st for st in proposal.get("steps_completed") or [] if st.get("action") == "approve"]
+            edits = {st.get("level"): ", ".join(st.get("edited_fields") or []) for st in approvals if st.get("edited_fields")}
+            base = {"record_id": record_id, "proposal_id": proposal.get("id"), "field_diffs": [], "submitted_field_diffs": [],
+                    "approver_field_diffs": [], "approver_edits": [], "level_approvals": [], "approver_stages": [], "snapshot": {}}
+            next_level = (max([st.get("level") or 1 for st in approvals] or [0])) + 1
+            proposal_rows = [{**base, "id": f"{proposal['id']}-awaiting", "change_type": "awaiting",
+                              "event_title": f"Awaiting Level {next_level} of {total} approval" if total > 1 else "Awaiting approval",
+                              "created_at": (approvals[-1].get("timestamp") if approvals else proposal.get("submitted_at")) or datetime.now(timezone.utc).isoformat(),
+                              "changed_by_name": None}]
+            for st in reversed(approvals):
+                level = st.get("level") or 1
+                comment = (st.get("comment") or "").strip()
+                proposal_rows.append({**base, "id": f"{proposal['id']}-level-{level}", "change_type": "level_approved",
+                                      "event_title": f"Level {level} of {total} Approved", "created_at": st.get("timestamp"),
+                                      "changed_by_name": st.get("actor_name") or st.get("actor_email") or "Approver",
+                                      "change_reason": comment if comment and comment.lower() != "approved" else None,
+                                      "no_changes_note": f"Edited: {edits[level]}" if level in edits else "Approved without changes"})
+            submitted_at = proposal.get("submitted_at")
+            is_new_record = submitted_at and any(abs((datetime.fromisoformat(str(submitted_at)) - t).total_seconds()) < 10 for t in created_times)
+            if not is_new_record:
+                proposal_rows.append({**base, "id": f"{proposal['id']}-submitted", "change_type": "submitted", "event_title": "Update Submitted",
+                                      "created_at": submitted_at, "changed_by_name": proposal.get("submitted_by_name")})
+            rows.extend(proposal_rows)
+        return rows
 
     @staticmethod
     def _split_multi_level_versions(versions: List[Dict[str, Any]], proposals_by_id: Dict[str, Any]) -> List[Dict[str, Any]]:
