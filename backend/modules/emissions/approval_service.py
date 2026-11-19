@@ -778,11 +778,7 @@ async def request_emission_delete(
         "entity_type": "emission_record",
         "entity_id": record_id,
         "entity_subtype": existing.get("scope"),
-        "entity_snapshot": {
-            "scope": existing.get("scope"), "category": existing.get("category"), "facility_id": existing.get("facility_id"),
-            "reporting_period": existing.get("reporting_period"), "total_emissions": existing.get("total_emissions"),
-            "previous_approval_status": previous_status,
-        },
+        "entity_snapshot": {**{k: v for k, v in existing.items() if k != "_id"}, "previous_approval_status": previous_status},
         "request_type": "delete",
         "submitted_by": current_user["id"],
         "submitted_by_email": current_user.get("email", ""),

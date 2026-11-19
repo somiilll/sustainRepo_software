@@ -161,6 +161,10 @@ export default function MultiProposalReview({
   // Format reporting period for display
   const formatReportingPeriod = (reportingPeriod) => {
     if (!reportingPeriod) return '-';
+    if (typeof reportingPeriod === 'string') {
+      const [year, month] = reportingPeriod.split('-');
+      return MONTHS[Number(month) - 1] ? `${MONTHS[Number(month) - 1]} ${year}` : reportingPeriod;
+    }
     const { year, month, quarter, reporting_type } = reportingPeriod;
     
     if (reporting_type === 'quarterly' && quarter) {
@@ -190,10 +194,11 @@ export default function MultiProposalReview({
       setDataLevel(proposalsRes.data.data_level || '');
       
       // Fetch KPI field config for human-readable labels
-      if (entityType !== 'emission_record' && proposalsRes.data.current_record?.category_id) {
+      const categoryId = proposalsRes.data.current_record?.category_id || historyProposal?.entity_snapshot?.category_id;
+      if (entityType !== 'emission_record' && categoryId) {
         try {
           const configRes = await axios.get(
-            `${API}/api/esg-records/categories/${section}/${proposalsRes.data.current_record.category_id}`,
+            `${API}/api/esg-records/categories/${section}/${categoryId}`,
             { headers }
           );
           setFieldConfig(configRes.data);

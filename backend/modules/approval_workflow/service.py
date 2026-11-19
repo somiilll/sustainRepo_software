@@ -14,6 +14,7 @@ from shared.database.mongo import db
 
 from .approver_chain import normalize_chain
 from .log_visibility import refresh_for_request
+from .history_snapshot import hydrate_history_snapshots
 from .models import (
     ApprovalWorkflow,
     ApprovalRequest,
@@ -804,6 +805,7 @@ class ApprovalWorkflowService:
                     req["viewer_action"] = {"action": last.get("action"), "level": last.get("level"),
                                             "timestamp": last.get("timestamp"), "comment": last.get("comment")}
         
+        await hydrate_history_snapshots(requests)
         return requests
 
     

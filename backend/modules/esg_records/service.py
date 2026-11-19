@@ -2066,6 +2066,7 @@ class ESGRecordsService:
                 "facility_id": record.get("facility_id"),
                 "reporting_period": record.get("reporting_period"),
                 "field_values": record.get("field_values"),
+                **{k: record.get(k) for k in ("category_id", "sub_subcategory", "field_definitions", "source_of_information", "notes", "evidence_files")},
             },
             
             "submitted_by": user_id,

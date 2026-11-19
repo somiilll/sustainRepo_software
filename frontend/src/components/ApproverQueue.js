@@ -84,6 +84,7 @@ const ACTION_UI = {
 
 // ESG records only: delete requests are typed, edit proposals use the "Proposal" workflow, the rest are first submissions
 const esgAction = (item) => {
+  if (item.entity_type === 'emission_record') return ACTION_UI[item.request_type] || null;
   if (item.entity_type !== 'esg_record') return null;
   if (item.request_type === 'delete') return ACTION_UI.delete;
   const isEdit = (item._proposals || [item]).some((r) => /proposal/i.test(r.workflow_name || ''));
@@ -950,6 +951,7 @@ export default function ApproverQueue() {
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2">
                 <History className="w-5 h-5 text-stone-600" />
+                {esgAction(selectedHistoryItem) && <Badge className={esgAction(selectedHistoryItem).cls} data-testid="history-dialog-action-badge">{esgAction(selectedHistoryItem).label}</Badge>}
                 {(HISTORY_STATUS_UI[selectedHistoryItem._historyStatus] || HISTORY_STATUS_UI.rejected).label} Submission:{' '}
                 {selectedHistoryItem.entity_type === 'emission_record'
                   ? `GHG ${(selectedHistoryItem.entity_snapshot?.scope || '').toUpperCase()} - ${selectedHistoryItem.entity_snapshot?.category || 'Emissions'}`
