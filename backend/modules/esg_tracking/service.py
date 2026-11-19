@@ -33,12 +33,16 @@ DUE_SOON_DAYS = 7
 
 
 def _unfinished_status(response: Optional[dict], config: Optional[dict]) -> Optional[str]:
-    """BRSR answers the reporting module counts as in progress, draft or still pending are not complete."""
+    """Answers the reporting module counts as in progress (BRSR also draft or still pending) are not complete."""
+    progress = (response or {}).get("progress")
+    if progress and 0 < progress.get("filled", 0) < progress.get("total", 0):
+        return "in_progress"
     frameworks = {str(f).upper() for f in ([config.get("framework")] + list(config.get("frameworks") or [])) if f} if config else set()
-    if not response or not response.get("value") or (frameworks and "BRSR" not in frameworks):
+    if not response or not response.get("value") or (frameworks and not frameworks & {"BRSR", "GRI"}):
         return None
     status = response.get("resolved_status") or resolved_status({"question_key": (config or {}).get("question_key"), **response}, (config or {}).get("table_config"))
-    return status if status in ("in_progress", "draft", "pending") else None
+    allowed = ("in_progress", "draft", "pending") if "BRSR" in frameworks or not frameworks else ("in_progress", "draft")
+    return status if status in allowed else None
 
 
 class TrackingService:

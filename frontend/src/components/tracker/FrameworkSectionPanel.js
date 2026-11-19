@@ -12,10 +12,10 @@ import { numberBrsrQuestions, isAssuranceNote } from '../../utils/brsrNumbering'
 const API = process.env.REACT_APP_BACKEND_URL;
 
 const Q_STATUS = {
-  approved: ['Completed, Approved', 'bg-emerald-50 text-emerald-700 border-emerald-200'],
+  approved: ['Approved', 'bg-emerald-50 text-emerald-700 border-emerald-200'],
   completed: ['Completed', 'bg-emerald-50 text-emerald-700 border-emerald-200'],
   pending_approval: ['Completed, Awaiting Approval', 'bg-amber-50 text-amber-700 border-amber-200'],
-  rejected: ['Completed, Rejected', 'bg-red-50 text-red-700 border-red-200'],
+  rejected: ['Rejected', 'bg-red-50 text-red-700 border-red-200'],
   overdue: ['Overdue', 'bg-red-50 text-red-700 border-red-200'],
   in_progress: ['In progress', 'bg-sky-50 text-sky-700 border-sky-200'],
   draft: ['Draft', 'bg-stone-100 text-stone-600 border-stone-200'],
