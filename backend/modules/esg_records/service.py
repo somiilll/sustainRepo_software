@@ -2389,7 +2389,7 @@ class ESGRecordsService:
                     "approver_edits": [], "level_approvals": [], "approver_stages": [], "snapshot": {}}
             rows.append({**base, "id": f"{proposal['id']}-submitted", "change_type": "submitted", "event_title": "Update Submitted",
                          "created_at": proposal.get("submitted_at"), "changed_by_name": proposal.get("submitted_by_name"), "field_diffs": diffs})
-            rows.append({**base, "id": f"{proposal['id']}-auto-rejected", "change_type": "rejected", "event_title": "Update Rejected (automatic)",
+            rows.append({**base, "id": f"{proposal['id']}-auto-rejected", "change_type": "rejected", "event_title": "Update Rejected",
                          "created_at": proposal.get("resolved_at"), "changed_by_name": approver_name, "rejected_by_name": approver_name,
                          "requested_by_name": proposal.get("submitted_by_name"), "field_diffs": diffs,
                          "rejection_reason": "Another update for this record" + (f" (by {winner['submitted_by_name']})" if winner and winner.get("submitted_by_name") else "") + " was approved first",

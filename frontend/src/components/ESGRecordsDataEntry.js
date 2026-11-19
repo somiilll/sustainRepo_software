@@ -1964,8 +1964,8 @@ export default function ESGRecordsDataEntry({
                       </div>
                       {isRejected ? (
                         <div className="text-sm text-text-secondary space-y-1">
-                          <p>Rejected by: <span className="font-medium">{version.rejected_by_name || version.changed_by_name || 'Unknown'}</span></p>
                           {version.requested_by_name && <p>Requested by: <span className="font-medium">{version.requested_by_name}</span></p>}
+                          <p>Rejected by: <span className="font-medium">{version.rejected_by_name || version.changed_by_name || 'Unknown'}</span></p>
                         </div>
                       ) : isApproved ? (
                         <div className="text-sm text-text-secondary space-y-1">
