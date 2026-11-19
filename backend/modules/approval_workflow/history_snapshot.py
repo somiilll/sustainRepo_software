@@ -2,6 +2,7 @@
 from typing import List
 
 from shared.database.mongo import db
+from shared.helpers.uploaded_files import extract_uploaded_file_ids
 
 ESG_SECTIONS = ("environment", "social", "governance")
 ESG_FILL_KEYS = ("category_id", "sub_subcategory", "field_definitions", "source_of_information", "notes", "evidence_files")
@@ -57,6 +58,20 @@ async def _hydrate_esg(requests: List[dict]) -> None:
         req["entity_snapshot"] = snap
 
 
+async def _flag_removed_emission_evidence(requests: List[dict]) -> None:
+    ghg = [r for r in requests if r.get("entity_type") == "emission_record"]
+    ids = {i for r in ghg for f in (r.get("entity_snapshot") or {}).get("evidence_files") or [] for i in extract_uploaded_file_ids(f)}
+    if not ids:
+        return
+    existing = {d["id"] for d in await db.uploaded_files.find({"id": {"$in": list(ids)}}, {"_id": 0, "id": 1}).to_list(len(ids))}
+    for r in ghg:
+        for f in (r.get("entity_snapshot") or {}).get("evidence_files") or []:
+            f_ids = extract_uploaded_file_ids(f)
+            if isinstance(f, dict) and f_ids and not (f_ids & existing):
+                f["file_removed"] = True
+
+
 async def hydrate_history_snapshots(requests: List[dict]) -> None:
     await _hydrate_emission_deletes(requests)
     await _hydrate_esg(requests)
+    await _flag_removed_emission_evidence(requests)
