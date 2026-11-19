@@ -20,6 +20,7 @@ Unique Key for Assignment:
 If facility_id is null, it's an organization-level assignment.
 """
 
+from .due_at import derive_due_at
 from typing import Optional, List, Dict, Any, Tuple
 from datetime import datetime, timezone
 import logging
@@ -322,6 +323,7 @@ class AssignmentServiceV2:
                 "filling_frequency": new_frequency,
                 "due_config": data.get("due_config"),
                 "due_date": data.get("due_date"),
+                "due_at": derive_due_at(data.get("due_date"), data.get("timezone", "Asia/Kolkata"), data.get("due_config")) if existing.get("entity_type") == "question" else existing.get("due_at"),
                 "reminder_enabled": data.get("reminder_enabled", False),
                 "reminder_config": data.get("reminder_config"),
                 "reminder_frequency": data.get("reminder_frequency"),
@@ -460,6 +462,7 @@ class AssignmentServiceV2:
                 "filling_frequency": data.get("filling_frequency"),
                 "due_config": data.get("due_config"),
                 "due_date": data.get("due_date"),
+                "due_at": derive_due_at(data.get("due_date"), data.get("timezone", "Asia/Kolkata"), data.get("due_config")) if data.get("entity_type") == "question" else None,
                 "reminder_enabled": data.get("reminder_enabled", False),
                 "reminder_config": data.get("reminder_config"),
                 "reminder_frequency": data.get("reminder_frequency"),

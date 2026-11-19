@@ -9,6 +9,7 @@ Core business logic for managing ESG assignments, including:
 - Reminder scheduling
 """
 
+from .due_at import derive_due_at
 from typing import Optional, List, Dict, Any
 from datetime import datetime, timezone, timedelta
 import uuid
@@ -69,6 +70,7 @@ class AssignmentService:
             "role": request.role.value,
             "status": request.status.value,
             "due_date": request.due_date,
+            "due_at": derive_due_at(request.due_date, request.timezone, request.due_config) if request.entity_type.value == "question" else None,
             
             # Framework context
             "framework_id": request.framework_id,
@@ -200,6 +202,8 @@ class AssignmentService:
             update_fields["status"] = request.status.value
         if request.due_date is not None:
             update_fields["due_date"] = request.due_date
+            if current.get("entity_type") == "question":
+                update_fields["due_at"] = derive_due_at(request.due_date, current.get("timezone"), current.get("due_config"))
         if request.framework_id is not None:
             update_fields["framework_id"] = request.framework_id
         if request.requires_approval is not None:
@@ -775,6 +779,9 @@ class AssignmentService:
                 doc["user_role"] = user_assignment_roles[assignment_id]
             else:
                 doc["user_role"] = doc.get("role", "editor")
+            
+            if isinstance(doc.get("due_at"), datetime) and doc["due_at"].tzinfo is None:
+                doc["due_at"] = doc["due_at"].replace(tzinfo=timezone.utc)
             
             # Add framework field for frontend compatibility (maps framework_id -> framework)
             if doc.get("framework_id") and not doc.get("framework"):
