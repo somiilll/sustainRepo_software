@@ -1739,6 +1739,18 @@ function RecordApprovalPanel({ item, onClose, onApproved, getAuthHeader }) {
             <Badge className="bg-amber-500 text-white">Re-submission</Badge>
             <span className="font-medium text-amber-800">This record was edited after previous approval</span>
           </div>
+          {item.stale_changes?.length > 0 && (
+            <div className="mt-3 rounded border border-red-300 bg-red-50 p-3 text-sm text-red-800" data-testid="stale-proposal-warning">
+              <p className="font-semibold">The saved value changed after this update was submitted</p>
+              <ul className="mt-1 list-disc pl-5">
+                {item.stale_changes.map((c) => (
+                  <li key={c.field_key}>
+                    <span className="capitalize">{c.field_key.replace(/_/g, ' ')}</span>: submitted against {String(c.submitted_old ?? 'empty')}, now {String(c.current_value ?? 'empty')}. Approving will overwrite the current value.
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           {snapshot.changes_summary && snapshot.changes_summary.length > 0 && (
             <div className="mt-3">
               <p className="text-sm font-medium text-amber-800 mb-2">Changes made:</p>

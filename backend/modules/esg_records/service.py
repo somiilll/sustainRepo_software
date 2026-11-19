@@ -2367,7 +2367,31 @@ class ESGRecordsService:
                 v["no_changes_note"] = self._describe_empty_update(versions, v, previous)
         
         pending_rows = await self._pending_proposal_rows(record_id, versions)
-        return pending_rows + self._split_multi_level_versions(versions, proposals_by_id)
+        superseded_rows = await self._auto_rejected_rows(record_id)
+        rows = pending_rows + superseded_rows + self._split_multi_level_versions(versions, proposals_by_id)
+        rows.sort(key=lambda r: str(r.get("created_at") or ""), reverse=True)
+        return rows
+
+    async def _auto_rejected_rows(self, record_id: str) -> List[Dict[str, Any]]:
+        """History rows for edits the system rejected because another edit for the record was approved first."""
+        proposals = await db.approval_requests.find(
+            {"entity_id": record_id, "entity_type": "esg_record", "status": "rejected", "auto_rejected": True}, {"_id": 0}).to_list(50)
+        rows: List[Dict[str, Any]] = []
+        for proposal in proposals:
+            diffs = [{"field": i.get("field_key"), "display_name": (i.get("field_key") or "").replace("_", " ").title(),
+                      "old_value": i.get("old_value"), "new_value": i.get("new_value")}
+                     for i in (proposal.get("entity_snapshot") or {}).get("changes_summary", []) if i.get("field_key")]
+            winner = await db.approval_requests.find_one({"id": proposal.get("auto_rejected_because")}, {"_id": 0, "submitted_by_name": 1})
+            base = {"record_id": record_id, "proposal_id": proposal.get("id"), "submitted_field_diffs": [], "approver_field_diffs": [],
+                    "approver_edits": [], "level_approvals": [], "approver_stages": [], "snapshot": {}}
+            rows.append({**base, "id": f"{proposal['id']}-submitted", "change_type": "submitted", "event_title": "Update Submitted",
+                         "created_at": proposal.get("submitted_at"), "changed_by_name": proposal.get("submitted_by_name"), "field_diffs": []})
+            rows.append({**base, "id": f"{proposal['id']}-auto-rejected", "change_type": "rejected", "event_title": "Update Rejected (automatic)",
+                         "created_at": proposal.get("resolved_at"), "changed_by_name": "System", "rejected_by_name": "System",
+                         "requested_by_name": proposal.get("submitted_by_name"), "field_diffs": diffs,
+                         "rejection_reason": "Another update for this record" + (f" (by {winner['submitted_by_name']})" if winner and winner.get("submitted_by_name") else "") + " was approved first",
+                         "change_reason": None})
+        return rows
 
     @staticmethod
     def _describe_empty_update(versions: List[Dict[str, Any]], version: Dict[str, Any], previous: Dict[str, Any]) -> str:
@@ -2428,6 +2452,16 @@ class ESGRecordsService:
             approvals = v.get("level_approvals") or []
             proposal = proposals_by_id.get(v.get("proposal_id")) or {}
             final_type = v.get("change_type")
+            if not approvals and final_type in ("approved", "rejected") and proposal:
+                submitted_at = proposal.get("submitted_at") or v.get("created_at")
+                if not any(abs((datetime.fromisoformat(str(submitted_at)) - t).total_seconds()) < 10 for t in created_at_times):
+                    first = not any(x.get("change_type") == "approved" and str(x.get("created_at")) < str(submitted_at) for x in versions)
+                    submitted_row = {**v, "id": f"{v['id']}-submitted", "change_type": "submitted",
+                                     "event_title": "Submitted for Approval" if first else "Update Submitted", "created_at": submitted_at,
+                                     "changed_by_name": v.get("requested_by_name"), "change_reason": None, "approver_edits": [],
+                                     "field_diffs": (v.get("submitted_field_diffs") or []) if final_type == "approved" else []}
+                    result.extend([submitted_row, v] if ascending else [v, submitted_row])
+                    continue
             if not approvals or final_type not in ("approved", "rejected"):
                 result.append(v)
                 continue

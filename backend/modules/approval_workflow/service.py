@@ -652,7 +652,20 @@ class ApprovalWorkflowService:
         if entity_type:
             query["entity_type"] = entity_type
         
-        return await db[REQUESTS_COLLECTION].find(query, {"_id": 0}).sort("submitted_at", -1).to_list(500)
+        requests = await db[REQUESTS_COLLECTION].find(query, {"_id": 0}).sort("submitted_at", -1).to_list(500)
+        collections = {"environment": "environment_records", "social": "social_records", "governance": "governance_records"}
+        for req in requests:
+            collection = collections.get(req.get("entity_subtype"))
+            changes = (req.get("entity_snapshot") or {}).get("changes_summary") or []
+            if req.get("entity_type") != "esg_record" or not collection or not changes:
+                continue
+            record = await db[collection].find_one({"id": req.get("entity_id")}, {"_id": 0, "field_values": 1})
+            current = (record or {}).get("field_values") or {}
+            req["stale_changes"] = [
+                {"field_key": c["field_key"], "submitted_old": c.get("old_value"), "current_value": current.get(c["field_key"])}
+                for c in changes if c.get("field_key") and current.get(c["field_key"]) != c.get("old_value")
+            ]
+        return requests
     
     @staticmethod
     async def get_my_submissions(
