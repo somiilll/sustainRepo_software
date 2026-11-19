@@ -19,10 +19,10 @@ export function useDuplicateEvidenceCheck() {
     const staged = stagedEvidence.find((item) => item?.sha256_hash === sha256);
     const recorded = staged ? null : await findRecordedDuplicate(sha256, scope);
     if (!staged && !recorded) return { proceed: true, sha256 };
-    const where = staged ? 'the files you have already added in this form' : recorded.location;
+    const where = staged ? (staged.staged_label ? `${staged.staged_label} in this form` : 'this form') : recorded.location;
     const choice = await new Promise((resolve) => {
       resolverRef.current = resolve;
-      setPrompt({ filename: file.name, where, canReuse: Boolean(recorded) });
+      setPrompt({ filename: file.name, where, canReuse: Boolean(recorded), staged: Boolean(staged) });
     });
     if (choice === 'reuse') return { proceed: false, sha256, reuse: recorded };
     return { proceed: choice === 'upload', sha256 };
@@ -34,7 +34,7 @@ export function useDuplicateEvidenceCheck() {
         <AlertDialogHeader>
           <AlertDialogTitle data-testid="duplicate-evidence-dialog-title">Duplicate evidence detected</AlertDialogTitle>
           <AlertDialogDescription data-testid="duplicate-evidence-dialog-description">
-            “{prompt?.filename}” has the same content as a file already uploaded as evidence for {prompt?.where}. {prompt?.canReuse ? 'You can reuse the existing file (no second copy is stored) or upload it again.' : 'Do you want to upload it again?'}
+            “{prompt?.filename}” has the same content as {prompt?.staged ? 'a file you already added for' : 'a file already uploaded as evidence for'} {prompt?.where}{prompt?.staged ? ' (not saved yet)' : ''}. {prompt?.canReuse ? 'You can reuse the existing file (no second copy is stored) or upload it again.' : 'Do you want to upload it again?'}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

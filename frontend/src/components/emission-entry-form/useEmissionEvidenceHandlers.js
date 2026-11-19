@@ -64,6 +64,22 @@ export function useEmissionEvidenceHandlers(ctx) {
     getAuthHeader,
   } = ctx;
 
+  const monthName = (key) => MONTHS.find((month) => month.key === key)?.name || key;
+  const collectStagedEvidences = () => {
+    const labelled = (items, label) => (items || []).map((item) => ({ ...item, staged_label: label }));
+    const fromMonthly = (byMonth, build) => Object.entries(byMonth || {}).flatMap(([key, value]) => build(key, value));
+    return [
+      ...labelled(yearlyData.evidences, 'annual data'),
+      ...fromMonthly(monthlyData, (key, value) => labelled(value?.evidences, `${monthName(key)} data`)),
+      ...(c6Trips.yearly || []).flatMap((trip) => labelled(trip.evidences, 'a business travel trip (annual)')),
+      ...fromMonthly(c6Trips.monthly, (key, trips) => (trips || []).flatMap((trip) => labelled(trip.evidences, `a business travel trip (${monthName(key)})`))),
+      ...(employees || []).flatMap((employee) => [
+        ...labelled(employee.yearly_data?.evidences, 'employee commuting data (annual)'),
+        ...fromMonthly(employee.monthly_data, (key, value) => labelled(value?.evidences, `employee commuting data (${monthName(key)})`)),
+      ]),
+    ];
+  };
+
   const handleEvidenceUpload = async (periodKey, file, tripId = null) => {
       if (!file) return;
   
@@ -73,13 +89,6 @@ export function useEmissionEvidenceHandlers(ctx) {
         return;
       }
   
-      const evidences = tripId
-        ? (periodKey === 'yearly'
-          ? c6Trips.yearly?.find((entry) => entry.id === tripId)?.evidences || []
-          : c6Trips.monthly?.[periodKey]?.find((entry) => entry.id === tripId)?.evidences || [])
-        : periodKey === 'yearly'
-          ? yearlyData.evidences || []
-          : monthlyData[periodKey]?.evidences || [];
       const periodLabel = tripId
         ? 'this business travel trip'
         : periodKey === 'yearly'
@@ -91,7 +100,7 @@ export function useEmissionEvidenceHandlers(ctx) {
       } catch (error) {
         console.warn('[Evidence] Unable to calculate duplicate-check hash', error);
       }
-      const duplicate = sha256Hash ? await confirmDuplicateEvidence(file, sha256Hash, evidences, periodLabel) : { proceed: true };
+      const duplicate = sha256Hash ? await confirmDuplicateEvidence(file, sha256Hash, collectStagedEvidences(), periodLabel) : { proceed: true };
       if (!duplicate.proceed && !duplicate.reuse) return;
   
       const draftEvidence = ghgDraftEvidence(file, sha256Hash, duplicate.reuse);
@@ -120,10 +129,6 @@ export function useEmissionEvidenceHandlers(ctx) {
   const handleC7EmployeeEvidenceUpload = async (employeeId, periodKey, file) => {
       const sizeErr = validateFileSize(file);
       if (sizeErr) throw new Error(sizeErr);
-      const employee = employees.find((entry) => entry.id === employeeId);
-      const evidences = periodKey === 'yearly'
-        ? employee?.yearly_data?.evidences || []
-        : employee?.monthly_data?.[periodKey]?.evidences || [];
       const periodLabel = periodKey === 'yearly'
         ? 'annual employee commuting data'
         : `${MONTHS.find((month) => month.key === periodKey)?.name || 'this month'} employee commuting data`;
@@ -133,7 +138,7 @@ export function useEmissionEvidenceHandlers(ctx) {
       } catch (error) {
         console.warn('[Evidence] Unable to calculate duplicate-check hash', error);
       }
-      const duplicate = sha256Hash ? await confirmDuplicateEvidence(file, sha256Hash, evidences, periodLabel) : { proceed: true };
+      const duplicate = sha256Hash ? await confirmDuplicateEvidence(file, sha256Hash, collectStagedEvidences(), periodLabel) : { proceed: true };
       if (!duplicate.proceed && !duplicate.reuse) return;
   
       const uploadedEvidence = ghgDraftEvidence(file, sha256Hash, duplicate.reuse);
