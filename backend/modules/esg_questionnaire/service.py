@@ -6,6 +6,7 @@ Business logic for config-driven ESG questionnaire system.
 
 import re
 import uuid
+from modules.evidence.snapshot import report_evidence_snapshot
 from modules.approval_workflow.approver_chain import DIRECT, entry_level, normalize_chain
 from datetime import datetime, timezone
 from typing import Optional, Dict, Any, List
@@ -868,6 +869,7 @@ class ESGQuestionnaireService:
         current_approvers = list(set(current_approvers))
         
         approval_request_id = str(uuid.uuid4())
+        evidence_files = await report_evidence_snapshot(org_id, framework, question_key, reporting_period)
         approval_request = {
             "id": approval_request_id,
             "organization_id": org_id,
@@ -882,6 +884,7 @@ class ESGQuestionnaireService:
                 "previous_value": previous_value,
                 "question_key": question_key,
                 "reporting_year": reporting_period,
+                "evidence_files": evidence_files,
             },
             "status": "pending",
             "submitted_by": user_id,

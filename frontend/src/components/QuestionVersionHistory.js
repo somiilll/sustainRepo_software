@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
-import { CheckCircle2, Clock, History, Loader2, RefreshCw, XCircle } from 'lucide-react';
+import { CheckCircle2, Clock, History, Loader2, Paperclip, RefreshCw, XCircle } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from './ui/dialog';
 import { Badge } from './ui/badge';
 import { useAuth } from '../contexts/AuthContext';
@@ -176,6 +176,9 @@ const EVENT_STYLES = {
   UPDATED:   { label: 'Response Updated',        icon: History,      tone: 'text-indigo-700 bg-indigo-50 border-indigo-200' },
   KPI_SYNCED: { label: 'Auto-updated from KPI',  icon: RefreshCw,    tone: 'text-sky-700 bg-sky-50 border-sky-200' },
   FRAMEWORK_LINKED: { label: 'Updated from linked framework', icon: RefreshCw, tone: 'text-violet-700 bg-violet-50 border-violet-200' },
+  EVIDENCE_ADDED: { label: 'Evidence added', icon: Paperclip, tone: 'text-teal-700 bg-teal-50 border-teal-200' },
+  EVIDENCE_LINKED: { label: 'Evidence linked', icon: Paperclip, tone: 'text-teal-700 bg-teal-50 border-teal-200' },
+  EVIDENCE_REMOVED: { label: 'Evidence removed', icon: Paperclip, tone: 'text-orange-700 bg-orange-50 border-orange-200' },
 };
 
 const eventStyle = (type) =>
@@ -183,6 +186,7 @@ const eventStyle = (type) =>
 
 const actorLabel = (type) => {
   if (type === 'CREATED' || type === 'UPDATED') return 'Saved by';
+  if (type.startsWith('EVIDENCE_')) return 'By';
   if (type === 'KPI_SYNCED' || type === 'FRAMEWORK_LINKED') return 'Source';
   return 'Requested by';
 };
@@ -288,6 +292,7 @@ export const QuestionVersionHistory = ({ open, onOpenChange, framework, question
                       {event.approver && (
                         <p>{event.event_type === 'REJECTED' ? 'Rejected' : 'Approved'} by: <strong>{event.approver.name || event.approver.email}</strong></p>
                       )}
+                      {event.evidence_filename && <p data-testid={`question-timeline-evidence-${idx}`}>File: <strong>{event.evidence_filename}</strong></p>}
                       {event.rejection_reason && <p className="text-red-700">Reason: {event.rejection_reason}</p>}
                     </div>
 

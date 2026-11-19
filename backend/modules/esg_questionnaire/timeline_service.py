@@ -37,8 +37,18 @@ class QuestionResponseTimelineService:
         approval_requests: list[dict],
         version_events: list[dict],
         excluded_unscoped_events: int = 0,
+        evidence_events: list[dict] | None = None,
     ) -> QuestionResponseTimeline:
         events: list[QuestionTimelineEvent] = []
+        evidence_types = {"added": "EVIDENCE_ADDED", "reused": "EVIDENCE_LINKED", "removed": "EVIDENCE_REMOVED"}
+        for entry in evidence_events or []:
+            events.append(QuestionTimelineEvent(
+                event_type=evidence_types.get(entry.get("action"), "EVIDENCE_UPDATED"),
+                timestamp=cls._timestamp(entry.get("performed_at")),
+                requester=cls._actor(entry.get("performed_by_name"), None),
+                source="report_evidence_history",
+                evidence_filename=entry.get("filename"),
+            ))
         for submission in submissions:
             events.append(QuestionTimelineEvent(
                 event_type="SUBMITTED",
@@ -158,7 +168,7 @@ class QuestionResponseTimelineService:
 
         events.sort(key=lambda event: event.timestamp or "", reverse=True)
         sources = []
-        for source, rows in (("organization_esg_responses", [current_response] if current_response else []), ("esg_response_submissions", submissions), ("question_audit_log", audit_events), ("approval_requests", approval_requests), ("esg_responses_versions", version_events)):
+        for source, rows in (("organization_esg_responses", [current_response] if current_response else []), ("esg_response_submissions", submissions), ("question_audit_log", audit_events), ("approval_requests", approval_requests), ("esg_responses_versions", version_events), ("report_evidence_history", evidence_events or [])):
             if rows:
                 sources.append(source)
         state = TimelineEvidenceState.NOT_FOUND if not events and not current_response else (
@@ -203,6 +213,10 @@ class QuestionResponseTimelineService:
             {"record_id": question_key},
             {"_id": 0},
         ).to_list(100)
+        evidence_events = await db.report_evidence_history.find(
+            {"organization_id": organization_id, "framework": normalized_framework.lower(), "question_key": question_key, "reporting_period": reporting_year},
+            {"_id": 0},
+        ).to_list(200)
         unscoped_approval_events = await db.approval_history.count_documents(
             {"organization_id": organization_id, "entity_type": "esg_response", "entity_id": question_key, "reporting_year": {"$exists": False}}
         )
@@ -216,6 +230,7 @@ class QuestionResponseTimelineService:
             approval_requests=approval_requests,
             version_events=version_events,
             excluded_unscoped_events=unscoped_approval_events,
+            evidence_events=evidence_events,
         )
 
 

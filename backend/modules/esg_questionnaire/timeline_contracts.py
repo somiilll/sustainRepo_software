@@ -33,6 +33,7 @@ class QuestionTimelineEvent(BaseModel):
     total_levels: Optional[int] = None
     source: str
     evidence_state: TimelineEvidenceState = TimelineEvidenceState.FOUND
+    evidence_filename: Optional[str] = None
 
 
 class QuestionResponseTimeline(BaseModel):

@@ -46,6 +46,7 @@ import SubmissionReviewPanel from './SubmissionReviewPanel';
 import EmissionApprovalWrapper from './EmissionApprovalWrapper';
 import MultiProposalReview from './MultiProposalReview';
 import ApprovalStepsTimeline from './ApprovalStepsTimeline';
+import ReportEvidenceList from './ReportEvidenceList';
 import { applyCoverageField } from './PolicyMatrixValue';
 import { getCurrentReportingYear, generateReportingYears } from '../utils/reportingYearUtils';
 
@@ -1217,6 +1218,10 @@ function HistoryViewPanel({ item, onClose, formatDateTime }) {
           </div>
         )}
       </Card>
+
+      {item.entity_type === 'esg_response' && (
+        <ReportEvidenceList framework={item.framework} questionKey={item.entity_id} reportingPeriod={snapshot.reporting_year} snapshot={snapshot.evidence_files} />
+      )}
       
       {/* Close Button */}
       <div className="flex justify-end">
@@ -2230,6 +2235,12 @@ function BRSRApprovalPanel({ item, onClose, onApproved, getAuthHeader, showQuest
         )}
       </div>
 
+      <ReportEvidenceList
+        framework={item.framework}
+        questionKey={item.question_key || item.entity_id}
+        reportingPeriod={item.reporting_period || item.entity_snapshot?.reporting_year}
+      />
+
       {/* Comment */}
       <div className="space-y-2">
         <label className="text-sm font-medium text-stone-700">
@@ -2543,6 +2554,12 @@ function GRIApprovalPanel({ item, onClose, onApproved, getAuthHeader }) {
           </p>
         )}
       </div>
+
+      <ReportEvidenceList
+        framework={item.framework}
+        questionKey={item.question_key || item.entity_id}
+        reportingPeriod={item.reporting_period || item.entity_snapshot?.reporting_year}
+      />
 
       {/* Comment */}
       <div className="space-y-2">

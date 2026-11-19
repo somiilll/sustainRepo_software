@@ -1,4 +1,4 @@
-import { formatDateTime as orgFormatDateTime, formatDate as orgFormatDate } from '../utils/dateTimeUtils';
+import { formatDate as orgFormatDate } from '../utils/dateTimeUtils';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import axios from 'axios';
 import { toast } from 'sonner';
@@ -18,7 +18,6 @@ export default function QuestionEvidence({ framework, questionKey, reportingPeri
   const [items, setItems] = useState([]);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [history, setHistory] = useState([]);
   const inputRef = useRef(null);
   const [checkDuplicate, duplicateDialog] = useDuplicateEvidenceCheck();
   const load = useCallback(async () => {
@@ -29,11 +28,6 @@ export default function QuestionEvidence({ framework, questionKey, reportingPeri
   }, [fw, questionKey, reportingPeriod]);
 
   useEffect(() => { if (fw && questionKey) load(); }, [load, fw, questionKey]);
-  useEffect(() => {
-    if (!open) return undefined;
-    axios.get(`${API}/report-evidence/${fw}/${questionKey}/history`).then((r) => setHistory(r.data.history || [])).catch(() => {});
-    return undefined;
-  }, [open, items.length, fw, questionKey]);
   useEffect(() => { listeners.add(load); return () => listeners.delete(load); }, [load]);
 
   const upload = async (file) => {
@@ -105,14 +99,6 @@ export default function QuestionEvidence({ framework, questionKey, reportingPeri
                 {busy ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <Upload className="w-4 h-4 mr-1" />}Upload evidence
               </Button>
               <span className="ml-2 text-xs text-stone-500">PDF, image, Excel, CSV or Word · max 5MB</span>
-            </div>
-          )}
-          {history.length > 0 && (
-            <div className="border-t border-stone-100 pt-3" data-testid={`evidence-history-${questionKey}`}>
-              <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-stone-500">Activity</p>
-              <ul className="max-h-28 space-y-1 overflow-y-auto text-xs text-stone-600">
-                {history.map((h) => <li key={h.id}>{h.performed_by_name} {h.action} “{h.filename}” · {orgFormatDateTime(h.performed_at)}</li>)}
-              </ul>
             </div>
           )}
         </DialogContent>

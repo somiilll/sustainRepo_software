@@ -503,11 +503,6 @@ export default function ESGTrackingTab({
       }
     }
     
-    if (assignForm.reminder_enabled && !assignForm.reminder_frequency) {
-      toast.error('Please select a reminder frequency');
-      return;
-    }
-    
     setAssigning(true);
     try {
       // Build approval chain based on enabled feature
@@ -1254,43 +1249,6 @@ export default function ESGTrackingTab({
               />
             </div>
             
-            {/* Reminder Settings */}
-            <div className="space-y-3 p-3 border rounded-lg bg-stone-50">
-              <div className="flex items-center gap-2">
-                <Checkbox
-                  id="reminder_enabled"
-                  checked={assignForm.reminder_enabled}
-                  onCheckedChange={(checked) => setAssignForm({
-                    ...assignForm, 
-                    reminder_enabled: checked,
-                    reminder_frequency: checked ? assignForm.reminder_frequency : ''
-                  })}
-                />
-                <Label htmlFor="reminder_enabled" className="text-sm cursor-pointer">
-                  Enable reminders
-                </Label>
-              </div>
-              
-              {assignForm.reminder_enabled && (
-                <div className="space-y-2 mt-2">
-                  <Label className="text-sm">Reminder Frequency *</Label>
-                  <Select 
-                    value={assignForm.reminder_frequency} 
-                    onValueChange={(v) => setAssignForm({...assignForm, reminder_frequency: v})}
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder="Select reminder frequency" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="daily">Daily</SelectItem>
-                      <SelectItem value="weekly">Weekly</SelectItem>
-                      <SelectItem value="monthly">Monthly</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-              )}
-            </div>
-            
             {/* Approval Settings - Show if either approval workflow or multi-level is enabled */}
             {(approvalWorkflowEnabled || multiLevelApprovalEnabled) && (
               <div className="space-y-3 p-3 border rounded-lg bg-violet-50">
@@ -1437,8 +1395,7 @@ export default function ESGTrackingTab({
                 assigning || 
                 assignForm.assigned_user_ids.length === 0 || 
                 (assignForm.requires_approval && multiLevelApprovalEnabled && assignForm.approval_chain.length === 0) ||
-                (assignForm.requires_approval && !multiLevelApprovalEnabled && approvalWorkflowEnabled && !assignForm.approver_id) ||
-                (assignForm.reminder_enabled && !assignForm.reminder_frequency)
+                (assignForm.requires_approval && !multiLevelApprovalEnabled && approvalWorkflowEnabled && !assignForm.approver_id)
               }
             >
               {assigning ? (
