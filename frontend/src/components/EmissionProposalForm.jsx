@@ -22,7 +22,6 @@ const processList = (items = []) => items.map((p) => (typeof p === 'string' ? { 
 const evidenceItem = (file) => ({ ...file, filename: file.filename || file.original_filename, url: file.url || (file.file_id || file.id ? `/api/files/${file.file_id || file.id}` : undefined) });
 const titleCase = (value = '') => String(value).replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 const noop = () => {};
-const REMOVED_MESSAGE = 'This evidence file was removed when the entry was deleted';
 const OPEN_FAILED_MESSAGE = 'Could not open this evidence file';
 
 const proposalToEmission = (proposal, formConfig) => {
@@ -110,10 +109,10 @@ export default function EmissionProposalForm({ proposal, editing, onCancel, onSa
                 <span className="block truncate text-stone-700">{file.filename || `Evidence ${idx + 1}`}</span>
                 {file.file_removed && <span className="block text-xs text-amber-700" data-testid={`proposal-evidence-removed-${idx}`}>Evidence removed with the deleted entry</span>}
               </span>
-              {fileId && (
+              {fileId && !file.file_removed && (
                 <span className="flex shrink-0 gap-1">
-                  <Button type="button" variant="ghost" size="sm" onClick={() => (file.file_removed ? toast.error(REMOVED_MESSAGE) : openSecureFile(fileId).catch(() => toast.error(OPEN_FAILED_MESSAGE)))} data-testid={`proposal-evidence-view-${idx}`}><Eye className="mr-1 h-4 w-4" />View</Button>
-                  <Button type="button" variant="ghost" size="sm" onClick={() => (file.file_removed ? toast.error(REMOVED_MESSAGE) : Promise.resolve(downloadSecureFile(fileId)).catch(() => toast.error(OPEN_FAILED_MESSAGE)))} data-testid={`proposal-evidence-download-${idx}`}><Download className="mr-1 h-4 w-4" />Download</Button>
+                  <Button type="button" variant="ghost" size="sm" onClick={() => openSecureFile(fileId).catch(() => toast.error(OPEN_FAILED_MESSAGE))} data-testid={`proposal-evidence-view-${idx}`}><Eye className="mr-1 h-4 w-4" />View</Button>
+                  <Button type="button" variant="ghost" size="sm" onClick={() => Promise.resolve(downloadSecureFile(fileId)).catch(() => toast.error(OPEN_FAILED_MESSAGE))} data-testid={`proposal-evidence-download-${idx}`}><Download className="mr-1 h-4 w-4" />Download</Button>
                 </span>
               )}
             </div>
