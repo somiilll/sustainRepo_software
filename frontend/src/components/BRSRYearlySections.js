@@ -672,13 +672,19 @@ export default function BRSRYearlySections({ isEditing = false, hideSections = [
 
       // Save current year data via ESG Questionnaire API
       const alreadySaved = (k) => questionStatuses[k]?.status && questionStatuses[k].status !== 'pending';
-      const toSave = SECTION_A_KEYS[id].filter((k) => k in currentResponses
+      const toSave = SECTION_A_KEYS[id].filter((k) => k in currentResponses && canEditQuestion(k)
         && (alreadySaved(k) || JSON.stringify(currentResponses[k]) !== baselineRef.current[k]));
-      await Promise.all(toSave.map((k) => axios.post(
+      const results = await Promise.allSettled(toSave.map((k) => axios.post(
         `${API}/esg-questionnaire/response`,
         { question_key: k, value: currentResponses[k], reporting_period: reportingYear, status },
         { headers: getAuthHeader() }
       )));
+      const failed = results.map((r, i) => (r.status === 'rejected' ? `${toSave[i]}: ${r.reason?.response?.data?.message || 'could not be saved'}` : null)).filter(Boolean);
+      if (failed.length) {
+        toast.error(`Some answers were not saved. ${failed.join('; ')}`);
+        fetchYearlyData();
+        return;
+      }
       if (status === 'completed') promptAfterSave(toSave);
       
       // Save previous years' turnover data (only if changed)
@@ -716,7 +722,7 @@ export default function BRSRYearlySections({ isEditing = false, hideSections = [
         },
       };
       
-      if (id === 'IV') await Promise.all([
+      if (id === 'IV' && canEditQuestion('brsr_a_turnover_rate')) await Promise.all([
         axios.put(
           `${API}/esg-questionnaire/responses/BRSR/section_a/${encodeURIComponent(prevFY)}`,
           { responses: prevYearResponses },
