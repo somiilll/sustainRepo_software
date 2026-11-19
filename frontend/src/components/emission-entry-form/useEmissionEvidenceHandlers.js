@@ -6,7 +6,7 @@ import { toast } from 'sonner';
 import { validateFileSize } from '../../lib/uploadUtils';
 
 import { calculateFileSha256 } from '../../lib/evidenceHash';
-import { ghgDraftEvidence, isCommittableGhgDraft, commitGhgDraft } from '../../lib/draftEvidence';
+import { ghgDraftEvidence, isCommittableGhgDraft, commitGhgDrafts } from '../../lib/draftEvidence';
 
 
 // Import Step components for modular form rendering
@@ -101,9 +101,9 @@ export function useEmissionEvidenceHandlers(ctx) {
         console.warn('[Evidence] Unable to calculate duplicate-check hash', error);
       }
       const duplicate = sha256Hash ? await confirmDuplicateEvidence(file, sha256Hash, collectStagedEvidences(), periodLabel) : { proceed: true };
-      if (!duplicate.proceed && !duplicate.reuse) return;
+      if (!duplicate.proceed && !duplicate.reuse && !duplicate.reuseStaged) return;
   
-      const draftEvidence = ghgDraftEvidence(file, sha256Hash, duplicate.reuse);
+      const draftEvidence = ghgDraftEvidence(file, sha256Hash, duplicate.reuse, duplicate.reuseStaged);
       if (tripId) {
         updateC6Trip(periodKey, tripId, 'evidences', (evidences = []) => [...evidences, draftEvidence]);
       } else if (periodKey === 'yearly') {
@@ -139,9 +139,9 @@ export function useEmissionEvidenceHandlers(ctx) {
         console.warn('[Evidence] Unable to calculate duplicate-check hash', error);
       }
       const duplicate = sha256Hash ? await confirmDuplicateEvidence(file, sha256Hash, collectStagedEvidences(), periodLabel) : { proceed: true };
-      if (!duplicate.proceed && !duplicate.reuse) return;
+      if (!duplicate.proceed && !duplicate.reuse && !duplicate.reuseStaged) return;
   
-      const uploadedEvidence = ghgDraftEvidence(file, sha256Hash, duplicate.reuse);
+      const uploadedEvidence = ghgDraftEvidence(file, sha256Hash, duplicate.reuse, duplicate.reuseStaged);
       setEmployees((previousEmployees) => previousEmployees.map((employee) => {
         if (employee.id !== employeeId) return employee;
         if (periodKey === 'yearly') {
@@ -201,9 +201,7 @@ export function useEmissionEvidenceHandlers(ctx) {
         ...evidences.map((evidence) => ({ id, evidence })),
         ...drafts,
       ].filter(({ evidence }) => isCommittableGhgDraft(evidence)));
-      const results = await Promise.allSettled(uploads.map(({ id, evidence, employeeId, periodKey }) => (
-        commitGhgDraft(API, id, evidence, getAuthHeader(), { employeeId, periodKey })
-      )));
+      const results = await commitGhgDrafts(API, uploads, getAuthHeader());
       const failures = results.filter((result) => result.status === 'rejected').length;
       if (failures) throw new Error(`${failures} evidence file(s) could not be uploaded`);
     }, [getAuthHeader]);
