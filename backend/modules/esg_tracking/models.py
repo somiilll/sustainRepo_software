@@ -50,6 +50,7 @@ class SectionSummary(BaseModel):
     framework_id: str
     total_disclosures: int
     completed_disclosures: int
+    in_progress_disclosures: int = 0
     pending_disclosures: int
     assigned_count: int
     unassigned_count: int

@@ -14,7 +14,7 @@ const STATUS = {
 const sectionStatus = (s) => {
   if (s.total_disclosures > 0 && s.completed_disclosures >= s.total_disclosures) return STATUS.done;
   if (s.overdue_count > 0) return STATUS.overdue;
-  if (s.completed_disclosures > 0) return STATUS.progress;
+  if (s.completed_disclosures > 0 || s.in_progress_disclosures > 0) return STATUS.progress;
   return STATUS.idle;
 };
 

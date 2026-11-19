@@ -460,6 +460,7 @@ class TrackingService:
         for sec_id, sec_configs in section_configs.items():
             total = len(sec_configs)
             completed = 0
+            in_progress = 0
             pending = 0
             assigned = 0
             unassigned = 0
@@ -477,7 +478,10 @@ class TrackingService:
                 # Completion - value must be non-empty
                 response_value = response.get("value") if response else None
                 value_is_empty = response_value is None or response_value == "" or response_value == [] or response_value == {}
-                is_completed = response is not None and not value_is_empty and not _unfinished_status(response, config)
+                unfinished = _unfinished_status(response, config)
+                is_completed = response is not None and not value_is_empty and not unfinished
+                if unfinished in ("in_progress", "draft"):
+                    in_progress += 1
                 if is_completed:
                     completed += 1
                     
@@ -554,6 +558,7 @@ class TrackingService:
                 framework_id=framework_id,
                 total_disclosures=total,
                 completed_disclosures=completed,
+                in_progress_disclosures=in_progress,
                 pending_disclosures=pending,
                 assigned_count=assigned,
                 unassigned_count=unassigned,
@@ -1182,6 +1187,7 @@ class TrackingService:
             framework_id=framework_id,
             total_disclosures=total,
             completed_disclosures=completed,
+            in_progress_disclosures=sum(1 for d in disclosures if d.progress_status in ("in_progress", "draft")),
             pending_disclosures=pending,
             assigned_count=assigned,
             unassigned_count=unassigned,
