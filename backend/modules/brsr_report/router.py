@@ -23,6 +23,7 @@ from .proposal_contracts import (
 from .proposal_service import brsr_import_proposal_service
 from .mapping_excel import build_kpi_brsr_mapping_excel
 from .live_kpi_autofill import brsr_live_kpi_autofill_service
+from .org_profile_autofill import sync_org_profile_answers
 from .progress_service import brsr_progress
 from . import version_service
 from modules.framework_links.service import sync_linked_values
@@ -95,8 +96,9 @@ async def sync_live_kpi_autofill(
         raise HTTPException(status_code=400, detail="User not associated with an organization")
     result = await brsr_live_kpi_autofill_service.sync(org_id, reporting_period, triggered_by=current_user.get("id"))
     linked = await sync_linked_values(org_id, reporting_period, triggered_by=current_user.get("id"))
+    org_profile_updated = await sync_org_profile_answers(org_id, reporting_period, triggered_by=current_user.get("id"))
     await refresh_resolved_status({"org_id": org_id})
-    return {**result, "linked_updated": linked["updated"]}
+    return {**result, "linked_updated": linked["updated"] + org_profile_updated}
 
 
 @router.get("/progress")
@@ -154,6 +156,7 @@ async def generate_brsr_report(
     try:
         await brsr_live_kpi_autofill_service.sync(org_id, reporting_period, triggered_by=current_user.get("id"))
         await sync_linked_values(org_id, reporting_period, triggered_by=current_user.get("id"))
+        await sync_org_profile_answers(org_id, reporting_period, triggered_by=current_user.get("id"))
         organization = await get_organization(org_id)
         
         # Get Section A data

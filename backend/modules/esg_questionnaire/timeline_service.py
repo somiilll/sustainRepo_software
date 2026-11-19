@@ -96,6 +96,15 @@ class QuestionResponseTimelineService:
                     final_value=detail.get("new_value"),
                     source="question_audit_log",
                 ))
+            elif action == "org_profile_synced":
+                events.append(QuestionTimelineEvent(
+                    event_type="ORG_PROFILE_SYNCED",
+                    timestamp=cls._timestamp(audit.get("timestamp")),
+                    requester=cls._actor(approver_data.get("name"), None),
+                    submitted_value=detail.get("old_value"),
+                    final_value=detail.get("new_value"),
+                    source="question_audit_log",
+                ))
             elif action == "kpi_synced":
                 events.append(QuestionTimelineEvent(
                     event_type="KPI_SYNCED",
