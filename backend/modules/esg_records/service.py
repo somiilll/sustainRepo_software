@@ -2362,9 +2362,24 @@ class ESGRecordsService:
             for diff_key in ("field_diffs", "submitted_field_diffs", "approver_field_diffs"):
                 if v.get(diff_key):
                     v[diff_key] = presenter.present(v[diff_key], previous_values, current_values)
+            visible_diffs = [d for d in v.get("field_diffs") or [] if d.get("field") != "approval_status"]
+            if v["change_type"] == "updated" and not visible_diffs and not proposal and previous:
+                v["no_changes_note"] = self._describe_empty_update(versions, v, previous)
         
         pending_rows = await self._pending_proposal_rows(record_id, versions)
         return pending_rows + self._split_multi_level_versions(versions, proposals_by_id)
+
+    @staticmethod
+    def _describe_empty_update(versions: List[Dict[str, Any]], version: Dict[str, Any], previous: Dict[str, Any]) -> str:
+        """Explain an 'Updated' history row that carries no visible value changes."""
+        labels = {"pending_approval": "Pending approval", "not_required": "Not required", "approved": "Approved", "rejected": "Rejected"}
+        before = (previous.get("snapshot") or {}).get("approval_status")
+        after = (version.get("snapshot") or {}).get("approval_status")
+        if before != after and after:
+            return f"Approval status: {labels.get(before, before or '-')} → {labels.get(after, after)}"
+        if after == "pending_approval" and any(x.get("change_type") == "rejected" and str(x.get("created_at")) < str(version.get("created_at")) for x in versions):
+            return "Resubmitted without changes"
+        return "Saved without changes"
 
     async def _pending_proposal_rows(self, record_id: str, versions: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
         """History rows for approvals still in progress (newest first): submitted, each approved level, awaiting next level."""
