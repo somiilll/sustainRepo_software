@@ -2128,6 +2128,9 @@ class ApprovalWorkflowService:
             new_status=new_status,
         )
         
+        if request.get("entity_type") in ("emission_record", "esg_record"):
+            from .proposal_file_cleanup import discard_approver_added_files
+            await discard_approver_added_files(request)
         if request.get("entity_type") == "esg_response":
             from modules.evidence.staging import finalize_report_evidence
             snapshot = request.get("entity_snapshot") or {}

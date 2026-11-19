@@ -11,6 +11,7 @@ Handles the new workflow where:
 import copy
 import uuid
 import logging
+from .proposal_file_cleanup import discard_approver_added_files
 from datetime import datetime, timezone
 from typing import Optional, Dict, Any, List
 
@@ -1082,6 +1083,7 @@ class ProposalService:
             )
             
             await self._record_auto_rejection(other["id"], record_id, proposal_id, now)
+            await discard_approver_added_files(other)
 
             # Notify user their proposal was auto-rejected
             try:
@@ -1251,6 +1253,7 @@ class ProposalService:
         except Exception as e:
             print(f"Warning: Failed to send rejection notification: {e}")
         
+        await discard_approver_added_files(proposal)
         await self._sync_task_status(proposal)
         
         return {
