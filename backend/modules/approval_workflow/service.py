@@ -1578,13 +1578,26 @@ class ApprovalWorkflowService:
         """Approving one BRSR/GRI proposal closes the other users' pending proposals for the same question and period."""
         approver_name = approver.get("full_name", approver.get("email", ""))
         reason = f"Another proposal was approved by {approver_name}"
-        await db[REQUESTS_COLLECTION].update_many(
-            {"organization_id": request.get("organization_id"), "entity_type": "esg_response", "entity_id": request.get("entity_id"),
-             "status": {"$in": [ApprovalStatus.PENDING.value, ApprovalStatus.IN_REVIEW.value]},
-             "entity_snapshot.reporting_year": reporting_year, "id": {"$ne": request.get("id")}},
-            {"$set": {"status": ApprovalStatus.REJECTED.value, "resolution_comment": reason, "superseded_by": request.get("id"),
-                      "resolved_at": _now_iso(), "updated_at": _now_iso()}},
-        )
+        competing = await db[REQUESTS_COLLECTION].find({
+            "organization_id": request.get("organization_id"), "entity_type": "esg_response", "entity_id": request.get("entity_id"),
+            "status": {"$in": [ApprovalStatus.PENDING.value, ApprovalStatus.IN_REVIEW.value]},
+            "entity_snapshot.reporting_year": reporting_year, "id": {"$ne": request.get("id")},
+        }, {"_id": 0}).to_list(50)
+        for other in competing:
+            await db[REQUESTS_COLLECTION].update_one({"id": other["id"]}, {"$set": {
+                "status": ApprovalStatus.REJECTED.value, "resolution_comment": reason, "superseded_by": request.get("id"),
+                "resolved_at": _now_iso(), "updated_at": _now_iso()}})
+            await db.question_audit_log.insert_one({
+                "id": str(uuid.uuid4()), "question_key": other.get("entity_id"), "reporting_period": reporting_year,
+                "reporting_year": reporting_year, "framework": other.get("framework"), "organization_id": other.get("organization_id"),
+                "action": "submission_rejected", "timestamp": _now_iso(),
+                "performed_by": {"user_id": approver.get("id"), "name": approver_name, "email": approver.get("email", "")},
+                "change_details": {"submitted_by": other.get("submitted_by_name", ""), "rejection_reason": reason,
+                                   "old_value": (other.get("entity_snapshot") or {}).get("value")},
+            })
+            await ApprovalWorkflowService._record_history(
+                other, ApprovalAction.REJECT, approver, comment=reason, previous_status=other.get("status"),
+                new_status=ApprovalStatus.REJECTED.value, level=other.get("current_level"))
 
     @staticmethod
     async def _process_reject(

@@ -329,9 +329,9 @@ export default function ApproverQueue() {
       const seen = new Set();
       const deduplicated = allItems.filter(item => {
         if (!item) return false;
-        // For questionnaire responses, dedupe by question_key to merge old and new systems
+        // For questionnaire responses, dedupe by question + period + proposer: each user's proposal stays separate
         const key = (item.entity_type === 'esg_response' || !item.entity_type)
-          ? (item.entity_id || item.question_key)
+          ? [item.entity_id || item.question_key, item.reporting_period, item.submitted_by || item.submitted_by_user_id].join('|')
           : (item._approval_request_id || item.id || item.question_key);
         if (!key || seen.has(key)) {
           return false;
