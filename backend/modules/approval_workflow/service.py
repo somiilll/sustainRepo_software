@@ -1037,7 +1037,7 @@ class ApprovalWorkflowService:
                         {"id": request["_submission_id"]}, {"$set": {"value": new_value, "updated_at": now_iso}})
                 await db.organization_esg_responses.update_one(
                     {"$or": [{"org_id": org_id}, {"organization_id": org_id}], "question_key": request.get("entity_id"),
-                     "reporting_year": year, "approval_status": "pending_approval", "last_approved_value": {"$exists": False}},
+                     "reporting_year": year, "approval_status": "pending_approval"},
                     {"$set": {"value": new_value, "updated_at": now_iso}})
         
         # Update request
@@ -1838,16 +1838,17 @@ class ApprovalWorkflowService:
                 # Check if there's a last_approved_value to revert to
                 existing_doc = await db.organization_esg_responses.find_one(
                     {"org_id": org_id, "question_key": question_key, "reporting_year": reporting_year},
-                    {"_id": 0, "last_approved_value": 1}
+                    {"_id": 0, "last_approved_value": 1, "approval_status": 1}
                 )
+                answer_in_review = bool(existing_doc) and existing_doc.get("approval_status") == "pending_approval"
                 
                 other_proposals = await db[REQUESTS_COLLECTION].count_documents({
                     "organization_id": org_id, "entity_type": "esg_response", "entity_id": question_key,
                     "status": {"$in": [ApprovalStatus.PENDING.value, ApprovalStatus.IN_REVIEW.value]},
                     "entity_snapshot.reporting_year": reporting_year, "id": {"$ne": request.get("id")},
                 })
-                if evidence_only or other_proposals:
-                    pass  # the approved answer is untouched; another proposal is still in review
+                if evidence_only or other_proposals or not answer_in_review:
+                    pass  # the approved answer is untouched, or another proposal is still in review
                 elif existing_doc and existing_doc.get("last_approved_value") is not None:
                     # Revert to previously approved value
                     await db.organization_esg_responses.update_one(

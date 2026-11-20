@@ -1448,13 +1448,6 @@ class ESGQuestionnaireService:
         return bool(previous_response) and previous_response.get("status") == "completed" \
             and previous_response.get("approval_status") != "pending_approval" and previous_response.get("value") is not None
 
-    async def _flag_pending_proposal(self, org_id: str, question_key: str, reporting_period: str, approved_value: Any, now_iso: str) -> None:
-        """Marks an approved answer as having a proposal in review, leaving its approved value untouched."""
-        await db.organization_esg_responses.update_one(
-            {"org_id": org_id, "question_key": question_key, "reporting_year": reporting_period},
-            {"$set": {"approval_status": "pending_approval", "last_approved_value": approved_value, "updated_at": now_iso}},
-        )
-
     async def _save_to_unified_collection(
         self,
         org_id: str,
@@ -1589,33 +1582,30 @@ class ESGQuestionnaireService:
             direct_framework = "GRI"  # Default fallback
         
         # Check workflow logic (only for actual "completed" status, not drafts or empty)
+        bypasses_approval = False
         if status == "completed" and not value_is_empty:
             use_direct_save = await self._should_use_direct_save(
                 org_id, question_key, reporting_period
             )
             
             # Admin and the final approver bypass approval (direct save)
-            if is_admin or (not use_direct_save and await self._approver_position(
-                    org_id, question_key, reporting_period, changed_by_user_id) == DIRECT):
-                use_direct_save = True
+            bypasses_approval = is_admin or (not use_direct_save and await self._approver_position(
+                    org_id, question_key, reporting_period, changed_by_user_id) == DIRECT)
+            use_direct_save = use_direct_save or bypasses_approval
             
             if not use_direct_save:
                 # APPROVAL WORKFLOW - Save to unified collection with pending_approval status
                 # Then create submission for approval queue
                 
-                # Edits of an approved answer stay a proposal; first-time answers are stored as pending
+                # Edits of an approved answer stay a proposal and leave the stored answer and its status untouched
                 proposal_base = previous_value if self._approved_response(previous_response) else None
-                if proposal_base is not None:
-                    await self._flag_pending_proposal(org_id, question_key, reporting_period, proposal_base, now_iso)
-                elif not (previous_response and previous_response.get("last_approved_value") is not None):
+                if proposal_base is None:
                     await self._save_to_unified_collection(
                         org_id=org_id, question_key=question_key, value=value, reporting_period=reporting_period,
                         framework=direct_framework, section=direct_section, status="pending_approval",
                         approval_status="pending_approval", changed_by_user_id=changed_by_user_id,
                         changed_by_user_name=changed_by_user_name, now_iso=now_iso,
                     )
-                else:
-                    proposal_base = previous_response["last_approved_value"]
                 
                 # Then create submission for approver queue
                 submission_result = await self._create_submission_for_approval(
@@ -1653,7 +1643,7 @@ class ESGQuestionnaireService:
         # Determine final status and approval_status
         final_status = status
         final_approval_status = None
-        if value_changed and status == "completed" and not is_admin:
+        if value_changed and status == "completed" and not bypasses_approval:
             final_approval_status = "pending_approval"
             # Notify approvers that a previously-approved answer was re-edited
             try:
@@ -1688,7 +1678,7 @@ class ESGQuestionnaireService:
             changed_by_user_id=changed_by_user_id,
             changed_by_user_name=changed_by_user_name,
             now_iso=now_iso,
-            previous_approved_value=previous_approved_value if value_changed else None,
+            previous_approved_value=previous_approved_value if final_approval_status == "pending_approval" else None,
         )
         result_acknowledged = True
         if final_status == "completed" and not value_is_empty:
@@ -2733,9 +2723,9 @@ class ESGQuestionnaireService:
             use_direct_save = await self._should_use_direct_save(org_id, question_key, reporting_year)
             
             # Admin and the final approver bypass approval (direct save)
-            if is_admin or (not use_direct_save and await self._approver_position(
-                    org_id, question_key, reporting_year, changed_by_user_id) == DIRECT):
-                use_direct_save = True
+            bypasses_approval = is_admin or (not use_direct_save and await self._approver_position(
+                    org_id, question_key, reporting_year, changed_by_user_id) == DIRECT)
+            use_direct_save = use_direct_save or bypasses_approval
             
             # Determine final approval_status
             final_approval_status = None  # Default: no approval required
@@ -2749,7 +2739,7 @@ class ESGQuestionnaireService:
                 if was_approved and value_changed:
                     # Re-editing an approved answer should go back to pending
                     # But only if there's an approval workflow (not admin override)
-                    if not is_admin:
+                    if not bypasses_approval:
                         has_approver = await self._has_approver_assigned(org_id, question_key, reporting_year)
                         if has_approver:
                             final_approval_status = "pending_approval"

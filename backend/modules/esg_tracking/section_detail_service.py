@@ -42,6 +42,13 @@ def _chain(item: Any) -> List[str]:
     return normalize_chain({"approval_chain": item.approval_chain, "approver_id": item.approver_id})
 
 
+def _question_summary(names: List[str]) -> str:
+    names = [n for n in names if n]
+    if len(names) <= 2:
+        return " and ".join(f"'{n}'" for n in names) or "a question"
+    return f"{len(names)} questions ('{names[0]}', '{names[1]}' and {len(names) - 2} more)"
+
+
 async def _names(user_ids: List[str]) -> Dict[str, Dict[str, str]]:
     ids = [i for i in set(user_ids) if i]
     users = await db.users.find({"id": {"$in": ids}}, {"_id": 0, "id": 1, "full_name": 1, "name": 1, "email": 1}).to_list(300)
@@ -99,9 +106,10 @@ async def get_section_detail(org_id: str, domain: str, framework_id: str, sectio
     }
 
     activity: List[Dict[str, Any]] = []
-    by_group: Counter = Counter()
+    by_group: Dict[Any, List[str]] = {}
+    assignment_label = {a["id"]: label.get(a.get("entity_id"), "") for a in assignments}
     for a in assignments:
-        by_group[(a.get("created_by_user_id"), str(a.get("created_at"))[:16])] += 1
+        by_group.setdefault((a.get("created_by_user_id"), str(a.get("created_at"))[:16]), []).append(assignment_label[a["id"]])
     seen = set()
     for a in sorted(assignments, key=lambda x: str(x.get("created_at"))):
         group = (a.get("created_by_user_id"), str(a.get("created_at"))[:16])
@@ -111,7 +119,7 @@ async def get_section_detail(org_id: str, domain: str, framework_id: str, sectio
         creator = who(a.get("created_by_user_id"))
         people = [who(r["user_id"]) for r in assignee_rows if r["assignment_id"] == a["id"]]
         chain = [who(c if isinstance(c, str) else (c or {}).get("approver_id")) for c in (a.get("approval_chain") or [])]
-        text = f"{creator} assigned {by_group[group]} question{'s' if by_group[group] != 1 else ''}"
+        text = f"{creator} assigned {_question_summary(by_group[group])}"
         if people:
             text += f" to {', '.join(people)}"
         if a.get("requires_approval") and chain:
@@ -119,14 +127,15 @@ async def get_section_detail(org_id: str, domain: str, framework_id: str, sectio
         activity.append({"at": _iso(a.get("created_at")), "kind": "assign", "actor": creator, "title": text})
     for h in history:
         actor, new_value = who(h.get("changed_by_user_id")), h.get("new_value") or {}
+        on = f" on '{assignment_label[h['assignment_id']]}'" if assignment_label.get(h.get("assignment_id")) else ""
         if h.get("action") == "assignees_added" and new_value.get("user_ids"):
-            text = f"{actor} added {', '.join(who(i) for i in new_value['user_ids'])} for data entry"
+            text = f"{actor} added {', '.join(who(i) for i in new_value['user_ids'])} for data entry{on}"
         elif h.get("action") == "assignees_removed" and (h.get("previous_value") or {}).get("user_ids"):
-            text = f"{actor} removed {', '.join(who(i) for i in h['previous_value']['user_ids'])} from data entry"
+            text = f"{actor} removed {', '.join(who(i) for i in h['previous_value']['user_ids'])} from data entry{on}"
         elif h.get("action") == "version_updated" and _approvers_changed(h.get("previous_value") or {}, new_value):
             ids = lambda v: [c if isinstance(c, str) else (c or {}).get("approver_id") for c in (v.get("approval_chain") or [v.get("approver_id")]) if c]
             show = lambda v: " → ".join(who(i) for i in ids(v)) or "none"
-            text = f"{actor} changed approvers from {show(h.get('previous_value') or {})} to {show(new_value)}"
+            text = f"{actor} changed approvers{on} from {show(h.get('previous_value') or {})} to {show(new_value)}"
         else:
             continue
         activity.append({"at": _iso(h.get("created_at")), "kind": "update", "actor": actor, "title": text})
