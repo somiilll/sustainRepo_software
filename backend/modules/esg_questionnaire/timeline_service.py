@@ -272,8 +272,19 @@ class QuestionResponseTimelineService:
                 framework=framework, question_key=question_key, reporting_year=period, current_response=None,
                 submissions=[], audit_events=audit_events, approval_requests=[], version_events=[],
             )
+            user_ids = {(a.get("performed_by") or {}).get("user_id") for a in audit_events if not (a.get("performed_by") or {}).get("name")} - {None}
+            users = {u["id"]: u async for u in db.users.find({"id": {"$in": list(user_ids)}}, {"_id": 0, "id": 1, "full_name": 1, "name": 1, "email": 1})}
+            names = {uid: self._actor(u.get("full_name") or u.get("name"), u.get("email")) for uid, u in users.items()}
+            by_stamp = {self._timestamp(a.get("timestamp")): (a.get("performed_by") or {}).get("user_id") for a in audit_events}
+            period_label = f"{label} ({period.replace('FY ', '')})"
             for event in earlier.events:
-                event.period_label = f"{label} ({period.replace('FY ', '')})"
+                event.period_label = period_label
+                if not event.requester:
+                    event.requester = names.get(by_stamp.get(event.timestamp))
+                for field in ("submitted_value", "final_value"):
+                    value = getattr(event, field)
+                    if isinstance(value, dict) and "current_fy" in value:
+                        setattr(event, field, {period_label if k == "current_fy" else k: v for k, v in value.items()})
             timeline.events.extend(earlier.events)
             if earlier.events and "question_audit_log" not in timeline.sources_used:
                 timeline.sources_used.append("question_audit_log")
