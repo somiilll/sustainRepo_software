@@ -8,6 +8,9 @@ from shared.database.mongo import db
 from .timeline_contracts import QuestionResponseTimeline, QuestionTimelineEvent, TimelineActor, TimelineEvidenceState
 
 
+AUTO_APPROVED_MARKER = "approved at that level"
+
+
 class QuestionResponseTimelineService:
     """Normalizes existing questionnaire data sources without creating or migrating data."""
 
@@ -57,13 +60,20 @@ class QuestionResponseTimelineService:
                 source="report_evidence_history",
                 evidence_filename=entry.get("filename"),
             ))
+        by_id = {submission.get("id"): submission for submission in submissions}
+        approver_submissions = {
+            request.get("_submission_id") for request in approval_requests
+            if any(AUTO_APPROVED_MARKER in (step.get("comment") or "") for step in request.get("steps_completed") or [])
+        }
         for submission in submissions:
+            if submission.get("id") in approver_submissions:
+                continue
             events.append(QuestionTimelineEvent(
                 event_type="SUBMITTED",
                 timestamp=cls._timestamp(submission.get("submitted_at") or submission.get("created_at")),
                 requester=cls._actor(submission.get("submitted_by_user_name"), submission.get("submitted_by_user_email")),
                 submitted_value=submission.get("previous_value"),
-                final_value=submission.get("value"),
+                final_value=submission.get("submitted_value", submission.get("value")),
                 source="esg_response_submissions",
                 evidence_state=TimelineEvidenceState.FOUND,
             ))
@@ -147,9 +157,12 @@ class QuestionResponseTimelineService:
             edits = {e.get("level"): e for e in request.get("approver_edits") or []}
             for step in request.get("steps_completed") or []:
                 if step.get("action") == "approve" and (step.get("level") or 1) < total:
-                    if "approved at that level" in (step.get("comment") or ""):
-                        continue
                     edit = edits.get(step.get("level"))
+                    proposal = by_id.get(request.get("_submission_id")) if AUTO_APPROVED_MARKER in (step.get("comment") or "") else None
+                    if proposal:
+                        edit = {"old_value": proposal.get("previous_value"), "new_value": proposal.get("submitted_value", proposal.get("value"))}
+                    elif AUTO_APPROVED_MARKER in (step.get("comment") or ""):
+                        continue
                     events.append(QuestionTimelineEvent(
                         event_type="LEVEL_APPROVED", timestamp=cls._timestamp(step.get("timestamp")),
                         requester=submitter, approver=cls._actor(step.get("actor_name"), step.get("actor_email")),

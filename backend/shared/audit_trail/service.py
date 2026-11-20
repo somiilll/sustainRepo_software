@@ -67,7 +67,7 @@ class AuditTrailService:
             **core,
             "timestamp": timestamp,
             "performed_by": actor.to_dict(),
-            "idempotency_key": _canonical_hash({**core, "state_token": state_token}),
+            "idempotency_key": _canonical_hash({**core, "source": {**core["source"], "triggered_by_user_id": None}, "state_token": state_token}),
             "integrity_hash": _canonical_hash({**core, "timestamp": timestamp.isoformat(), "actor": actor.to_dict()}),
         }
         inserted = await self._repository.append(entry)

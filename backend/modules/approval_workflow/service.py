@@ -1037,7 +1037,7 @@ class ApprovalWorkflowService:
                         {"id": request["_submission_id"]}, {"$set": {"value": new_value, "updated_at": now_iso}})
                 await db.organization_esg_responses.update_one(
                     {"$or": [{"org_id": org_id}, {"organization_id": org_id}], "question_key": request.get("entity_id"),
-                     "reporting_year": year, "approval_status": "pending_approval"},
+                     "reporting_year": year, "approval_status": "pending_approval", "last_approved_value": {"$exists": False}},
                     {"$set": {"value": new_value, "updated_at": now_iso}})
         
         # Update request
@@ -1451,6 +1451,7 @@ class ApprovalWorkflowService:
                                 "approved_by_name": approver.get("full_name", approver.get("email", "")),
                                 "updated_at": _now_iso(),
                             },
+                            "$unset": {"last_approved_value": ""},
                             "$setOnInsert": {
                                 "id": str(uuid.uuid4()),
                                 "org_id": org_id,
@@ -1501,6 +1502,8 @@ class ApprovalWorkflowService:
                             }
                         )
                         logger.info(f"Updated submission {submission_id} status to approved")
+                    
+                    await ApprovalWorkflowService._reject_competing_proposals(request, approver, reporting_year)
                     
                     # Update ESG assignments/tracker for this question
                     await db.esg_assignments.update_many(
@@ -1570,6 +1573,19 @@ class ApprovalWorkflowService:
         updated = await db[REQUESTS_COLLECTION].find_one({"id": request_id}, {"_id": 0})
         return (True, message, updated)
     
+    @staticmethod
+    async def _reject_competing_proposals(request: dict, approver: dict, reporting_year: str) -> None:
+        """Approving one BRSR/GRI proposal closes the other users' pending proposals for the same question and period."""
+        approver_name = approver.get("full_name", approver.get("email", ""))
+        reason = f"Another proposal was approved by {approver_name}"
+        await db[REQUESTS_COLLECTION].update_many(
+            {"organization_id": request.get("organization_id"), "entity_type": "esg_response", "entity_id": request.get("entity_id"),
+             "status": {"$in": [ApprovalStatus.PENDING.value, ApprovalStatus.IN_REVIEW.value]},
+             "entity_snapshot.reporting_year": reporting_year, "id": {"$ne": request.get("id")}},
+            {"$set": {"status": ApprovalStatus.REJECTED.value, "resolution_comment": reason, "superseded_by": request.get("id"),
+                      "resolved_at": _now_iso(), "updated_at": _now_iso()}},
+        )
+
     @staticmethod
     async def _process_reject(
         request: dict,
@@ -1825,8 +1841,13 @@ class ApprovalWorkflowService:
                     {"_id": 0, "last_approved_value": 1}
                 )
                 
-                if evidence_only:
-                    pass  # only evidence was proposed; the approved answer is untouched
+                other_proposals = await db[REQUESTS_COLLECTION].count_documents({
+                    "organization_id": org_id, "entity_type": "esg_response", "entity_id": question_key,
+                    "status": {"$in": [ApprovalStatus.PENDING.value, ApprovalStatus.IN_REVIEW.value]},
+                    "entity_snapshot.reporting_year": reporting_year, "id": {"$ne": request.get("id")},
+                })
+                if evidence_only or other_proposals:
+                    pass  # the approved answer is untouched; another proposal is still in review
                 elif existing_doc and existing_doc.get("last_approved_value") is not None:
                     # Revert to previously approved value
                     await db.organization_esg_responses.update_one(

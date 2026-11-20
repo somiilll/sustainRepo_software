@@ -212,6 +212,13 @@ const valueBg = (type, side) => {
 
 /* ───────────── Main component ───────────── */
 
+const timelineLabel = (event, style) => {
+  const modified = event.approver_edited ? ' & Modified' : '';
+  if (event.event_type === 'LEVEL_APPROVED') return `Level ${event.level} of ${event.total_levels} Approved${modified}`;
+  if (event.event_type === 'APPROVED') return `${style.label}${modified}${event.level ? ` (Level ${event.level} of ${event.total_levels})` : ''}`;
+  return event.level ? `${style.label} (Level ${event.level} of ${event.total_levels})` : style.label;
+};
+
 export const QuestionVersionHistory = ({ open, onOpenChange, framework, questionKey, reportingYear }) => {
   const { getAuthHeader } = useAuth();
   const { formatDateTime } = useDateFormatter();
@@ -283,7 +290,7 @@ export const QuestionVersionHistory = ({ open, onOpenChange, framework, question
                   <article key={`${event.source}-${event.timestamp}-${idx}`} className="border border-stone-200 rounded-lg p-4" data-testid={`question-timeline-event-${idx}`}>
                     <div className="flex items-start justify-between gap-3">
                       <Badge className={`border ${style.tone}`} data-testid={`question-timeline-event-type-${idx}`}>
-                        <Icon className="w-3 h-3 mr-1" />{event.event_type === 'LEVEL_APPROVED' ? `Level ${event.level} of ${event.total_levels} Approved` : event.level ? `${style.label} (Level ${event.level} of ${event.total_levels})` : style.label}
+                        <Icon className="w-3 h-3 mr-1" />{timelineLabel(event, style)}
                       </Badge>
                       {event.period_label && <Badge variant="outline" data-testid={`question-timeline-event-period-${idx}`}>{event.period_label}</Badge>}
                       <time className="text-xs text-text-muted" data-testid={`question-timeline-event-time-${idx}`}>

@@ -814,6 +814,7 @@ class ESGQuestionnaireService:
                 {
                     "$set": {
                         "value": value,
+                        "submitted_value": value,
                         "updated_at": now,
                         "entity_type": entity_type,  # Update entity_type in case it was missing
                         "framework": framework,
@@ -833,6 +834,7 @@ class ESGQuestionnaireService:
                 "submitted_by_user_email": user_email,
                 "submitted_at": now,
                 "value": value,
+                "submitted_value": value,
                 "previous_value": previous_value,
                 "status": "pending_approval",
                 "entity_type": entity_type,
@@ -901,59 +903,30 @@ class ESGQuestionnaireService:
             "updated_at": now.isoformat(),
         }
         
-        # Upsert to prevent duplicates
-        upsert_result = await db.approval_requests.update_one(
-            {
-                "organization_id": org_id,
-                "entity_type": "esg_response",
-                "entity_id": question_key,
-                "status": "pending",
-            },
-            {
-                "$set": {
-                    "entity_snapshot": approval_request["entity_snapshot"],
-                    "submitted_by": user_id,
-                    "submitted_by_name": user_name,
-                    "submitted_by_email": user_email,
-                    "submitted_at": now.isoformat(),
-                    "framework": framework,
-                    "current_approvers": current_approvers,
-                    "current_level": start_level,
-                    "total_levels": total_levels,
-                    "steps_completed": steps_completed,
-                    "updated_at": now.isoformat(),
-                    "_submission_id": submission_id,
-                },
-                "$setOnInsert": {
-                    "id": approval_request_id,
-                    "organization_id": org_id,
-                    "workflow_id": approval_request["workflow_id"],
-                    "workflow_name": approval_request["workflow_name"],
-                    "entity_type": "esg_response",
-                    "entity_id": question_key,
-                    "entity_subtype": approval_request["entity_subtype"],
-                    "request_type": approval_request["request_type"],
-                    "status": "pending",
-                    "section": approval_request["section"],
-                    "created_at": now.isoformat(),
-                },
-            },
-            upsert=True
-        )
-        
-        # Get the actual approval_request_id (may be existing doc's id if not inserted)
-        if not upsert_result.upserted_id:
-            existing_ar = await db.approval_requests.find_one(
-                {
-                    "organization_id": org_id,
-                    "entity_type": "esg_response",
-                    "entity_id": question_key,
-                    "status": "pending",
-                },
-                {"_id": 0, "id": 1}
-            )
-            if existing_ar:
-                approval_request_id = existing_ar["id"]
+        # One pending proposal per user per question and period; another user's proposal stays separate
+        own_pending = {
+            "organization_id": org_id, "entity_type": "esg_response", "entity_id": question_key,
+            "status": "pending", "submitted_by": user_id, "entity_snapshot.reporting_year": reporting_period,
+        }
+        existing_ar = await db.approval_requests.find_one(own_pending, {"_id": 0, "id": 1})
+        changing = {
+            "entity_snapshot": approval_request["entity_snapshot"],
+            "submitted_by": user_id, "submitted_by_name": user_name, "submitted_by_email": user_email,
+            "submitted_at": now.isoformat(), "framework": framework, "current_approvers": current_approvers,
+            "current_level": start_level, "total_levels": total_levels, "steps_completed": steps_completed,
+            "updated_at": now.isoformat(), "_submission_id": submission_id,
+        }
+        if existing_ar:
+            approval_request_id = existing_ar["id"]
+            await db.approval_requests.update_one({"id": approval_request_id}, {"$set": changing})
+        else:
+            await db.approval_requests.insert_one({
+                **changing, "id": approval_request_id, "organization_id": org_id,
+                "workflow_id": approval_request["workflow_id"], "workflow_name": approval_request["workflow_name"],
+                "entity_type": "esg_response", "entity_id": question_key, "entity_subtype": approval_request["entity_subtype"],
+                "request_type": approval_request["request_type"], "status": "pending",
+                "section": approval_request["section"], "created_at": now.isoformat(),
+            })
         
         # Update submission with the linked approval_request_id
         await db[self.SUBMISSIONS_COLLECTION].update_one(
@@ -1470,11 +1443,17 @@ class ESGQuestionnaireService:
 
 
     @staticmethod
-    def _approved_value_to_preserve(previous_response: Optional[Dict[str, Any]], new_value: Any) -> Any:
-        """The approved value a rejection must restore, when an approved answer is being changed."""
-        if previous_response and previous_response.get("approval_status") == "approved" and previous_response.get("value") != new_value:
-            return previous_response["value"]
-        return None
+    def _approved_response(previous_response: Optional[Dict[str, Any]]) -> bool:
+        """True when the stored answer is an approved/saved one that edits must not overwrite until approval."""
+        return bool(previous_response) and previous_response.get("status") == "completed" \
+            and previous_response.get("approval_status") != "pending_approval" and previous_response.get("value") is not None
+
+    async def _flag_pending_proposal(self, org_id: str, question_key: str, reporting_period: str, approved_value: Any, now_iso: str) -> None:
+        """Marks an approved answer as having a proposal in review, leaving its approved value untouched."""
+        await db.organization_esg_responses.update_one(
+            {"org_id": org_id, "question_key": question_key, "reporting_year": reporting_period},
+            {"$set": {"approval_status": "pending_approval", "last_approved_value": approved_value, "updated_at": now_iso}},
+        )
 
     async def _save_to_unified_collection(
         self,
@@ -1588,7 +1567,7 @@ class ESGQuestionnaireService:
                 "question_key": question_key,
                 "reporting_year": reporting_period,
             },
-            {"_id": 0, "value": 1, "status": 1, "approval_status": 1, "updated_by": 1, "updated_by_name": 1}
+            {"_id": 0, "value": 1, "status": 1, "approval_status": 1, "updated_by": 1, "updated_by_name": 1, "last_approved_value": 1}
         )
         if previous_response:
             previous_value = previous_response.get("value")
@@ -1624,21 +1603,19 @@ class ESGQuestionnaireService:
                 # APPROVAL WORKFLOW - Save to unified collection with pending_approval status
                 # Then create submission for approval queue
                 
-                # First, save to organization_esg_responses with pending_approval status
-                await self._save_to_unified_collection(
-                    org_id=org_id,
-                    question_key=question_key,
-                    value=value,
-                    reporting_period=reporting_period,
-                    framework=direct_framework,
-                    section=direct_section,
-                    status="pending_approval",
-                    approval_status="pending_approval",
-                    changed_by_user_id=changed_by_user_id,
-                    changed_by_user_name=changed_by_user_name,
-                    now_iso=now_iso,
-                    previous_approved_value=self._approved_value_to_preserve(previous_response, value),
-                )
+                # Edits of an approved answer stay a proposal; first-time answers are stored as pending
+                proposal_base = previous_value if self._approved_response(previous_response) else None
+                if proposal_base is not None:
+                    await self._flag_pending_proposal(org_id, question_key, reporting_period, proposal_base, now_iso)
+                elif not (previous_response and previous_response.get("last_approved_value") is not None):
+                    await self._save_to_unified_collection(
+                        org_id=org_id, question_key=question_key, value=value, reporting_period=reporting_period,
+                        framework=direct_framework, section=direct_section, status="pending_approval",
+                        approval_status="pending_approval", changed_by_user_id=changed_by_user_id,
+                        changed_by_user_name=changed_by_user_name, now_iso=now_iso,
+                    )
+                else:
+                    proposal_base = previous_response["last_approved_value"]
                 
                 # Then create submission for approver queue
                 submission_result = await self._create_submission_for_approval(
@@ -1649,7 +1626,7 @@ class ESGQuestionnaireService:
                     user_id=changed_by_user_id,
                     user_name=changed_by_user_name,
                     user_email=changed_by_user_email,
-                    previous_value=previous_value,
+                    previous_value=proposal_base,
                 )
                 
                 # Clear the user's draft when they submit for approval
@@ -2393,7 +2370,16 @@ class ESGQuestionnaireService:
         current_responses = {}
         previous_responses = {}
         
-        def _extract_responses(docs):
+        own_pending = {}
+        if viewer_id:
+            async for sub in db[self.SUBMISSIONS_COLLECTION].find(
+                {"organization_id": org_id, "reporting_period": reporting_year,
+                 "submitted_by_user_id": viewer_id, "status": "pending_approval"},
+                {"_id": 0, "question_key": 1, "value": 1},
+            ):
+                own_pending[sub["question_key"]] = sub["value"]
+        
+        def _extract_responses(docs, proposals=None):
             responses = {}
             for doc in docs:
                 q_key = doc.get("question_key")
@@ -2405,6 +2391,8 @@ class ESGQuestionnaireService:
                     if (viewer_id and doc.get("approval_status") == "pending_approval"
                             and doc.get("last_approved_value") is not None and doc.get("submitted_by") != viewer_id):
                         shown = doc["last_approved_value"]
+                    if proposals and q_key in proposals:
+                        shown = proposals[q_key]  # the viewer's own proposal, not yet approved
                     if shown is not None:
                         responses[q_key] = shown
                     
@@ -2422,7 +2410,7 @@ class ESGQuestionnaireService:
                             responses[rkey] = rval
             return responses
         
-        current_responses = _extract_responses(current_docs)
+        current_responses = _extract_responses(current_docs, own_pending)
         previous_responses = _extract_responses(previous_docs)
         
         if not current_responses and not previous_responses:
