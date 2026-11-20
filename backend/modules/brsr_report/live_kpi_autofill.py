@@ -527,7 +527,7 @@ class BRSRLiveKPIAutofillService:
         return {
             "reporting_period": reporting_period,
             "previous_reporting_period": prior_period,
-            "values_by_question": values_by_question,
+            "values_by_question": {k: v for k, v in values_by_question.items() if k not in manual_keys},
             "synced_at": now,
         }
 
