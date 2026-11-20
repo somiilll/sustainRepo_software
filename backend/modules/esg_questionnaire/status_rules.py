@@ -51,14 +51,30 @@ def fixed_rows_untouched(value: Any, table_config: Optional[Dict[str, Any]]) -> 
     return not any(_cell_filled(row.get(c)) for row in value if isinstance(row, dict) for c in columns)
 
 
-WORKFORCE_MATRIX_KEYS = {"brsr_a_employees_workers", "brsr_a_differently_abled"}
+GENDERS = ("male", "female")
+HEADCOUNT_CELLS = [(c, s, g) for c in ("employees", "workers") for s in ("permanent", "other_than_permanent") for g in GENDERS]
+TURNOVER_CELLS = [(y, r, g) for y in ("current_fy", "previous_fy", "prior_fy") for r in ("permanent_employees", "permanent_workers") for g in GENDERS]
+EXPECTED_CELLS = {
+    "brsr_a_employees_workers": HEADCOUNT_CELLS,
+    "brsr_a_differently_abled": HEADCOUNT_CELLS,
+    "brsr_a_turnover_rate": TURNOVER_CELLS,
+}
+YEAR_ALIASES = {"prior_fy": "prior_to_previous_fy"}
 
 
-def matrix_partially_filled(value: Any) -> bool:
-    """Workforce matrix: male and female counts are expected for every category x permanent/other-than-permanent cell."""
-    answers = value if isinstance(value, dict) else {}
-    cells = [_cell_filled(((answers.get(c) or {}).get(s) or {}).get(g))
-             for c in ("employees", "workers") for s in ("permanent", "other_than_permanent") for g in ("male", "female")]
+def _cell_at(answers: Any, path: tuple) -> Any:
+    node = answers
+    for part in path:
+        node = node.get(part) if isinstance(node, dict) else None
+        if node is None and part in YEAR_ALIASES and isinstance(answers, dict):
+            return _cell_at(answers, (YEAR_ALIASES[part],) + path[path.index(part) + 1:])
+    return node
+
+
+def matrix_partially_filled(key: str, value: Any, current_year_only: bool = False) -> bool:
+    """Fixed-cell matrices: every expected cell counts, so a half-filled matrix is not complete."""
+    paths = [p for p in EXPECTED_CELLS[key] if not current_year_only or p[0] != "previous_fy" and p[0] != "prior_fy"]
+    cells = [_cell_filled(_cell_at(value if isinstance(value, dict) else {}, path)) for path in paths]
     return any(cells) and not all(cells)
 
 
@@ -95,8 +111,8 @@ def adjusted_status(doc: Dict[str, Any], table_config: Optional[Dict[str, Any]] 
         answers = value if isinstance(value, dict) else {}
         if any(not isinstance((answers.get(c) or {}).get("has_value"), bool) for c in categories):
             return "in_progress"
-    if key in WORKFORCE_MATRIX_KEYS:
-        return "in_progress" if matrix_partially_filled(value) else None
+    if key in EXPECTED_CELLS:
+        return "in_progress" if matrix_partially_filled(key, value, bool(doc.get("earlier_year_row"))) else None
     if fixed_rows_untouched(value, table_config):
         return "pending"
     by_config = partially_filled_by_config(value, table_config)

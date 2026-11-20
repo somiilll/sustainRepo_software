@@ -40,11 +40,11 @@ async def _kpi_result(framework: str, org_id: str, question_key: str, period: st
     if _fw(framework) == "GRI":
         from modules.esg_questionnaire.gri_live_emissions import _compute_live_values
         values, _ = await _compute_live_values(org_id, period)
-        return {"value": values.get(question_key), "paths": []}
+        return {"value": values.get(question_key), "paths": [], "full_paths": []}
     from modules.brsr_report.live_kpi_autofill import brsr_live_kpi_autofill_service
     result = (await brsr_live_kpi_autofill_service.sync(org_id, period, dry_run=True))["values_by_question"].get(question_key) or {}
     paths = {p.split(".", 1)[1] if p.split(".", 1)[0] in PERIOD_KEYS and "." in p else p for p in result.get("locked_paths") or []}
-    return {"value": result.get("value"), "paths": sorted(paths)}
+    return {"value": result.get("value"), "paths": sorted(paths), "full_paths": sorted(result.get("locked_paths") or [])}
 
 
 async def _coverage(question_key: str, kpi_paths: list) -> Optional[Dict[str, int]]:
@@ -63,7 +63,7 @@ async def compare_question(org_id: str, framework: str, question_key: str, perio
     return {
         "question_key": question_key,
         "manual": {"value": stored.get("value"), "saved_by": stored.get("updated_by_name"), "saved_at": stored.get("updated_at")},
-        "kpi": {"value": kpi["value"], "has_data": has_substance(kpi["value"]), "coverage": await _coverage(question_key, kpi["paths"])},
+        "kpi": {"value": kpi["value"], "has_data": has_substance(kpi["value"]), "coverage": await _coverage(question_key, kpi["paths"]), "covered_paths": kpi["full_paths"]},
         "same": kpi_value == manual_value,
     }
 

@@ -29,7 +29,7 @@ async def propagate_earlier_years(org_id: str, question_key: str, reporting_year
             continue
         await db.organization_esg_responses.update_one(
             {"org_id": org_id, "question_key": question_key, "reporting_year": period},
-            {"$set": {"value": {"current_fy": block}, "status": "completed", "framework": "BRSR", "section": section, "updated_at": now},
+            {"$set": {"value": {"current_fy": block}, "status": "completed", "framework": "BRSR", "section": section, "earlier_year_row": True, "updated_at": now},
              "$setOnInsert": {"id": str(uuid.uuid4()), "org_id": org_id, "organization_id": org_id, "question_key": question_key,
                               "reporting_year": period, "created_at": now}},
             upsert=True)

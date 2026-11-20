@@ -32,6 +32,15 @@ async def _record(org_id: str, framework: str, question_key: str, period: str, a
     })
 
 
+async def _clear_kpi_cells(org_id: str, framework: str, question_key: str, period: str, covered_paths: list) -> None:
+    """Empties only the cells the KPI can fill (the sync refills them); other cells keep the manual response."""
+    where = {"org_id": org_id, "question_key": question_key, "reporting_year": period, "framework": service._fw(framework)}
+    if covered_paths:
+        await db.organization_esg_responses.update_one(where, {"$unset": {f"value.{p}": "" for p in covered_paths}})
+    else:
+        await db.organization_esg_responses.delete_one(where)
+
+
 async def _run_kpi_sync(framework: str, org_id: str, period: str, admin_id: str) -> None:
     if service._fw(framework) == "GRI":
         from modules.esg_questionnaire.gri_live_emissions import sync_gri_live_values
@@ -49,8 +58,7 @@ async def revert_to_kpi(admin: Dict[str, Any], framework: str, question_key: str
     admin_name = admin.get("full_name") or admin.get("email")
     await _close_open_proposals(org_id, question_key, period, admin_name)
     await _record(org_id, framework, question_key, period, admin, comparison["manual"]["value"], comparison["kpi"]["value"])
-    await db.organization_esg_responses.delete_one(
-        {"org_id": org_id, "question_key": question_key, "reporting_year": period, "framework": service._fw(framework)})
+    await _clear_kpi_cells(org_id, framework, question_key, period, comparison["kpi"]["covered_paths"])
     await service.set_mode(org_id, framework, question_key, period, service.KPI, admin)
     await _run_kpi_sync(framework, org_id, period, admin["id"])
     return {"question_key": question_key, "mode": service.KPI}
