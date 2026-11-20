@@ -82,7 +82,7 @@ const ApproverCell = ({ q }) => {
 };
 
 const QuestionRow = ({ q, badge, name, onAssignQuestion }) => (
-  <li className="grid grid-cols-[1.75rem_minmax(0,1fr)] items-center gap-x-3 gap-y-2 py-3 text-sm md:grid-cols-[1.75rem_minmax(0,1fr)_10rem_9rem_8rem_4.5rem]"
+  <li className="grid grid-cols-[1.75rem_minmax(0,1fr)] items-center gap-x-3 gap-y-2 border-b border-stone-200 py-3 text-sm md:grid-cols-[1.75rem_minmax(0,1fr)_10rem_9rem_8rem_4.5rem]"
       data-testid={`section-panel-question-${q.question_key}`}>
     <span className="flex h-6 min-w-6 items-center justify-center rounded-md border border-stone-200 bg-white px-1 text-xs font-semibold tabular-nums text-stone-600">{badge}</span>
     <span className="min-w-0">
@@ -115,7 +115,7 @@ const NumberedQuestions = ({ items, onAssignQuestion }) => {
 };
 
 const QuestionsTab = ({ items, onAssignQuestion, numbered }) => (
-  <ul className="max-h-[26rem] divide-y divide-stone-200 overflow-y-auto border-b border-stone-200 pt-2" data-testid="section-panel-questions">
+  <ul className="max-h-[26rem] overflow-y-auto pt-2" data-testid="section-panel-questions">
     {items.length === 0 && <Empty>No questions in this section</Empty>}
     {numbered ? <NumberedQuestions items={items} onAssignQuestion={onAssignQuestion} />
       : (items.every((q) => /_[a-z]$/.test(q.question_key)) ? [...items].sort((x, y) => x.question_key.localeCompare(y.question_key)) : items).map((q, index) => (
