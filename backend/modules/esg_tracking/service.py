@@ -822,6 +822,7 @@ class TrackingService:
             {
                 "organization_id": organization_id,
                 "entity_type": "esg_response",
+                "status": {"$in": ["pending", "in_review"]},
             },
             {"_id": 0, "entity_id": 1, "status": 1}
         ).to_list(1000)
@@ -1032,8 +1033,8 @@ class TrackingService:
                 appr_status = None
                 if response and response.get("approval_status"):
                     appr_status = response.get("approval_status")
-                elif approval:
-                    appr_status = approval.get("status")
+                elif approval and not (response and response.get("status") == "completed"):
+                    appr_status = "pending_approval"  # first-time answer still in review; edits of a completed answer don't change its status
                 elif requires_appr:
                     appr_status = "not_required"  # Has assignment with requires_approval but no response yet
                 
