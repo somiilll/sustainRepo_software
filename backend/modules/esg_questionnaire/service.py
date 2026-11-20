@@ -1041,16 +1041,14 @@ class ESGQuestionnaireService:
                    any(s["question_key"].startswith(qk + "_") for qk in section_question_keys)
             ]
         
-        # Non-admin approvers only see submissions waiting on them at their current level
-        if approver_user_id:
-            mine = await db.approval_requests.find(
-                {"organization_id": org_id, "entity_type": "esg_response", "status": {"$in": ["pending", "in_review"]},
-                 "current_approvers": approver_user_id},
-                {"_id": 0, "id": 1, "entity_id": 1},
-            ).to_list(1000)
-            my_request_ids = {r["id"] for r in mine}
-            my_keys = {r["entity_id"] for r in mine}
-            submissions = [s for s in submissions if s.get("approval_request_id") in my_request_ids or s["question_key"] in my_keys]
+        # Proposals that have an approval request are listed from the requests; keep only older request-less submissions
+        open_requests = {r["id"] async for r in db.approval_requests.find(
+            {"organization_id": org_id, "entity_type": "esg_response", "status": {"$in": ["pending", "in_review"]}}, {"_id": 0, "id": 1})}
+        submissions = [s for s in submissions if s.get("approval_request_id") not in open_requests]
+        for sub in submissions:
+            for field in ("submitted_at", "created_at", "updated_at"):
+                if isinstance(sub.get(field), datetime) and sub[field].tzinfo is None:
+                    sub[field] = sub[field].replace(tzinfo=timezone.utc)
         
         # Group by question_key for easier display
         grouped = {}
