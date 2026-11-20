@@ -2,6 +2,8 @@
 from datetime import datetime, timezone
 from typing import Any
 
+import re
+
 from shared.database.mongo import db
 from .timeline_contracts import QuestionResponseTimeline, QuestionTimelineEvent, TimelineActor, TimelineEvidenceState
 
@@ -10,6 +12,12 @@ class QuestionResponseTimelineService:
     """Normalizes existing questionnaire data sources without creating or migrating data."""
 
     SUPPORTED_FRAMEWORKS = {"BRSR", "GRI"}
+    MULTI_YEAR_QUESTIONS = {"brsr_a_turnover_rate"}
+
+    @staticmethod
+    def _previous_year(reporting_year: str) -> str | None:
+        match = re.search(r"(\d{4})-(\d{4})", reporting_year or "")
+        return f"FY {int(match[1]) - 1}-{int(match[1])}" if match else None
 
     @staticmethod
     def _actor(name: Any = None, email: Any = None) -> TimelineActor | None:
@@ -229,7 +237,7 @@ class QuestionResponseTimelineService:
         unscoped_approval_events = await db.approval_history.count_documents(
             {"organization_id": organization_id, "entity_type": "esg_response", "entity_id": question_key, "reporting_year": {"$exists": False}}
         )
-        return self.build_timeline(
+        timeline = self.build_timeline(
             framework=normalized_framework,
             question_key=question_key,
             reporting_year=reporting_year,
@@ -241,6 +249,35 @@ class QuestionResponseTimelineService:
             excluded_unscoped_events=unscoped_approval_events,
             evidence_events=evidence_events,
         )
+        if question_key in self.MULTI_YEAR_QUESTIONS:
+            await self._add_earlier_year_events(timeline, organization_id, normalized_framework, question_key, reporting_year)
+        return timeline
+
+    async def _add_earlier_year_events(self, timeline: QuestionResponseTimeline, organization_id: str, framework: str, question_key: str, reporting_year: str) -> None:
+        """Questions saved as separate rows per year also show the previous two years' changes, labelled by year."""
+        previous = self._previous_year(reporting_year)
+        prior = self._previous_year(previous) if previous else None
+        for label, period in (("Previous FY", previous), ("Prior FY", prior)):
+            if not period:
+                continue
+            audit_events = await db.question_audit_log.find(
+                {"$and": [
+                    {"$or": [{"organization_id": organization_id}, {"org_id": organization_id}]},
+                    {"question_key": question_key},
+                    {"$or": [{"reporting_period": period}, {"reporting_year": period}]},
+                ]},
+                {"_id": 0},
+            ).to_list(100)
+            earlier = self.build_timeline(
+                framework=framework, question_key=question_key, reporting_year=period, current_response=None,
+                submissions=[], audit_events=audit_events, approval_requests=[], version_events=[],
+            )
+            for event in earlier.events:
+                event.period_label = f"{label} ({period.replace('FY ', '')})"
+            timeline.events.extend(earlier.events)
+            if earlier.events and "question_audit_log" not in timeline.sources_used:
+                timeline.sources_used.append("question_audit_log")
+        timeline.events.sort(key=lambda event: event.timestamp or "", reverse=True)
 
 
 question_response_timeline_service = QuestionResponseTimelineService()

@@ -34,6 +34,7 @@ class QuestionTimelineEvent(BaseModel):
     source: str
     evidence_state: TimelineEvidenceState = TimelineEvidenceState.FOUND
     evidence_filename: Optional[str] = None
+    period_label: Optional[str] = None
 
 
 class QuestionResponseTimeline(BaseModel):

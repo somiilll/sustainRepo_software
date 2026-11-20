@@ -285,6 +285,7 @@ export const QuestionVersionHistory = ({ open, onOpenChange, framework, question
                       <Badge className={`border ${style.tone}`} data-testid={`question-timeline-event-type-${idx}`}>
                         <Icon className="w-3 h-3 mr-1" />{event.event_type === 'LEVEL_APPROVED' ? `Level ${event.level} of ${event.total_levels} Approved` : event.level ? `${style.label} (Level ${event.level} of ${event.total_levels})` : style.label}
                       </Badge>
+                      {event.period_label && <Badge variant="outline" data-testid={`question-timeline-event-period-${idx}`}>{event.period_label}</Badge>}
                       <time className="text-xs text-text-muted" data-testid={`question-timeline-event-time-${idx}`}>
                         {event.timestamp ? formatDateTime(event.timestamp) : 'Timestamp unavailable'}
                       </time>
