@@ -40,7 +40,14 @@ const StatusPill = ({ status }) => {
   );
 };
 
-const kpiSourceText = (source) => (source.mode === 'kpi' ? `From ESG KPI - ${source.categories.join(', ')}` : 'Manual, overrides KPI');
+const KpiSourceTag = ({ source, testId }) => {
+  const fromKpi = source.mode === 'kpi';
+  return (
+    <span className={`mt-1 inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium ${fromKpi ? 'border-sky-200 bg-sky-50 text-sky-700' : 'border-amber-200 bg-amber-50 text-amber-700'}`} data-testid={testId}>
+      {fromKpi ? `From ESG KPI - ${source.categories.join(', ')}` : 'Manual, overrides KPI'}
+    </span>
+  );
+};
 
 const OwnerCell = ({ q, onAssign }) => {
   if (!q.owner) {
@@ -80,7 +87,7 @@ const QuestionRow = ({ q, badge, name, onAssignQuestion }) => (
     <span className="flex h-6 min-w-6 items-center justify-center rounded-md border border-stone-200 bg-white px-1 text-xs font-semibold tabular-nums text-stone-600">{badge}</span>
     <span className="min-w-0">
       <span className="line-clamp-2 text-stone-900" title={name}>{name}</span>
-      {q.kpi_source && <span className="block text-[11px] text-stone-500" data-testid={`section-panel-kpi-source-${q.question_key}`}>{kpiSourceText(q.kpi_source)}</span>}
+      {q.kpi_source && <KpiSourceTag source={q.kpi_source} testId={`section-panel-kpi-source-${q.question_key}`} />}
     </span>
     <span className="col-start-2 md:col-start-auto"><StatusPill status={q.status} /></span>
     <span className="col-start-2 md:col-start-auto"><OwnerCell q={q} onAssign={onAssignQuestion && (() => onAssignQuestion(q))} /></span>
