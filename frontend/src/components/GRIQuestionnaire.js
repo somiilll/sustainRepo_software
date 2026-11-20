@@ -4,6 +4,8 @@ import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react'
 import axios from 'axios';
 import { postQuestionResponse } from '../lib/kpiOverride';
 import { useAuth } from '../contexts/AuthContext';
+import useKpiOverrides from '../hooks/useKpiOverrides';
+import MatchKpiButton from './kpi-source/MatchKpiButton';
 import { useDateFormatter } from '../hooks/useDateFormatter';
 import { Card } from './ui/card';
 import { Button } from './ui/button';
@@ -82,6 +84,7 @@ export default function GRIQuestionnaire({ section, reportingPeriod: externalPer
   const [openDisclosures, setOpenDisclosures] = useState({});
   const [organization, setOrganization] = useState(null);
   const [reportingPeriod, setReportingPeriod] = useState(externalPeriod || null);
+  const { overrides: kpiOverrides, refresh: refreshKpiOverrides } = useKpiOverrides({ framework: 'GRI', period: reportingPeriod, enabled: canEditNotes, getAuthHeader });
   const topics = useMemo(() => {
     const byName = new Map();
     disclosures.forEach((disclosure) => {
@@ -618,6 +621,8 @@ export default function GRIQuestionnaire({ section, reportingPeriod: externalPer
             )}
             {getStatusBadge(question.status)}
             <LinkedFromTag questionKey={question.question_key} />
+            <MatchKpiButton framework="GRI" questionKey={question.question_key} label={question.description} period={reportingPeriod}
+                            overrides={kpiOverrides} getAuthHeader={getAuthHeader} onResolved={() => { refreshKpiOverrides(); fetchDisclosures(); }} />
             <QuestionEvidence framework="gri" questionKey={question.question_key} reportingPeriod={reportingPeriod} canEdit={canEditQuestion} />
             {!hasSubQuestions && <Button
               variant="ghost"

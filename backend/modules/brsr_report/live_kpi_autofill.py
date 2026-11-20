@@ -252,7 +252,7 @@ def _canonical_women_representation(
 
 
 class BRSRLiveKPIAutofillService:
-    async def sync(self, org_id: str, reporting_period: str, triggered_by: Optional[str] = None) -> Dict[str, Any]:
+    async def sync(self, org_id: str, reporting_period: str, triggered_by: Optional[str] = None, dry_run: bool = False) -> Dict[str, Any]:
         if not await mapping_enabled(org_id, "BRSR"):
             return {"reporting_period": reporting_period, "values_by_question": {}, "mapping_enabled": False}
         manual_keys = await manual_question_keys(org_id, "BRSR", reporting_period)
@@ -424,6 +424,9 @@ class BRSRLiveKPIAutofillService:
                 "current_source_count": (current or {}).get("source_count", 0),
                 "previous_source_count": (previous or {}).get("source_count", 0),
             })
+
+        if dry_run:
+            return {"reporting_period": reporting_period, "values_by_question": values_by_question, "mapping_enabled": True}
 
         for question_key, result in values_by_question.items():
             if question_key in manual_keys:

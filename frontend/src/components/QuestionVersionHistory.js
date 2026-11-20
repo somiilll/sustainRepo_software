@@ -113,7 +113,7 @@ const NestedTable = ({ data }) => {
 
 /* ───────────── Recursive smart value renderer ───────────── */
 
-const SmartValue = ({ value }) => {
+export const SmartValue = ({ value }) => {
   if (value === null || value === undefined || value === '') return <span className="text-stone-400 text-sm">–</span>;
   if (typeof value === 'boolean') return <span className="text-sm text-stone-700">{value ? 'Yes' : 'No'}</span>;
   if (typeof value !== 'object') return <p className="text-sm text-stone-700 whitespace-pre-wrap break-words">{String(value)}</p>;
@@ -175,6 +175,7 @@ const EVENT_STYLES = {
   CREATED:   { label: 'Response Created',        icon: CheckCircle2, tone: 'text-emerald-700 bg-emerald-50 border-emerald-200' },
   UPDATED:   { label: 'Response Updated',        icon: History,      tone: 'text-indigo-700 bg-indigo-50 border-indigo-200' },
   ORG_PROFILE_SYNCED: { label: 'Auto-filled from organization profile', icon: RefreshCw, tone: 'text-sky-700 bg-sky-50 border-sky-200' },
+  KPI_OVERRIDE_REVERTED: { label: 'Switched from manual to KPI', icon: RefreshCw, tone: 'text-amber-700 bg-amber-50 border-amber-200' },
   KPI_SYNCED: { label: 'Auto-updated from KPI',  icon: RefreshCw,    tone: 'text-sky-700 bg-sky-50 border-sky-200' },
   FRAMEWORK_LINKED: { label: 'Updated from linked framework', icon: RefreshCw, tone: 'text-violet-700 bg-violet-50 border-violet-200' },
   EVIDENCE_ADDED: { label: 'Evidence added', icon: Paperclip, tone: 'text-teal-700 bg-teal-50 border-teal-200' },
@@ -191,7 +192,7 @@ const eventStyle = (type) =>
 
 const actorLabel = (type) => {
   if (type === 'CREATED' || type === 'UPDATED') return 'Saved by';
-  if (type.startsWith('EVIDENCE_')) return 'By';
+  if (type.startsWith('EVIDENCE_') || type === 'KPI_OVERRIDE_REVERTED') return 'Switched by';
   if (type === 'KPI_SYNCED' || type === 'FRAMEWORK_LINKED' || type === 'ORG_PROFILE_SYNCED') return 'Source';
   return 'Requested by';
 };
@@ -201,6 +202,7 @@ const valueLabels = (type) => {
   if (type === 'APPROVED')  return ['Proposed value', 'Final approved value'];
   if (type === 'REJECTED')  return ['Proposed value', 'Rejected proposed value'];
   if (type === 'SUBMITTED') return ['Old value', 'Proposed value'];
+  if (type === 'KPI_OVERRIDE_REVERTED') return ['Your response (replaced)', 'KPI response'];
   return ['Old value', 'New value'];
 };
 

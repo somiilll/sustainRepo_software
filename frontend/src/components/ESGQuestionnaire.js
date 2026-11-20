@@ -53,6 +53,8 @@ import {
 } from './ui/collapsible';
 import { toast } from 'sonner';
 import { QuestionVersionHistory } from './QuestionVersionHistory';
+import useKpiOverrides from '../hooks/useKpiOverrides';
+import MatchKpiButton from './kpi-source/MatchKpiButton';
 import { mergeBRSRAutofill } from '../utils/brsrAutofill';
 import { 
   Loader2, 
@@ -3255,6 +3257,7 @@ export default function ESGQuestionnaire({
   
   // Check if user is admin
   const isAdmin = user?.role === 'admin' || user?.role === 'super_admin';
+  const { overrides: kpiOverrides, refresh: refreshKpiOverrides } = useKpiOverrides({ framework, period: reportingYear, enabled: isAdmin, getAuthHeader });
   
   // Determine effective year type (BRSR forces FY unless explicitly configured otherwise)
   const effectiveYearType = getEffectiveYearType(yearType, framework);
@@ -3504,6 +3507,12 @@ export default function ESGQuestionnaire({
               <div className="space-y-5">
                 {questions.map((config) => (
                   <div key={config.question_key} className="rounded-xl border border-stone-200 bg-white p-5 shadow-sm mb-5 last:mb-0">
+                  {isAdmin && kpiOverrides.has(config.question_key) && (
+                    <div className="mb-2 flex justify-end">
+                      <MatchKpiButton framework={framework} questionKey={config.question_key} label={config.question} period={reportingYear}
+                                      overrides={kpiOverrides} getAuthHeader={getAuthHeader} onResolved={() => { refreshKpiOverrides(); fetchData(); }} />
+                    </div>
+                  )}
                   <QuestionRenderer
                     config={config}
                     value={mergeBRSRAutofill(responses[config.question_key], liveKPIAutofillByQuestion[config.question_key]?.value)}

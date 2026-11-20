@@ -6,6 +6,8 @@ from pydantic import BaseModel
 
 from modules.auth.dependencies import get_current_user
 from . import service
+from .compare import compare_question, override_keys
+from .revert import revert_to_kpi
 
 router = APIRouter(prefix="/kpi-source", tags=["KPI Source"])
 ADMIN_ROLES = {"admin", "super_admin"}
@@ -39,3 +41,32 @@ async def decide(body: DecisionRequest, current_user: dict = Depends(get_current
     for key in fed:
         await service.set_mode(org_id, body.framework, key, body.reporting_period, body.mode, current_user)
     return {"updated": sorted(fed), "mode": body.mode}
+
+
+class QuestionRequest(BaseModel):
+    framework: str
+    question_key: str
+    reporting_period: str
+
+
+def _require_admin(user: dict) -> None:
+    if user.get("role") not in ADMIN_ROLES:
+        raise HTTPException(status_code=403, detail="Only an admin can compare or switch a KPI-fed answer")
+
+
+@router.get("/overrides")
+async def overrides(framework: str, reporting_period: str, current_user: dict = Depends(get_current_user)):
+    _require_admin(current_user)
+    return {"question_keys": await override_keys(current_user["organization_id"], framework, reporting_period)}
+
+
+@router.post("/compare")
+async def compare(body: QuestionRequest, current_user: dict = Depends(get_current_user)):
+    _require_admin(current_user)
+    return await compare_question(current_user["organization_id"], body.framework, body.question_key, body.reporting_period)
+
+
+@router.post("/use-kpi")
+async def use_kpi(body: QuestionRequest, current_user: dict = Depends(get_current_user)):
+    _require_admin(current_user)
+    return await revert_to_kpi(current_user, body.framework, body.question_key, body.reporting_period)

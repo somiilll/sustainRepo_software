@@ -9,6 +9,8 @@ import { Label } from './ui/label';
 import { Badge } from './ui/badge';
 import { QuestionStatusBadge, SectionEditBar, SectionHeading, SECTION_A_KEYS } from './BRSRSectionEdit';
 import { changedQuestionKeys, snapshotResponses } from '../utils/changedQuestions';
+import useKpiOverrides from '../hooks/useKpiOverrides';
+import MatchKpiButton from './kpi-source/MatchKpiButton';
 import {
   Dialog,
   DialogContent,
@@ -342,6 +344,7 @@ export default function BRSRYearlySections({ isEditing = false, hideSections = [
   const [saving, setSaving] = useState(false);
   // Use prop if provided, otherwise use default
   const [reportingYear, setReportingYear] = useState(propReportingYear || generateReportingYears()[0]);
+  const { overrides: kpiOverrides, refresh: refreshKpiOverrides } = useKpiOverrides({ framework: 'BRSR', period: reportingYear, enabled: isAdmin, getAuthHeader });
   const [availableYears, setAvailableYears] = useState([]);
   const [showHistoryModal, setShowHistoryModal] = useState(false);
   const [historyFor, setHistoryFor] = useState(null);
@@ -738,7 +741,11 @@ export default function BRSRYearlySections({ isEditing = false, hideSections = [
       <History className="h-4 w-4 text-gray-500" />
     </Button>
   );
-  const statusOf = (key) => <>{<QuestionStatusBadge status={questionStatuses[key]} />}<LinkedFromTag questionKey={key} />{historyBtn(key)}</>;
+  const matchKpiBtn = (key) => (
+    <MatchKpiButton framework="BRSR" questionKey={key} period={reportingYear} overrides={kpiOverrides} getAuthHeader={getAuthHeader}
+                    onResolved={() => { refreshKpiOverrides(); fetchYearlyData(); }} />
+  );
+  const statusOf = (key) => <>{<QuestionStatusBadge status={questionStatuses[key]} />}<LinkedFromTag questionKey={key} />{matchKpiBtn(key)}{historyBtn(key)}</>;
 
   // Check if user has ANY yearly section assigned
   const hasAnyYearlyAssignment = isAdmin || (assignedQuestionKeys && assignedQuestionKeys.some(k => 
@@ -764,7 +771,7 @@ export default function BRSRYearlySections({ isEditing = false, hideSections = [
             <div className="flex items-center gap-2">
               {openSections.employees ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
               <Users className="w-4 h-4 text-primary" />
-              <span className="font-medium text-sm">Details of Employees and Workers (including differently abled)</span>{statusOf('brsr_a_employees_workers')}<QuestionStatusBadge status={questionStatuses['brsr_a_differently_abled']} label="Differently abled" />{historyBtn('brsr_a_differently_abled')}
+              <span className="font-medium text-sm">Details of Employees and Workers (including differently abled)</span>{statusOf('brsr_a_employees_workers')}<QuestionStatusBadge status={questionStatuses['brsr_a_differently_abled']} label="Differently abled" />{matchKpiBtn('brsr_a_differently_abled')}{historyBtn('brsr_a_differently_abled')}
             </div>
             <Badge variant="outline" className="text-xs">
               {(employeeDetails.permanent_male_employees || 0) + (employeeDetails.permanent_female_employees || 0) + 
