@@ -115,7 +115,7 @@ const NumberedQuestions = ({ items, onAssignQuestion }) => {
 };
 
 const QuestionsTab = ({ items, onAssignQuestion, numbered }) => (
-  <ul className="max-h-[26rem] divide-y divide-stone-100 overflow-y-auto pt-2" data-testid="section-panel-questions">
+  <ul className="max-h-[26rem] divide-y divide-stone-200 overflow-y-auto border-b border-stone-200 pt-2" data-testid="section-panel-questions">
     {items.length === 0 && <Empty>No questions in this section</Empty>}
     {numbered ? <NumberedQuestions items={items} onAssignQuestion={onAssignQuestion} />
       : (items.every((q) => /_[a-z]$/.test(q.question_key)) ? [...items].sort((x, y) => x.question_key.localeCompare(y.question_key)) : items).map((q, index) => (
