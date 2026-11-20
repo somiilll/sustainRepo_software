@@ -447,7 +447,7 @@ export default function BRSRYearlySections({ isEditing = false, hideSections = [
   }, [editingSection, isEditing]);
 
   // Map ESG responses to yearly section form data
-  const mapResponsesToFormData = (responses, otherYearTurnover = {}) => {
+  const mapResponsesToFormData = (responses) => {
     // Employee/worker details
     const employeeWorkerValues = mergeNestedValues(
       responses.brsr_a_employees_workers,
@@ -516,13 +516,8 @@ export default function BRSRYearlySections({ isEditing = false, hideSections = [
     }
     
     // Turnover rate: live autofill returns all three periods in the active report.
-    const savedTurnover = responses.brsr_a_turnover_rate;
     const turnoverValues = mergeNestedValues(
-      {
-        ...(otherYearTurnover.previous_fy && { previous_fy: otherYearTurnover.previous_fy }),
-        ...(otherYearTurnover.prior_fy && { prior_fy: otherYearTurnover.prior_fy }),
-        ...savedTurnover,
-      },
+      responses.brsr_a_turnover_rate,
       liveQuestionValue('brsr_a_turnover_rate')
     );
     if (turnoverValues) {
@@ -637,13 +632,7 @@ export default function BRSRYearlySections({ isEditing = false, hideSections = [
       );
       
       if (res.data.responses && Object.keys(res.data.responses).length > 0) {
-        const prevFY = getPreviousFY(reportingYear);
-        const fetchTurnover = (year) => axios.get(
-          `${API}/esg-questionnaire/responses/BRSR/section_a/${encodeURIComponent(year)}`,
-          { headers: getAuthHeader() }
-        ).then((r) => r.data.responses?.brsr_a_turnover_rate?.current_fy).catch(() => undefined);
-        const [previous_fy, prior_fy] = await Promise.all([fetchTurnover(prevFY), fetchTurnover(getPreviousFY(prevFY))]);
-        mapResponsesToFormData(res.data.responses, { previous_fy, prior_fy });
+        mapResponsesToFormData(res.data.responses);
       } else {
         resetToDefaults();
       }

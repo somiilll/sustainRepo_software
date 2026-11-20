@@ -33,3 +33,20 @@ async def propagate_earlier_years(org_id: str, question_key: str, reporting_year
              "$setOnInsert": {"id": str(uuid.uuid4()), "org_id": org_id, "organization_id": org_id, "question_key": question_key,
                               "reporting_year": period, "created_at": now}},
             upsert=True)
+
+
+async def fill_earlier_years(org_id: str, framework: str, reporting_year: str, responses: dict) -> None:
+    """Shows the previous/prior-year columns from those years' own rows, unless the KPI fills the question."""
+    from modules.kpi_source.service import undecided_keys
+    kpi_filled = set(await undecided_keys(org_id, framework, sorted(MULTI_YEAR_QUESTIONS), reporting_year))
+    for key in MULTI_YEAR_QUESTIONS - kpi_filled:
+        value = dict(responses.get(key) or {})
+        for field, years_back in EARLIER_YEAR_KEYS:
+            period = earlier_period(reporting_year, years_back)
+            row = None if value.get(field) or not period else await db.organization_esg_responses.find_one(
+                {"org_id": org_id, "question_key": key, "reporting_year": period}, {"_id": 0, "value": 1})
+            block = ((row or {}).get("value") or {}).get("current_fy") if isinstance((row or {}).get("value"), dict) else None
+            if block:
+                value[field] = block
+        if value:
+            responses[key] = value

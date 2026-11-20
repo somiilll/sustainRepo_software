@@ -2399,6 +2399,9 @@ class ESGQuestionnaireService:
             return responses
         
         current_responses = _extract_responses(current_docs, own_pending)
+        if section == "section_a" and framework.upper() == "BRSR":
+            from modules.esg_questionnaire.multi_year import fill_earlier_years
+            await fill_earlier_years(org_id, framework, reporting_year, current_responses)
         previous_responses = _extract_responses(previous_docs)
         
         if not current_responses and not previous_responses:
