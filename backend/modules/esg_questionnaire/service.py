@@ -1696,8 +1696,8 @@ class ESGQuestionnaireService:
                 org_id, question_key, reporting_period, changed_by_user_id
             )
         
-        # Admin direct-save: cancel pending approval requests and update V2 assignment
-        if is_admin and status == "completed" and not value_is_empty:
+        # Admin / final-approver direct save: cancel pending approval requests and update V2 assignment
+        if bypasses_approval and status == "completed" and not value_is_empty:
             try:
                 # 1. Cancel any pending approval_request for this exact question_key
                 await db.approval_requests.update_many(
@@ -1711,7 +1711,7 @@ class ESGQuestionnaireService:
                     {
                         "$set": {
                             "status": "cancelled",
-                            "resolution_comment": "Superseded by admin direct save",
+                            "resolution_comment": "Superseded by a direct save by an admin or final approver",
                             "resolved_at": now_iso,
                             "resolved_by": changed_by_user_id,
                             "updated_at": now_iso,
