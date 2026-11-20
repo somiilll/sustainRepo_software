@@ -1463,6 +1463,9 @@ class ApprovalWorkflowService:
                         upsert=True
                     )
                     
+                    from modules.esg_questionnaire.multi_year import propagate_earlier_years
+                    await propagate_earlier_years(org_id, question_key, reporting_year, final_value)
+                    
                     logger.info(f"Updated organization_esg_responses for {question_key} approval_status=approved, framework={framework}, section={section}")
                     
                     # Update the linked submission in esg_response_submissions

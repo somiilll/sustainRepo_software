@@ -1294,6 +1294,9 @@ class ESGQuestionnaireService:
                 upsert=True
             )
         
+        from modules.esg_questionnaire.multi_year import propagate_earlier_years
+        await propagate_earlier_years(org_id, question_key, reporting_period, final_value)
+        
         # Mark this submission as approved
         await db[self.SUBMISSIONS_COLLECTION].update_one(
             {"id": submission_id},
@@ -1703,6 +1706,9 @@ class ESGQuestionnaireService:
             previous_approved_value=previous_approved_value if value_changed else None,
         )
         result_acknowledged = True
+        if final_status == "completed" and not value_is_empty:
+            from modules.esg_questionnaire.multi_year import propagate_earlier_years
+            await propagate_earlier_years(org_id, question_key, reporting_period, value, direct_section)
         
         # If this was a successful "completed" (not draft), clear other users' drafts AND own draft
         drafts_cleared = 0

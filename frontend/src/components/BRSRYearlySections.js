@@ -108,6 +108,11 @@ const mapTurnoverPeriod = (period = {}) => ({
   permanent_workers_female: period.permanent_workers?.female || 0,
 });
 
+const turnoverPayload = (period) => ({
+  permanent_employees: { male: period.permanent_employees_male, female: period.permanent_employees_female },
+  permanent_workers: { male: period.permanent_workers_male, female: period.permanent_workers_female },
+});
+
 const FIXED_WOMEN_ROWS = [
   { key: 'board_of_directors', category: 'Board of Directors' },
   { key: 'key_management_personnel', category: 'Key Management Personnel' },
@@ -507,9 +512,9 @@ export default function BRSRYearlySections({ isEditing = false, hideSections = [
     const savedTurnover = responses.brsr_a_turnover_rate;
     const turnoverValues = mergeNestedValues(
       {
-        ...savedTurnover,
         ...(otherYearTurnover.previous_fy && { previous_fy: otherYearTurnover.previous_fy }),
         ...(otherYearTurnover.prior_fy && { prior_fy: otherYearTurnover.prior_fy }),
+        ...savedTurnover,
       },
       liveQuestionValue('brsr_a_turnover_rate')
     );
@@ -606,16 +611,9 @@ export default function BRSRYearlySections({ isEditing = false, hideSections = [
       brsr_a_csr_applicability: csrApplicability,
       brsr_a_holding_subsidiary: holdingEntities,
       brsr_a_turnover_rate: {
-        current_fy: {
-          permanent_employees: {
-            male: turnoverRate.permanent_employees_male,
-            female: turnoverRate.permanent_employees_female,
-          },
-          permanent_workers: {
-            male: turnoverRate.permanent_workers_male,
-            female: turnoverRate.permanent_workers_female,
-          },
-        },
+        current_fy: turnoverPayload(turnoverRate),
+        previous_fy: turnoverPayload(prevYearTurnover),
+        prior_fy: turnoverPayload(priorYearTurnover),
       },
       brsr_a_complaints_grievances: complaintsGrievances,
       brsr_a_material_issues: materialIssues,
@@ -673,9 +671,6 @@ export default function BRSRYearlySections({ isEditing = false, hideSections = [
 
   const saveYearlySection = async (id, status) => {
     setSaving(true);
-    const prevFY = getPreviousFY(reportingYear);
-    const priorFY = getPreviousFY(prevFY);
-    
     try {
       // Convert form data to ESG responses format
       const currentResponses = mapFormDataToResponses();
@@ -696,50 +691,6 @@ export default function BRSRYearlySections({ isEditing = false, hideSections = [
       }
       if (status === 'completed') promptAfterSave(toSave);
       
-      // Save previous years' turnover data (only if changed)
-      const prevYearResponses = {
-        brsr_a_turnover_rate: {
-          current_fy: {
-            permanent_employees: {
-              male: prevYearTurnover.permanent_employees_male,
-              female: prevYearTurnover.permanent_employees_female,
-            },
-            permanent_workers: {
-              male: prevYearTurnover.permanent_workers_male,
-              female: prevYearTurnover.permanent_workers_female,
-            },
-          },
-        },
-      };
-      
-      const priorYearResponses = {
-        brsr_a_turnover_rate: {
-          current_fy: {
-            permanent_employees: {
-              male: priorYearTurnover.permanent_employees_male,
-              female: priorYearTurnover.permanent_employees_female,
-            },
-            permanent_workers: {
-              male: priorYearTurnover.permanent_workers_male,
-              female: priorYearTurnover.permanent_workers_female,
-            },
-          },
-        },
-      };
-      
-      if (id === 'IV' && canEditQuestion('brsr_a_turnover_rate')) await Promise.all([
-        axios.put(
-          `${API}/esg-questionnaire/responses/BRSR/section_a/${encodeURIComponent(prevFY)}`,
-          { responses: prevYearResponses },
-          { headers: getAuthHeader() }
-        ),
-        axios.put(
-          `${API}/esg-questionnaire/responses/BRSR/section_a/${encodeURIComponent(priorFY)}`,
-          { responses: priorYearResponses },
-          { headers: getAuthHeader() }
-        )
-      ]);
-
       toast.success(status === 'draft' ? 'Saved as draft' : 'Response saved');
       onEditSection(null);
       if (onSaved) onSaved();
