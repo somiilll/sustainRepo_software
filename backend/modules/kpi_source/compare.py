@@ -17,6 +17,24 @@ def prune(value: Any) -> Any:
     return value
 
 
+def _as_saved(question_key: str, stored_value: Any, kpi_value: Any) -> Any:
+    """Applies the sync's write-step reshaping so the KPI value looks exactly as it would once saved."""
+    if question_key == "brsr_a_women_representation" and kpi_value is not None:
+        from modules.brsr_report.live_kpi_autofill import _canonical_women_representation
+        return _canonical_women_representation(stored_value, kpi_value)
+    return kpi_value
+
+
+ROW_LABEL_KEYS = {"key", "category", "label", "name", "percentage"}
+
+
+def has_substance(value: Any) -> bool:
+    """True when an answer holds real data; row labels and computed percentages of a row table do not count."""
+    if isinstance(value, list):
+        return any(has_substance({k: v for k, v in row.items() if k not in ROW_LABEL_KEYS}) if isinstance(row, dict) else has_substance(row) for row in value)
+    return prune(value) not in (None, "", {}, [])
+
+
 async def _kpi_result(framework: str, org_id: str, question_key: str, period: str) -> Dict[str, Any]:
     """KPI-computed value (not saved) with the answer paths the KPI fills."""
     if _fw(framework) == "GRI":
@@ -40,11 +58,12 @@ async def compare_question(org_id: str, framework: str, question_key: str, perio
         {"org_id": org_id, "question_key": question_key, "reporting_year": period, "framework": _fw(framework)},
         {"_id": 0, "value": 1, "updated_by_name": 1, "updated_at": 1}) or {}
     kpi = await _kpi_result(framework, org_id, question_key, period)
+    kpi["value"] = _as_saved(question_key, stored.get("value"), kpi["value"])
     kpi_value, manual_value = prune(kpi["value"]), prune(stored.get("value"))
     return {
         "question_key": question_key,
         "manual": {"value": stored.get("value"), "saved_by": stored.get("updated_by_name"), "saved_at": stored.get("updated_at")},
-        "kpi": {"value": kpi["value"], "has_data": kpi_value not in (None, "", {}, []), "coverage": await _coverage(question_key, kpi["paths"])},
+        "kpi": {"value": kpi["value"], "has_data": has_substance(kpi["value"]), "coverage": await _coverage(question_key, kpi["paths"])},
         "same": kpi_value == manual_value,
     }
 
