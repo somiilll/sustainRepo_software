@@ -77,9 +77,18 @@ async def get_section_detail(org_id: str, domain: str, framework_id: str, sectio
     person = lambda uid: names.get(uid, {"id": uid, "name": "User", "email": ""})
     who = lambda uid, fallback="Someone": names.get(uid, {}).get("name") or fallback
 
+    rows_by_assignment: Dict[str, List[Dict[str, Any]]] = {}
+    for row in assignee_rows:
+        rows_by_assignment.setdefault(row["assignment_id"], []).append(row)
+
+    def owner_of(item: Any) -> Optional[Dict[str, Any]]:
+        row = next(iter(rows_by_assignment.get(item.assignment_id, [])), None)
+        return {**person(row["user_id"]), "since": _iso(row.get("assigned_at"))} if row else None
+
     questions = [{
-        "question_key": i.question_key, "name": i.disclosure_name, "status": _question_status(i), "assigned": i.is_assigned,
-        "due_date": _iso(i.due_date), "updated_at": _iso(i.last_response_updated_at),
+        "question_key": i.question_key, "name": i.disclosure_name, "status": _question_status(i),
+        "assigned": i.is_assigned, "due_date": _iso(i.due_date), "updated_at": _iso(i.last_response_updated_at),
+        "owner": owner_of(i), "approvers": [person(uid) for uid in _chain(i)] if i.requires_approval else [],
         "disclosure": i.model_dump(mode="json"),
     } for i in items]
     kpi_fed = {c["question_key"]: c for c in await kpi_source.check(org_id, framework_id, [q["question_key"] for q in questions], reporting_period)}

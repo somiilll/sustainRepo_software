@@ -22,38 +22,77 @@ const Q_STATUS = {
   pending: ['Pending', 'bg-stone-100 text-stone-600 border-stone-200'],
 };
 
+const initial = (name) => (name || '?').slice(0, 1).toUpperCase();
+
 const person = (u) => (
   <li key={u.id} className="flex items-center gap-2 text-sm">
-    <span className="flex h-7 w-7 items-center justify-center rounded-full bg-emerald-100 text-[11px] font-semibold text-emerald-700">{(u.name || '?').slice(0, 1).toUpperCase()}</span>
+    <span className="flex h-7 w-7 items-center justify-center rounded-full bg-emerald-100 text-[11px] font-semibold text-emerald-700">{initial(u.name)}</span>
     <span className="text-stone-900">{u.name}</span><span className="text-xs text-stone-500">{u.email !== u.name ? u.email : ''}</span>
   </li>
 );
 
-const QuestionRow = ({ q, badge, name, onAssignQuestion }) => {
-  const [label, cls] = Q_STATUS[q.status] || Q_STATUS.pending;
+const StatusPill = ({ status }) => {
+  const [label, cls] = Q_STATUS[status] || Q_STATUS.pending;
   return (
-    <li className="flex flex-wrap items-center gap-3 py-3 text-sm" data-testid={`section-panel-question-${q.question_key}`}>
-      <span className="flex h-6 min-w-6 shrink-0 items-center justify-center rounded-md border border-stone-200 bg-white px-1 text-xs font-semibold tabular-nums text-stone-600">{badge}</span>
-      <span className="min-w-0 flex-1 text-stone-900 line-clamp-2" title={name}>{name}</span>
-      {q.kpi_source && (
-        <span className={`inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-[11px] font-medium ${q.kpi_source.mode === 'kpi' ? 'border-sky-200 bg-sky-50 text-sky-700' : 'border-amber-200 bg-amber-50 text-amber-700'}`}
-              data-testid={`section-panel-kpi-source-${q.question_key}`}>
-          {q.kpi_source.mode === 'kpi' ? `From ESG KPI - ${q.kpi_source.categories.join(', ')}` : 'Manual, overrides KPI'}
-        </span>
-      )}
-      <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${cls}`}>
-        <span className="h-1.5 w-1.5 rounded-full bg-current opacity-70" />{label}
-      </span>
-      <span className="w-40 text-right text-xs text-stone-500">{q.assigned ? (q.updated_at ? `Updated ${fmt(q.updated_at)}` : (q.due_date ? `Due ${fmt(q.due_date)}` : 'Assigned')) : 'Not assigned'}</span>
-      {onAssignQuestion && (
-        <button type="button" onClick={() => onAssignQuestion(q)} data-testid={`section-panel-assign-${q.question_key}`}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-stone-200 px-2.5 py-1 text-xs font-medium text-stone-700 transition-colors hover:bg-stone-100">
-          {q.assigned ? <><Pencil className="h-3 w-3" />Edit</> : <><UserPlus className="h-3 w-3" />Assign</>}
-        </button>
-      )}
-    </li>
+    <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${cls}`}>
+      <span className="h-1.5 w-1.5 rounded-full bg-current opacity-70" />{label}
+    </span>
   );
 };
+
+const kpiSourceText = (source) => (source.mode === 'kpi' ? `From ESG KPI - ${source.categories.join(', ')}` : 'Manual, overrides KPI');
+
+const OwnerCell = ({ q, onAssign }) => {
+  if (!q.owner) {
+    return onAssign ? (
+      <button type="button" onClick={onAssign} data-testid={`section-panel-owner-assign-${q.question_key}`}
+              className="inline-flex items-center gap-1.5 rounded-full border border-dashed border-stone-300 px-2.5 py-1 text-xs text-stone-500 transition-colors hover:border-emerald-400 hover:text-emerald-700">
+        <UserPlus className="h-3 w-3" />Assign owner
+      </button>
+    ) : <span className="text-xs text-stone-400">Not assigned</span>;
+  }
+  return (
+    <span className="flex min-w-0 items-center gap-2" data-testid={`section-panel-owner-${q.question_key}`}>
+      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-[11px] font-semibold text-emerald-700">{initial(q.owner.name)}</span>
+      <span className="min-w-0 leading-tight">
+        <span className="block truncate text-xs font-medium text-stone-900">{q.owner.name}</span>
+        <span className="block text-[11px] text-stone-500">{fmt(q.updated_at || q.due_date || q.owner.since)}</span>
+      </span>
+    </span>
+  );
+};
+
+const ApproverCell = ({ q }) => {
+  if (!q.approvers.length) return <span className="text-xs text-stone-300" data-testid={`section-panel-approver-${q.question_key}`}>-</span>;
+  const [first, ...rest] = q.approvers;
+  return (
+    <span className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-stone-200 bg-stone-50 py-0.5 pl-1 pr-2.5 text-xs text-stone-700"
+          title={q.approvers.map((a) => a.name).join(' → ')} data-testid={`section-panel-approver-${q.question_key}`}>
+      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-sky-100 text-[10px] font-semibold text-sky-700">{initial(first.name)}</span>
+      <span className="truncate">{first.name}</span>{rest.length > 0 && <span className="text-stone-400">+{rest.length}</span>}
+    </span>
+  );
+};
+
+const QuestionRow = ({ q, badge, name, onAssignQuestion }) => (
+  <li className="grid grid-cols-[1.75rem_minmax(0,1fr)] items-center gap-x-3 gap-y-2 py-3 text-sm md:grid-cols-[1.75rem_minmax(0,1fr)_10rem_9rem_8rem_4.5rem]"
+      data-testid={`section-panel-question-${q.question_key}`}>
+    <span className="flex h-6 min-w-6 items-center justify-center rounded-md border border-stone-200 bg-white px-1 text-xs font-semibold tabular-nums text-stone-600">{badge}</span>
+    <span className="min-w-0">
+      <span className="line-clamp-2 text-stone-900" title={name}>{name}</span>
+      {q.kpi_source && <span className="block text-[11px] text-stone-500" data-testid={`section-panel-kpi-source-${q.question_key}`}>{kpiSourceText(q.kpi_source)}</span>}
+    </span>
+    <span className="col-start-2 md:col-start-auto"><StatusPill status={q.status} /></span>
+    <span className="col-start-2 md:col-start-auto"><OwnerCell q={q} onAssign={onAssignQuestion && (() => onAssignQuestion(q))} /></span>
+    <span className="col-start-2 md:col-start-auto"><ApproverCell q={q} /></span>
+    {onAssignQuestion && (
+      <button type="button" onClick={() => onAssignQuestion(q)} data-testid={`section-panel-assign-${q.question_key}`}
+              className="col-start-2 inline-flex items-center justify-center gap-1.5 justify-self-start rounded-lg border border-stone-200 px-2.5 py-1 text-xs font-medium text-stone-700 transition-colors hover:bg-stone-100 md:col-start-auto md:justify-self-end">
+        {q.assigned ? <><Pencil className="h-3 w-3" />Edit</> : <><UserPlus className="h-3 w-3" />Assign</>}
+      </button>
+    )}
+  </li>
+);
 
 const NumberedQuestions = ({ items, onAssignQuestion }) => {
   const byKey = Object.fromEntries(items.map((q) => [q.question_key, q]));
