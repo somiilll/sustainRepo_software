@@ -3459,9 +3459,11 @@ class ESGQuestionnaireService:
         framework: str,
         section: str,
         reporting_year: str,
+        viewer_id: Optional[str] = None,
     ) -> Dict[str, Any]:
         """
         Get approval status and version history for all questions in a section.
+        The viewer's own pending proposals show as awaiting approval; everyone else sees the stored (approved) status.
         
         Returns:
             {
@@ -3565,6 +3567,14 @@ class ESGQuestionnaireService:
                             "rejected_by": sub_data.get("rejected_by"),
                             "rejection_reason": sub_data.get("rejection_reason"),
                         }
+        
+        if viewer_id:
+            async for proposal in db[self.SUBMISSIONS_COLLECTION].find(
+                {"organization_id": org_id, "reporting_period": reporting_year,
+                 "submitted_by_user_id": viewer_id, "status": "pending_approval", "question_key": {"$in": section_question_keys}},
+                {"_id": 0, "question_key": 1},
+            ):
+                statuses.setdefault(proposal["question_key"], {"status": "completed"})["approval_status"] = "pending_approval"
         
         # Get version history from question_audit_log (this is where versions are stored)
         versions = {}

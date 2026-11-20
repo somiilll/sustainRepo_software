@@ -1189,7 +1189,8 @@ async def get_question_statuses(
         org_id=org_id,
         framework=framework,
         section=section,
-        reporting_year=reporting_year
+        reporting_year=reporting_year,
+        viewer_id=current_user.get("id"),
     )
     return statuses
 
