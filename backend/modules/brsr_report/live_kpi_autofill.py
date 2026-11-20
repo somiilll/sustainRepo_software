@@ -281,7 +281,7 @@ class BRSRLiveKPIAutofillService:
 
         for mapping in mappings:
             base_path = _base_answer_path(mapping.get("answer_path"))
-            if not base_path:
+            if not base_path or (mapping.get("question_key") == "brsr_a_turnover_rate" and base_path.endswith(".total")):
                 continue
             question_key = mapping["question_key"]
             question_result = values_by_question.setdefault(question_key, {

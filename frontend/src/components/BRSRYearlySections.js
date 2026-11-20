@@ -610,12 +610,10 @@ export default function BRSRYearlySections({ isEditing = false, hideSections = [
           permanent_employees: {
             male: turnoverRate.permanent_employees_male,
             female: turnoverRate.permanent_employees_female,
-            total: turnoverRate.permanent_employees_male + turnoverRate.permanent_employees_female,
           },
           permanent_workers: {
             male: turnoverRate.permanent_workers_male,
             female: turnoverRate.permanent_workers_female,
-            total: turnoverRate.permanent_workers_male + turnoverRate.permanent_workers_female,
           },
         },
       },
@@ -705,12 +703,10 @@ export default function BRSRYearlySections({ isEditing = false, hideSections = [
             permanent_employees: {
               male: prevYearTurnover.permanent_employees_male,
               female: prevYearTurnover.permanent_employees_female,
-              total: prevYearTurnover.permanent_employees_male + prevYearTurnover.permanent_employees_female,
             },
             permanent_workers: {
               male: prevYearTurnover.permanent_workers_male,
               female: prevYearTurnover.permanent_workers_female,
-              total: prevYearTurnover.permanent_workers_male + prevYearTurnover.permanent_workers_female,
             },
           },
         },
@@ -722,12 +718,10 @@ export default function BRSRYearlySections({ isEditing = false, hideSections = [
             permanent_employees: {
               male: priorYearTurnover.permanent_employees_male,
               female: priorYearTurnover.permanent_employees_female,
-              total: priorYearTurnover.permanent_employees_male + priorYearTurnover.permanent_employees_female,
             },
             permanent_workers: {
               male: priorYearTurnover.permanent_workers_male,
               female: priorYearTurnover.permanent_workers_female,
-              total: priorYearTurnover.permanent_workers_male + priorYearTurnover.permanent_workers_female,
             },
           },
         },

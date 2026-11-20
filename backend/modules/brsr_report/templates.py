@@ -1099,21 +1099,18 @@ class BRSRHTMLTemplate:
             <thead>
                 <tr>
                     <th></th>
-                    <th colspan="3" class="fy-header">{self.reporting_period} (Current FY)</th>
-                    <th colspan="3" class="fy-header">{self.previous_fy} (Previous FY)</th>
-                    <th colspan="3" class="fy-header">FY (Year prior to previous FY)</th>
+                    <th colspan="2" class="fy-header">{self.reporting_period} (Current FY)</th>
+                    <th colspan="2" class="fy-header">{self.previous_fy} (Previous FY)</th>
+                    <th colspan="2" class="fy-header">FY (Year prior to previous FY)</th>
                 </tr>
                 <tr>
                     <th></th>
                     <th class="col-narrow">Male</th>
                     <th class="col-narrow">Female</th>
-                    <th class="col-narrow">Total</th>
                     <th class="col-narrow">Male</th>
                     <th class="col-narrow">Female</th>
-                    <th class="col-narrow">Total</th>
                     <th class="col-narrow">Male</th>
                     <th class="col-narrow">Female</th>
-                    <th class="col-narrow">Total</th>
                 </tr>
             </thead>
             <tbody>
@@ -1121,25 +1118,19 @@ class BRSRHTMLTemplate:
                     <td>Permanent Employees</td>
                     <td class="text-center answer-cell">{self._turnover('permanent_employees', 'current_fy', 'male')}</td>
                     <td class="text-center answer-cell">{self._turnover('permanent_employees', 'current_fy', 'female')}</td>
-                    <td class="text-center answer-cell">{self._turnover('permanent_employees', 'current_fy', 'total')}</td>
                     <td class="text-center answer-cell">{self._turnover('permanent_employees', 'previous_fy', 'male')}</td>
                     <td class="text-center answer-cell">{self._turnover('permanent_employees', 'previous_fy', 'female')}</td>
-                    <td class="text-center answer-cell">{self._turnover('permanent_employees', 'previous_fy', 'total')}</td>
                     <td class="text-center answer-cell">{self._turnover('permanent_employees', 'prior_fy', 'male')}</td>
                     <td class="text-center answer-cell">{self._turnover('permanent_employees', 'prior_fy', 'female')}</td>
-                    <td class="text-center answer-cell">{self._turnover('permanent_employees', 'prior_fy', 'total')}</td>
                 </tr>
                 <tr>
                     <td>Permanent Workers</td>
                     <td class="text-center answer-cell">{self._turnover('permanent_workers', 'current_fy', 'male')}</td>
                     <td class="text-center answer-cell">{self._turnover('permanent_workers', 'current_fy', 'female')}</td>
-                    <td class="text-center answer-cell">{self._turnover('permanent_workers', 'current_fy', 'total')}</td>
                     <td class="text-center answer-cell">{self._turnover('permanent_workers', 'previous_fy', 'male')}</td>
                     <td class="text-center answer-cell">{self._turnover('permanent_workers', 'previous_fy', 'female')}</td>
-                    <td class="text-center answer-cell">{self._turnover('permanent_workers', 'previous_fy', 'total')}</td>
                     <td class="text-center answer-cell">{self._turnover('permanent_workers', 'prior_fy', 'male')}</td>
                     <td class="text-center answer-cell">{self._turnover('permanent_workers', 'prior_fy', 'female')}</td>
-                    <td class="text-center answer-cell">{self._turnover('permanent_workers', 'prior_fy', 'total')}</td>
                 </tr>
             </tbody>
         </table>
