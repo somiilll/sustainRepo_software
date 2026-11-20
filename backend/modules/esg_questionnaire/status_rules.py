@@ -40,6 +40,17 @@ def partially_filled_by_config(value: Any, table_config: Optional[Dict[str, Any]
     return any(cells) and not all(cells)
 
 
+WORKFORCE_MATRIX_KEYS = {"brsr_a_employees_workers", "brsr_a_differently_abled"}
+
+
+def matrix_partially_filled(value: Any) -> bool:
+    """Workforce matrix: male and female counts are expected for every category x permanent/other-than-permanent cell."""
+    answers = value if isinstance(value, dict) else {}
+    cells = [_cell_filled(((answers.get(c) or {}).get(s) or {}).get(g))
+             for c in ("employees", "workers") for s in ("permanent", "other_than_permanent") for g in ("male", "female")]
+    return any(cells) and not all(cells)
+
+
 def partially_filled(value: Any) -> bool:
     """True when a multi-cell answer has some required cells filled and others empty (0 and False count as filled)."""
     if not isinstance(value, (dict, list)):
@@ -73,6 +84,8 @@ def adjusted_status(doc: Dict[str, Any], table_config: Optional[Dict[str, Any]] 
         answers = value if isinstance(value, dict) else {}
         if any(not isinstance((answers.get(c) or {}).get("has_value"), bool) for c in categories):
             return "in_progress"
+    if key in WORKFORCE_MATRIX_KEYS:
+        return "in_progress" if matrix_partially_filled(value) else None
     by_config = partially_filled_by_config(value, table_config)
     if (by_config if by_config is not None else partially_filled(value)) and key not in UNTOUCHED_DEFAULT_KEYS:
         return "in_progress"

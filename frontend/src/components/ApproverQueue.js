@@ -47,6 +47,8 @@ import EmissionApprovalWrapper from './EmissionApprovalWrapper';
 import MultiProposalReview from './MultiProposalReview';
 import ApprovalStepsTimeline from './ApprovalStepsTimeline';
 import ReportEvidenceList from './ReportEvidenceList';
+
+const supportsEvidence = (questionKey) => !String(questionKey || '').startsWith('brsr_a_');
 import { applyCoverageField } from './PolicyMatrixValue';
 import { getCurrentReportingYear, generateReportingYears } from '../utils/reportingYearUtils';
 
@@ -1219,7 +1221,7 @@ function HistoryViewPanel({ item, onClose, formatDateTime }) {
         )}
       </Card>
 
-      {item.entity_type === 'esg_response' && (
+      {item.entity_type === 'esg_response' && supportsEvidence(item.entity_id) && (
         <ReportEvidenceList framework={item.framework} questionKey={item.entity_id} reportingPeriod={snapshot.reporting_year} snapshot={snapshot.evidence_files} />
       )}
       
@@ -2235,12 +2237,14 @@ function BRSRApprovalPanel({ item, onClose, onApproved, getAuthHeader, showQuest
         )}
       </div>
 
-      <ReportEvidenceList
-        framework={item.framework}
-        questionKey={item.question_key || item.entity_id}
-        reportingPeriod={item.reporting_period || item.entity_snapshot?.reporting_year}
-        canEdit
-      />
+      {supportsEvidence(item.question_key || item.entity_id) && (
+        <ReportEvidenceList
+          framework={item.framework}
+          questionKey={item.question_key || item.entity_id}
+          reportingPeriod={item.reporting_period || item.entity_snapshot?.reporting_year}
+          canEdit
+        />
+      )}
 
       {/* Comment */}
       <div className="space-y-2">
@@ -2556,12 +2560,14 @@ function GRIApprovalPanel({ item, onClose, onApproved, getAuthHeader }) {
         )}
       </div>
 
-      <ReportEvidenceList
-        framework={item.framework}
-        questionKey={item.question_key || item.entity_id}
-        reportingPeriod={item.reporting_period || item.entity_snapshot?.reporting_year}
-        canEdit
-      />
+      {supportsEvidence(item.question_key || item.entity_id) && (
+        <ReportEvidenceList
+          framework={item.framework}
+          questionKey={item.question_key || item.entity_id}
+          reportingPeriod={item.reporting_period || item.entity_snapshot?.reporting_year}
+          canEdit
+        />
+      )}
 
       {/* Comment */}
       <div className="space-y-2">
