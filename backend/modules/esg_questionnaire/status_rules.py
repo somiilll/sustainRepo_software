@@ -31,13 +31,24 @@ def _cell_filled(value: Any) -> bool:
 
 def partially_filled_by_config(value: Any, table_config: Optional[Dict[str, Any]]) -> Optional[bool]:
     """Fixed-row tables: every row x column of the config is an expected cell (missing cells count as empty).
+    Computed columns are ignored, and a list of rows is matched to the config rows by its 'key'.
     Returns None when the config has no fixed rows (caller falls back to checking the stored cells)."""
     rows = [r for r in (table_config or {}).get("fixed_rows") or [] if "optional" not in f'{r.get("key")} {r.get("label")}'.lower()]
-    columns = [c["key"] for c in (table_config or {}).get("columns") or [] if not any(p in c["key"].lower() for p in COLUMN_OPTIONAL_KEYS)]
+    columns = [c["key"] for c in (table_config or {}).get("columns") or [] if c.get("type") != "computed" and not any(p in c["key"].lower() for p in COLUMN_OPTIONAL_KEYS)]
+    if isinstance(value, list):
+        value = {row.get("key"): row for row in value if isinstance(row, dict)}
     if not rows or not columns or not isinstance(value, dict):
         return None
     cells = [_cell_filled((value.get(r["key"]) or {}).get(c) if isinstance(value.get(r["key"]), dict) else None) for r in rows for c in columns]
     return any(cells) and not all(cells)
+
+
+def fixed_rows_untouched(value: Any, table_config: Optional[Dict[str, Any]]) -> bool:
+    """A list-of-rows table whose expected cells are all empty (labels and computed columns do not count)."""
+    columns = [c["key"] for c in (table_config or {}).get("columns") or [] if c.get("type") != "computed" and not any(p in c["key"].lower() for p in COLUMN_OPTIONAL_KEYS)]
+    if not isinstance(value, list) or not (table_config or {}).get("fixed_rows") or not columns:
+        return False
+    return not any(_cell_filled(row.get(c)) for row in value if isinstance(row, dict) for c in columns)
 
 
 WORKFORCE_MATRIX_KEYS = {"brsr_a_employees_workers", "brsr_a_differently_abled"}
@@ -86,6 +97,8 @@ def adjusted_status(doc: Dict[str, Any], table_config: Optional[Dict[str, Any]] 
             return "in_progress"
     if key in WORKFORCE_MATRIX_KEYS:
         return "in_progress" if matrix_partially_filled(value) else None
+    if fixed_rows_untouched(value, table_config):
+        return "pending"
     by_config = partially_filled_by_config(value, table_config)
     if (by_config if by_config is not None else partially_filled(value)) and key not in UNTOUCHED_DEFAULT_KEYS:
         return "in_progress"
