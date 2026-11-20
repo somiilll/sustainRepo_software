@@ -2,6 +2,7 @@ import { useLinkedFrameworks, LinkedFromTag } from '../modules/framework-links';
 import QuestionEvidence from './QuestionEvidence';
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import axios from 'axios';
+import { postQuestionResponse } from '../lib/kpiOverride';
 import { useAuth } from '../contexts/AuthContext';
 import { useDateFormatter } from '../hooks/useDateFormatter';
 import { Card } from './ui/card';
@@ -270,8 +271,7 @@ export default function GRIQuestionnaire({ section, reportingPeriod: externalPer
   const saveResponse = async (responseKey, status = 'completed') => {
     setSaving(prev => ({ ...prev, [responseKey]: true }));
     try {
-      const response = await axios.post(
-        `${API}/api/esg-questionnaire/response`,
+      const response = await postQuestionResponse(`${API}/api/esg-questionnaire/response`,
         {
           question_key: responseKey,
           value: responses[responseKey] || '',
@@ -439,8 +439,7 @@ export default function GRIQuestionnaire({ section, reportingPeriod: externalPer
           // Save each sub-question response
           q.sub_questions.forEach(sub => {
             savePromises.push(
-              axios.post(
-                `${API}/api/esg-questionnaire/response`,
+              postQuestionResponse(`${API}/api/esg-questionnaire/response`,
                 {
                   question_key: sub.response_key,
                   value: responses[sub.response_key] || '',
@@ -454,8 +453,7 @@ export default function GRIQuestionnaire({ section, reportingPeriod: externalPer
         } else {
           // Save simple question response
           savePromises.push(
-            axios.post(
-              `${API}/api/esg-questionnaire/response`,
+            postQuestionResponse(`${API}/api/esg-questionnaire/response`,
               {
                 question_key: q.question_key,
                 value: responses[q.question_key] || '',

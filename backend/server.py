@@ -291,6 +291,8 @@ api_router.include_router(gri_report_router, tags=["GRI Report"], dependencies=[
 # Cross-framework answer links (BRSR <-> GRI)
 from modules.framework_links.router import router as framework_links_router
 api_router.include_router(framework_links_router, dependencies=[Depends(require_entitlement("reporting"))])
+from modules.kpi_source.router import router as kpi_source_router
+api_router.include_router(kpi_source_router, dependencies=[Depends(require_entitlement("reporting"))])
 
 # OCR Extraction v2 (invoices, bills, scans and spreadsheets -> classified GHG rows)
 from modules.ocr_extraction.router import router as ocr_invoice_router, start_queue as start_ocr_queue

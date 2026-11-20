@@ -1,3 +1,4 @@
+import KpiOverrideHost from './components/kpi-source/KpiOverrideHost';
 import React from 'react';
 import '@/App.css';
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
@@ -457,6 +458,7 @@ function App() {
               <ConnectivityStatusBanner />
               <OrganizationErrorGate />
               <Toaster position="top-right" />
+              <KpiOverrideHost />
             </div>
           </BrowserRouter>
         </OrganizationProvider>

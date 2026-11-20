@@ -7,6 +7,7 @@
  */
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import axios from 'axios';
+import { postQuestionResponse } from '../lib/kpiOverride';
 import { useAuth } from '../contexts/AuthContext';
 import { QuestionRenderer } from './ESGQuestionnaire';
 import { useLinkedFrameworks } from '../modules/framework-links';
@@ -407,8 +408,7 @@ export default function BRSRSectionC({ framework = 'BRSR', isEditing = false, re
   const saveQuestion = async (questionKey, value, status = 'completed') => {
     try {
       const headers = getAuthHeader();
-      await axios.post(
-        `${API}/api/esg-questionnaire/response`,
+      await postQuestionResponse(`${API}/api/esg-questionnaire/response`,
         {
           question_key: questionKey,
           value,

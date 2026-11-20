@@ -20,6 +20,7 @@ Unique Key for Assignment:
 If facility_id is null, it's an organization-level assignment.
 """
 
+from modules.kpi_source.guard import apply_decision
 from .due_at import derive_due_at
 from typing import Optional, List, Dict, Any, Tuple
 from datetime import datetime, timezone
@@ -209,7 +210,9 @@ class AssignmentServiceV2:
             HTTPException(409): If conflicting assignment exists
         """
         from fastapi import HTTPException
+        from modules.kpi_source.guard import enforce_kpi_decision
         
+        await enforce_kpi_decision(data, created_by_user_id)
         now = datetime.now(timezone.utc)
         
         # =========================================================================
@@ -1362,9 +1365,14 @@ class AssignmentServiceV2:
             if not question_key:
                 continue
             
+            kpi_decision = await apply_decision(data, question_key, created_by_user_id)
+            if kpi_decision == "skip":
+                continue
+            
             # Build data for this question assignment
             question_data = {
                 **data,
+                "kpi_decision": kpi_decision,
                 "entity_type": "question",
                 "entity_id": question_key,
                 "section": section_id,

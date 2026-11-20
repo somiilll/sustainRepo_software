@@ -6,6 +6,7 @@ to provide a unified view of disclosure ownership, completion, and compliance st
 """
 
 import logging
+from modules.kpi_source.guard import apply_decision
 from typing import Optional, List, Dict, Any, Tuple
 from datetime import datetime, timezone, timedelta
 from shared.database.mongo import db
@@ -1344,8 +1345,16 @@ class TrackingService:
                 skipped_count += 1
                 continue
             
+            kpi_decision = await apply_decision(
+                {"organization_id": organization_id, "framework_id": request.framework_id, "reporting_period": reporting_period,
+                 "kpi_decisions": request.kpi_decisions}, q_key, assigned_by_user_id)
+            if kpi_decision == "skip":
+                skipped_count += 1
+                continue
+            
             # Build assignment data (similar to KPI metrics)
             assignment_data = {
+                "kpi_decision": kpi_decision,
                 "organization_id": organization_id,
                 "entity_type": "question",  # Required for read path compatibility
                 "entity_id": q_key,  # Required for read path compatibility

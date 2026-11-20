@@ -11,6 +11,7 @@
  * Admin-only component.
  */
 
+import useKpiDecisions from '../hooks/useKpiDecisions';
 import React, { useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
 import { useAuth } from '../contexts/AuthContext';
@@ -332,6 +333,7 @@ export default function ESGTrackingTab({
     approval_chain: [], // Multi-level approval: ordered list of approver user IDs
   });
   const [assigning, setAssigning] = useState(false);
+  const [resolveKpiDecisions, kpiDecisionDialog] = useKpiDecisions(getAuthHeader);
   
   // Reminder state
   const [sendingReminder, setSendingReminder] = useState(null);
@@ -544,6 +546,15 @@ export default function ESGTrackingTab({
         payload.section_id = selectedSection?.section_id;
       }
       
+      const kpi = await resolveKpiDecisions({
+        framework: selectedFramework.framework_id, questionKeys: payload.disclosure_ids || [], sectionId: payload.section_id, period: reportingPeriod,
+      });
+      if (kpi.cancelled) {
+        setAssigning(false);
+        return;
+      }
+      payload.kpi_decisions = kpi.decisions;
+      
       // Always use the component's domain prop for the API URL
       const targetDomain = domain;
       
@@ -719,6 +730,7 @@ export default function ESGTrackingTab({
   
   return (
     <div className="space-y-6">
+      {kpiDecisionDialog}
       {/* Header Controls - Hide period selector if managed by parent */}
       <div className="flex items-center justify-between flex-wrap gap-4">
         {!hideReportingPeriodSelector && (

@@ -1,3 +1,4 @@
+import EsgMappingToggles from './EsgMappingToggles';
 import React, { useEffect, useState } from 'react';
 import { Card } from '../ui/card';
 import { Button } from '../ui/button';
@@ -19,11 +20,11 @@ export function FeaturesTab({ orgConfig, onSave, saving }) {
   const [targetEnabled, setTargetEnabled] = useState(!!setTarget.enabled);
   const [targetModules, setTargetModules] = useState(setTarget.modules || []);
   const [customDashboard, setCustomDashboard] = useState(dashboard.type === 'custom');
-  const [organizationSettings, setOrganizationSettings] = useState(orgConfig?.organization_settings || { approval_workflow_enabled: false, multi_level_approval_enabled: false, esg_frameworks_enabled: [] });
+  const [organizationSettings, setOrganizationSettings] = useState(orgConfig?.organization_settings || { approval_workflow_enabled: false, multi_level_approval_enabled: false, esg_frameworks_enabled: [], esg_to_brsr_mapping_enabled: true, esg_to_gri_mapping_enabled: true });
 
   useEffect(() => {
     const settings = orgConfig?.organization_settings || {};
-    setOrganizationSettings({ approval_workflow_enabled: false, multi_level_approval_enabled: false, esg_frameworks_enabled: [], ...settings });
+    setOrganizationSettings({ approval_workflow_enabled: false, multi_level_approval_enabled: false, esg_frameworks_enabled: [], esg_to_brsr_mapping_enabled: true, esg_to_gri_mapping_enabled: true, ...settings });
   }, [orgConfig]);
 
   const toggleModule = (code) =>
@@ -98,6 +99,7 @@ export function FeaturesTab({ orgConfig, onSave, saving }) {
               <div><p className="text-sm font-medium" data-testid="org-config-multi-level-approval-label">Multi-Level Approval Chain</p><p className="mt-1 text-xs text-stone-500" data-testid="org-config-multi-level-approval-description">Allow approval chains with multiple approvers for ESG disclosures.</p></div>
               <Switch checked={organizationSettings.multi_level_approval_enabled} onCheckedChange={(multi_level_approval_enabled) => setOrganizationSettings((current) => ({ ...current, multi_level_approval_enabled }))} data-testid="org-config-multi-level-approval-toggle" />
             </div>
+            <EsgMappingToggles settings={organizationSettings} onChange={setOrganizationSettings} />
             <div data-testid="org-config-frameworks-section"><p className="text-sm font-medium" data-testid="org-config-frameworks-label">ESG Frameworks</p><p className="mt-1 text-xs text-stone-500" data-testid="org-config-frameworks-description">Select the reporting frameworks enabled for this organization.</p><div className="mt-3 space-y-2">{ESG_FRAMEWORKS.map(([code, description]) => <Label className="flex items-center gap-3 border border-stone-100 p-3 text-sm font-normal" key={code} data-testid={`org-config-framework-${code.toLowerCase()}-row`}><Switch checked={organizationSettings.esg_frameworks_enabled.includes(code)} onCheckedChange={(checked) => setOrganizationSettings((current) => ({ ...current, esg_frameworks_enabled: checked ? [...new Set([...current.esg_frameworks_enabled, code])] : current.esg_frameworks_enabled.filter((framework) => framework !== code) }))} data-testid={`org-config-framework-${code.toLowerCase()}-toggle`} /><span><span className="block font-medium" data-testid={`org-config-framework-${code.toLowerCase()}-label`}>{code}</span><span className="mt-1 block text-xs text-stone-500" data-testid={`org-config-framework-${code.toLowerCase()}-description`}>{description}</span></span></Label>)}</div></div>
           </div>
         </div>

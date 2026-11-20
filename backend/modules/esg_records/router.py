@@ -1238,6 +1238,7 @@ async def create_record_assignment(
                 "requires_approval": data.get("requires_approval", False),
                 "approver_id": data.get("approver_id"),  # Single-level approval
                 "approval_chain": data.get("approval_chain", []),
+                "kpi_decisions": data.get("kpi_decisions"),
             }
             
             result = await assignment_service_v2.replace_org_with_facility_assignments(

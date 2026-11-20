@@ -791,6 +791,23 @@ async def toggle_multi_level_approval(
     }
 
 
+@router.put("/super-admin/organizations/{org_id}/esg-mapping")
+async def toggle_esg_mapping(
+    org_id: str,
+    framework: str = Query(..., pattern="^(BRSR|GRI)$", description="Framework to switch ESG KPI mapping for"),
+    enabled: bool = Query(...),
+    current_user: dict = Depends(get_super_admin_user)
+):
+    """Enable or disable ESG KPI -> BRSR / GRI mapping for an organization"""
+    if not await db.organizations.find_one({"id": org_id}, {"_id": 0, "id": 1}):
+        raise HTTPException(status_code=404, detail="Organization not found")
+    flag = f"esg_to_{framework.lower()}_mapping_enabled"
+    settings = await resolve_organization_settings(org_id, migrate=True)
+    settings[flag] = enabled
+    await upsert_org_config(org_id, {"organization_settings": settings}, current_user["id"])
+    return {"organization_id": org_id, flag: enabled}
+
+
 @router.get("/super-admin/organizations/{org_id}/feature-flags")
 async def get_org_feature_flags(
     org_id: str,
@@ -807,6 +824,8 @@ async def get_org_feature_flags(
         "feature_flags": {
             "approval_workflow_enabled": (await resolve_organization_settings(org_id, migrate=True))["approval_workflow_enabled"],
             "multi_level_approval_enabled": (await resolve_organization_settings(org_id, migrate=True))["multi_level_approval_enabled"],
+            "esg_to_brsr_mapping_enabled": (await resolve_organization_settings(org_id, migrate=True))["esg_to_brsr_mapping_enabled"],
+            "esg_to_gri_mapping_enabled": (await resolve_organization_settings(org_id, migrate=True))["esg_to_gri_mapping_enabled"],
             "entitlements": await resolve_entitlements(org_id, migrate=True),
         }
     }

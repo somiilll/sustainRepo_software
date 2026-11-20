@@ -1,6 +1,7 @@
 """Read-only live GRI answers built from GRI KPI framework mappings (GHG, base year, intensity) plus organization-detail text."""
 import re
 import uuid
+from modules.kpi_source.service import manual_question_keys, mapping_enabled
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
@@ -119,6 +120,9 @@ async def _prefill_editable_answers(org_id: str, reporting_period: str, triggere
 
 async def sync_gri_live_values(org_id: str, reporting_period: str, triggered_by: Optional[str] = None) -> Dict[str, Any]:
     """Persist KPI-derived GRI answers and log each change to the audit trail so version history shows them."""
+    if not await mapping_enabled(org_id, "GRI"):
+        return {"reporting_period": reporting_period, "updated": 0, "prefilled": 0, "mapping_enabled": False}
+    manual_keys = await manual_question_keys(org_id, "GRI", reporting_period)
     configs = await db.esg_question_configs.find(
         {"framework": "GRI", "hidden": {"$ne": True}}, {"_id": 0, "question_key": 1, "section": 1, "sub_questions": 1}).to_list(None)
     prefilled = await _prefill_editable_answers(org_id, reporting_period, triggered_by)
@@ -128,7 +132,8 @@ async def sync_gri_live_values(org_id: str, reporting_period: str, triggered_by:
         keys = [f"{config['question_key']}_{sub['sub_key']}" for sub in config.get("sub_questions") or []] or [config["question_key"]]
         for key in keys:
             section_by_key[key] = config.get("section")
-    wanted = {key: value for key, value in values.items() if key in section_by_key}
+    wanted = {key: value for key, value in values.items()
+              if key in section_by_key and not any(key == m or key.startswith(f"{m}_") for m in manual_keys)}
     existing = {doc["question_key"]: doc async for doc in db.organization_esg_responses.find(
         {"org_id": org_id, "reporting_year": reporting_period, "framework": "GRI",
          "question_key": {"$in": list(section_by_key)}, "kpi_autofill_updated_at": {"$exists": True}},

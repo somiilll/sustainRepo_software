@@ -222,6 +222,9 @@ async def ensure_indexes(db: AsyncIOMotorDatabase):
         "bulk_upload_errors": [
             ([("job_id", 1)], {}),
         ],
+        "kpi_source_decisions": [
+            ([("organization_id", 1), ("framework", 1), ("reporting_period", 1), ("question_key", 1)], {"unique": True}),
+        ],
     }
 
     total = 0

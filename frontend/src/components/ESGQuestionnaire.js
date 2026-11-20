@@ -2,6 +2,7 @@ import { useLinkedFrameworks, LinkedFromTag } from '../modules/framework-links';
 import QuestionEvidence from './QuestionEvidence';
 import React, { useState, useEffect, useMemo } from 'react';
 import axios from 'axios';
+import { postQuestionResponse } from '../lib/kpiOverride';
 import { useAuth } from '../contexts/AuthContext';
 import { useDateFormatter } from '../hooks/useDateFormatter';
 
@@ -3364,8 +3365,7 @@ export default function ESGQuestionnaire({
   // Question-level save (saves only the specified question)
   const saveQuestion = async (questionKey, value, status = 'completed') => {
     try {
-      await axios.post(
-        `${API}/esg-questionnaire/response`,
+      await postQuestionResponse(`${API}/esg-questionnaire/response`,
         { 
           question_key: questionKey, 
           value, 

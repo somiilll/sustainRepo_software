@@ -1,4 +1,5 @@
 """Expanded-panel data for a BRSR/GRI section: questions, assignment and approvers, activity."""
+from modules.kpi_source import service as kpi_source
 from modules.approval_workflow.approver_chain import normalize_chain
 from collections import Counter
 from datetime import datetime, timezone
@@ -74,6 +75,9 @@ async def get_section_detail(org_id: str, domain: str, framework_id: str, sectio
         "due_date": _iso(i.due_date), "updated_at": _iso(i.last_response_updated_at),
         "disclosure": i.model_dump(mode="json"),
     } for i in items]
+    kpi_fed = {c["question_key"]: c for c in await kpi_source.check(org_id, framework_id, [q["question_key"] for q in questions], reporting_period)}
+    for question in questions:
+        question["kpi_source"] = kpi_fed.get(question["question_key"])
 
     ref = next((a for a in assignments), {})
     assignment = {

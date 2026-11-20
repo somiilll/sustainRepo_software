@@ -1,6 +1,7 @@
 import { useLinkedFrameworks, LinkedFromTag } from '../modules/framework-links';
 import React, { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
+import { postQuestionResponse } from '../lib/kpiOverride';
 import { useAuth } from '../contexts/AuthContext';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
@@ -674,8 +675,7 @@ export default function BRSRYearlySections({ isEditing = false, hideSections = [
       const alreadySaved = (k) => questionStatuses[k]?.status && questionStatuses[k].status !== 'pending';
       const toSave = SECTION_A_KEYS[id].filter((k) => k in currentResponses && canEditQuestion(k)
         && (alreadySaved(k) || JSON.stringify(currentResponses[k]) !== baselineRef.current[k]));
-      const results = await Promise.allSettled(toSave.map((k) => axios.post(
-        `${API}/esg-questionnaire/response`,
+      const results = await Promise.allSettled(toSave.map((k) => postQuestionResponse(`${API}/esg-questionnaire/response`,
         { question_key: k, value: currentResponses[k], reporting_period: reportingYear, status },
         { headers: getAuthHeader() }
       )));

@@ -130,6 +130,7 @@ class TrackingFilter(BaseModel):
 class BulkAssignRequest(BaseModel):
     """Request for bulk assigning disclosures"""
     framework_id: str
+    kpi_decisions: Dict[str, str] = {}  # question_key -> 'overwrite' | 'kpi' for ESG KPI-fed questions
     section_id: Optional[str] = None  # If None, assign all in framework
     disclosure_ids: Optional[List[str]] = None  # If None, assign all unassigned
     # Support both single user (legacy) and multiple users

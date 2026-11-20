@@ -75,6 +75,8 @@ class OrgModuleConfig(BaseModel):
     esg_frameworks_enabled: Optional[list] = None
     approval_workflow_enabled: bool = False  # Single-level approval workflow
     multi_level_approval_enabled: bool = False  # Multi-level approval chain feature flag
+    esg_to_brsr_mapping_enabled: bool = True
+    esg_to_gri_mapping_enabled: bool = True
     timezone: Optional[str] = None  # Organization's IANA timezone; unset means clients use the browser timezone
     entitlements: Dict[str, bool] = {}
     permissions: Dict[str, bool] = {}
@@ -121,6 +123,8 @@ async def get_org_module_config(current_user: dict = Depends(get_current_user)):
         esg_frameworks_enabled=organization_settings["esg_frameworks_enabled"],
         approval_workflow_enabled=organization_settings["approval_workflow_enabled"],
         multi_level_approval_enabled=organization_settings["multi_level_approval_enabled"],
+        esg_to_brsr_mapping_enabled=organization_settings["esg_to_brsr_mapping_enabled"],
+        esg_to_gri_mapping_enabled=organization_settings["esg_to_gri_mapping_enabled"],
         timezone=org.get("timezone") or None,
         entitlements=entitlements,
         permissions=permissions,

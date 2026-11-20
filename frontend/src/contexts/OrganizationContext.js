@@ -28,6 +28,8 @@ export const OrganizationProvider = ({ children }) => {
     esg_frameworks_enabled: null,
     approval_workflow_enabled: false,
     multi_level_approval_enabled: false,
+    esg_to_brsr_mapping_enabled: true,
+    esg_to_gri_mapping_enabled: true,
     timezone: null,
   });
   const [loading, setLoading] = useState(true);

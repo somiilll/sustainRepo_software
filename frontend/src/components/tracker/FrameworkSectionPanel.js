@@ -35,6 +35,12 @@ const QuestionRow = ({ q, badge, name, onAssignQuestion }) => {
     <li className="flex flex-wrap items-center gap-3 py-3 text-sm" data-testid={`section-panel-question-${q.question_key}`}>
       <span className="flex h-6 min-w-6 shrink-0 items-center justify-center rounded-md border border-stone-200 bg-white px-1 text-xs font-semibold tabular-nums text-stone-600">{badge}</span>
       <span className="min-w-0 flex-1 text-stone-900 line-clamp-2" title={name}>{name}</span>
+      {q.kpi_source && (
+        <span className={`inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-[11px] font-medium ${q.kpi_source.mode === 'kpi' ? 'border-sky-200 bg-sky-50 text-sky-700' : 'border-amber-200 bg-amber-50 text-amber-700'}`}
+              data-testid={`section-panel-kpi-source-${q.question_key}`}>
+          {q.kpi_source.mode === 'kpi' ? `From ESG KPI - ${q.kpi_source.categories.join(', ')}` : 'Manual, overrides KPI'}
+        </span>
+      )}
       <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${cls}`}>
         <span className="h-1.5 w-1.5 rounded-full bg-current opacity-70" />{label}
       </span>

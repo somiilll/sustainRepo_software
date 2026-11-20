@@ -1,6 +1,7 @@
 import hashlib
 import re
 import uuid
+from modules.kpi_source.service import manual_question_keys, mapping_enabled
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
@@ -252,6 +253,9 @@ def _canonical_women_representation(
 
 class BRSRLiveKPIAutofillService:
     async def sync(self, org_id: str, reporting_period: str, triggered_by: Optional[str] = None) -> Dict[str, Any]:
+        if not await mapping_enabled(org_id, "BRSR"):
+            return {"reporting_period": reporting_period, "values_by_question": {}, "mapping_enabled": False}
+        manual_keys = await manual_question_keys(org_id, "BRSR", reporting_period)
         mappings = await db.kpi_framework_mappings.find({
             "framework": "BRSR",
             "is_active": {"$ne": False},
@@ -422,19 +426,23 @@ class BRSRLiveKPIAutofillService:
             })
 
         for question_key, result in values_by_question.items():
+            if question_key in manual_keys:
+                continue
             config = await db.esg_question_configs.find_one(
                 {"question_key": question_key}, {"_id": 0, "section": 1}
             ) or {}
             existing_response = await db.organization_esg_responses.find_one(
                 {"org_id": org_id, "question_key": question_key, "reporting_year": reporting_period},
-                {"_id": 0, "kpi_autofill_dynamic_rows": 1, "kpi_autofill_updated_at": 1, "value": 1, "status": 1},
+                {"_id": 0, "kpi_autofill_dynamic_rows": 1, "kpi_autofill_updated_at": 1, "kpi_autofill_paths": 1, "value": 1, "status": 1},
             ) or {}
+            owned_paths = set(existing_response.get("kpi_autofill_paths") or [])
+            written_paths: set = set()
             current_dynamic_keys = {row["key"] for row in result.get("dynamic_rows") or []}
             previous_dynamic_keys = set(existing_response.get("kpi_autofill_dynamic_rows") or [])
             set_fields: Dict[str, Any] = {
                 "framework": "BRSR",
                 "section": config.get("section") or "section_c",
-                "status": "completed" if _has_reportable_value(result.get("value")) else "pending",
+                "status": "completed" if _has_reportable_value(result.get("value")) or _has_reportable_value(existing_response.get("value")) else "pending",
                 "updated_at": now,
                 "kpi_autofill_updated_at": now,
                 "kpi_autofill_dynamic_rows": sorted(current_dynamic_keys),
@@ -461,9 +469,12 @@ class BRSRLiveKPIAutofillService:
                         current = current.get(part) if isinstance(current, dict) else None
                     db_path = f"value.{path}"
                     if current is None:
-                        unset_fields[db_path] = ""
+                        if path in owned_paths:
+                            unset_fields[db_path] = ""
                     else:
                         set_fields[db_path] = current
+                        written_paths.add(path)
+                set_fields["kpi_autofill_paths"] = sorted(written_paths)
 
             update: Dict[str, Any] = {
                 "$set": set_fields,

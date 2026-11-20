@@ -71,6 +71,8 @@ DEFAULT_ORGANIZATION_SETTINGS = {
     "approval_workflow_enabled": False,
     "multi_level_approval_enabled": False,
     "esg_frameworks_enabled": [],
+    "esg_to_brsr_mapping_enabled": True,
+    "esg_to_gri_mapping_enabled": True,
 }
 
 
@@ -80,6 +82,8 @@ def normalize_organization_settings(value: Optional[Dict[str, Any]]) -> Dict[str
         "approval_workflow_enabled": bool(supplied.get("approval_workflow_enabled", False)),
         "multi_level_approval_enabled": bool(supplied.get("multi_level_approval_enabled", False)),
         "esg_frameworks_enabled": [framework for framework in (supplied.get("esg_frameworks_enabled") or []) if framework in {"BRSR", "GRI"}],
+        "esg_to_brsr_mapping_enabled": bool(supplied.get("esg_to_brsr_mapping_enabled", True)),
+        "esg_to_gri_mapping_enabled": bool(supplied.get("esg_to_gri_mapping_enabled", True)),
     }
 
 
