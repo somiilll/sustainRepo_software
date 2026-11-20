@@ -1469,6 +1469,13 @@ class ESGQuestionnaireService:
         return submission
 
 
+    @staticmethod
+    def _approved_value_to_preserve(previous_response: Optional[Dict[str, Any]], new_value: Any) -> Any:
+        """The approved value a rejection must restore, when an approved answer is being changed."""
+        if previous_response and previous_response.get("approval_status") == "approved" and previous_response.get("value") != new_value:
+            return previous_response["value"]
+        return None
+
     async def _save_to_unified_collection(
         self,
         org_id: str,
@@ -1630,6 +1637,7 @@ class ESGQuestionnaireService:
                     changed_by_user_id=changed_by_user_id,
                     changed_by_user_name=changed_by_user_name,
                     now_iso=now_iso,
+                    previous_approved_value=self._approved_value_to_preserve(previous_response, value),
                 )
                 
                 # Then create submission for approver queue
@@ -1788,8 +1796,10 @@ class ESGQuestionnaireService:
             except Exception as e:
                 print(f"Warning: Admin post-save cleanup for {question_key}: {e}")
         
-        # Log to audit trail for version history (only if value is not empty)
-        if result_acknowledged and not value_is_empty:
+        unchanged = not is_new and previous_value == value and previous_status == status
+        
+        # Log to audit trail for version history (only if the answer actually changed)
+        if result_acknowledged and not value_is_empty and not unchanged:
             # Determine the action type
             if is_new:
                 action = "created"

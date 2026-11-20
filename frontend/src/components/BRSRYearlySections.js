@@ -8,6 +8,7 @@ import { Input } from './ui/input';
 import { Label } from './ui/label';
 import { Badge } from './ui/badge';
 import { QuestionStatusBadge, SectionEditBar, SectionHeading, SECTION_A_KEYS } from './BRSRSectionEdit';
+import { changedQuestionKeys, snapshotResponses } from '../utils/changedQuestions';
 import {
   Dialog,
   DialogContent,
@@ -436,8 +437,11 @@ export default function BRSRYearlySections({ isEditing = false, hideSections = [
   const baselineRef = useRef({});
   useEffect(() => {
     if (loading) return;
-    baselineRef.current = Object.fromEntries(Object.entries(mapFormDataToResponses()).map(([k, v]) => [k, JSON.stringify(v)]));
+    baselineRef.current = snapshotResponses(mapFormDataToResponses());
   }, [loading]);
+  useEffect(() => {
+    if (!loading && (editingSection || isEditing)) baselineRef.current = snapshotResponses(mapFormDataToResponses());
+  }, [editingSection, isEditing]);
 
   // Map ESG responses to yearly section form data
   const mapResponsesToFormData = (responses, otherYearTurnover = {}) => {
@@ -676,9 +680,10 @@ export default function BRSRYearlySections({ isEditing = false, hideSections = [
       const currentResponses = mapFormDataToResponses();
 
       // Save current year data via ESG Questionnaire API
-      const alreadySaved = (k) => questionStatuses[k]?.status && questionStatuses[k].status !== 'pending';
-      const toSave = SECTION_A_KEYS[id].filter((k) => k in currentResponses && canEditQuestion(k)
-        && (alreadySaved(k) || JSON.stringify(currentResponses[k]) !== baselineRef.current[k]));
+      const toSave = changedQuestionKeys({
+        keys: SECTION_A_KEYS[id], current: currentResponses, baseline: baselineRef.current,
+        statuses: questionStatuses, status, canEdit: canEditQuestion,
+      });
       const results = await Promise.allSettled(toSave.map((k) => postQuestionResponse(`${API}/esg-questionnaire/response`,
         { question_key: k, value: currentResponses[k], reporting_period: reportingYear, status },
         { headers: getAuthHeader() }
