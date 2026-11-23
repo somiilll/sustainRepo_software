@@ -1,5 +1,7 @@
 # Software Rules (scenarios)
 
+**Two parts: PART A = BRSR / GRI questions. PART B = ESG metrics (Environment, Social, Governance records).** The two work differently; every rule says which one it is for.
+
 Written from the code and from the user's instructions. Any rule the user states, on any topic, is added here.
 Marked **GAP** = the code does not behave the way a rule would expect. Not every line has been tested in the running app.
 
@@ -17,7 +19,9 @@ Approval chain used below: **User1 → Approver1 → Approver2**. "Sees" means c
 
 ---
 
-## 1. Who can see / open a question
+# PART A - BRSR / GRI questions
+
+## A1. Who can see / open a question
 | Person | Sees the question? |
 |---|---|
 | Admin | Yes, every question |
@@ -31,7 +35,7 @@ Only Admin can create / edit / delete assignments and send reminders.
 
 ---
 
-## 2. First entry (no approved value yet), approval ON
+## A2. First entry (no approved value yet), approval ON
 | Who enters and saves | What happens | Status shown | Who sees the value | Whose queue |
 |---|---|---|---|---|
 | **User1** | Goes to level 1 | Completed, Awaiting Approval | Everyone with access sees User1's value (there is no approved value to show instead) | Approver1 (and Admin) |
@@ -42,13 +46,15 @@ Only Admin can create / edit / delete assignments and send reminders.
 | **Admin** enters it | Direct save, no queue | Approved / Completed | Everyone | none |
 | Approval OFF, or no approver set | Last save wins, no queue | Completed | Everyone | none |
 
+> **Open point:** "Everyone with access" is what the code does today. The user's expectation is that a value entered by Approver1 is not visible to User1, and a value entered by Approver2 is not visible to Approver1 or User1. This is **not implemented**; the exact rule is still to be confirmed.
+
 ### Reject
 - Approver1 or Approver2 (or Admin) rejects with a reason → status **Rejected**, reason is in version history.
 - A rejected first entry keeps the values last saved by the lower-level approver (if any) and shows Rejected. User1 can edit and save again.
 
 ---
 
-## 3. Editing an already **Approved** value
+## A3. Editing an already **Approved** value
 | Who edits | What happens | What the editor sees | What everyone else sees |
 |---|---|---|---|
 | **User1** (Section B / C / GRI) | The edit becomes a **proposal**. The stored approved answer is untouched | Own proposal, status Awaiting Approval | The **approved** value |
@@ -71,19 +77,78 @@ User1 and User2 each propose a change to the approved value:
 
 ---
 
-## 4. Draft values ("Save as Draft")
+## A4. Draft values ("Save as Draft")
 | Scenario | What happens |
 |---|---|
 | User1 saves a **draft** | Saved straight onto the answer with status **Draft**. No approval is started and nothing goes to any queue |
 | Who sees the draft | Everyone with access sees the same value with status Draft (last save wins) |
 | User2 saves a draft after User1 | Replaces User1's draft value |
-| User1 presses **Save Response** later | Normal save: goes through approval (section 2) and **removes other users' drafts and User1's own draft** for that question |
+| User1 presses **Save Response** later | Normal save: goes through approval (A2) and **removes other users' drafts and User1's own draft** for that question |
 | Empty value | Always stored as Pending, never Draft or Completed |
 | **GAP** | Saving a **draft over an Approved value** replaces the stored value directly with no approval (per code). Needs a decision |
 
 ---
 
-## 5. KPI overwrite (ESG KPI vs person's answer)
+# PART B - ESG metrics (Environment / Social / Governance records)
+
+A record = one filled entry for a category / subcategory / facility / reporting period (monthly, quarterly, yearly). Same cast and same chain **User1 -> Approver1 -> Approver2**. Approval ON means the assignment "Requires approval".
+
+## B1. Who can see a record
+| Person | Sees |
+|---|---|
+| Admin | All records |
+| User1 / User2 (assignees), Approver1, Approver2 | Workflow organization: records in the categories/subcategories they are assigned to (as assignee **or** approver). A facility-level assignment only exposes that facility's records |
+| Anyone (organization **without** approval workflow) | Records they created or edited, plus all records of facilities assigned to them |
+| Outsider | Nothing |
+- Someone else's **Draft** record is not visible at all (opening it returns not found). Drafts belong to their creator.
+- Pending (awaiting approval) records are visible to everyone who can see the category: **a record entered by Approver1 or Approver2 is not hidden from User1** in the current code. (User expectation recorded: a value entered higher up the chain should not be visible lower down - **NOT implemented, waiting for the exact rule**; applies to Part A too.)
+
+## B2. First entry (new record), approval ON
+| Who saves | Result | Record status | Whose approval queue |
+|---|---|---|---|
+| **User1** | Record is created and waits | Awaiting approval (`pending_approval`) | Approver1 (level 1), Admin |
+| Approver1 approves | Next level | Awaiting approval | Approver2 |
+| Approver2 approves | Final | Approved | none |
+| **Approver1** enters the record | Enters at the next level | Awaiting approval | Approver2 |
+| **Approver2** (final approver) enters it | Saved directly, even without being an assignee | Not required / approved | none |
+| **Admin** | Saved directly (no assignment needed) | Not required / approved | none |
+| Approval OFF | Saved directly | Completed | none |
+- A **rejected** record can be edited by the assignee; saving it again **resubmits** it for approval.
+- Rejection reason is stored in the version history.
+
+## B3. Editing an already Approved record
+| Who edits | What happens | Editor sees | Everyone else sees |
+|---|---|---|---|
+| **User1** | The record is **not changed**. An edit **proposal** is created (only **one pending proposal per user per record**) | Approved record + own proposal values | The approved record |
+| **Approver1** | Proposal enters at level 2 (Approver2) | Own proposal | Approved record |
+| **Approver2** (final) | Saved directly | New values | New values |
+| **Admin** | Saved directly; pending create/edit requests on that record are **deleted** | New values | New values |
+- Approvers (Approver1/Approver2/Admin) see the approved record **plus all pending proposals** in the queue.
+- Approved -> the proposal's values replace the record. Rejected -> the proposal is discarded, the approved record stays as it was (no rollback needed).
+- Two users propose at once: each proposal is listed; when one is approved the other pending edit is logged as discarded ("another request was approved first").
+- Editing a record that is **still waiting for its first approval** (never approved) does not create a new proposal: the existing approval request is **updated in place**.
+- An approver may change values before approving; the original submission and the approver's edits are both kept in history.
+
+## B4. Draft (ESG metrics)
+| Scenario | What happens |
+|---|---|
+| User1 saves a **new** record as Draft | Record status Draft, no approval needed; **only User1 can see/open it** |
+| User1 opens an existing (approved/completed) record and saves as Draft | A **personal edit draft** is stored for User1 only; everyone else keeps seeing the saved record |
+| User1 submits the draft (Save / Complete) | Goes through B2/B3 (proposal or pending approval) |
+| Admin | Admin saves are direct; draft rules do not apply to admin overrides |
+
+## B5. Overwrite / KPI
+- The "Overwrite ESG KPI data?" dialog and Match with KPI do **not** exist for ESG metrics. ESG metrics are the **source** (KPIs); only BRSR/GRI questions are filled from them (rules in A5).
+
+## B6. Tasks and period status (ESG metrics only)
+- Each assignment generates one task per reporting period (e.g. each month). A task is Filled when its record is saved/approved, Awaiting approval when the record is pending, Overdue after its due date, otherwise Pending.
+- Overdue/awaiting counts shown in the tracker are for the selected reporting year only.
+
+---
+
+# PART A (continued)
+
+## A5. KPI overwrite (ESG KPI vs person's answer) - BRSR / GRI only
 A question fed by ESG KPI starts in **KPI mode** (the KPI sync owns the answer). A person can own it only after an **Admin overwrites** it → **Manual mode** (per question, per reporting period).
 
 | Scenario | Result |
@@ -104,7 +169,7 @@ A question fed by ESG KPI starts in **KPI mode** (the KPI sync owns the answer).
 
 ---
 
-## 6. Status meanings
+## A6. Status meanings (both parts use the same colours in the tracker)
 | Status | Meaning | Colour (tracker) |
 |---|---|---|
 | Pending | Nothing entered | Grey |
@@ -122,12 +187,12 @@ A question fed by ESG KPI starts in **KPI mode** (the KPI sync owns the answer).
 
 ---
 
-## 7. Reminders
+## Both parts: Reminders
 - Only Admin sends reminders. A reminder goes to the **assignee** when entry is pending and to the **approver at the current level** when approval is pending.
 - Completed and Approved questions can't be reminded; unassigned questions have nobody to remind.
 
 ---
 
-## 8. Reporting year (tracker)
+## Both parts: Reporting year (tracker)
 - One Reporting Period selector controls the Environment, Social, Governance, BRSR and GRI tabs.
 - The year is saved on every assignment and every answer. Progress, stats and awaiting-approval counts show only the selected year.
