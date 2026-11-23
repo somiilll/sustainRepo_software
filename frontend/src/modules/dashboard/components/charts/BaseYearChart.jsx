@@ -18,12 +18,12 @@
 //   },
 
 //   'Scope 2': {
-//     base: '#A9BDEB',
+//     base: '#B0C0EC',
 //     reporting: '#3B82F6',
 //   },
 
 //   'Scope 3': {
-//     base: '#BDB1EB',
+//     base: '#BEB3EB',
 //     reporting: '#8B5CF6',
 //   },
 // };
@@ -201,18 +201,18 @@ import {
 
 const SCOPE_COLORS = {
   'Scope 1': {
-    base: '#EBC3A6',
-    reporting: '#D38549',
+    base: '#F9C9B8',
+    reporting: '#EF7A5A',
   },
 
   'Scope 2': {
-    base: '#A9BDEB',
-    reporting: '#4973D9',
+    base: '#B0C0EC',
+    reporting: '#486ED1',
   },
 
   'Scope 3': {
-    base: '#BDB1EB',
-    reporting: '#7058D3',
+    base: '#BEB3EB',
+    reporting: '#6A53CF',
   },
 };
 

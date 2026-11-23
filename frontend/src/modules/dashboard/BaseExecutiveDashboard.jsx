@@ -9,7 +9,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
 import { format } from 'date-fns';
-import { Activity, BarChart3, Flame, Leaf, Loader2, RadioTower, TreeDeciduous } from 'lucide-react';
+import { Activity, BarChart3, Flame, Leaf, Loader2, TreeDeciduous } from 'lucide-react';
 
 import { useAuth } from '../../contexts/AuthContext';
 import StickyFilterBar from './components/filters/StickyFilterBar';
@@ -45,7 +45,7 @@ export default function BaseExecutiveDashboard({ data, hasScope3 }) {
     showFilters, setShowFilters,
     showFacilityDropdown, setShowFacilityDropdown, facilityDropdownRef,
     filteredData, baseYearComparison,
-    isLive, lastLiveUpdateAt, getCurrentFinancialYear,
+    getCurrentFinancialYear,
   } = data;
 
   const [heatmapView, setHeatmapView] = useState('india');
@@ -189,22 +189,11 @@ export default function BaseExecutiveDashboard({ data, hasScope3 }) {
     getCurrentFinancialYear,
   };
 
-  const liveBadge = isLive ? (
-    <span
-      className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-emerald-700 bg-emerald-100/70 border border-emerald-200 rounded-full px-2 py-0.5"
-      title={lastLiveUpdateAt ? `Updated ${format(lastLiveUpdateAt, 'HH:mm:ss')}` : ''}
-    >
-      <RadioTower className="w-3 h-3" />
-      Live
-    </span>
-  ) : null;
-
   return (
     <div className="w-full max-w-full space-y-6 overflow-x-visible pb-0" data-testid="executive-dashboard">
       <StickyFilterBar
         title={organization?.name ? `${organization.name} · GHG Dashboard` : 'GHG Dashboard'}
         subtitle={`Reporting window: ${dateRangeLabel}`}
-        liveBadge={liveBadge}
         showFilters={showFilters}
         setShowFilters={setShowFilters}
         filterProps={filterProps}

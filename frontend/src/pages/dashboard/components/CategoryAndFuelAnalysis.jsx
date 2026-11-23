@@ -33,7 +33,7 @@ function EmissionCategoriesCard({ stats }) {
   const maxEmission = topCategories[0]?.total_emissions || 1;
   const categoryColors = {
     'Stationary Combustion': '#059669',
-    'Mobile Combustion': '#4973D9',
+    'Mobile Combustion': '#486ED1',
     'Fugitive Emissions': '#F59E0B',
     'Purchased Electricity': '#8B5CF6',
     'Purchased Heat/Steam': '#EC4899',

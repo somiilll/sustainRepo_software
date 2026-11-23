@@ -6,7 +6,9 @@
  */
 import React from 'react';
 import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from 'recharts';
-import { SCOPE_COLORS } from '../../scopeColors';
+import { SCOPE_COLORS, SCOPE_TEXT_COLORS } from '../../scopeColors';
+
+const LEGEND_KEYS = { 'Scope 1': 'scope1', 'Scope 2': 'scope2', 'Scope 3': 'scope3', Biogenic: 'biogenic' };
 
 
 function GradientDef({ id, color }) {
@@ -60,7 +62,7 @@ export default function ScopeTrendChart({ data = [], hasScope3 = false, height =
             }}
             formatter={(v) => `${Number(v).toFixed(2)} tCO₂e`}
           />
-          <Legend wrapperStyle={{ fontSize: 11 }} iconType="circle" />
+          <Legend wrapperStyle={{ fontSize: 11 }} iconType="circle" formatter={(value) => <span style={{ color: SCOPE_TEXT_COLORS[LEGEND_KEYS[value]] || "#44403C" }}>{value}</span>} />
           <Area type="monotone" dataKey="scope1" name="Scope 1" stroke={SCOPE_COLORS.scope1} fill="url(#grad-s1)" strokeWidth={2.2} />
           <Area type="monotone" dataKey="scope2" name="Scope 2" stroke={SCOPE_COLORS.scope2} fill="url(#grad-s2)" strokeWidth={2.2} />
           {hasScope3 && (

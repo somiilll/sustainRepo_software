@@ -10,9 +10,9 @@ const FILTERS = [
 ];
 
 const SCOPE_STYLE = {
-  scope1: { label: 'Scope 1', color: '#D38549', pill: 'bg-orange-50 text-orange-900', icon: Factory, iconWrap: 'bg-orange-100 text-orange-900' },
-  scope2: { label: 'Scope 2', color: '#4973D9', pill: 'bg-blue-50 text-blue-900', icon: Zap, iconWrap: 'bg-blue-100 text-blue-900' },
-  scope3: { label: 'Scope 3', color: '#7058D3', pill: 'bg-violet-50 text-violet-900', icon: Box, iconWrap: 'bg-violet-100 text-violet-900' },
+  scope1: { label: 'Scope 1', color: '#EF7A5A', pill: 'bg-orange-50 text-[#B4462A]', icon: Factory, iconWrap: 'bg-orange-100 text-[#B4462A]' },
+  scope2: { label: 'Scope 2', color: '#486ED1', pill: 'bg-blue-50 text-blue-900', icon: Zap, iconWrap: 'bg-blue-100 text-blue-900' },
+  scope3: { label: 'Scope 3', color: '#6A53CF', pill: 'bg-violet-50 text-violet-900', icon: Box, iconWrap: 'bg-violet-100 text-violet-900' },
 };
 
 const formatValue = (value) => Number(value || 0).toLocaleString('en-IN', {
