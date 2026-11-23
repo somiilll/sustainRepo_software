@@ -1174,3 +1174,6 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 - Server-side duplicate-evidence lookup `GET /api/evidence/duplicates` (scopes: `ghg`, `esg:<section>:<category>`, `brsr`, `gri`); uploads tagged with `evidence_scope`. Wired into GHG add/edit forms and ESG metrics data entry (not yet: EmissionProposalForm, ESGRecords.js).
 - Question-level BRSR/GRI evidence (`/api/report-evidence/...`, `QuestionEvidence.jsx`) with upload/view/download/delete, duplicate check within the framework and activity history.
 - GHG evidence add/remove now written to `emission_history` (file names).
+
+
+> **Standing instruction:** Whenever the user states a business or access rule (who can see/edit, approvals, overwrite, status, etc.), record it in `/app/memory/SOFTWARE_RULES.md` in the same turn.
