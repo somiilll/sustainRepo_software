@@ -1264,7 +1264,7 @@ export default function ESGTrackingTab({
             
             {/* Approval Settings - Show if either approval workflow or multi-level is enabled */}
             {(approvalWorkflowEnabled || multiLevelApprovalEnabled) && (
-              <div className="space-y-3 rounded-lg border bg-white p-4">
+              <div className="space-y-3">
                 <div className="flex items-start gap-3">
                   <Switch
                     id="requires_approval"
@@ -1285,11 +1285,6 @@ export default function ESGTrackingTab({
                         : 'Requires approval before finalization'
                       }
                     </Label>
-                    <p className="text-xs text-text-muted">
-                      {multiLevelApprovalEnabled
-                        ? 'Submitted data goes through multi-level review before it becomes final.'
-                        : 'Submitted data is reviewed and approved before it becomes final.'}
-                    </p>
                   </div>
                 </div>
                 
@@ -1394,10 +1389,6 @@ export default function ESGTrackingTab({
                         ))}
                     </SelectContent>
                   </Select>
-                  
-                  {assignForm.approval_chain.length === 0 && (
-                    <p className="text-xs text-text-muted">Add approvers in the order they should review (e.g., Manager → Director → VP)</p>
-                  )}
                 </div>
               )}
             </div>

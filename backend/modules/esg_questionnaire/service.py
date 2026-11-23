@@ -23,6 +23,9 @@ from modules.esg_questionnaire.contracts import (
 )
 
 
+from modules.esg_questionnaire.conditional_fields import prune_inactive_dependents
+
+
 class ESGQuestionnaireService:
     """Service for managing ESG questionnaire configs and responses."""
 
@@ -1544,6 +1547,8 @@ class ESGQuestionnaireService:
         
         # If value is empty, set status to "pending" regardless of requested status
         value_is_empty = value is None or (isinstance(value, str) and value.strip() == "")
+        if not value_is_empty:
+            value = prune_inactive_dependents(await self.get_question_config(question_key), value)
         if value_is_empty:
             status = "pending"
         
