@@ -781,10 +781,10 @@ export default function BRSRDetailsSection({
                     onResolved={() => { refreshKpiOverrides(); fetchQuestionStatuses(); }} />
   );
   const groupIStatus = (key) => {
-    if (questionProgress[key]) return questionProgress[key];
     const st = questionStatuses[key];
-    if (!st) return 'pending';
-    return st.approval_status && st.approval_status !== 'not_required' ? st.approval_status : (st.status || 'pending');
+    if (['pending_approval', 'approved', 'rejected'].includes(st?.approval_status)) return st.approval_status;
+    if (questionProgress[key]) return questionProgress[key];
+    return st?.status || 'pending';
   };
 
   const sectionBar = (id) => (

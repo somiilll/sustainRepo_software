@@ -33,7 +33,7 @@ export const StatusPill = ({ status, testId }) => {
 const NotProvided = () => <span className="text-stone-400">Not provided</span>;
 
 const Row = ({ n, label, questionKey, status, tags, history, children }) => (
-  <div className="grid grid-cols-[2.5rem_minmax(0,1fr)] items-start gap-x-4 gap-y-2 border-b border-stone-100 px-5 py-4 last:border-b-0 md:grid-cols-[2.5rem_minmax(0,1.1fr)_minmax(0,1.6fr)_11rem_2rem] md:gap-x-6"
+  <div className="grid grid-cols-[2.5rem_minmax(0,1fr)] items-start gap-x-4 gap-y-2 border-b border-stone-100 px-5 py-4 last:border-b-0 md:grid-cols-[2.5rem_minmax(0,1.1fr)_minmax(0,1.6fr)_13rem_2rem] md:gap-x-6"
        data-testid={`group-i-row-${questionKey}`}>
     <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-stone-200 bg-stone-50 text-xs font-semibold tabular-nums text-stone-600">{n}</span>
     <div className="flex min-w-0 flex-wrap items-center gap-2 pt-1">
@@ -174,7 +174,7 @@ export default function BRSRGroupI({ keys, formData, onChange, editing, canSee, 
         </div>
         {editBar}
       </div>
-      <div className="hidden grid-cols-[2.5rem_minmax(0,1.1fr)_minmax(0,1.6fr)_11rem_2rem] gap-x-6 border-y border-stone-200 bg-stone-50 px-5 py-3 text-[11px] font-semibold uppercase tracking-wider text-stone-500 md:grid">
+      <div className="hidden grid-cols-[2.5rem_minmax(0,1.1fr)_minmax(0,1.6fr)_13rem_2rem] gap-x-6 border-y border-stone-200 bg-stone-50 px-5 py-3 text-[11px] font-semibold uppercase tracking-wider text-stone-500 md:grid">
         <span>#</span><span>Question</span><span>Response</span><span>Status</span><span />
       </div>
       {rows.map(([key, n, label, render]) => (
