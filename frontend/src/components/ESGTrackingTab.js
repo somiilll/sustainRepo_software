@@ -711,6 +711,11 @@ export default function ESGTrackingTab({
   };
   
   const isGriView = ['GRI', 'BRSR'].includes(frameworkFilter?.toUpperCase());
+  const refreshAll = () => {
+    fetchFrameworkSummary();
+    if (selectedFramework) fetchSections(selectedFramework);
+    if (selectedSection) fetchDisclosures(selectedFramework, selectedSection);
+  };
   const isGriFramework = frameworkFilter?.toUpperCase() === 'GRI';
 
   if (!isAdmin) {
@@ -754,17 +759,15 @@ export default function ESGTrackingTab({
           </div>
         )}
         
+        {!isGriView && (
         <Button 
           variant="outline" 
           size="sm"
-          onClick={() => {
-            fetchFrameworkSummary();
-            if (selectedFramework) fetchSections(selectedFramework);
-            if (selectedSection) fetchDisclosures(selectedFramework, selectedSection);
-          }}
+          onClick={refreshAll}
         >
           <RefreshCw className="w-4 h-4 mr-2" /> Refresh
         </Button>
+        )}
       </div>
       
       {/* Framework Summary Cards */}
@@ -841,7 +844,7 @@ export default function ESGTrackingTab({
           />
           {sections.length > 0 && (
             <GRIFilters filters={griFilters} onChange={setGriFilters} owners={ownersOf(sections)}
-                        shown={filterSections(sections, griFilters).length} total={sections.length} />
+                        shown={filterSections(sections, griFilters).length} total={sections.length} onRefresh={refreshAll} />
           )}
           {filterSections(sections, griFilters).length === 0 ? (
             <Card className="p-8 text-center text-sm text-text-muted" data-testid="gri-empty">

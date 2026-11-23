@@ -36,18 +36,9 @@ export default function WorkflowTracker() {
     <div className="space-y-7" data-testid="workflow-tracker">
       <ModulePageHeader title="Tracker" icon={ScrollText} iconClassName="border-indigo-200 bg-indigo-50 text-indigo-700" testId="workflow-tracker" />
 
-      <div className="flex items-center gap-2" data-testid="tracker-period-control">
-        <Label className="whitespace-nowrap text-sm">Reporting Period:</Label>
-        <Select value={period} onValueChange={setPeriod}>
-          <SelectTrigger className="w-40 bg-white" data-testid="tracker-period-select"><SelectValue placeholder="Select period" /></SelectTrigger>
-          <SelectContent>
-            {years.map((year) => <SelectItem key={year} value={year}>{year}</SelectItem>)}
-          </SelectContent>
-        </Select>
-      </div>
-
       {period && (
       <Tabs value={section} onValueChange={setSection}>
+        <div className="flex flex-wrap items-center justify-between gap-3">
         <TabsList className="inline-flex h-auto max-w-full flex-wrap items-center gap-1 rounded-2xl border border-stone-200 bg-stone-100/80 p-1.5">
           <TabsTrigger value="environment" className={TRIGGER_CLASS} data-testid="tracker-tab-environment">
             <Leaf className="h-4 w-4" />
@@ -71,6 +62,17 @@ export default function WorkflowTracker() {
             GRI
           </TabsTrigger>
         </TabsList>
+        <div className="flex items-center gap-2" data-testid="tracker-period-control">
+        <Label className="whitespace-nowrap text-sm">Reporting Period:</Label>
+        <Select value={period} onValueChange={setPeriod}>
+          <SelectTrigger className="w-40 bg-white" data-testid="tracker-period-select"><SelectValue placeholder="Select period" /></SelectTrigger>
+          <SelectContent>
+            {years.map((year) => <SelectItem key={year} value={year}>{year}</SelectItem>)}
+          </SelectContent>
+        </Select>
+        </div>
+
+        </div>
 
         <TabsContent value="environment" className="mt-5">
           <ESGRecordsTracker section="environment" reportingPeriodOverride={period} hideReportingPeriodSelector />
