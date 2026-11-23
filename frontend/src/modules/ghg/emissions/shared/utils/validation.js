@@ -64,7 +64,6 @@ const validateLegacyOverrideValues = (data = {}, periodSuffix = '') => {
     ['overrideCalorificValue', 'calorificValue', 'Calorific Value'],
     ['overrideDensity', 'density', 'Density'],
     ['overrideEmissionFactorHeat', 'emissionFactorHeat', 'Custom CO₂ Emission Factor (Heat Basis)'],
-    ['useCustomEmissionFactor', 'customEmissionFactor', 'Custom Emission Factor'],
     ['override_density', 'density', 'Density'],
   ];
   for (const [enabledKey, valueKey, label] of overrideFields) {
@@ -591,13 +590,6 @@ export const validateStep3 = ({
       const legacyOverrideError = validateLegacyOverrideValues(data, ` for ${monthName}`);
       if (legacyOverrideError) return { valid: false, message: legacyOverrideError };
 
-      if (data.useCustomEmissionFactor && !data.customEmissionFactor) {
-        return { valid: false, message: `Custom Emission Factor is missing for ${monthName}` };
-      }
-      if (data.quantity && data.useCustomEmissionFactor && !data.customEmissionFactorSource?.trim()) {
-        const monthName = MONTHS.find(m => m.key === monthKey)?.name || monthKey;
-        return { valid: false, message: `Please enter source/justification for custom emission factor in ${monthName}` };
-      }
       if (data.overrideCalorificValue && !data.calorificValue) {
         return { valid: false, message: `Calorific Value is missing for ${monthName}` };
       }

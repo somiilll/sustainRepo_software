@@ -2041,6 +2041,17 @@ export default function EmissionEntryForm({
         />
       </EmissionFormSection>
 
+      {scope === 'scope2' && !formConfig && (
+        <div className="rounded-xl border border-stone-200 bg-white p-6 text-sm text-stone-600" data-testid="scope2-config-pending">
+          {!category
+            ? 'Select a category to continue.'
+            : loadingFormConfig
+              ? 'Loading form configuration...'
+              : 'No form configuration is available for this category. Ask an administrator to configure it.'}
+        </div>
+      )}
+
+      {!(scope === 'scope2' && !formConfig) && (<>
       <EmissionFormSection
         testId="emission-reporting-frequency-section"
       >
@@ -2132,6 +2143,7 @@ export default function EmissionEntryForm({
           fieldOptions={resolvedGhgFieldOptions}
         />
       </EmissionFormSection>
+      </>)}
 
       <EmissionFormSection
         title="Optional fields"

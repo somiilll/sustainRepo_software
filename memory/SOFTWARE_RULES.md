@@ -216,3 +216,7 @@ A question fed by ESG KPI starts in **KPI mode** (the KPI sync owns the answer).
 ## Both parts: Reporting year (tracker)
 - One Reporting Period selector controls the Environment, Social, Governance, BRSR and GRI tabs.
 - The year is saved on every assignment and every answer. Progress, stats and awaiting-approval counts show only the selected year.
+
+## Both parts: GHG entry form (Scope 2)
+- For Scope 2, the Financial Year, Frequency and Monthly Data sections stay hidden until a Category with a form configuration is chosen. Until then the form shows "Select a category to continue", "Loading form configuration..." or "No form configuration is available for this category. Ask an administrator to configure it."
+- The old Scope 2 fallback (single Quantity + default emission factor + per-month "Use Custom Emission Factor") has been removed. Scope 1, Scope 3 and Biogenic still show the table before a category is chosen (not changed).
