@@ -12,7 +12,7 @@ export default function KpiOverrideHost() {
   const names = pending?.info?.categories?.join(', ') || 'ESG KPI';
 
   return (
-    <AlertDialog open={!!pending} onOpenChange={(isOpen) => !isOpen && settle(false)}>
+    <AlertDialog open={!!pending} onOpenChange={(isOpen) => !isOpen && settle('cancel')}>
       <AlertDialogContent data-testid="kpi-override-dialog">
         <AlertDialogHeader>
           <AlertDialogTitle>Overwrite ESG KPI data?</AlertDialogTitle>
@@ -21,6 +21,7 @@ export default function KpiOverrideHost() {
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
+          <AlertDialogCancel onClick={() => settle('cancel')} data-testid="kpi-override-cancel">Cancel</AlertDialogCancel>
           <AlertDialogCancel onClick={() => settle(false)} data-testid="kpi-override-keep">Keep KPI data</AlertDialogCancel>
           <AlertDialogAction onClick={() => settle(true)} data-testid="kpi-override-confirm">Overwrite with my response</AlertDialogAction>
         </AlertDialogFooter>
