@@ -46,7 +46,7 @@ Only Admin can create / edit / delete assignments and send reminders.
 | **Admin** enters it | Direct save, no queue | Approved / Completed | Everyone | none |
 | Approval OFF, or no approver set | Last save wins, no queue | Completed | Everyone | none |
 
-> **Open point:** "Everyone with access" is what the code does today. The user's expectation is that a value entered by Approver1 is not visible to User1, and a value entered by Approver2 is not visible to Approver1 or User1. This is **not implemented**; the exact rule is still to be confirmed.
+> **Open point (BRSR / GRI only):** For BRSR / GRI questions "Everyone with access" is what the code does today. The user's expectation is the same hiding that ESG metrics already have (B1): a value entered by Approver1 is not visible to User1, and a value entered by Approver2 is not visible to Approver1 or User1. This is **not implemented for BRSR / GRI**; the exact rule is still to be confirmed.
 
 ### Reject
 - Approver1 or Approver2 (or Admin) rejects with a reason → status **Rejected**, reason is in version history.
@@ -96,15 +96,32 @@ User1 and User2 each propose a change to the approved value:
 
 A record = one filled entry for a category / subcategory / facility / reporting period (monthly, quarterly, yearly). Same cast and same chain **User1 -> Approver1 -> Approver2**. Approval ON means the assignment "Requires approval".
 
-## B1. Who can see a record
+## B1. Who can see a record (ESG metrics data log / record list)
+Category access first, then the **"hidden until acted"** rule decides which records you see.
+
+**Category access**
 | Person | Sees |
 |---|---|
 | Admin | All records |
-| User1 / User2 (assignees), Approver1, Approver2 | Workflow organization: records in the categories/subcategories they are assigned to (as assignee **or** approver). A facility-level assignment only exposes that facility's records |
-| Anyone (organization **without** approval workflow) | Records they created or edited, plus all records of facilities assigned to them |
+| Assignee / approver (workflow organization) | Only records in the categories/subcategories assigned to them; a facility-level assignment shows only that facility's records |
+| Anyone (organization without approval workflow) | Records they created or edited, plus all records of their assigned facilities |
 | Outsider | Nothing |
-- Someone else's **Draft** record is not visible at all (opening it returns not found). Drafts belong to their creator.
-- Pending (awaiting approval) records are visible to everyone who can see the category: **a record entered by Approver1 or Approver2 is not hidden from User1** in the current code. (User expectation recorded: a value entered higher up the chain should not be visible lower down - **NOT implemented, waiting for the exact rule**; applies to Part A too.)
+- Someone else's **Draft** record is invisible. Drafts belong to their creator.
+
+**Hidden until acted (records created through an approval chain)**
+Every new record remembers who created it (`log_creator_level`: 0 = an assignee, N = the approver at chain level N) and how far approval has got (`log_acted_max`). Chain: **User1 -> Approver1 (L1) -> Approver2 (L2)**.
+
+| Record created by | User1 / other assignees | Approver1 (L1) | Approver2 (L2) |
+|---|---|---|---|
+| **User1** (assignee) | Yes (all assignees see assignee-created records, pending ones too) | In the **approval queue** at once; in the data log once Level 1 has acted | In the **approval queue** when it reaches Level 2; in the data log once Level 2 has acted (= fully approved) |
+| **Approver1** | **Never** (even after final approval) | Yes (own record) | In the approval queue; in the data log once Level 2 has acted |
+| **Approver2** (final approver) | **Never** | **Never** | Yes (own record, saved directly) |
+| Any creator, **Admin** viewing | Admin sees everything | | |
+
+- A rejected record: levels up to the one that rejected count as having acted.
+- Visibility is **fixed when the record is created**. Later edits, proposals and deletes never change who can see it.
+- Older records without these markers, and direct saves by an assignee, stay visible to everyone with category access.
+- Applies to ESG metric records and the GHG emission log / KPI record list. **It does not apply to BRSR / GRI questions** (Part A).
 
 ## B2. First entry (new record), approval ON
 | Who saves | Result | Record status | Whose approval queue |
@@ -112,8 +129,8 @@ A record = one filled entry for a category / subcategory / facility / reporting 
 | **User1** | Record is created and waits | Awaiting approval (`pending_approval`) | Approver1 (level 1), Admin |
 | Approver1 approves | Next level | Awaiting approval | Approver2 |
 | Approver2 approves | Final | Approved | none |
-| **Approver1** enters the record | Enters at the next level | Awaiting approval | Approver2 |
-| **Approver2** (final approver) enters it | Saved directly, even without being an assignee | Not required / approved | none |
+| **Approver1** enters the record | Enters at the next level. **User1 cannot see this record** (B1) | Awaiting approval | Approver2 |
+| **Approver2** (final approver) enters it | Saved directly, even without being an assignee. **User1 and Approver1 cannot see it** (B1) | Not required / approved | none |
 | **Admin** | Saved directly (no assignment needed) | Not required / approved | none |
 | Approval OFF | Saved directly | Completed | none |
 - A **rejected** record can be edited by the assignee; saving it again **resubmits** it for approval.
