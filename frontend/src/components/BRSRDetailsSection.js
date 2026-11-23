@@ -825,7 +825,7 @@ export default function BRSRDetailsSection({
          'brsr_a_assurance_provider', 'brsr_a_assurance_type'].includes(k)
       ))) && (statusFilter === 'all' || BASIC_FILTER_KEYS.some(matchesFilter)) && (
       <BRSRGroupI
-        keys={GROUP_I_KEYS}
+        keys={isAdmin ? GROUP_I_KEYS : GROUP_I_KEYS.filter((k) => (assignedQuestionKeys || []).includes(k))}
         formData={formData}
         onChange={handleInputChange}
         editing={inSection('I')}
