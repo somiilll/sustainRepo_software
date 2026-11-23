@@ -1176,4 +1176,4 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 - GHG evidence add/remove now written to `emission_history` (file names).
 
 
-> **Standing instruction:** Whenever the user states a business or access rule (who can see/edit, approvals, overwrite, status, etc.), record it in `/app/memory/SOFTWARE_RULES.md` in the same turn.
+> **Standing instruction:** Whenever the user states ANY rule about how the software should work (any module or topic: access, approvals, overwrite, statuses, calculations, layout, colours, naming, workflow, etc.), record it in `/app/memory/SOFTWARE_RULES.md` in the same turn.

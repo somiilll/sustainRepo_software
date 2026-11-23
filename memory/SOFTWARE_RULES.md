@@ -1,6 +1,6 @@
 # Software Rules
 
-Rules the product follows today, written from the code. Each rule says where it is enforced:
+Rules the product follows today, written from the code and from the user's instructions. Any rule the user states, on any topic, is added here. Each rule says where it is enforced:
 **[Server]** = the backend refuses or applies it, **[UI]** = only the screen enforces it.
 Rules marked **GAP** are known to be missing or only partly enforced.
 
