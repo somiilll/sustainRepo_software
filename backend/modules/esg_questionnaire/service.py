@@ -2706,6 +2706,7 @@ class ESGQuestionnaireService:
         - Stores last_approved_value for rejection revert (same as Section B/C)
         """
         for question_key, new_value in responses.items():
+            new_value = prune_inactive_dependents(await self.get_question_config(question_key), new_value)
             # Get existing response for this question (flat format)
             existing = await self._responses.find_one({
                 "org_id": org_id,
