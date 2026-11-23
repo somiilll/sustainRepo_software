@@ -35,9 +35,9 @@ const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 // A slightly deeper, mature rust for the main tab/text so it remains readable
 const SCOPE_COLORS = SHARED_SCOPE_COLORS;
 
-const S1_COLORS = ['#EF7A5A', '#D4694A', '#F59A80', '#C25A3C'];
-const S2_COLORS = ['#486ED1', '#6E8DDD', '#3A58B0', '#8FA8E6'];
-const S3_COLORS = ['#6A53CF', '#8570D8', '#5643B0', '#A094E2', '#45359A', '#BBB1EA', '#7A64D4'];
+const S1_COLORS = ['#86306F', '#6E2759', '#A24D8B', '#5A1F49'];
+const S2_COLORS = ['#3B82F6', '#60A5FA', '#2563EB', '#93C5FD'];
+const S3_COLORS = ['#8B5CF6', '#A78BFA', '#7C3AED', '#C4B5FD', '#6D28D9', '#DDD6FE', '#9F7AEA'];
 const TREEMAP_COLORS = ['#059669', '#0ea5e9', '#f59e0b', '#8b5cf6', '#ef4444', '#ec4899', '#14b8a6', '#f97316', '#6366f1', '#84cc16'];
 const ENERGY_COLORS = { renewable: '#059669', nonRenewable: '#f59e0b' };
 const WATER_COLORS = { withdrawn: '#0ea5e9', consumed: '#6366f1', discharged: '#f97316', recycled: '#059669' };
@@ -262,8 +262,8 @@ function HorizontalBarSection({ data, colors, unit = 'tCO₂e', maxValue }) {
 
 // export function ScopeContributionCard({ scope1, scope2, scope3 }) {
 //   const scopes = [
-//     { label: 'Scope 1 (Direct Emissions)', data: scope1, colors: S1_COLORS, accent: '#EF7A5A' },
-//     { label: 'Scope 2 (Indirect Grid Energy)', data: scope2, colors: S2_COLORS, accent: '#486ED1' },
+//     { label: 'Scope 1 (Direct Emissions)', data: scope1, colors: S1_COLORS, accent: '#86306F' },
+//     { label: 'Scope 2 (Indirect Grid Energy)', data: scope2, colors: S2_COLORS, accent: '#3B82F6' },
 //     { label: 'Scope 3 (Value Chain)', data: [...(scope3?.upstream || []), ...(scope3?.downstream || [])], colors: S3_COLORS, accent: '#3B82F6' },
 //   ];
 
@@ -350,15 +350,15 @@ function HorizontalBarSection({ data, colors, unit = 'tCO₂e', maxValue }) {
 
 export function ScopeContributionCard({ scope1, scope2, scope3, splitScope3 = false, }) {
   const scopes = [
-    { label: 'Scope 1 (Direct Emissions)', data: scope1, colors: S1_COLORS, accent: '#EF7A5A' },
-    { label: 'Scope 2 (Indirect Grid Energy)', data: scope2, colors: S2_COLORS, accent: '#486ED1' },
+    { label: 'Scope 1 (Direct Emissions)', data: scope1, colors: S1_COLORS, accent: '#86306F' },
+    { label: 'Scope 2 (Indirect Grid Energy)', data: scope2, colors: S2_COLORS, accent: '#3B82F6' },
     ...(splitScope3
     ? [
         {
           label: "Scope 3 Upstream",
           data: scope3?.upstream || [],
           colors: S3_COLORS,
-          accent: "#6A53CF",
+          accent: "#8B5CF6",
         },
         {
           label: "Scope 3 Downstream",
@@ -375,7 +375,7 @@ export function ScopeContributionCard({ scope1, scope2, scope3, splitScope3 = fa
             ...(scope3?.downstream || []),
           ],
           colors: S3_COLORS,
-          accent: "#6A53CF",
+          accent: "#8B5CF6",
         },
       ]),
   ];
@@ -955,7 +955,7 @@ export default function DashboardEnvironment({ data }) {
         <SectionCard 
           title="Direct & Indirect Emissions" 
           subtitle="Scope 1 & Scope 2 composition" 
-          accent="#EF7A5A" /* Matches Scope 1 */
+          accent="#86306F" /* Matches Scope 1 */
           testId="section-scope-1-2"
         >
           <ScopeContributionCard
@@ -969,7 +969,7 @@ export default function DashboardEnvironment({ data }) {
         <SectionCard 
           title="Value Chain Emissions" 
           subtitle="Scope 3 composition" 
-          accent="#6A53CF" /* Matches Scope 3 */
+          accent="#8B5CF6" /* Matches Scope 3 */
           testId="section-scope-3"
         >
           <ScopeContributionCard

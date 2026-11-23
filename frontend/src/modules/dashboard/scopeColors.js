@@ -1,22 +1,22 @@
 /** One muted, deep colour per GHG scope across every dashboard. Biogenic is shown separately in brown. */
 export const SCOPE_COLORS = {
-  scope1: '#EF7A5A',
-  scope2: '#486ED1',
-  scope3: '#6A53CF',
+  scope1: '#86306F',
+  scope2: '#3B82F6',
+  scope3: '#8B5CF6',
   biogenic: '#6B4F3A',
 };
 
 export const SCOPE_TEXT_COLORS = {
-  scope1: '#B4462A',
-  scope2: '#486ED1',
-  scope3: '#6A53CF',
+  scope1: '#86306F',
+  scope2: '#3B82F6',
+  scope3: '#8B5CF6',
   biogenic: '#6B4F3A',
 };
 
 export const SCOPE_SHADES = {
-  scope1: ['#EF7A5A', '#D4694A', '#F59A80', '#C25A3C', '#E8896C', '#F8BBA8'],
-  scope2: ['#486ED1', '#3E60BD', '#6E8DDD', '#3A58B0', '#8FA8E6', '#AFC1EE'],
-  scope3: ['#6A53CF', '#5643B0', '#8570D8', '#45359A', '#A094E2', '#BBB1EA'],
+  scope1: ['#86306F', '#6E2759', '#A24D8B', '#5A1F49', '#B56BA1', '#D3A3C6'],
+  scope2: ['#3B82F6', '#1D4ED8', '#60A5FA', '#2563EB', '#93C5FD', '#BFDBFE'],
+  scope3: ['#8B5CF6', '#7C3AED', '#A78BFA', '#6D28D9', '#C4B5FD', '#DDD6FE'],
   biogenic: ['#6B4F3A', '#503B2B', '#8A6A50'],
 };
 

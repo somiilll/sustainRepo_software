@@ -15,9 +15,9 @@ export const COLORS = [
 ];
 
 export const SCOPE_COLORS = {
-  scope1: '#EF7A5A',
-  scope2: '#486ED1',
-  scope3: '#6A53CF',
+  scope1: '#86306F',
+  scope2: '#3B82F6',
+  scope3: '#8B5CF6',
   biogenic: '#6B4F3A',
 };
 
