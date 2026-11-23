@@ -37,7 +37,7 @@ export default function WorkflowTracker() {
       <ModulePageHeader title="Tracker" icon={ScrollText} iconClassName="border-indigo-200 bg-indigo-50 text-indigo-700" testId="workflow-tracker" />
 
       {period && (
-      <Tabs value={section} onValueChange={setSection}>
+      <Tabs value={section} onValueChange={setSection} className="pt-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
         <TabsList className="inline-flex h-auto max-w-full flex-wrap items-center gap-1 rounded-2xl border border-stone-200 bg-stone-100/80 p-1.5">
           <TabsTrigger value="environment" className={TRIGGER_CLASS} data-testid="tracker-tab-environment">

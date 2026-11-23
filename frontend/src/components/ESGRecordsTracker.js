@@ -389,7 +389,7 @@ export default function ESGRecordsTracker({
           const progressRes = await axios.post(
             `${API}/api/esg-assignments/progress/bulk`,
             categoryList,
-            { headers }
+            { headers, params: { reporting_period: reportingPeriod } }
           );
           setCompletionStats(progressRes.data || {});
         }

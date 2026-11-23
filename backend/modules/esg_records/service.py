@@ -2932,7 +2932,7 @@ class ESGRecordsService:
             )
             assign_query["id"] = {"$in": assigned_ids}
         assignments = await db.esg_assignments.find(
-            assign_query, {"_id": 0, "category": 1, "subcategory": 1, "sub_subcategory": 1, "status": 1, "due_date": 1}).to_list(20000)
+            assign_query, {"_id": 0, "id": 1, "category": 1, "subcategory": 1, "sub_subcategory": 1, "status": 1, "due_date": 1}).to_list(20000)
 
         def covers(a: Dict[str, Any], d: Dict[str, Any]) -> bool:
             return (a.get("category") == d["category"]
@@ -2955,10 +2955,13 @@ class ESGRecordsService:
             if any(a.get("due_date") and str(a["due_date"]) < now for a in open_items):
                 overdue += 1
 
-        awaiting_approval = await db.approval_requests.count_documents({
+        approval_query = {
             "organization_id": org_id, "entity_type": "esg_record", "status": "pending",
             "entity_snapshot.category": {"$in": list({d["category"] for d in category_docs})},
-        })
+        }
+        if reporting_period:
+            approval_query["workflow_id"] = {"$in": [f"assignment_{a['id']}" for a in assignments]}
+        awaiting_approval = await db.approval_requests.count_documents(approval_query)
 
         return {
             "total_categories": total_categories,

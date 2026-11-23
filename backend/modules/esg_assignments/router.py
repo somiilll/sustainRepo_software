@@ -794,6 +794,7 @@ async def get_category_progress_endpoint(
 @router.post("/progress/bulk")
 async def get_bulk_progress_endpoint(
     categories: List[dict],
+    reporting_period: Optional[str] = None,
     current_user: dict = Depends(get_current_user),
 ):
     """
@@ -829,6 +830,9 @@ async def get_bulk_progress_endpoint(
         if sub_subcategory:
             query["sub_subcategory"] = sub_subcategory
         
+        if reporting_period:
+            query["reporting_period"] = reporting_period
+        
         assignments = await db.esg_assignments.find(query, {"_id": 0}).to_list(500)
         
         if not assignments:
@@ -848,7 +852,9 @@ async def get_bulk_progress_endpoint(
             if progress.last_updated and (not last_updated or progress.last_updated > last_updated):
                 last_updated = progress.last_updated
         
-        tasks = await db.esg_reporting_tasks.find(query, {"_id": 0}).to_list(2000)
+        task_query = {k: v for k, v in query.items() if k != "reporting_period"}
+        task_query["assignment_id"] = {"$in": [a["id"] for a in assignments]}
+        tasks = await db.esg_reporting_tasks.find(task_query, {"_id": 0}).to_list(2000)
         awaiting = 0
         for task in tasks:
             if (await completion_service.get_task_status(task)).value == "pending_approval":
