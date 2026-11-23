@@ -18,13 +18,13 @@
 //   },
 
 //   'Scope 2': {
-//     base: '#BFDBFE',
-//     reporting: '#3B82F6',
+//     base: '#BAE6FD',
+//     reporting: '#0EA5E9',
 //   },
 
 //   'Scope 3': {
-//     base: '#DDD6FE',
-//     reporting: '#8B5CF6',
+//     base: '#C7D2FE',
+//     reporting: '#4F46E5',
 //   },
 // };
 
@@ -206,13 +206,13 @@ const SCOPE_COLORS = {
   },
 
   'Scope 2': {
-    base: '#BFDBFE',
-    reporting: '#3B82F6',
+    base: '#BAE6FD',
+    reporting: '#0EA5E9',
   },
 
   'Scope 3': {
-    base: '#DDD6FE',
-    reporting: '#8B5CF6',
+    base: '#C7D2FE',
+    reporting: '#4F46E5',
   },
 };
 

@@ -11,8 +11,8 @@ const FILTERS = [
 
 const SCOPE_STYLE = {
   scope1: { label: 'Scope 1', color: '#86306F', pill: 'bg-fuchsia-50 text-[#86306F]', icon: Factory, iconWrap: 'bg-fuchsia-100 text-[#86306F]' },
-  scope2: { label: 'Scope 2', color: '#3B82F6', pill: 'bg-blue-50 text-blue-700', icon: Zap, iconWrap: 'bg-blue-100 text-blue-700' },
-  scope3: { label: 'Scope 3', color: '#8B5CF6', pill: 'bg-violet-50 text-violet-700', icon: Box, iconWrap: 'bg-violet-100 text-violet-700' },
+  scope2: { label: 'Scope 2', color: '#0EA5E9', pill: 'bg-sky-50 text-sky-700', icon: Zap, iconWrap: 'bg-sky-100 text-sky-700' },
+  scope3: { label: 'Scope 3', color: '#4F46E5', pill: 'bg-indigo-50 text-indigo-700', icon: Box, iconWrap: 'bg-indigo-100 text-indigo-700' },
 };
 
 const formatValue = (value) => Number(value || 0).toLocaleString('en-IN', {
@@ -88,7 +88,7 @@ export default function EmissionsByScopeCategoryList({ data = [], showDescriptio
 
       {showScope3 && activeScope !== 'scope1' && activeScope !== 'scope2' && (
         <p className="mb-3 text-xs text-stone-500" data-testid="scope3-categories-reported">
-          <span className="font-semibold text-violet-700">{scope3Reported} of {SCOPE3_CATEGORY_COUNT}</span> Scope 3 categories reported
+          <span className="font-semibold text-indigo-700">{scope3Reported} of {SCOPE3_CATEGORY_COUNT}</span> Scope 3 categories reported
         </p>
       )}
 

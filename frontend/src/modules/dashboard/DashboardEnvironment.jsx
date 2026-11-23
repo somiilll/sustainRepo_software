@@ -36,8 +36,8 @@ const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 const SCOPE_COLORS = SHARED_SCOPE_COLORS;
 
 const S1_COLORS = ['#86306F', '#6E2759', '#A24D8B', '#5A1F49'];
-const S2_COLORS = ['#3B82F6', '#60A5FA', '#2563EB', '#93C5FD'];
-const S3_COLORS = ['#8B5CF6', '#A78BFA', '#7C3AED', '#C4B5FD', '#6D28D9', '#DDD6FE', '#9F7AEA'];
+const S2_COLORS = ['#0EA5E9', '#38BDF8', '#0284C7', '#7DD3FC'];
+const S3_COLORS = ['#4F46E5', '#6366F1', '#4338CA', '#A5B4FC', '#3730A3', '#C7D2FE', '#818CF8'];
 const TREEMAP_COLORS = ['#059669', '#0ea5e9', '#f59e0b', '#8b5cf6', '#ef4444', '#ec4899', '#14b8a6', '#f97316', '#6366f1', '#84cc16'];
 const ENERGY_COLORS = { renewable: '#059669', nonRenewable: '#f59e0b' };
 const WATER_COLORS = { withdrawn: '#0ea5e9', consumed: '#6366f1', discharged: '#f97316', recycled: '#059669' };
@@ -351,20 +351,20 @@ function HorizontalBarSection({ data, colors, unit = 'tCO₂e', maxValue }) {
 export function ScopeContributionCard({ scope1, scope2, scope3, splitScope3 = false, }) {
   const scopes = [
     { label: 'Scope 1 (Direct Emissions)', data: scope1, colors: S1_COLORS, accent: '#86306F' },
-    { label: 'Scope 2 (Indirect Grid Energy)', data: scope2, colors: S2_COLORS, accent: '#3B82F6' },
+    { label: 'Scope 2 (Indirect Grid Energy)', data: scope2, colors: S2_COLORS, accent: '#0EA5E9' },
     ...(splitScope3
     ? [
         {
           label: "Scope 3 Upstream",
           data: scope3?.upstream || [],
           colors: S3_COLORS,
-          accent: "#8B5CF6",
+          accent: "#4F46E5",
         },
         {
           label: "Scope 3 Downstream",
           data: scope3?.downstream || [],
           colors: S3_COLORS,
-          accent: "#A78BFA",
+          accent: "#6366F1",
         },
       ]
     : [
@@ -375,7 +375,7 @@ export function ScopeContributionCard({ scope1, scope2, scope3, splitScope3 = fa
             ...(scope3?.downstream || []),
           ],
           colors: S3_COLORS,
-          accent: "#8B5CF6",
+          accent: "#4F46E5",
         },
       ]),
   ];
