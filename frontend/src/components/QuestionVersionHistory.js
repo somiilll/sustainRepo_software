@@ -194,7 +194,8 @@ const eventStyle = (type) =>
 const actorLabel = (type) => {
   if (type === 'CREATED' || type === 'UPDATED') return 'Saved by';
   if (type === 'APPROVER_SUBMITTED') return 'Updated by';
-  if (type.startsWith('EVIDENCE_') || type === 'KPI_OVERRIDE_REVERTED') return 'Switched by';
+  if (type.startsWith('EVIDENCE_')) return 'Updated by';
+  if (type === 'KPI_OVERRIDE_REVERTED') return 'Switched by';
   if (type === 'KPI_SYNCED' || type === 'FRAMEWORK_LINKED' || type === 'ORG_PROFILE_SYNCED') return 'Source';
   return 'Requested by';
 };
