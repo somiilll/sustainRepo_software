@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, LabelList } from 'recharts';
-import { SCOPE_COLORS } from '../../scopeColors';
+import { SCOPE_COLORS, SCOPE_SHADES } from '../../scopeColors';
 
 const SCOPE_TABS = [
   { id: 'all', label: 'All' },
@@ -15,8 +15,7 @@ const SCOPE_BARS = [
   { key: 'scope3', label: 'Scope 3', color: SCOPE_COLORS.scope3 },
 ];
 
-const CATEGORY_COLORS = ['#047857', '#D97706', '#2563EB', '#C026D3', '#4D7C0F', '#E11D48', '#0891B2', '#4338CA', '#EA580C', '#7C3AED', '#A16207', '#0369A1', '#B91C1C', '#15803D', '#6D28D9'];
-const ROW_HEIGHT = 44;
+const COLUMN_WIDTH = 96;
 
 const formatEmissions = (value) => Number(value || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 });
 
@@ -43,7 +42,7 @@ function FacilityTooltip({ active, payload, label }) {
 const totalLabel = (props) => {
   const { x, y, width, height, value } = props;
   if (!value) return null;
-  return <text x={x + width + 8} y={y + height / 2 + 4} fontSize={11} fontWeight={600} fill="#44403C">{formatEmissions(value)}</text>;
+  return <text x={x + width / 2} y={y - 6} textAnchor="middle" fontSize={11} fontWeight={600} fill="#44403C">{formatEmissions(value)}</text>;
 };
 
 export default function FacilityChart({ facilities = [], height = 400, className = '', showScope3 = true }) {
@@ -58,7 +57,7 @@ export default function FacilityChart({ facilities = [], height = 400, className
     }
     const totals = new Map();
     ranked.forEach((f) => (f.scopeCategories?.[activeScope] || []).forEach((c) => totals.set(c.name, (totals.get(c.name) || 0) + Number(c.value || 0))));
-    const keys = [...totals.entries()].sort((a, b) => b[1] - a[1]).map(([name], i) => ({ name, key: `category_${i}`, color: CATEGORY_COLORS[i % CATEGORY_COLORS.length] }));
+    const keys = [...totals.entries()].sort((a, b) => b[1] - a[1]).map(([name], i) => ({ name, key: `category_${i}`, color: (SCOPE_SHADES[activeScope] || SCOPE_SHADES.scope1)[i % (SCOPE_SHADES[activeScope] || SCOPE_SHADES.scope1).length] }));
     return {
       categoryKeys: keys,
       rows: ranked.map((f) => {
@@ -77,7 +76,7 @@ export default function FacilityChart({ facilities = [], height = 400, className
   const bars = activeScope === 'all'
     ? SCOPE_BARS.filter((bar) => showScope3 || bar.key !== 'scope3').map((bar) => ({ dataKey: bar.key, name: bar.label, color: bar.color }))
     : categoryKeys.map((c) => ({ dataKey: c.key, name: c.name, color: c.color }));
-  const chartHeight = Math.max(rows.length * ROW_HEIGHT + 60, 220);
+  const chartWidth = Math.max(rows.length * COLUMN_WIDTH + 80, 320);
 
   return (
     <div className={`flex min-h-0 w-full flex-col ${className}`} data-testid="facility-chart">
@@ -86,21 +85,23 @@ export default function FacilityChart({ facilities = [], height = 400, className
           <button key={tab.id} type="button" role="tab" aria-selected={activeScope === tab.id} onClick={() => setActiveScope(tab.id)} data-testid={`facility-emissions-filter-${tab.id}`} className={`rounded-md border px-2.5 py-1 text-[11px] font-semibold transition-colors ${activeScope === tab.id ? 'border-primary bg-primary text-white' : 'border-stone-200 bg-white text-stone-600 hover:border-primary/30 hover:text-primary'}`}>{tab.label}</button>
         ))}
       </div>
-      <div className={isFluid ? 'min-h-[350px] flex-1 overflow-y-auto' : 'overflow-y-auto'} style={isFluid ? undefined : { maxHeight: height }}>
-        <ResponsiveContainer width="100%" height={chartHeight}>
-          <BarChart data={rows} layout="vertical" margin={{ top: 4, right: 70, left: 8, bottom: 4 }} barCategoryGap="28%">
-            <CartesianGrid strokeDasharray="3 3" stroke="#E7E5E4" horizontal={false} />
-            <XAxis type="number" stroke="#A8A29E" fontSize={11} tickLine={false} axisLine={false} unit="" />
-            <YAxis type="category" dataKey="name" width={120} stroke="#57534E" fontSize={11} tickLine={false} axisLine={false} interval={0} />
-            <Tooltip content={<FacilityTooltip />} cursor={{ fill: 'rgba(0,0,0,0.03)' }} />
-            <Legend wrapperStyle={{ fontSize: 11, paddingTop: 8 }} />
-            {bars.map((bar, index) => (
-              <Bar key={bar.dataKey} dataKey={bar.dataKey} name={bar.name} stackId="facility" fill={bar.color} radius={index === bars.length - 1 ? [0, 4, 4, 0] : 0}>
-                {index === bars.length - 1 && <LabelList dataKey="barTotal" content={totalLabel} />}
-              </Bar>
-            ))}
-          </BarChart>
-        </ResponsiveContainer>
+      <div className="overflow-x-auto" data-testid="facility-chart-scroll">
+        <div style={{ minWidth: chartWidth }}>
+          <ResponsiveContainer width="100%" height={isFluid ? 360 : Math.max(Number(height) || 340, 300)}>
+            <BarChart data={rows} margin={{ top: 24, right: 12, left: 0, bottom: 4 }} barCategoryGap="30%">
+              <CartesianGrid strokeDasharray="3 3" stroke="#E7E5E4" vertical={false} />
+              <XAxis dataKey="name" stroke="#57534E" fontSize={11} tickLine={false} axisLine={false} interval={0} />
+              <YAxis stroke="#A8A29E" fontSize={11} tickLine={false} axisLine={false} width={48} />
+              <Tooltip content={<FacilityTooltip />} cursor={{ fill: 'rgba(0,0,0,0.03)' }} />
+              <Legend wrapperStyle={{ fontSize: 11, paddingTop: 8 }} />
+              {bars.map((bar, index) => (
+                <Bar key={bar.dataKey} dataKey={bar.dataKey} name={bar.name} stackId="facility" fill={bar.color} stroke="#fff" strokeWidth={1.5} radius={index === bars.length - 1 ? [4, 4, 0, 0] : 0}>
+                  {index === bars.length - 1 && <LabelList dataKey="barTotal" content={totalLabel} />}
+                </Bar>
+              ))}
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
       </div>
     </div>
   );

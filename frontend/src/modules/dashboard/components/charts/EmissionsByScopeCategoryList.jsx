@@ -10,9 +10,9 @@ const FILTERS = [
 ];
 
 const SCOPE_STYLE = {
-  scope1: { label: 'Scope 1', color: '#F97316', pill: 'bg-orange-50 text-orange-700', icon: Factory, iconWrap: 'bg-orange-100 text-orange-700' },
-  scope2: { label: 'Scope 2', color: '#2563EB', pill: 'bg-blue-50 text-blue-700', icon: Zap, iconWrap: 'bg-blue-100 text-blue-700' },
-  scope3: { label: 'Scope 3', color: '#7C3AED', pill: 'bg-violet-50 text-violet-700', icon: Box, iconWrap: 'bg-violet-100 text-violet-700' },
+  scope1: { label: 'Scope 1', color: '#D38549', pill: 'bg-orange-50 text-orange-900', icon: Factory, iconWrap: 'bg-orange-100 text-orange-900' },
+  scope2: { label: 'Scope 2', color: '#4973D9', pill: 'bg-blue-50 text-blue-900', icon: Zap, iconWrap: 'bg-blue-100 text-blue-900' },
+  scope3: { label: 'Scope 3', color: '#7058D3', pill: 'bg-violet-50 text-violet-900', icon: Box, iconWrap: 'bg-violet-100 text-violet-900' },
 };
 
 const formatValue = (value) => Number(value || 0).toLocaleString('en-IN', {
@@ -88,7 +88,7 @@ export default function EmissionsByScopeCategoryList({ data = [], showDescriptio
 
       {showScope3 && activeScope !== 'scope1' && activeScope !== 'scope2' && (
         <p className="mb-3 text-xs text-stone-500" data-testid="scope3-categories-reported">
-          <span className="font-semibold text-violet-700">{scope3Reported} of {SCOPE3_CATEGORY_COUNT}</span> Scope 3 categories reported
+          <span className="font-semibold text-violet-900">{scope3Reported} of {SCOPE3_CATEGORY_COUNT}</span> Scope 3 categories reported
         </p>
       )}
 
