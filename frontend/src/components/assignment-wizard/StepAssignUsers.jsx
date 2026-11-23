@@ -63,6 +63,7 @@ export function StepAssignUsers({
             onAdd={addUser}
             onRemove={removeUser}
             testId="org"
+            blockedIds={[...form.approval_chain, form.approver_id].filter(Boolean)}
           />
           {approvalWorkflowEnabled && (
             <ApprovalBlock
@@ -76,6 +77,7 @@ export function StepAssignUsers({
               multiLevel={multiLevelApprovalEnabled}
               users={users}
               testId="org"
+              blockedIds={form.assigned_user_ids}
             />
           )}
         </div>
@@ -172,9 +174,9 @@ export function StepAssignUsers({
 
 const userLabel = (u) => u.full_name || u.name || u.email;
 
-function AssigneesBlock({ subtitle, emptyText, assignedIds, users, onAdd, onRemove, testId }) {
+function AssigneesBlock({ subtitle, emptyText, assignedIds, users, onAdd, onRemove, testId, blockedIds = [] }) {
   const assigned = assignedIds.map(id => users.find(u => u.id === id)).filter(Boolean);
-  const available = users.filter(u => !assignedIds.includes(u.id));
+  const available = users.filter(u => !assignedIds.includes(u.id) && !blockedIds.includes(u.id));
   return (
     <div className="space-y-5" data-testid={`assignees-block-${testId}`}>
       <div className="mb-4">
@@ -235,7 +237,7 @@ function AssigneesBlock({ subtitle, emptyText, assignedIds, users, onAdd, onRemo
   );
 }
 
-function ApprovalBlock({ requires, onToggle, approverId, onApprover, chain, onAddApprover, onRemoveApprover, multiLevel, users, testId }) {
+function ApprovalBlock({ requires, onToggle, approverId, onApprover, chain, onAddApprover, onRemoveApprover, multiLevel, users, testId, blockedIds = [] }) {
   return (
     <div className="space-y-5 border-t pt-6 mt-2" data-testid={`approval-block-${testId}`}>
       <div className="flex items-start gap-3">
@@ -258,7 +260,7 @@ function ApprovalBlock({ requires, onToggle, approverId, onApprover, chain, onAd
               <SelectValue placeholder="Choose approver..." />
             </SelectTrigger>
             <SelectContent>
-              {users.map(u => (<SelectItem key={u.id} value={u.id}>{userLabel(u)}</SelectItem>))}
+              {users.filter(u => !blockedIds.includes(u.id)).map(u => (<SelectItem key={u.id} value={u.id}>{userLabel(u)}</SelectItem>))}
             </SelectContent>
           </Select>
         </div>
@@ -288,7 +290,7 @@ function ApprovalBlock({ requires, onToggle, approverId, onApprover, chain, onAd
               <SelectValue placeholder={`+ Add Level ${chain.length + 1} Approver`} />
             </SelectTrigger>
             <SelectContent>
-              {users.filter(u => !chain.includes(u.id)).map(u => (
+              {users.filter(u => !chain.includes(u.id) && !blockedIds.includes(u.id)).map(u => (
                 <SelectItem key={u.id} value={u.id}>{userLabel(u)}</SelectItem>
               ))}
             </SelectContent>
@@ -369,6 +371,7 @@ function FacilityCard({
             onAdd={onAddUser}
             onRemove={onRemoveUser}
             testId={facility.id}
+            blockedIds={[...chain, assignment?.approver_id].filter(Boolean)}
           />
           {approvalWorkflowEnabled && (
             <ApprovalBlock
@@ -382,6 +385,7 @@ function FacilityCard({
               multiLevel={multiLevelApprovalEnabled}
               users={users}
               testId={facility.id}
+              blockedIds={assignedUsers}
             />
           )}
         </div>

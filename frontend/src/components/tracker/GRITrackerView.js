@@ -3,12 +3,13 @@
  */
 import React, { useMemo, useState } from 'react';
 import { Bell, ChevronDown, ChevronRight, UserPlus, ArrowRight, UserRound } from 'lucide-react';
+import { STATUS_TONE } from './statusPalette';
 
 const STATUS = {
-  done: { label: 'Completed', dot: 'bg-emerald-500', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
-  progress: { label: 'In progress', dot: 'bg-amber-500', cls: 'bg-amber-50 text-amber-700 border-amber-200' },
-  overdue: { label: 'Overdue', dot: 'bg-red-500', cls: 'bg-red-50 text-red-700 border-red-200' },
-  idle: { label: 'Not started', dot: 'bg-stone-400', cls: 'bg-stone-50 text-stone-600 border-stone-200' },
+  done: { label: STATUS_TONE.completed.label, dot: STATUS_TONE.completed.dot, cls: STATUS_TONE.completed.pill },
+  progress: { label: STATUS_TONE.in_progress.label, dot: STATUS_TONE.in_progress.dot, cls: STATUS_TONE.in_progress.pill },
+  overdue: { label: STATUS_TONE.overdue.label, dot: STATUS_TONE.overdue.dot, cls: STATUS_TONE.overdue.pill },
+  idle: { label: 'Not started', dot: STATUS_TONE.pending.dot, cls: STATUS_TONE.pending.pill },
 };
 
 const sectionStatus = (s) => {
@@ -25,7 +26,7 @@ const Ring = ({ pct }) => {
     <div className="relative h-24 w-24 shrink-0" data-testid="gri-completion-ring">
       <svg viewBox="0 0 80 80" className="h-24 w-24 -rotate-90">
         <circle cx="40" cy="40" r={r} fill="none" strokeWidth="7" className="stroke-stone-200" />
-        <circle cx="40" cy="40" r={r} fill="none" strokeWidth="7" strokeLinecap="round" className="stroke-emerald-600 transition-[stroke-dashoffset] duration-700"
+        <circle cx="40" cy="40" r={r} fill="none" strokeWidth="7" strokeLinecap="round" className="stroke-blue-500 transition-[stroke-dashoffset] duration-700"
                 strokeDasharray={c} strokeDashoffset={c * (1 - Math.min(pct, 100) / 100)} />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
@@ -74,20 +75,20 @@ export function GRIHeader({ framework, sectionCount, filterByMateriality, onTogg
         </div>
         <div className="grid w-full grid-cols-2 gap-3 md:w-auto md:grid-cols-4">
           <Stat label="Total" value={total} tone="border-stone-200 bg-white text-stone-900" testId="gri-stat-total" />
-          <Stat label="Done" value={done} tone="border-emerald-200 bg-emerald-50 text-emerald-800" testId="gri-stat-done" />
-          <Stat label="Pending" value={pending} tone="border-amber-200 bg-amber-50 text-amber-800" testId="gri-stat-pending" />
-          <Stat label="Unassigned" value={unassigned} tone="border-red-200 bg-red-50 text-red-800" testId="gri-stat-unassigned" />
+          <Stat label="Done" value={done} tone="border-blue-200 bg-blue-50 text-blue-800" testId="gri-stat-done" />
+          <Stat label="Pending" value={pending} tone="border-stone-200 bg-stone-50 text-stone-700" testId="gri-stat-pending" />
+          <Stat label="Unassigned" value={unassigned} tone="border-orange-200 bg-orange-50 text-orange-800" testId="gri-stat-unassigned" />
         </div>
       </div>
       <div className="mt-5 h-2 overflow-hidden rounded-full bg-stone-100">
-        <div className="h-full rounded-full bg-emerald-600 transition-[width] duration-700" style={{ width: `${pct}%` }} />
+        <div className="h-full rounded-full bg-blue-500 transition-[width] duration-700" style={{ width: `${pct}%` }} />
       </div>
       <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-stone-500">
         <span className="flex items-center gap-4">
-          <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-emerald-600" />Done · {done}</span>
+          <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-blue-500" />Done · {done}</span>
           <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-stone-300" />Pending · {pending}</span>
         </span>
-        <span data-testid="gri-owner-note">Only {owned} of {total} questions have an owner</span>
+        <span data-testid="gri-owner-note">Only {owned} of {total} questions have an assignee</span>
       </div>
     </div>
   );
@@ -99,7 +100,7 @@ const Segments = ({ total, done }) => {
   return (
     <div className="flex gap-0.5" aria-hidden="true">
       {Array.from({ length: count }).map((_, i) => (
-        <span key={i} className={`h-1.5 w-4 rounded-sm ${i < filled ? 'bg-emerald-600' : 'bg-stone-200'}`} />
+        <span key={i} className={`h-1.5 w-4 rounded-sm ${i < filled ? 'bg-blue-500' : 'bg-stone-200'}`} />
       ))}
     </div>
   );
@@ -140,7 +141,7 @@ export function GRILedger({ sections, renderPanel, onAssign, onRemind, reminding
   return (
     <div className="overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm" data-testid="gri-ledger">
       <div className="hidden grid-cols-[minmax(0,2.4fr)_minmax(0,1.3fr)_minmax(0,1.2fr)_140px_150px] gap-8 border-b border-stone-200 bg-stone-50 px-5 py-3 text-[11px] font-semibold uppercase tracking-wider text-stone-500 md:grid">
-        <span>Section</span><span>Progress</span><span>Owner</span><span>Status</span><span className="text-right">Actions</span>
+        <span>Section</span><span>Progress</span><span>Assignee</span><span>Status</span><span className="text-right">Actions</span>
       </div>
       {groups.map((group) => (
         <div key={group.id} data-testid={`gri-topic-group-${group.id}`}>
@@ -183,9 +184,9 @@ export function GRILedger({ sections, renderPanel, onAssign, onRemind, reminding
                       </button>
                     )}
                     {s.unassigned_count > 0 && (
-                      <button type="button" onClick={() => onAssign(s)}
-                              className="inline-flex items-center gap-1.5 rounded-lg bg-stone-900 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-stone-700" data-testid={`section-assign-${s.section_id}`}>
-                        <UserPlus className="h-3.5 w-3.5" />Assign
+                      <button type="button" title="Assign" aria-label="Assign" onClick={() => onAssign(s)}
+                              className="rounded-lg bg-stone-900 p-1.5 text-white transition-colors hover:bg-stone-700" data-testid={`section-assign-${s.section_id}`}>
+                        <UserPlus className="h-4 w-4" />
                       </button>
                     )}
                     <button type="button" title="Open questions" aria-label="Open questions" onClick={() => onOpenSection(s)}

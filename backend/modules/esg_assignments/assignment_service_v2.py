@@ -80,6 +80,15 @@ class AssignmentServiceV2:
         }
 
     @staticmethod
+    def _validate_assignee_not_approver(data: Dict[str, Any], user_ids: List[str]) -> None:
+        """A user cannot both enter data and approve the same assignment."""
+        from fastapi import HTTPException
+        chain = [a if isinstance(a, str) else (a or {}).get("approver_id") for a in (data.get("approval_chain") or [])]
+        approvers = {a for a in chain if a} | ({data["approver_id"]} if data.get("approver_id") else set())
+        if approvers & set(user_ids or []):
+            raise HTTPException(status_code=400, detail="An approver cannot also be an assignee on the same assignment")
+
+    @staticmethod
     def _validate_dates_within_reporting_period(data: Dict[str, Any]) -> None:
         """Start/end dates must fall inside the assignment's reporting period (FY Apr-Mar or CY)."""
         from fastapi import HTTPException
@@ -263,6 +272,7 @@ class AssignmentServiceV2:
         # CONFLICT VALIDATION: Prevent org-level + facility-level overlap
         # =========================================================================
         self._validate_dates_within_reporting_period(data)
+        self._validate_assignee_not_approver(data, user_ids)
         await self._validate_no_assignment_conflict(data)
         
         # Check for existing assignment

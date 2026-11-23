@@ -21,7 +21,7 @@ export default function TrackerStatsCards({ stats }) {
         <div className="text-sm text-text-muted">Unassigned</div>
       </Card>
       <Card className="p-4">
-        <div className="text-2xl font-bold text-green-600">{stats?.completed || 0}</div>
+        <div className="text-2xl font-bold text-blue-600">{stats?.completed || 0}</div>
         <div className="text-sm text-text-muted">Completed</div>
       </Card>
       <Card className="p-4">

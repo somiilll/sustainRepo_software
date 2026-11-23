@@ -92,10 +92,10 @@ const API = process.env.REACT_APP_BACKEND_URL;
 
 // Status colors - now uses operational status
 const STATUS_COLORS = {
-  completed: 'bg-emerald-100 text-emerald-700 border-emerald-200',
-  in_progress: 'bg-blue-100 text-blue-700 border-blue-200',
+  completed: 'bg-blue-100 text-blue-700 border-blue-200',
+  in_progress: 'bg-amber-100 text-amber-700 border-amber-200',
   pending: 'bg-stone-100 text-stone-600 border-stone-200',
-  reopened: 'bg-amber-100 text-amber-700 border-amber-200',
+  reopened: 'bg-orange-100 text-orange-700 border-orange-200',
   overdue: 'bg-red-100 text-red-700 border-red-200',
   skipped: 'bg-stone-200 text-stone-600 border-stone-300',
 };
@@ -103,7 +103,7 @@ const STATUS_COLORS = {
 // Approval status colors
 const APPROVAL_STATUS_COLORS = {
   not_required: '',
-  pending_approval: 'bg-amber-100 text-amber-700 border-amber-200',
+  pending_approval: 'bg-purple-100 text-purple-700 border-purple-200',
   approved: 'bg-green-100 text-green-700 border-green-200',
   rejected: 'bg-red-100 text-red-700 border-red-200',
 };
@@ -1090,10 +1090,10 @@ export default function ESGRecordsTracker({
     
     const config = {
       unassigned: { class: 'bg-stone-100 text-stone-500', label: 'Unassigned' },
-      partially_assigned: { class: 'bg-amber-100 text-amber-700', label: 'Partially Assigned' },
-      assigned: { class: 'bg-blue-100 text-blue-700', label: 'Assigned' },
-      in_progress: { class: 'bg-purple-100 text-purple-700', label: 'In Progress' },
-      completed: { class: 'bg-green-100 text-green-700', label: 'Completed' },
+      partially_assigned: { class: 'bg-orange-100 text-orange-700', label: 'Partially Assigned' },
+      assigned: { class: 'bg-slate-100 text-slate-700', label: 'Assigned' },
+      in_progress: { class: 'bg-amber-100 text-amber-700', label: 'In Progress' },
+      completed: { class: 'bg-blue-100 text-blue-700', label: 'Completed' },
     };
     
     const cfg = config[status] || config.unassigned;
@@ -1476,7 +1476,7 @@ export default function ESGRecordsTracker({
                           <div className="flex items-center gap-1.5">
                             <Tooltip>
                               <TooltipTrigger asChild>
-                                <div className="px-2 py-0.5 rounded text-xs font-medium bg-amber-100 text-amber-700 border border-amber-200 cursor-help">
+                                <div className="px-2 py-0.5 rounded text-xs font-medium bg-stone-100 text-stone-600 border border-stone-200 cursor-help">
                                   {pendingTasks}
                                 </div>
                               </TooltipTrigger>
@@ -1496,7 +1496,7 @@ export default function ESGRecordsTracker({
                             </Tooltip>
                             <Tooltip>
                               <TooltipTrigger asChild>
-                                <div className="px-2 py-0.5 rounded text-xs font-medium bg-green-100 text-green-700 border border-green-200 cursor-help">
+                                <div className="px-2 py-0.5 rounded text-xs font-medium bg-blue-100 text-blue-700 border border-blue-200 cursor-help">
                                   {completedTasks}
                                 </div>
                               </TooltipTrigger>
@@ -1652,8 +1652,8 @@ export default function ESGRecordsTracker({
                         </TableCell>
                         <TableCell>
                           {subAwaiting > 0 ? (
-                            <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-blue-700" data-testid={`sub-status-${subcat.subcategory}`}>
-                              <span className="h-1.5 w-1.5 rounded-full bg-blue-500" />Awaiting approval
+                            <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-purple-200 bg-purple-50 px-2.5 py-0.5 text-xs font-medium text-purple-700" data-testid={`sub-status-${subcat.subcategory}`}>
+                              <span className="h-1.5 w-1.5 rounded-full bg-purple-500" />Awaiting approval
                             </span>
                           ) : effectiveAssignment?.status ? getStatusBadge(effectiveAssignment.status) : '-'}
                         </TableCell>

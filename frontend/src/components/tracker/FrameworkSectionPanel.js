@@ -8,19 +8,9 @@ import { Bell, Loader2, Pencil, UserPlus } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { ActivityTab, Empty, fmt, NotificationSettings } from './TrackerDetailPanel';
 import { numberBrsrQuestions, isAssuranceNote } from '../../utils/brsrNumbering';
+import { STATUS_TONE } from './statusPalette';
 
 const API = process.env.REACT_APP_BACKEND_URL;
-
-const Q_STATUS = {
-  approved: ['Approved', 'bg-emerald-50 text-emerald-700 border-emerald-200'],
-  completed: ['Completed', 'bg-emerald-50 text-emerald-700 border-emerald-200'],
-  pending_approval: ['Completed, Awaiting Approval', 'bg-amber-50 text-amber-700 border-amber-200'],
-  rejected: ['Rejected', 'bg-red-50 text-red-700 border-red-200'],
-  overdue: ['Overdue', 'bg-red-50 text-red-700 border-red-200'],
-  in_progress: ['In progress', 'bg-sky-50 text-sky-700 border-sky-200'],
-  draft: ['Draft', 'bg-stone-100 text-stone-600 border-stone-200'],
-  pending: ['Pending', 'bg-stone-100 text-stone-600 border-stone-200'],
-};
 
 const initial = (name) => (name || '?').slice(0, 1).toUpperCase();
 
@@ -32,10 +22,10 @@ const person = (u) => (
 );
 
 const StatusPill = ({ status }) => {
-  const [label, cls] = Q_STATUS[status] || Q_STATUS.pending;
+  const tone = STATUS_TONE[status] || STATUS_TONE.pending;
   return (
-    <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${cls}`}>
-      <span className="h-1.5 w-1.5 rounded-full bg-current opacity-70" />{label}
+    <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${tone.pill}`}>
+      <span className={`h-1.5 w-1.5 rounded-full ${tone.dot}`} />{tone.label}
     </span>
   );
 };
@@ -54,7 +44,7 @@ const OwnerCell = ({ q, onAssign }) => {
     return onAssign ? (
       <button type="button" onClick={onAssign} data-testid={`section-panel-owner-assign-${q.question_key}`}
               className="inline-flex items-center gap-1.5 rounded-full border border-dashed border-stone-300 px-2.5 py-1 text-xs text-stone-500 transition-colors hover:border-emerald-400 hover:text-emerald-700">
-        <UserPlus className="h-3 w-3" />Assign owner
+        <UserPlus className="h-3 w-3" />Assign assignee
       </button>
     ) : <span className="text-xs text-stone-400">Not assigned</span>;
   }
@@ -171,10 +161,7 @@ const AssignmentTab = ({ a, saveUrl, saveParams, onEdit }) => (
       <div className="mb-2 flex items-center justify-between gap-2">
         <h5 className="text-xs font-semibold uppercase tracking-wide text-stone-500">Coverage</h5>
         {onEdit && (
-          <button type="button" onClick={onEdit} data-testid="section-panel-edit-assignment"
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-stone-200 px-2.5 py-1 text-xs font-medium normal-case tracking-normal text-stone-700 transition-colors hover:bg-stone-50">
-            <Pencil className="h-3 w-3" />Edit assignment
-          </button>
+          <IconButton title="Edit assignment" onClick={onEdit} testId="section-panel-edit-assignment"><Pencil className="h-3.5 w-3.5" /></IconButton>
         )}
       </div>
       <p>{a.assigned_questions} of {a.total_questions} questions assigned</p>

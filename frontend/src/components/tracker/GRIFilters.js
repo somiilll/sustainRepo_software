@@ -69,9 +69,9 @@ export default function GRIFilters({ filters, onChange, owners, shown, total, on
           </SelectContent>
         </Select>
         <Select value={filters.owner} onValueChange={(owner) => set({ owner })}>
-          <SelectTrigger className="w-[170px]" data-testid="gri-filter-owner"><SelectValue placeholder="Owner" /></SelectTrigger>
+          <SelectTrigger className="w-[170px]" data-testid="gri-filter-owner"><SelectValue placeholder="Assignee" /></SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">All Owners</SelectItem>
+            <SelectItem value="all">All Assignees</SelectItem>
             {owners.map((o) => <SelectItem key={o.id} value={o.id}>{o.name}</SelectItem>)}
           </SelectContent>
         </Select>

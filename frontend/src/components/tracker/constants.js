@@ -6,10 +6,10 @@
 
 // Operational status colors
 export const STATUS_COLORS = {
-  completed: 'bg-emerald-100 text-emerald-700 border-emerald-200',
-  in_progress: 'bg-blue-100 text-blue-700 border-blue-200',
+  completed: 'bg-blue-100 text-blue-700 border-blue-200',
+  in_progress: 'bg-amber-100 text-amber-700 border-amber-200',
   pending: 'bg-stone-100 text-stone-600 border-stone-200',
-  reopened: 'bg-amber-100 text-amber-700 border-amber-200',
+  reopened: 'bg-orange-100 text-orange-700 border-orange-200',
   overdue: 'bg-red-100 text-red-700 border-red-200',
   skipped: 'bg-stone-200 text-stone-600 border-stone-300',
 };
@@ -17,7 +17,7 @@ export const STATUS_COLORS = {
 // Approval status colors
 export const APPROVAL_STATUS_COLORS = {
   not_required: '',  // No badge needed
-  pending_approval: 'bg-amber-100 text-amber-700 border-amber-200',
+  pending_approval: 'bg-purple-100 text-purple-700 border-purple-200',
   approved: 'bg-green-100 text-green-700 border-green-200',
   rejected: 'bg-red-100 text-red-700 border-red-200',
 };
@@ -43,19 +43,19 @@ export const CATEGORY_STATUS_CONFIG = {
     label: 'Unassigned' 
   },
   [CATEGORY_STATUS.PARTIALLY_ASSIGNED]: { 
-    class: 'bg-amber-100 text-amber-700', 
+    class: 'bg-orange-100 text-orange-700', 
     label: 'Partially Assigned' 
   },
   [CATEGORY_STATUS.ASSIGNED]: { 
-    class: 'bg-blue-100 text-blue-700', 
+    class: 'bg-slate-100 text-slate-700', 
     label: 'Assigned' 
   },
   [CATEGORY_STATUS.IN_PROGRESS]: { 
-    class: 'bg-purple-100 text-purple-700', 
+    class: 'bg-amber-100 text-amber-700', 
     label: 'In Progress' 
   },
   [CATEGORY_STATUS.COMPLETED]: { 
-    class: 'bg-green-100 text-green-700', 
+    class: 'bg-blue-100 text-blue-700', 
     label: 'Completed' 
   },
 };

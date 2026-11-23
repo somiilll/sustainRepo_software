@@ -346,6 +346,7 @@ export default function ESGTrackingTab({
   
   // All org users can be approvers (no role restriction)
   const approverUsers = orgUsers;
+  const chainApproverIds = assignForm.requires_approval ? [...assignForm.approval_chain, assignForm.approver_id].filter(Boolean) : [];
   
   // Fetch framework summary
   const fetchFrameworkSummary = useCallback(async () => {
@@ -1256,10 +1257,10 @@ export default function ESGTrackingTab({
             </DialogDescription>
           </DialogHeader>
           
-          <div className="space-y-6 py-4">
+          <div className="flex flex-col gap-6 py-4">
             {/* Multi-user selection */}
             <MultiUserSelect
-              users={orgUsers}
+              users={orgUsers.filter(u => !chainApproverIds.includes(u.id))}
               selectedUserIds={assignForm.assigned_user_ids}
               onChange={(ids) => setAssignForm({...assignForm, assigned_user_ids: ids})}
               label="Assign To *"
@@ -1312,7 +1313,7 @@ export default function ESGTrackingTab({
                         <SelectValue placeholder="Select approver" />
                       </SelectTrigger>
                       <SelectContent>
-                        {orgUsers.map(user => (
+                        {orgUsers.filter(u => !assignForm.assigned_user_ids.includes(u.id)).map(user => (
                           <SelectItem key={user.id} value={user.id}>
                             <div className="flex items-center gap-2">
                               <div className="w-6 h-6 rounded-full bg-violet-100 flex items-center justify-center text-xs font-medium text-violet-700">
@@ -1385,7 +1386,7 @@ export default function ESGTrackingTab({
                     </SelectTrigger>
                     <SelectContent>
                       {orgUsers
-                        .filter(u => !assignForm.approval_chain.includes(u.id))
+                        .filter(u => !assignForm.approval_chain.includes(u.id) && !assignForm.assigned_user_ids.includes(u.id))
                         .map(user => (
                           <SelectItem key={user.id} value={user.id}>
                             <div className="flex items-center gap-2">
