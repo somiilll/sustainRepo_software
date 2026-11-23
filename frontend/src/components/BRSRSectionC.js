@@ -86,13 +86,13 @@ const wellbeingOverride = (config, noun) => {
 const QUESTION_RENAMES = {
   p8_msme_domestic_sourcing: 'Percentage of input material (inputs to total inputs by value) sourced from suppliers:',
   p8_sia_corrective_actions: 'Provide details of actions taken to mitigate any negative social impacts identified in the Social Impact Assessments (Reference: Question 1 of Essential Indicators)',
-  p6_water_stress_areas: 'Water withdrawal, consumption and discharge in areas of water stress',
+  p6_water_stress_areas: 'For each facility / plant located in areas of water stress give details of Water withdrawal, consumption and discharge in areas of water stress (in kilolitres)',
   env_value_chain_impacts: 'Disclose significant adverse environmental impacts arising from the value chain and adaptation or mitigation measures taken.',
   env_waste_management_practices_desc: 'Briefly describe the waste management practices adopted in your establishments. Describe the strategy adopted by your company to reduce usage of hazardous and toxic chemicals in your products and processes and the practices adopted to manage such wastes.',
-  p5_remuneration_details: 'Details of Median remuneration / wages',
+  p5_remuneration_details: 'Details of remuneration/salary/wages',
   p5_gross_wages_females: 'Gross wages paid to females as % of total wages paid by the entity',
   p5_hr_complaints: 'Number of Complaints on the following made by employees and workers:',
-  p5_sexual_harassment_complaints: 'Complaints filed under the Sexual Harassment of Women at Workplace (Prevention, Prohibition and Redressal) Act, 2013',
+  p5_sexual_harassment_complaints: 'Complaints filed under the Sexual Harassment of Women at Workplace (Prevention, Prohibition and Redressal) Act, 2013.',
   p5_hr_corrective_actions: 'Provide details of any corrective actions taken or underway to address significant risks/concerns arising from the assessments at question above',
   p5_value_chain_corrective: 'Provide details of any corrective actions taken or underway to address significant risks/concerns arising from value chain partner assessments at question above',
 };
