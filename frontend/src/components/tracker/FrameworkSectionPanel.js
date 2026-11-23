@@ -126,15 +126,7 @@ const QuestionsTab = ({ items, onAssignQuestion, numbered }) => (
 
 const AssignmentTab = ({ a, saveUrl, saveParams, onEdit }) => (
   <div data-testid="section-panel-assignment">
-  {onEdit && (
-    <div className="flex justify-end pt-3">
-      <button type="button" onClick={onEdit} data-testid="section-panel-edit-assignment"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-stone-200 px-3 py-1.5 text-sm font-medium text-stone-700 transition-colors hover:bg-stone-50">
-        <Pencil className="h-3.5 w-3.5" />Edit assignment
-      </button>
-    </div>
-  )}
-  <div className="grid gap-6 pt-4 md:grid-cols-3">
+  <div className="grid gap-6 pt-4 md:grid-cols-3" data-testid="section-panel-assignment-grid">
     <div>
       <h5 className="mb-2 text-xs font-semibold uppercase tracking-wide text-stone-500">Data entry</h5>
       <ul className="space-y-2">{a.assignees.length ? a.assignees.map(person) : <Empty>No assignees</Empty>}</ul>
@@ -153,7 +145,15 @@ const AssignmentTab = ({ a, saveUrl, saveParams, onEdit }) => (
       )}
     </div>
     <div className="space-y-1 text-sm text-stone-700">
-      <h5 className="mb-2 text-xs font-semibold uppercase tracking-wide text-stone-500">Coverage</h5>
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <h5 className="text-xs font-semibold uppercase tracking-wide text-stone-500">Coverage</h5>
+        {onEdit && (
+          <button type="button" onClick={onEdit} data-testid="section-panel-edit-assignment"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-stone-200 px-2.5 py-1 text-xs font-medium normal-case tracking-normal text-stone-700 transition-colors hover:bg-stone-50">
+            <Pencil className="h-3 w-3" />Edit assignment
+          </button>
+        )}
+      </div>
       <p>{a.assigned_questions} of {a.total_questions} questions assigned</p>
       {a.due_date && <p>Due {fmt(a.due_date)}</p>}
     </div>
