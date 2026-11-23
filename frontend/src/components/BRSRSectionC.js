@@ -14,7 +14,7 @@ import { useLinkedFrameworks } from '../modules/framework-links';
 import { Badge } from './ui/badge';
 import { Button } from './ui/button';
 import {
-  Loader2, Save, CheckCircle2, AlertCircle, ChevronDown, FileText,
+  Loader2, Save, CheckCircle2, AlertCircle, ChevronDown, FileText, Star, SquareCheckBig,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { QuestionVersionHistory } from './QuestionVersionHistory';
@@ -544,8 +544,35 @@ export default function BRSRSectionC({ framework = 'BRSR', isEditing = false, re
               <div className="border-t">
                 {[['Essential Indicators', questions.filter(c => !LEADERSHIP_KEYS.has(c.question_key))],
                   ['Leadership Indicators', questions.filter(c => LEADERSHIP_KEYS.has(c.question_key))]].map(([title, list]) => list.length > 0 && (
-                  <div key={title} className="px-5 py-4" data-testid={`principle-${p}-${title.split(' ')[0].toLowerCase()}-indicators`}>
-                    <h4 className="text-base font-bold text-stone-900 text-center bg-stone-100 rounded-md py-2 mb-4" data-testid={`principle-${p}-${title.split(" ")[0].toLowerCase()}-heading`}>{title}</h4>
+                  <div key={title} data-testid={`principle-${p}-${title.split(' ')[0].toLowerCase()}-indicators`}>
+                    {(() => {
+                      const isLeadership = title === 'Leadership Indicators';
+                      const group = allQuestions.filter(q => LEADERSHIP_KEYS.has(q.question_key) === isLeadership && !isUnnumbered(q) && !isAssuranceNote(q));
+                      const answered = group.filter(q => isComplete(q.question_key)).length;
+                      const pct = group.length ? (answered / group.length) * 100 : 0;
+                      const Icon = isLeadership ? Star : SquareCheckBig;
+                      const key = title.split(' ')[0].toLowerCase();
+                      return (
+                        <div className={`flex items-center justify-between gap-4 border-y border-stone-200/70 px-5 py-4 ${isLeadership ? 'bg-[#F6F7FB]' : 'bg-[#F5F7F6]'}`} data-testid={`principle-${p}-${key}-heading`}>
+                          <div className="flex min-w-0 items-center gap-3">
+                            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-stone-200 bg-white text-stone-700 shadow-sm">
+                              <Icon className="h-4 w-4" aria-hidden="true" />
+                            </span>
+                            <div className="min-w-0">
+                              <h4 className="text-base font-bold leading-tight text-stone-900">{isLeadership ? 'Leadership indicators' : 'Essential indicators'}</h4>
+                              <p className="mt-0.5 text-sm text-stone-500">{isLeadership ? 'Voluntary · shows maturity beyond compliance' : 'Mandatory for every BRSR filer'}</p>
+                            </div>
+                          </div>
+                          <div className="flex shrink-0 items-center gap-4">
+                            <div className="hidden h-2 w-28 overflow-hidden rounded-full bg-stone-200/70 sm:block" role="progressbar" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100}>
+                              <div className="h-full rounded-full bg-stone-700 transition-all duration-500" style={{ width: `${pct}%` }} />
+                            </div>
+                            <span className="text-sm tabular-nums text-stone-600" data-testid={`principle-${p}-${key}-answered`}>{answered} of {group.length} answered</span>
+                          </div>
+                        </div>
+                      );
+                    })()}
+                    <div className="px-5 pb-4 pt-4">
                     <div className="space-y-1">
                       {list.map((c) => {
                         const cfg = applyConfigOverrides(c);
@@ -555,6 +582,7 @@ export default function BRSRSectionC({ framework = 'BRSR', isEditing = false, re
                         const number = full.slice(0, full.findIndex(q => q.question_key === c.question_key) + 1).filter(q => !isUnnumbered(q)).length;
                         return renderQuestion({ ...cfg, question: `${number}. ${cfg.question}` });
                       })}
+                    </div>
                     </div>
                   </div>
                 ))}
