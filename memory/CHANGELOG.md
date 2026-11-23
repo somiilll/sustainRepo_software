@@ -819,3 +819,9 @@
 - Saved rows are locked (edit returns 409). Old OCR finalize-import / finalize-water-import frontend calls removed.
 - Code: ocr_extraction/ghg_save/{saver,water,ghg_save_service,activity_inputs,units}.py (service/activity_inputs/units restored from the old OCR module).
 - Limits: Waste module has no separate record (waste rows are Scope 3 cat 5 GHG records); Water Consumption/Discharge not created; only monthly Water Withdrawal sources (third-party, ground, surface, other); fuel names that differ from factor names (e.g. Gas/Diesel Oil) use a small alias table in saver.py.
+
+## 2026-11-23 — GHG Dashboard overhaul
+- Shared `dashboards/ghg_data.py` (key-based matching, no 10k cap); also used by supplier-hotspots endpoint.
+- Unified scope colours (S1 orange, S2 blue, S3 purple, Biogenic brown) via `modules/dashboard/scopeColors.js` across GHG analysis, executive scope breakdown and Environment dashboard.
+- "Set target" prompt card, facility horizontal stacked bars by scope, category table with "X of 15 Scope 3 categories reported", base year chart with both bars per scope and missing-base-year note.
+- Not covered by automated testing (user chose to skip); verified via screenshots only.

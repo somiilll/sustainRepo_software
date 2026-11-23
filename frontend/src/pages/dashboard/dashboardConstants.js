@@ -15,10 +15,10 @@ export const COLORS = [
 ];
 
 export const SCOPE_COLORS = {
-  scope1: '#10B981',
-  scope2: '#3B82F6',
-  scope3: '#8B5CF6',
-  biogenic: '#F59E0B',
+  scope1: '#F97316',
+  scope2: '#2563EB',
+  scope3: '#7C3AED',
+  biogenic: '#8B6B4E',
 };
 
 export const SCOPE3_CATEGORY_COLORS = {

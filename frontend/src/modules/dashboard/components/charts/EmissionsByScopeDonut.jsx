@@ -3,13 +3,9 @@
  */
 import React, { useMemo, useState } from 'react';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts';
+import { SCOPE_COLORS } from '../../scopeColors';
 
-const COLOR_MAP = {
-  scope1: '#10B981',
-  scope2: '#3B82F6',
-  scope3: '#8B5CF6',
-  biogenic: '#F59E0B',
-};
+const COLOR_MAP = SCOPE_COLORS;
 
 export default function EmissionsByScopeDonut({ data = [], height = 200 }) {
   const [hoverIdx, setHoverIdx] = useState(null);

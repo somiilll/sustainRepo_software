@@ -1,12 +1,13 @@
 import React, { useMemo } from 'react';
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
 import { Expand } from 'lucide-react';
+import { SCOPE_COLORS } from '../../scopeColors';
 
 const scopes = [
-  { key: 'scope1', label: 'Scope 1', color: '#10B981' }, 
-  { key: 'scope2', label: 'Scope 2', color: '#3B82F6' }, 
-  { key: 'scope3', label: 'Scope 3', color: '#8B5CF6' },
-  { key: 'biogenic', label: 'Biogenic', color: '#F59E0B' },
+  { key: 'scope1', label: 'Scope 1', color: SCOPE_COLORS.scope1 }, 
+  { key: 'scope2', label: 'Scope 2', color: SCOPE_COLORS.scope2 }, 
+  { key: 'scope3', label: 'Scope 3', color: SCOPE_COLORS.scope3 },
+  { key: 'biogenic', label: 'Biogenic', color: SCOPE_COLORS.biogenic },
 ];
 
 const ScopeBreakdownTooltip = ({ active, payload }) => {

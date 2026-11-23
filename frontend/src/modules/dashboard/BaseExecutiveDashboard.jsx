@@ -93,7 +93,10 @@ export default function BaseExecutiveDashboard({ data, hasScope3 }) {
   const donutData = useMemo(() => buildEmissionsByScope(totals, hasScope3), [totals, hasScope3]);
   const facilitySeries = useMemo(() => buildFacilitySeries(filteredData.facilities), [filteredData.facilities]);
   const scopedCategoryList = useMemo(() => buildScopedCategoryList(stats?.emissions_by_category), [stats]);
-  const baseYearChart = useMemo(() => buildBaseYearChartData(baseYearComparison, totals, hasScope3), [baseYearComparison, totals, hasScope3]);
+  const baseYearChart = useMemo(() => buildBaseYearChartData(
+    baseYearComparison, totals, hasScope3,
+    dateRange?.from && dateRange?.to ? `${format(dateRange.from, 'MMM yyyy')} – ${format(dateRange.to, 'MMM yyyy')}` : undefined,
+  ), [baseYearComparison, totals, hasScope3, dateRange]);
   const heatPoints = useMemo(() => buildHeatPoints(facilities, filteredData.facilities), [facilities, filteredData.facilities]);
   const trendDeltas = useMemo(() => {
       const computePct = (current = 0, previous = 0) => {

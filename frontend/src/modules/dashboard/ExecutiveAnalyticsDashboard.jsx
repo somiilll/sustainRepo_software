@@ -12,6 +12,7 @@ import { AnalyticsChartCard } from './components/analytics/AnalyticsChartCard';
 import { ScopeBreakdownCard } from './components/analytics/ScopeBreakdownCard';
 import { useIntensityData } from './hooks/useIntensityData';
 import { ExportPDFButton } from './pdf-export';
+import { SCOPE_COLORS } from './scopeColors';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 const MONTH = 'monthly';
@@ -59,12 +60,12 @@ const percentageSeries = (rows, numerator, denominator, output) =>
 // ---------------------------------------------------------------------------
 
 const EMISSION_SERIES_BASE = [
-  // { key: 'scope1', label: 'Scope 1', color: '#15803D' },
-  // { key: 'scope2', label: 'Scope 2', color: '#2563EB' },
-  // { key: 'scope3', label: 'Scope 3', color: '#7C3AED' },
-  { key: 'scope1', label: 'Scope 1', color: '#10B981' },
-  { key: 'scope2', label: 'Scope 2', color: '#3B82F6' },
-  { key: 'scope3', label: 'Scope 3', color: '#8B5CF6' },
+  // { key: 'scope1', label: 'Scope 1', color: SCOPE_COLORS.scope1 },
+  // { key: 'scope2', label: 'Scope 2', color: SCOPE_COLORS.scope2 },
+  // { key: 'scope3', label: 'Scope 3', color: SCOPE_COLORS.scope3 },
+  { key: 'scope1', label: 'Scope 1', color: SCOPE_COLORS.scope1 },
+  { key: 'scope2', label: 'Scope 2', color: SCOPE_COLORS.scope2 },
+  { key: 'scope3', label: 'Scope 3', color: SCOPE_COLORS.scope3 },
 ];
 
 const ENERGY_SERIES = [

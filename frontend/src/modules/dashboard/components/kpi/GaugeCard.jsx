@@ -48,22 +48,17 @@ export default function GaugeCard({
   // No targets configured → empty state CTA.
   if (!targets.length) {
     return (
-      <div className="relative overflow-hidden rounded-2xl border border-stone-200/70 bg-white/60 backdrop-blur-xl shadow-sm p-4 flex flex-col" data-testid="kpi-card-reduction-target-achieved">
-        <div className="absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-amber-200 via-amber-400 to-amber-200 opacity-70" />
-        <p className="text-[11px] font-semibold uppercase tracking-wider text-stone-500 mb-2">Reduction Target Achieved</p>
-        <div className="flex flex-col items-center justify-center gap-1.5 py-1 text-center">
-          <TargetIcon className="h-5 w-5 text-amber-500" />
-          <p className="text-xs text-stone-600">No reduction targets configured</p>
-          <Button
-            size="sm"
-            className="bg-primary text-xs text-white hover:bg-primary/90"
-            onClick={() => navigate('/targets/voluntary/environment')}
-            data-testid="kpi-add-target-btn"
-          >
-            <Plus className="w-3.5 h-3.5 mr-1" />
-            Add Emission Reduction Targets
-          </Button>
+      <div className="flex items-center justify-between gap-3 rounded-2xl border border-dashed border-stone-300 bg-white/60 px-4 py-3" data-testid="kpi-card-reduction-target-achieved">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <TargetIcon className="h-4 w-4 shrink-0 text-stone-400" />
+          <div className="min-w-0">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-stone-500">Reduction target</p>
+            <p className="truncate text-xs text-stone-500">No target set yet</p>
+          </div>
         </div>
+        <Button size="sm" variant="outline" className="h-7 shrink-0 px-3 text-xs" onClick={() => navigate('/targets/voluntary/environment')} data-testid="set-target-button">
+          Set target
+        </Button>
       </div>
     );
   }

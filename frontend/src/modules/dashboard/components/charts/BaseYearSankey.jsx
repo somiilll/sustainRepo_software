@@ -85,12 +85,13 @@ import {
   Layer,
   Rectangle,
 } from 'recharts';
+import { SCOPE_COLORS } from '../../scopeColors';
 
 const SCOPE_PALETTE = {
-  'Scope 1': '#10B981',
-  'Scope 2': '#3B82F6',
-  'Scope 3': '#8B5CF6',
-  Biogenic: '#F59E0B',
+  'Scope 1': SCOPE_COLORS.scope1,
+  'Scope 2': SCOPE_COLORS.scope2,
+  'Scope 3': SCOPE_COLORS.scope3,
+  Biogenic: SCOPE_COLORS.biogenic,
 };
 
 function nodeColor(payload) {

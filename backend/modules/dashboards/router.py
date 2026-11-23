@@ -13,7 +13,9 @@ from dateutil.relativedelta import relativedelta
 from fastapi import APIRouter, Depends, Query, HTTPException
 
 from modules.auth.dependencies import get_current_user
+import re
 from modules.dashboards.contracts import DashboardStats
+from modules.dashboards.ghg_data import fetch_emission_records, UNSPECIFIED_FUEL_LABEL
 from modules.emissions.contracts import EmissionRecordResponse
 from modules.emissions.access_policy import resolve_ghg_access_scope
 from modules.dashboards.avoided_emissions import calculate_avoided_green_energy_emissions
@@ -179,12 +181,7 @@ async def get_dashboard_stats(
         # Also filter the facilities list for the response
         facilities = [f for f in facilities if f["id"] in facility_id]
     emissions_query = access_scope.emission_query(emissions_query)
-    raw_emissions = await db.emission_records.find(emissions_query, {"_id": 0}).to_list(10000)
-    all_emissions = [
-        normalized
-        for record in raw_emissions
-        if (normalized := canonicalize_emission_record(record)) is not None
-    ]
+    all_emissions = await fetch_emission_records(db, emissions_query)
 
     # ===========================================
     # Platform Access is the only source for whether Scope 3 is aggregated.
@@ -453,11 +450,7 @@ async def get_dashboard_stats(
     # Helper function to check if biogenic is direct (Scope 1) or indirect (Scope 3)
     def is_indirect_biogenic(emission):
         """Biogenic is indirect if category starts with 'C' followed by number (Scope 3 category)"""
-        category = emission.get("category", "")
-        if not category:
-            return False
-        # Scope 3 categories start with C1, C2, ..., C15
-        return category.startswith("C") and len(category) > 1 and (category[1].isdigit() or (len(category) > 2 and category[1:3].strip()[0].isdigit()))
+        return bool(re.fullmatch(r"c\d+", emission.get("category_key") or ""))
     
     # Split biogenic into direct (Scope 1) and indirect (Scope 3)
     biogenic_direct = sum(get_adjusted_emission(e) for e in deduplicated_emissions 
@@ -472,7 +465,7 @@ async def get_dashboard_stats(
     
     for emission in deduplicated_emissions:
         if emission.get("scope") == "scope3":
-            category = emission.get("category", "Unknown")
+            category = emission["category_key"]
             adjusted_value = get_adjusted_emission(emission)
             
             # Track unique categories
@@ -480,7 +473,7 @@ async def get_dashboard_stats(
             
             # Category breakdown
             if category not in scope3_category_map:
-                scope3_category_map[category] = {"category": category, "total_emissions": 0.0, "record_count": 0}
+                scope3_category_map[category] = {"category": emission["category_label"], "category_key": category, "total_emissions": 0.0, "record_count": 0}
             scope3_category_map[category]["total_emissions"] += adjusted_value
             scope3_category_map[category]["record_count"] += 1
             
@@ -609,26 +602,13 @@ async def get_dashboard_stats(
     # Category analysis (Stationary Combustion vs Mobile Combustion vs Fugitive vs Process)
     # Normalize category names (raw DB names to display names)
     # Use deduplicated emissions for category analysis
-    category_display_map = {
-        'stationary_combustion': 'Stationary Combustion',
-        'mobile_combustion': 'Mobile Combustion',
-        'fugitive': 'Fugitive Emissions',
-        'fugitive_emissions': 'Fugitive Emissions',
-        'process': 'Process Emissions',
-        'process_emissions': 'Process Emissions',
-        'electricity': 'Purchased Electricity',
-        'purchased_electricity': 'Purchased Electricity',
-        'biomass': 'Biomass',
-    }
     category_map = {}
     for emission in deduplicated_emissions:
-        raw_category = emission.get("category", "Unknown")
-        category = category_display_map.get(raw_category.lower().replace(' ', '_'), raw_category)
         scope = emission.get("scope") or "unknown"
-        category_key = (scope, category)
+        category_key = (scope, emission["category_key"])
         adjusted_value = get_adjusted_emission(emission)
         if category_key not in category_map:
-            category_map[category_key] = {"category": category, "scope": scope, "total_emissions": 0}
+            category_map[category_key] = {"category": emission["category_label"], "category_key": emission["category_key"], "scope": scope, "total_emissions": 0}
         category_map[category_key]["total_emissions"] += adjusted_value
     emissions_by_category = [
         {**category, "total_emissions": float(display_round(category["total_emissions"]))}
@@ -645,7 +625,7 @@ async def get_dashboard_stats(
         if not fuel or not fuel.strip():
             # For Scope 1 and 2, fuel_type should exist - use category as last resort
             if scope in ("scope1", "scope2"):
-                fuel = emission.get("category") or "Not Specified"
+                fuel = UNSPECIFIED_FUEL_LABEL
             # For Scope 3, use sub_category as fallback
             elif scope == "scope3":
                 fuel = emission.get("sub_category") or "N/A (Scope 3)"
@@ -674,7 +654,7 @@ async def get_dashboard_stats(
         if not fuel or not fuel.strip():
             # For Scope 1 and 2, fuel_type should exist - use category as last resort
             if scope in ("scope1", "scope2"):
-                fuel = emission.get("category") or "Not Specified"
+                fuel = UNSPECIFIED_FUEL_LABEL
             # For Scope 3, use sub_category as fallback
             elif scope == "scope3":
                 fuel = emission.get("sub_category") or "N/A (Scope 3)"
@@ -1060,7 +1040,7 @@ async def get_supplier_hotspots(
     emissions_query = access_scope.emission_query(emissions_query)
     
     # Get all Scope 3 emissions
-    raw_emissions = await db.emission_records.find(emissions_query, {"_id": 0}).to_list(10000)
+    raw_emissions = await fetch_emission_records(db, emissions_query)
     emissions = [
         normalized
         for record in raw_emissions

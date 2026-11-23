@@ -6,13 +6,8 @@
  */
 import React from 'react';
 import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from 'recharts';
+import { SCOPE_COLORS } from '../../scopeColors';
 
-const SCOPE_COLORS = {
-  scope1: '#10B981',
-  scope2: '#3B82F6',
-  scope3: '#8B5CF6',
-  biogenic: '#F59E0B',
-};
 
 function GradientDef({ id, color }) {
   return (

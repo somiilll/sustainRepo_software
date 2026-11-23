@@ -9,19 +9,19 @@ import React from 'react';
 import { PieChart, Pie, ResponsiveContainer } from 'recharts';
 import { PieChart as PieChartIcon } from 'lucide-react';
 import { Card } from '../../../components/ui/card';
-import { glassCardStyle, glassCardHover } from '../dashboardConstants';
+import { glassCardStyle, glassCardHover, SCOPE_COLORS } from '../dashboardConstants';
 
 export default function EmissionsByScopeCard({ filteredData, hasScope3Access }) {
   const pieData = [
-    { name: 'Scope 1', value: filteredData.totals.scope1, fill: '#10B981' },
-    { name: 'Scope 2', value: filteredData.totals.scope2, fill: '#3B82F6' },
-    ...(hasScope3Access ? [{ name: 'Scope 3', value: filteredData.totals.scope3, fill: '#8B5CF6' }] : []),
+    { name: 'Scope 1', value: filteredData.totals.scope1, fill: SCOPE_COLORS.scope1 },
+    { name: 'Scope 2', value: filteredData.totals.scope2, fill: SCOPE_COLORS.scope2 },
+    ...(hasScope3Access ? [{ name: 'Scope 3', value: filteredData.totals.scope3, fill: SCOPE_COLORS.scope3 }] : []),
   ].filter(d => d.value > 0);
 
   const bars = [
-    { name: 'Scope 1', value: filteredData.totals.scope1, color: '#10B981', bgColor: 'bg-emerald-50' },
-    { name: 'Scope 2', value: filteredData.totals.scope2, color: '#3B82F6', bgColor: 'bg-blue-50' },
-    ...(hasScope3Access ? [{ name: 'Scope 3', value: filteredData.totals.scope3, color: '#8B5CF6', bgColor: 'bg-violet-50' }] : []),
+    { name: 'Scope 1', value: filteredData.totals.scope1, color: SCOPE_COLORS.scope1, bgColor: 'bg-orange-50' },
+    { name: 'Scope 2', value: filteredData.totals.scope2, color: SCOPE_COLORS.scope2, bgColor: 'bg-blue-50' },
+    ...(hasScope3Access ? [{ name: 'Scope 3', value: filteredData.totals.scope3, color: SCOPE_COLORS.scope3, bgColor: 'bg-violet-50' }] : []),
   ];
 
   return (
