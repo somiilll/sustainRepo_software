@@ -3257,7 +3257,6 @@ export default function ESGQuestionnaire({
   
   // Check if user is admin
   const isAdmin = user?.role === 'admin' || user?.role === 'super_admin';
-  const { overrides: kpiOverrides, refresh: refreshKpiOverrides } = useKpiOverrides({ framework, period: reportingYear, enabled: isAdmin, getAuthHeader });
   
   // Determine effective year type (BRSR forces FY unless explicitly configured otherwise)
   const effectiveYearType = getEffectiveYearType(yearType, framework);
@@ -3269,6 +3268,7 @@ export default function ESGQuestionnaire({
   const [internalReportingYear, setInternalReportingYear] = useState(() => getCurrentReportingYear(effectiveYearType));
   const reportingYear = externalReportingYear || internalReportingYear;
   const setReportingYear = setInternalReportingYear;
+  const { overrides: kpiOverrides, refresh: refreshKpiOverrides } = useKpiOverrides({ framework, period: reportingYear, enabled: isAdmin, getAuthHeader });
   const [configs, setConfigs] = useState([]);
   const [responses, setResponses] = useState({});
   const [summary, setSummary] = useState(null);
