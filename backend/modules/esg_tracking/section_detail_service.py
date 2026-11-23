@@ -176,6 +176,7 @@ async def save_section_notification_settings(
 
 async def send_section_reminders(
     org_id: str, domain: str, framework_id: str, section_id: str, reporting_period: str, sender_name: str,
+    question_key: Optional[str] = None,
 ) -> Dict[str, int]:
     """Remind assignees about questions awaiting entry and approvers about questions awaiting approval (email + in-app)."""
     import html
@@ -186,7 +187,7 @@ async def send_section_reminders(
     _, items = await tracking_service.get_section_disclosures(
         organization_id=org_id, domain=domain, framework_id=framework_id, section_id=section_id,
         reporting_period=reporting_period, filters=TrackingFilter())
-    assigned = [i for i in items if i.is_assigned]
+    assigned = [i for i in items if i.is_assigned and (not question_key or i.question_key == question_key)]
     assignment_ids = list({i.assignment_id for i in assigned if i.assignment_id})
     assignee_rows = await db.esg_assignment_assignees.find(
         {"assignment_id": {"$in": assignment_ids}, "$or": [{"removed_at": None}, {"removed_at": {"$exists": False}}]},

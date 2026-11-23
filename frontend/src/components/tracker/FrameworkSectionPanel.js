@@ -4,7 +4,7 @@
  */
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
-import { Loader2, Pencil, UserPlus } from 'lucide-react';
+import { Bell, Loader2, Pencil, UserPlus } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { ActivityTab, Empty, fmt, NotificationSettings } from './TrackerDetailPanel';
 import { numberBrsrQuestions, isAssuranceNote } from '../../utils/brsrNumbering';
@@ -81,8 +81,24 @@ const ApproverCell = ({ q }) => {
   );
 };
 
-const QuestionRow = ({ q, badge, name, onAssignQuestion }) => (
-  <li className="grid grid-cols-[1.75rem_minmax(0,1fr)] items-center gap-x-3 gap-y-2 border-b border-stone-200 py-3 text-sm md:grid-cols-[1.75rem_minmax(0,1fr)_10rem_9rem_8rem_4.5rem]"
+const GRID = 'grid-cols-[1.75rem_minmax(0,1fr)] md:grid-cols-[1.75rem_minmax(0,1fr)_10rem_9rem_8rem_5.5rem]';
+const REMIND_BLOCKED = ['completed', 'approved'];
+
+const IconButton = ({ title, onClick, disabled, testId, children }) => (
+  <button type="button" title={title} aria-label={title} onClick={onClick} disabled={disabled} data-testid={testId}
+          className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-stone-200 text-stone-600 transition-colors hover:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-40">
+    {children}
+  </button>
+);
+
+const QuestionsHeader = () => (
+  <li className={`sticky top-0 z-10 hidden gap-x-3 border-b border-stone-200 bg-white py-2 text-[11px] font-semibold uppercase tracking-wide text-stone-500 md:grid ${GRID}`} data-testid="section-panel-questions-header">
+    <span>#</span><span>Question name</span><span>Status</span><span>Assignee</span><span>Approver</span><span className="text-right">Actions</span>
+  </li>
+);
+
+const QuestionRow = ({ q, badge, name, onAssignQuestion, onRemindQuestion, remindingKey }) => (
+  <li className={`grid items-center gap-x-3 gap-y-2 border-b border-stone-200 py-3 text-sm ${GRID}`}
       data-testid={`section-panel-question-${q.question_key}`}>
     <span className="flex h-6 min-w-6 items-center justify-center rounded-md border border-stone-200 bg-white px-1 text-xs font-semibold tabular-nums text-stone-600">{badge}</span>
     <span className="min-w-0">
@@ -92,34 +108,41 @@ const QuestionRow = ({ q, badge, name, onAssignQuestion }) => (
     <span className="col-start-2 md:col-start-auto"><StatusPill status={q.status} /></span>
     <span className="col-start-2 md:col-start-auto"><OwnerCell q={q} onAssign={onAssignQuestion && (() => onAssignQuestion(q))} /></span>
     <span className="col-start-2 md:col-start-auto"><ApproverCell q={q} /></span>
-    {onAssignQuestion && (
-      <button type="button" onClick={() => onAssignQuestion(q)} data-testid={`section-panel-assign-${q.question_key}`}
-              className="col-start-2 inline-flex items-center justify-center gap-1.5 justify-self-start rounded-lg border border-stone-200 px-2.5 py-1 text-xs font-medium text-stone-700 transition-colors hover:bg-stone-100 md:col-start-auto md:justify-self-end">
-        {q.assigned ? <><Pencil className="h-3 w-3" />Edit</> : <><UserPlus className="h-3 w-3" />Assign</>}
-      </button>
-    )}
+    <span className="col-start-2 flex items-center gap-1.5 justify-self-start md:col-start-auto md:justify-self-end">
+      {onAssignQuestion && (
+        <IconButton title={q.assigned ? 'Edit assignment' : 'Assign'} onClick={() => onAssignQuestion(q)} testId={`section-panel-assign-${q.question_key}`}>
+          {q.assigned ? <Pencil className="h-3.5 w-3.5" /> : <UserPlus className="h-3.5 w-3.5" />}
+        </IconButton>
+      )}
+      {onRemindQuestion && (
+        <IconButton title="Send reminder" onClick={() => onRemindQuestion(q)} testId={`section-panel-remind-${q.question_key}`}
+                    disabled={!q.assigned || REMIND_BLOCKED.includes(q.status) || remindingKey === q.question_key}>
+          <Bell className="h-3.5 w-3.5" />
+        </IconButton>
+      )}
+    </span>
   </li>
 );
 
-const NumberedQuestions = ({ items, onAssignQuestion }) => {
+const NumberedQuestions = ({ items, ...rowProps }) => {
   const byKey = Object.fromEntries(items.map((q) => [q.question_key, q]));
   return numberBrsrQuestions(items.map((q) => q.question_key)).map((group) => (
     <React.Fragment key={group.title}>
       <li className="rounded-md bg-stone-100 py-1.5 text-center text-xs font-bold text-stone-800" data-testid={`section-panel-group-${group.title.split(' ')[0].toLowerCase()}`}>{group.title}</li>
       {group.items.map(({ key, number }) => (
-        <QuestionRow key={key} q={byKey[key]} badge={number ?? '•'} onAssignQuestion={onAssignQuestion}
+        <QuestionRow key={key} q={byKey[key]} badge={number ?? '•'} {...rowProps}
                      name={isAssuranceNote({ question_key: key }) ? `Note: ${byKey[key].name}` : byKey[key].name} />
       ))}
     </React.Fragment>
   ));
 };
 
-const QuestionsTab = ({ items, onAssignQuestion, numbered }) => (
+const QuestionsTab = ({ items, numbered, ...rowProps }) => (
   <ul className="max-h-[26rem] overflow-y-auto pt-2" data-testid="section-panel-questions">
-    {items.length === 0 && <Empty>No questions in this section</Empty>}
-    {numbered ? <NumberedQuestions items={items} onAssignQuestion={onAssignQuestion} />
+    {items.length === 0 ? <Empty>No questions in this section</Empty> : <QuestionsHeader />}
+    {numbered ? <NumberedQuestions items={items} {...rowProps} />
       : (items.every((q) => /_[a-z]$/.test(q.question_key)) ? [...items].sort((x, y) => x.question_key.localeCompare(y.question_key)) : items).map((q, index) => (
-        <QuestionRow key={q.question_key} q={q} badge={(q.question_key || '').match(/_([a-z])$/)?.[1] || index + 1} name={q.name} onAssignQuestion={onAssignQuestion} />
+        <QuestionRow key={q.question_key} q={q} badge={(q.question_key || '').match(/_([a-z])$/)?.[1] || index + 1} name={q.name} {...rowProps} />
       ))}
   </ul>
 );
@@ -162,7 +185,7 @@ const AssignmentTab = ({ a, saveUrl, saveParams, onEdit }) => (
   </div>
 );
 
-export default function FrameworkSectionPanel({ domain, frameworkId, sectionId, reportingPeriod, version, onEditAssignment, onAssignQuestion }) {
+export default function FrameworkSectionPanel({ domain, frameworkId, sectionId, reportingPeriod, version, onEditAssignment, onAssignQuestion, onRemindQuestion, remindingKey }) {
   const { token } = useAuth();
   const [data, setData] = useState(null);
   const [error, setError] = useState(false);
@@ -192,7 +215,7 @@ export default function FrameworkSectionPanel({ domain, frameworkId, sectionId, 
           </button>
         ))}
       </div>
-      {tab === 'questions' && <QuestionsTab items={data.questions} onAssignQuestion={onAssignQuestion} numbered={frameworkId.toUpperCase() === 'BRSR' && /^P\d$/.test(sectionId)} />}
+      {tab === 'questions' && <QuestionsTab items={data.questions} onAssignQuestion={onAssignQuestion} onRemindQuestion={onRemindQuestion} remindingKey={remindingKey} numbered={frameworkId.toUpperCase() === 'BRSR' && /^P\d$/.test(sectionId)} />}
       {tab === 'assignment' && <AssignmentTab a={data.assignment} onEdit={onEditAssignment} saveParams={{ reporting_period: reportingPeriod }}
         saveUrl={`${API}/api/tracking/${domain}/frameworks/${frameworkId}/sections/${encodeURIComponent(sectionId)}/notifications`} />}
       {tab === 'activity' && <ActivityTab items={data.activity} />}

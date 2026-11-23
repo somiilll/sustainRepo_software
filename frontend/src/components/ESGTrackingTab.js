@@ -631,15 +631,15 @@ export default function ESGTrackingTab({
   };
   
   // Open assign modal for section
-  const sendSectionReminder = async (section) => {
-    setRemindingSection(section.section_id);
+  const sendSectionReminder = async (section, question = null) => {
+    setRemindingSection(question ? question.question_key : section.section_id);
     try {
       const res = await axios.post(
         `${API}/tracking/${domain}/frameworks/${selectedFramework.framework_id}/sections/${encodeURIComponent(section.section_id)}/remind`,
-        null, { headers: getAuthHeader(), params: { reporting_period: reportingPeriod } }
+        null, { headers: getAuthHeader(), params: { reporting_period: reportingPeriod, ...(question ? { question_key: question.question_key } : {}) } }
       );
       const { assignees_notified: a, approvers_notified: p } = res.data;
-      if (!a && !p) toast.info('Nothing pending in this section to remind about');
+      if (!a && !p) toast.info(question ? 'Nothing pending on this question to remind about' : 'Nothing pending in this section to remind about');
       else toast.success(`Reminder sent to ${a} assignee${a !== 1 ? 's' : ''} and ${p} approver${p !== 1 ? 's' : ''}`);
     } catch (e) {
       toast.error('Could not send the reminder');
@@ -861,6 +861,7 @@ export default function ESGTrackingTab({
                 <FrameworkSectionPanel domain={domain} frameworkId={selectedFramework.framework_id} sectionId={section.section_id}
                                        onEditAssignment={() => openEditSectionAssignment(section)}
                                        onAssignQuestion={(q) => openAssignDisclosureModal(q.disclosure)}
+                                       onRemindQuestion={(q) => sendSectionReminder(section, q)} remindingKey={remindingSection}
                                        reportingPeriod={reportingPeriod} version={sections} />
               )}
             />

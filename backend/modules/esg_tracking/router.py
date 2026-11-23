@@ -177,13 +177,14 @@ async def remind_section(
     framework_id: str,
     section_id: str,
     reporting_period: str = Query(..., description="Reporting period"),
+    question_key: Optional[str] = Query(None, description="Remind about this question only"),
     current_user: dict = Depends(get_admin_user),
 ):
-    """Email and in-app reminder to assignees (pending entry) and approvers (pending approval) of a section. Admin only."""
+    """Email and in-app reminder to assignees (pending entry) and approvers (pending approval) of a section or one question. Admin only."""
     from .section_detail_service import send_section_reminders
     return await send_section_reminders(
         current_user["organization_id"], domain, framework_id, section_id, reporting_period,
-        current_user.get("full_name") or current_user.get("email") or "An administrator")
+        current_user.get("full_name") or current_user.get("email") or "An administrator", question_key)
 
 
 @router.get("/{domain}/frameworks/{framework_id}/sections/{section_id}")
