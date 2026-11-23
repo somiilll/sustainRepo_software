@@ -2739,8 +2739,14 @@ class ESGRecordsService:
         if facility_id:
             query["facility_id"] = facility_id
         if assigned_to:
-            query["assigned_to_user_id"] = assigned_to
-        if status:
+            assigned_ids = await db.esg_assignment_assignees.distinct(
+                "assignment_id", {"organization_id": org_id, "user_id": assigned_to, "removed_at": None}
+            )
+            query["$or"] = [{"id": {"$in": assigned_ids}}, {"assigned_to_user_id": assigned_to}]
+        if status == "overdue":
+            query["status"] = {"$nin": ["completed", "approved"]}
+            query["due_date"] = {"$lt": datetime.now(timezone.utc).isoformat()}
+        elif status:
             query["status"] = status
 
         assignments_cursor = db.esg_assignments.find(query, {"_id": 0})
@@ -2897,12 +2903,17 @@ class ESGRecordsService:
         section: str,
         reporting_period: Optional[str] = None,
         framework: Optional[str] = None,
+        category: Optional[str] = None,
+        facility_id: Optional[str] = None,
+        assigned_to: Optional[str] = None,
     ) -> Dict[str, Any]:
         """Get tracker statistics."""
         # Get total categories
         cat_query = {"section": section, "is_active": True}
         if framework:
             cat_query["frameworks"] = framework
+        if category:
+            cat_query["category"] = category
         category_docs = await self._categories.find(cat_query, {"_id": 0, "category": 1, "subcategory": 1, "sub_subcategory": 1}).to_list(2000)
         total_categories = len(category_docs)
 
@@ -2913,6 +2924,13 @@ class ESGRecordsService:
         }
         if reporting_period:
             assign_query["reporting_period"] = reporting_period
+        if facility_id:
+            assign_query["facility_id"] = facility_id
+        if assigned_to:
+            assigned_ids = await db.esg_assignment_assignees.distinct(
+                "assignment_id", {"organization_id": org_id, "user_id": assigned_to, "removed_at": None}
+            )
+            assign_query["id"] = {"$in": assigned_ids}
         assignments = await db.esg_assignments.find(
             assign_query, {"_id": 0, "category": 1, "subcategory": 1, "sub_subcategory": 1, "status": 1, "due_date": 1}).to_list(20000)
 

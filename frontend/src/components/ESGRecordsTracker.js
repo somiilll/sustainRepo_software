@@ -18,7 +18,7 @@
  * @param {boolean} hideReportingPeriodSelector - Hide the period selector (when managed by parent)
  */
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import axios from 'axios';
 import { useAuth } from '../contexts/AuthContext';
 import { useDateFormatter } from '../hooks/useDateFormatter';
@@ -163,6 +163,7 @@ export default function ESGRecordsTracker({
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [refreshTick, setRefreshTick] = useState(0);
+  const loadedOnce = useRef(false);
   const [categories, setCategories] = useState([]);
   const [facilities, setFacilities] = useState([]);
   const [users, setUsers] = useState([]);
@@ -323,7 +324,7 @@ export default function ESGRecordsTracker({
     if (!reportingPeriod) return;
     
     try {
-      if (showRefresh) setRefreshing(true);
+      if (showRefresh || loadedOnce.current) setRefreshing(true);
       else setLoading(true);
 
       const params = {
@@ -431,6 +432,7 @@ export default function ESGRecordsTracker({
         stale: 0,
       });
     } finally {
+      loadedOnce.current = true;
       setLoading(false);
       setRefreshing(false);
       setRefreshTick((tick) => tick + 1);
@@ -1202,7 +1204,35 @@ export default function ESGRecordsTracker({
       }
     });
     
-    return Object.values(hierarchy);
+    return applyTrackerFilters(Object.values(hierarchy));
+  };
+
+  const dataFiltersActive = facilityFilter !== 'all' || statusFilter !== 'all' || userFilter !== 'all';
+  const filtersActive = dataFiltersActive || categoryFilter !== 'all';
+  const clearFilters = () => {
+    setCategoryFilter('all'); setFacilityFilter('all'); setStatusFilter('all'); setUserFilter('all');
+  };
+
+  // Hide rows the active filters exclude; assignments are already narrowed server-side
+  const applyTrackerFilters = (rows) => {
+    const covered = (cat, sub, subsub) => assignments.some(a => a.category === cat
+      && (!sub || !a.subcategory || a.subcategory === sub)
+      && (!subsub || !a.sub_subcategory || a.sub_subcategory === subsub));
+    return rows
+      .filter(row => categoryFilter === 'all' || row.category === categoryFilter)
+      .map(row => {
+        if (!dataFiltersActive) return row;
+        const subcategories = {};
+        Object.entries(row.subcategories).forEach(([key, sub]) => {
+          if (!covered(row.category, key)) return;
+          subcategories[key] = {
+            ...sub,
+            sub_subcategories: sub.sub_subcategories.filter(ss => covered(row.category, key, ss.sub_subcategory)),
+          };
+        });
+        return { ...row, subcategories };
+      })
+      .filter(row => !dataFiltersActive || covered(row.category));
   };
 
   if (loading || !reportingPeriod) {
@@ -1270,7 +1300,7 @@ export default function ESGRecordsTracker({
 
           {/* Category */}
           <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-            <SelectTrigger className="w-[150px]">
+            <SelectTrigger className="w-[150px]" data-testid="tracker-filter-category">
               <SelectValue placeholder="Category" />
             </SelectTrigger>
             <SelectContent>
@@ -1283,7 +1313,7 @@ export default function ESGRecordsTracker({
 
           {/* Facility */}
           <Select value={facilityFilter} onValueChange={setFacilityFilter}>
-            <SelectTrigger className="w-[150px]">
+            <SelectTrigger className="w-[150px]" data-testid="tracker-filter-facility">
               <SelectValue placeholder="Facility" />
             </SelectTrigger>
             <SelectContent>
@@ -1296,7 +1326,7 @@ export default function ESGRecordsTracker({
 
           {/* Status */}
           <Select value={statusFilter} onValueChange={setStatusFilter}>
-            <SelectTrigger className="w-[130px]">
+            <SelectTrigger className="w-[130px]" data-testid="tracker-filter-status">
               <SelectValue placeholder="Status" />
             </SelectTrigger>
             <SelectContent>
@@ -1307,6 +1337,25 @@ export default function ESGRecordsTracker({
               <SelectItem value="overdue">Overdue</SelectItem>
             </SelectContent>
           </Select>
+
+          {/* Assigned to */}
+          <Select value={userFilter} onValueChange={setUserFilter}>
+            <SelectTrigger className="w-[170px]" data-testid="tracker-filter-user">
+              <SelectValue placeholder="Assigned to" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Users</SelectItem>
+              {users.map(u => (
+                <SelectItem key={u.id} value={u.id}>{u.full_name || u.name || u.email}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
+          {filtersActive && (
+            <Button variant="ghost" size="sm" onClick={clearFilters} data-testid="tracker-filters-clear">
+              Clear filters
+            </Button>
+          )}
 
           <Button
             variant="outline"

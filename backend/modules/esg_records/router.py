@@ -1156,6 +1156,9 @@ async def get_tracker_stats(
     section: ESG_SECTION,
     reporting_period: Optional[str] = None,
     framework: Optional[str] = None,
+    category: Optional[str] = None,
+    facility_id: Optional[str] = None,
+    assigned_to: Optional[str] = None,
     current_user: dict = Depends(get_current_user)
 ):
     """Get tracker statistics for a section."""
@@ -1168,6 +1171,9 @@ async def get_tracker_stats(
         section=section,
         reporting_period=reporting_period,
         framework=framework,
+        category=category,
+        facility_id=facility_id,
+        assigned_to=assigned_to,
     )
     
     return stats

@@ -85,6 +85,7 @@ import MyTasks from './MyTasks';
 
 import FrameworkSectionPanel from './tracker/FrameworkSectionPanel';
 import { GRIHeader, GRILedger } from './tracker/GRITrackerView';
+import GRIFilters, { DEFAULT_GRI_FILTERS, filterSections, ownersOf } from './tracker/GRIFilters';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
@@ -318,6 +319,7 @@ export default function ESGTrackingTab({
   // Filter state
   const [filterStatus, setFilterStatus] = useState('all');
   const [filterAssigned, setFilterAssigned] = useState('all');
+  const [griFilters, setGriFilters] = useState(DEFAULT_GRI_FILTERS);
   
   // Assignment modal state
   const [assignModalOpen, setAssignModalOpen] = useState(false);
@@ -837,11 +839,17 @@ export default function ESGTrackingTab({
             title={isGriFramework ? 'GRI Standards' : 'BRSR'}
             showMateriality={isGriFramework}
           />
-          {sections.length === 0 ? (
-            <Card className="p-8 text-center text-sm text-text-muted" data-testid="gri-empty">No {isGriFramework ? 'GRI' : 'BRSR'} sections to show for this period.</Card>
+          {sections.length > 0 && (
+            <GRIFilters filters={griFilters} onChange={setGriFilters} owners={ownersOf(sections)}
+                        shown={filterSections(sections, griFilters).length} total={sections.length} />
+          )}
+          {filterSections(sections, griFilters).length === 0 ? (
+            <Card className="p-8 text-center text-sm text-text-muted" data-testid="gri-empty">
+              {sections.length === 0 ? `No ${isGriFramework ? 'GRI' : 'BRSR'} sections to show for this period.` : 'No sections match the selected filters.'}
+            </Card>
           ) : (
             <GRILedger
-              sections={sections}
+              sections={filterSections(sections, griFilters)}
               onAssign={openAssignSectionModal}
               onRemind={sendSectionReminder}
               remindingSection={remindingSection}
