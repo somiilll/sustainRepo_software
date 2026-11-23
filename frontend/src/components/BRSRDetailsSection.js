@@ -6,7 +6,6 @@ import { Input } from './ui/input';
 import { Label } from './ui/label';
 import { Badge } from './ui/badge';
 import { Textarea } from './ui/textarea';
-import { RadioGroup, RadioGroupItem } from './ui/radio-group';
 import {
   Collapsible,
   CollapsibleContent,
@@ -20,13 +19,6 @@ import {
   TableHeader,
   TableRow,
 } from './ui/table';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from './ui/select';
 import { toast } from 'sonner';
 import { 
   ChevronDown, 
@@ -38,8 +30,7 @@ import {
   AlertCircle,
   Loader2,
   History,
-  Save,
-  Clock
+  Save
 } from 'lucide-react';
 
 // Import yearly sections component for year-specific data (Employees, CSR, etc.)
@@ -93,7 +84,6 @@ export default function BRSRDetailsSection({
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [editingSection, setEditingSection] = useState(null);
-  const [savingQuestion, setSavingQuestion] = useState(null); // Track which question is being saved
   const [isComplete, setIsComplete] = useState(false);
   const [missingFields, setMissingFields] = useState([]);
   
@@ -246,28 +236,6 @@ export default function BRSRDetailsSection({
     }
   }, [initialData]);
 
-  // Map question keys to form field names
-  const QUESTION_KEY_MAP = {
-    'brsr_a_cin': 'cin',
-    'brsr_a_entity_name': 'listed_entity_name',
-    'brsr_a_year_of_incorporation': 'year_of_incorporation',
-    'brsr_a_registered_address': 'registered_address_obj',
-    'brsr_a_corporate_address': 'corporate_address_obj',
-    'brsr_a_email': 'email',
-    'brsr_a_telephone': 'telephone',
-    'brsr_a_website': 'website',
-    'brsr_a_stock_exchange': 'stock_exchange',
-    'brsr_a_paid_up_capital': 'paid_up_capital',
-    'brsr_a_contact_person': 'brsr_contact',
-    'brsr_a_reporting_boundary': 'reporting_boundary',
-    'brsr_a_assurance_provider': 'assurance_provider',
-    'brsr_a_assurance_type': 'assurance_type',
-    'brsr_a_business_activities': 'business_activities',
-    'brsr_a_products_services': 'products_services',
-    'brsr_a_plants_offices': 'plants_offices',
-    'brsr_a_markets_served': 'markets_served_obj',
-  };
-  
   // Convert API responses to form data
   const mapResponsesToFormData = (responses) => {
     const mapped = { ...formData };
@@ -359,48 +327,6 @@ export default function BRSRDetailsSection({
     };
   };
   
-  // Convert form data to API responses format
-  const mapFormDataToResponses = () => {
-    return {
-      brsr_a_cin: formData.cin,
-      brsr_a_entity_name: formData.listed_entity_name,
-      brsr_a_year_of_incorporation: formData.year_of_incorporation,
-      brsr_a_registered_address: {
-        address: formData.registered_address,
-        city: formData.registered_city,
-        state: formData.registered_state,
-        country: formData.registered_country,
-        pincode: formData.registered_pincode,
-      },
-      brsr_a_corporate_address: {
-        address: formData.corporate_address,
-        city: formData.corporate_city,
-        state: formData.corporate_state,
-        country: formData.corporate_country,
-        pincode: formData.corporate_pincode,
-      },
-      brsr_a_email: formData.email,
-      brsr_a_telephone: formData.telephone,
-      brsr_a_website: formData.website,
-      brsr_a_stock_exchange: formData.stock_exchange,
-      brsr_a_paid_up_capital: formData.paid_up_capital,
-      brsr_a_contact_person: {
-        name: formData.brsr_contact_name,
-        telephone: formData.brsr_contact_telephone,
-        email: formData.brsr_contact_email,
-      },
-      brsr_a_reporting_boundary: formData.reporting_boundary,
-      brsr_a_assurance_provider: formData.assurance_provider,
-      brsr_a_assurance_type: formData.assurance_type,
-      brsr_a_business_activities: formData.business_activities,
-      brsr_a_products_services: formData.products_services,
-      brsr_a_plants_offices: formData.plants_offices,
-      brsr_a_markets_served: formData.markets_served,  // Only locations table
-      brsr_a_export_contribution: formData.export_contribution_percentage,  // Separate question
-      brsr_a_customer_types: formData.customer_types_brief,  // Separate question
-    };
-  };
-
   const fetchBRSRDetails = async () => {
     if (!reportingPeriod) return;
     
@@ -475,39 +401,6 @@ export default function BRSRDetailsSection({
     } catch (error) {
       console.warn('Failed to fetch question statuses:', error);
       setQuestionStatuses({});
-    }
-  };
-
-  // Save individual question (similar to Section B/C)
-  const saveQuestion = async (questionKey, value) => {
-    setSavingQuestion(questionKey);
-    try {
-      await axios.post(
-        `${API}/esg-questionnaire/response`,
-        { 
-          question_key: questionKey, 
-          value, 
-          reporting_period: reportingPeriod,
-          status: 'completed'
-        },
-        { headers: getAuthHeader() }
-      );
-      toast.success('Question saved');
-      
-      // Remove from dirty fields
-      setDirtyFields(prev => {
-        const newSet = new Set(prev);
-        newSet.delete(questionKey);
-        return newSet;
-      });
-      
-      // Refresh statuses
-      await fetchQuestionStatuses();
-    } catch (error) {
-      console.error('Save question error:', error);
-      toast.error(error.response?.data?.detail || 'Failed to save question');
-    } finally {
-      setSavingQuestion(null);
     }
   };
 
@@ -694,57 +587,6 @@ export default function BRSRDetailsSection({
     return changedResponses;
   };
 
-  // Legacy function - kept for backward compatibility
-  const mapDirtyFieldsToResponses = () => {
-    return mapChangedFieldsToResponses();
-  };
-
-  const saveBRSRDetails = async () => {
-    // Get only the changed responses (compare with original)
-    const responses = mapChangedFieldsToResponses();
-    
-    // Check if there's anything to save
-    if (Object.keys(responses).length === 0) {
-      toast.info('No changes to save');
-      return;
-    }
-    
-    setSaving(true);
-    try {
-      // Save via ESG Questionnaire API (unified storage with task/approval workflow)
-      await axios.put(
-        `${API}/esg-questionnaire/responses/BRSR/section_a/${encodeURIComponent(reportingPeriod)}`,
-        { responses },
-        { headers: getAuthHeader() }
-      );
-      
-      // Clear dirty fields after successful save
-      setDirtyFields(new Set());
-      
-      // Update original data with new values to prevent re-saving unchanged data
-      setOriginalData(prev => ({ ...prev, ...responses }));
-      
-      // Refresh statuses after save
-      await fetchQuestionStatuses();
-      
-      // Check completeness based on required fields
-      const missing = [];
-      if (!formData.cin) missing.push('cin');
-      if (!formData.listed_entity_name) missing.push('listed_entity_name');
-      if (!formData.email) missing.push('email');
-      setMissingFields(missing);
-      setIsComplete(missing.length === 0);
-      
-      toast.success(`BRSR Section A: ${Object.keys(responses).length} question(s) saved`);
-    } catch (error) {
-      console.error('Failed to save BRSR details:', error);
-      toast.error(error.response?.data?.detail || 'Failed to save BRSR details');
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const inSection = (id) => isEditing || editingSection === id;
 
   const saveSection = async (id, status) => {
     const changed = mapChangedFieldsToResponses();
@@ -774,6 +616,8 @@ export default function BRSRDetailsSection({
       setSaving(false);
     }
   };
+
+  const inSection = (id) => isEditing || editingSection === id;
 
   const { overrides: kpiOverrides, refresh: refreshKpiOverrides } = useKpiOverrides({ framework: 'BRSR', period: reportingPeriod, enabled: isAdmin, getAuthHeader });
   const matchKpiBtn = (key) => (

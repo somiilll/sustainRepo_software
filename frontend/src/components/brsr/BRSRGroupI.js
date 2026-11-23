@@ -158,19 +158,10 @@ export default function BRSRGroupI({ keys, formData, onChange, editing, canSee, 
 
   return (
     <div id="brsr-group-I" className="scroll-mt-24 overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm" data-testid="section-a-group-I">
-      <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-4">
-        <div className="flex items-center gap-4">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-900 text-sm font-semibold text-white">I</span>
-          <div>
-            <div className="flex flex-wrap items-center gap-3">
-              <h4 className="text-lg font-semibold text-stone-900">Details of the listed entity</h4>
-              <StatusPill status={groupStatus} testId="group-i-status" />
-            </div>
-            <div className="mt-1.5 flex items-center gap-3 text-sm text-stone-500">
-              <span className="h-1.5 w-32 overflow-hidden rounded-full bg-stone-200"><span className="block h-full rounded-full bg-emerald-600" style={{ width: `${(done / keys.length) * 100}%` }} /></span>
-              <span data-testid="group-i-progress">{done} of {keys.length} questions completed</span>
-            </div>
-          </div>
+      <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <h4 className="text-sm font-semibold text-text-primary">I. Details of the listed entity</h4>
+          <StatusPill status={groupStatus} testId="group-i-status" />
         </div>
         {editBar}
       </div>
