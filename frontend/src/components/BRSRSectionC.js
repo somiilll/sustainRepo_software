@@ -441,10 +441,12 @@ export default function BRSRSectionC({ framework = 'BRSR', isEditing = false, re
   // Get status badge for a principle
   const getPrincipleStatus = (principle) => {
     const questions = grouped[principle] || [];
-    const statuses = questions.map(q => approvalStatuses[q.question_key]?.approval_status);
-    if (!statuses.some(Boolean)) return null;
+    const isDone = (key) => questionProgress[key] === 'approved'
+      || (questionProgress[key] === 'completed' && approvalStatuses[key]?.approval_status !== 'pending_approval');
+    const started = questions.some(q => ['draft', 'in_progress', 'completed', 'approved', 'rejected'].includes(questionProgress[q.question_key]));
+    if (!started) return null;
 
-    if (questions.length > 0 && statuses.every(s => s === 'approved')) {
+    if (questions.length > 0 && questions.every(q => isDone(q.question_key))) {
       return { label: 'Approved', className: 'bg-green-100 text-green-800' };
     }
     return { label: 'In progress', className: 'bg-amber-100 text-amber-800' };
