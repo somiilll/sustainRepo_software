@@ -22,6 +22,7 @@ import { Badge } from './ui/badge';
 import { Input } from './ui/input';
 import { Label } from './ui/label';
 import { Progress } from './ui/progress';
+import { Switch } from './ui/switch';
 import { Checkbox } from './ui/checkbox';
 import { 
   Select, 
@@ -1233,7 +1234,7 @@ export default function ESGTrackingTab({
                     : (
                       <div className="space-y-2">
                         <span>Assign the following question to users:</span>
-                        <div className="p-3 bg-stone-50 rounded-lg border text-text-primary mt-2">
+                        <div className="p-3 bg-white rounded-lg border text-text-primary mt-2">
                           <ExpandableText text={assigningItem?.disclosure_name} maxLength={120} />
                         </div>
                       </div>
@@ -1243,7 +1244,7 @@ export default function ESGTrackingTab({
             </DialogDescription>
           </DialogHeader>
           
-          <div className="space-y-4 py-4">
+          <div className="space-y-6 py-4">
             {/* Multi-user selection */}
             <MultiUserSelect
               users={orgUsers}
@@ -1263,11 +1264,13 @@ export default function ESGTrackingTab({
             
             {/* Approval Settings - Show if either approval workflow or multi-level is enabled */}
             {(approvalWorkflowEnabled || multiLevelApprovalEnabled) && (
-              <div className="space-y-3 p-3 border rounded-lg bg-violet-50">
-                <div className="flex items-center gap-2">
-                  <Checkbox
+              <div className="space-y-3 rounded-lg border bg-white p-4">
+                <div className="flex items-start gap-3">
+                  <Switch
                     id="requires_approval"
+                    className="mt-0.5 data-[state=unchecked]:bg-stone-300 data-[state=checked]:bg-emerald-600 [&>span]:bg-white"
                     checked={assignForm.requires_approval}
+                    data-testid="assign-requires-approval-toggle"
                     onCheckedChange={(checked) => setAssignForm({
                       ...assignForm, 
                       requires_approval: checked,
@@ -1275,12 +1278,19 @@ export default function ESGTrackingTab({
                       approval_chain: checked ? assignForm.approval_chain : []
                     })}
                   />
-                  <Label htmlFor="requires_approval" className="text-sm cursor-pointer">
-                    {multiLevelApprovalEnabled 
-                      ? 'Requires multi-level approval before finalization'
-                      : 'Requires approval before finalization'
-                    }
-                  </Label>
+                  <div>
+                    <Label htmlFor="requires_approval" className="cursor-pointer text-sm font-semibold text-text-primary">
+                      {multiLevelApprovalEnabled 
+                        ? 'Requires multi-level approval before finalization'
+                        : 'Requires approval before finalization'
+                      }
+                    </Label>
+                    <p className="text-xs text-text-muted">
+                      {multiLevelApprovalEnabled
+                        ? 'Submitted data goes through multi-level review before it becomes final.'
+                        : 'Submitted data is reviewed and approved before it becomes final.'}
+                    </p>
+                  </div>
                 </div>
                 
                 {/* Single-level approval - show when only approval_workflow_enabled */}
