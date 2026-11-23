@@ -174,6 +174,7 @@ const EVENT_STYLES = {
   SUBMITTED: { label: 'Submitted for Approval',  icon: Clock,        tone: 'text-blue-700 bg-blue-50 border-blue-200' },
   CREATED:   { label: 'Response Created',        icon: CheckCircle2, tone: 'text-emerald-700 bg-emerald-50 border-emerald-200' },
   UPDATED:   { label: 'Response Updated',        icon: History,      tone: 'text-indigo-700 bg-indigo-50 border-indigo-200' },
+  APPROVER_SUBMITTED: { label: 'Update Submitted', icon: Clock, tone: 'text-blue-700 bg-blue-50 border-blue-200' },
   ORG_PROFILE_SYNCED: { label: 'Auto-filled from organization profile', icon: RefreshCw, tone: 'text-sky-700 bg-sky-50 border-sky-200' },
   KPI_OVERRIDE_REVERTED: { label: 'Switched from manual to KPI', icon: RefreshCw, tone: 'text-amber-700 bg-amber-50 border-amber-200' },
   KPI_SYNCED: { label: 'Auto-updated from KPI',  icon: RefreshCw,    tone: 'text-sky-700 bg-sky-50 border-sky-200' },
@@ -192,6 +193,7 @@ const eventStyle = (type) =>
 
 const actorLabel = (type) => {
   if (type === 'CREATED' || type === 'UPDATED') return 'Saved by';
+  if (type === 'APPROVER_SUBMITTED') return 'Updated by';
   if (type.startsWith('EVIDENCE_') || type === 'KPI_OVERRIDE_REVERTED') return 'Switched by';
   if (type === 'KPI_SYNCED' || type === 'FRAMEWORK_LINKED' || type === 'ORG_PROFILE_SYNCED') return 'Source';
   return 'Requested by';
@@ -199,6 +201,7 @@ const actorLabel = (type) => {
 
 const valueLabels = (type) => {
   if (type === 'LEVEL_APPROVED') return ['Value before edit', 'Edited by approver'];
+  if (type === 'APPROVER_SUBMITTED') return ['Value before update', 'Updated value'];
   if (type === 'APPROVED')  return ['Proposed value', 'Final approved value'];
   if (type === 'REJECTED')  return ['Proposed value', 'Rejected proposed value'];
   if (type === 'SUBMITTED') return ['Old value', 'Proposed value'];
@@ -217,6 +220,10 @@ const valueBg = (type, side) => {
 const timelineLabel = (event, style) => {
   const modified = event.approver_edited ? ' & Modified' : '';
   if (event.event_type === 'LEVEL_APPROVED') return `Level ${event.level} of ${event.total_levels} Approved${modified}`;
+  if (event.event_type === 'APPROVER_SUBMITTED') {
+    const hadValue = event.submitted_value !== null && event.submitted_value !== undefined;
+    return `${hadValue ? 'Value updated' : 'Response created'} - submitted for Level ${event.level + 1} of ${event.total_levels} approval`;
+  }
   if (event.event_type === 'APPROVED') return `${style.label}${modified}${event.level ? ` (Level ${event.level} of ${event.total_levels})` : ''}`;
   return event.level ? `${style.label} (Level ${event.level} of ${event.total_levels})` : style.label;
 };

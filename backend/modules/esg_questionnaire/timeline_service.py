@@ -167,10 +167,16 @@ class QuestionResponseTimelineService:
             for step in request.get("steps_completed") or []:
                 if step.get("action") == "approve" and (step.get("level") or 1) < total:
                     edit = edits.get(step.get("level"))
-                    proposal = by_id.get(request.get("_submission_id")) if AUTO_APPROVED_MARKER in (step.get("comment") or "") else None
-                    if proposal:
-                        edit = {"old_value": proposal.get("previous_value"), "new_value": proposal.get("submitted_value", proposal.get("value"))}
-                    elif AUTO_APPROVED_MARKER in (step.get("comment") or ""):
+                    if AUTO_APPROVED_MARKER in (step.get("comment") or ""):
+                        proposal = by_id.get(request.get("_submission_id"))
+                        if proposal:
+                            events.append(QuestionTimelineEvent(
+                                event_type="APPROVER_SUBMITTED", timestamp=cls._timestamp(step.get("timestamp")),
+                                requester=cls._actor(step.get("actor_name"), step.get("actor_email")),
+                                level=step.get("level"), total_levels=total, source="approval_requests",
+                                submitted_value=proposal.get("previous_value"),
+                                final_value=proposal.get("submitted_value", proposal.get("value")),
+                            ))
                         continue
                     events.append(QuestionTimelineEvent(
                         event_type="LEVEL_APPROVED", timestamp=cls._timestamp(step.get("timestamp")),

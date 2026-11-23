@@ -72,6 +72,9 @@ User1 and User2 each propose a change to the approved value:
 - The approver queue lists **both as separate items**.
 - Approving one **closes the other** (status superseded) with the reason "Another submission was approved by <name>"; the reason is written in the closed edit's history.
 
+### How history shows a non-final approver's own edit or first entry (Part A)
+- Approver1 (Level 1) edits an approved value or creates a response: history shows **"Value updated - submitted for Level 2 of 2 approval"** (or "Response created - submitted for Level 2 ...") with the old and new value. It is **not** shown as "Level 1 Approved & Modified", because the approver did not modify someone else's submission.
+
 ### Approver changes a proposal before approving
 - Approver1/Approver2 may edit the proposed value before approving. The original submission is kept for audit; the approver's change is recorded in history.
 
