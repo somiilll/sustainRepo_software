@@ -1,129 +1,133 @@
-# Software Rules
+# Software Rules (scenarios)
 
-Rules the product follows today, written from the code and from the user's instructions. Any rule the user states, on any topic, is added here. Each rule says where it is enforced:
-**[Server]** = the backend refuses or applies it, **[UI]** = only the screen enforces it.
-Rules marked **GAP** are known to be missing or only partly enforced.
+Written from the code and from the user's instructions. Any rule the user states, on any topic, is added here.
+Marked **GAP** = the code does not behave the way a rule would expect. Not every line has been tested in the running app.
 
-Roles used below: **Admin** = `admin` or `super_admin`. **Assignee** = user entering data. **Approver** = user in the assignment's approval chain. **Final approver** = last person in the chain.
-
----
-
-## 1. Assignment rules
-
-### 1.1 Who can create or change assignments
-- Create, edit, reassign, delete, bulk-assign and send reminders: **Admin only** [Server].
-- Assignee and approver pick-lists show active organization users.
-
-### 1.2 Who an assignment needs
-- An assignment needs at least one assignee [UI: the wizard asks for one; not separately checked by the server].
-- Approval is optional (switch "Requires approval"). With it on, a single approver or a multi-level chain is required.
-- **An approver cannot also be an assignee on the same assignment, and the reverse.** [Server: 400 "An approver cannot also be an assignee on the same assignment"] [UI: a person already chosen on one side is hidden from the other side, in the tracker assign dialog and the assignment wizard]
-- Due date must fall inside the reporting period [Server].
-- Assignments belong to one reporting period (e.g. `FY 2026-2027`). Tracker progress, stats and awaiting-approval counts show only the selected period's assignments.
-- A KPI-fed question (see section 2) cannot be assigned until an admin decides "overwrite" or "use KPI" [Server].
-
-### 1.3 Who can see questions (BRSR / GRI)
-| User | Sees |
+## Cast used in every scenario
+| Name | Role |
 |---|---|
-| Admin | Every question in every section |
-| Assignee | Only questions assigned to them. A child key under an assigned parent (e.g. `parent_x`) counts as assigned |
-| Approver | Questions where they are in the approval chain (can open and act on them) |
-| Anyone else | Nothing; save is refused with 403 "You are not assigned to question ..." |
-- A section with no assigned questions is hidden from non-admins.
-- For non-admins, section progress, "x of N questions completed" and the group status pill count **only their own** questions. Admins see all.
+| **User1** | Assignee of the question |
+| **User2** | Second assignee of the same question (colleague) |
+| **Approver1** | Level 1 approver |
+| **Approver2** | Level 2 approver (final approver) |
+| **Admin** | admin / super_admin |
+| **Outsider** | Not assigned, not an approver |
 
-### 1.4 Who can edit and save an answer
-- Admin: can save any answer. A save by an Admin goes straight in (no approval).
-- Assignee: can save only assigned questions [Server].
-- Approver: can save questions they approve.
-- Saves are partial: Section A sends only the fields that changed.
-- Save as **Draft** keeps the answer in "Draft"; **Save Response** marks it Completed (or sends it to approval).
-- An empty answer is stored as "Pending", never "Completed" or "Draft".
-- Only the Admin can send reminders. A reminder goes to the assignee when entry is pending, or to the approver when approval is pending. Completed and Approved questions are not reminded.
-
-### 1.5 What happens on save when approval is on
-- **No approval, or no approver set:** last save wins. Other users' drafts are cleared.
-- **Approval on, assignee saves:** the answer goes to the approver queue as "Completed, Awaiting Approval". The saved answer is not changed until approved.
-- **Admin or the final approver saves:** direct save. It skips "Awaiting approval", and any pending proposals for that question are closed with the reason "Superseded by a direct save by an admin or final approver".
-- **A lower-level approver saves (multi-level):** their edit enters the chain at the next level above them.
-
-### 1.6 What other users see while an edit is pending
-- If an already approved answer is edited, the edit stays a **proposal**. The stored answer and its status stay untouched.
-- Other users keep seeing the last approved value. Only the person who proposed the edit sees their own proposal.
-
-### 1.7 When there are several pending edits
-- The approver queue lists competing edits as separate items.
-- When one is approved, the others are closed ("superseded") with the reason "Another submission was approved by <name>". That reason appears in version history.
-
-### 1.8 Approver rules
-- Only users in the request's current approver list (or an Admin) can approve or reject [Server].
-- An approver may **edit the proposed value before approving**. The original submission is kept for the audit trail.
-- Multi-level: approving one level hands the request to the next level. Only the final approval makes the answer final.
-- **Reject:** the answer returns to the last approved value (`last_approved_value`). A rejected new entry keeps the values last saved by a lower-level approver and is marked Rejected. A reason is recorded in history.
-- Evidence uploads for Section A are hidden in the approver queue.
-
-### 1.9 Conditional follow-up answers
-- When a Yes/No answer changes so a follow-up field no longer applies (e.g. Yes → No hides "Agency name"), the follow-up value is removed on the next save (new saves only; old history is unchanged).
-
-### 1.10 Status rules (shown in the tracker and reports)
-- Pending = nothing entered. In progress = partly entered. Completed = fully entered. Awaiting approval = completed and waiting. Approved = final. Rejected = refused by an approver.
-- Computed values (e.g. a women-representation percentage) alone never count as "In progress".
-- Workforce matrices count as Completed only when all 12 expected cells are filled.
-- A table with only labels and `percentage: 0` counts as empty.
-- **GAP:** The tracker reads a stored `resolved_status`; the reporting page recalculates. The KPI sync does not refresh the stored value, so the two can differ until the next save.
-
-### 1.11 Status colours (tracker)
-Pending grey, Draft slate, In progress yellow, Completed blue, Awaiting approval purple, Approved green, Rejected and Overdue red. (Palette file: `frontend/src/components/tracker/statusPalette.js`.)
+Approval chain used below: **User1 → Approver1 → Approver2**. "Sees" means can open the question and read its value.
 
 ---
 
-## 2. Overwrite rules (ESG KPI vs a person's answer)
+## 1. Who can see / open a question
+| Person | Sees the question? |
+|---|---|
+| Admin | Yes, every question |
+| User1, User2 | Yes, only if assigned (child keys under an assigned parent count) |
+| Approver1, Approver2 | Yes, for questions where they are in the chain |
+| Outsider | No (save refused with 403 "You are not assigned to question ...") |
 
-A BRSR/GRI question can be filled automatically from ESG KPI data (the "KPI sync"). Each question, per organization and reporting period, is in one of two modes:
-- **KPI mode (default):** the KPI sync owns the answer. People cannot overwrite it silently.
-- **Manual mode:** a person owns the answer; the KPI no longer updates it.
+Progress counts, "x of N completed" and group status for a non-admin count **only their own questions**.
+An assignee and an approver of the same assignment can never be the same person (UI hides them from the other list, server refuses with 400).
+Only Admin can create / edit / delete assignments and send reminders.
 
-### 2.1 Who may overwrite
-- **Only an Admin** can switch a KPI-fed question to Manual [Server].
-- A non-admin who saves a KPI-fed question is refused: "This answer is filled from ESG KPI - <category>. Ask an admin to overwrite it first." (409 `KPI_FILLED`)
+---
 
-### 2.2 Overwrite on save
-- When an Admin saves their own answer to a KPI-fed question, the server returns 409 `KPI_OVERRIDE_REQUIRED`; the screen shows **"Overwrite ESG KPI data?"** with three choices:
-  - **Overwrite with my response** - saves the answer and switches the question to Manual for that period.
-  - **Keep KPI data** - nothing is saved; the KPI value stays.
-  - **Cancel** (or closing the dialog) - nothing is saved; the Admin's edits stay on screen.
-- The decision is stored per question and period with who decided and when.
+## 2. First entry (no approved value yet), approval ON
+| Who enters and saves | What happens | Status shown | Who sees the value | Whose queue |
+|---|---|---|---|---|
+| **User1** | Goes to level 1 | Completed, Awaiting Approval | Everyone with access sees User1's value (there is no approved value to show instead) | Approver1 (and Admin) |
+| Approver1 approves | Moves to level 2 | Still Awaiting Approval | Same | Approver2 (and Admin) |
+| Approver2 approves | Final | **Approved** | Everyone sees it | none |
+| **Approver1** enters it himself | Enters at level 2 (skips his own level) | Awaiting Approval | Everyone with access | Approver2 |
+| **Approver2** enters it | Direct save, no queue | Approved | Everyone | none |
+| **Admin** enters it | Direct save, no queue | Approved / Completed | Everyone | none |
+| Approval OFF, or no approver set | Last save wins, no queue | Completed | Everyone | none |
 
-### 2.3 Overwrite when assigning
-- Assigning a KPI-fed question needs an explicit decision per question:
-  - **overwrite** - the question becomes Manual and a person is assigned.
-  - **kpi** - the question stays KPI mode and **is not assigned at all** (any existing assignment is deleted).
-  - No decision on a KPI-mode question: it is skipped, not assigned.
+### Reject
+- Approver1 or Approver2 (or Admin) rejects with a reason → status **Rejected**, reason is in version history.
+- A rejected first entry keeps the values last saved by the lower-level approver (if any) and shows Rejected. User1 can edit and save again.
 
-### 2.4 "Match with KPI" (compare and revert)
-- For a manually answered KPI-fed question, an Admin can open a side-by-side comparison of the manual answer and what the KPI would fill.
-- **Use KPI response:** switches back to KPI mode. Open proposals on that question are cancelled ("Closed because <admin> switched this question back to the KPI answer"), pending submissions are marked superseded, and an audit entry `kpi_override_reverted` is written.
-- **Keep my response:** leaves it Manual.
-- Row labels and computed percentages do not count as real data when comparing.
+---
 
-### 2.5 Turnover and multi-year answers
-- Manual overwrites are excluded from live auto-fill.
-- Previous and prior years are read from their own records.
-- All three years go in one approval request. There is no "Total" row.
+## 3. Editing an already **Approved** value
+| Who edits | What happens | What the editor sees | What everyone else sees |
+|---|---|---|---|
+| **User1** (Section B / C / GRI) | The edit becomes a **proposal**. The stored approved answer is untouched | Own proposal, status Awaiting Approval | The **approved** value |
+| **User1** (Section A) | New value is stored but flagged Awaiting Approval; the approved value is kept as `last_approved_value` | New value, Awaiting Approval | The **approved** value (not the new one) |
+| **Approver1** | Proposal enters at level 2 | Own proposal | The approved value |
+| **Approver2** | Direct save; replaces the answer; any pending proposals are closed ("Superseded by a direct save by an admin or final approver") | New value | New value |
+| **Admin** | Direct save, same as Approver2 | New value | New value |
 
-### 2.6 Known gaps
-- **GAP:** Section A parts I-III saves use a plain save and do not show the overwrite dialog; a KPI-fed question there shows an error instead.
-- **GAP:** On the GRI disclosure-level save, a refused (cancelled/kept) question still lets the others save and shows a green "N response(s) saved" with no mention of the refusal.
+Outcome of the proposal:
+- **Approved** (final level) → the proposed value becomes the answer for everyone.
+- **Rejected** → the answer goes back to the last approved value (Section A: restored from `last_approved_value`; B/C/GRI: proposal discarded). Reason in history.
+
+### Two people edit at the same time
+User1 and User2 each propose a change to the approved value:
+- The approver queue lists **both as separate items**.
+- Approving one **closes the other** (status superseded) with the reason "Another submission was approved by <name>"; the reason is written in the closed edit's history.
+
+### Approver changes a proposal before approving
+- Approver1/Approver2 may edit the proposed value before approving. The original submission is kept for audit; the approver's change is recorded in history.
+
+---
+
+## 4. Draft values ("Save as Draft")
+| Scenario | What happens |
+|---|---|
+| User1 saves a **draft** | Saved straight onto the answer with status **Draft**. No approval is started and nothing goes to any queue |
+| Who sees the draft | Everyone with access sees the same value with status Draft (last save wins) |
+| User2 saves a draft after User1 | Replaces User1's draft value |
+| User1 presses **Save Response** later | Normal save: goes through approval (section 2) and **removes other users' drafts and User1's own draft** for that question |
+| Empty value | Always stored as Pending, never Draft or Completed |
+| **GAP** | Saving a **draft over an Approved value** replaces the stored value directly with no approval (per code). Needs a decision |
+
+---
+
+## 5. KPI overwrite (ESG KPI vs person's answer)
+A question fed by ESG KPI starts in **KPI mode** (the KPI sync owns the answer). A person can own it only after an **Admin overwrites** it → **Manual mode** (per question, per reporting period).
+
+| Scenario | Result |
+|---|---|
+| **User1 / any non-admin** saves a KPI-fed question | Refused: "This answer is filled from ESG KPI - <category>. Ask an admin to overwrite it first." |
+| **Admin** saves a KPI-fed question | Dialog "Overwrite ESG KPI data?": **Overwrite with my response** (saves, switches to Manual) / **Keep KPI data** (nothing saved, KPI value stays) / **Cancel** (nothing saved, edits stay on screen) |
+| After overwrite | KPI no longer updates it. Everyone with access sees the manual answer |
+| Admin assigns a KPI-fed question | Must choose per question: **overwrite** → switches to Manual and assigns; **kpi** → stays KPI and the question is **not assigned** (existing assignment deleted) |
+| Assign with no decision | KPI-mode question is skipped (not assigned) |
+| Admin opens **Match with KPI** | Side-by-side manual vs KPI answer. **Use KPI response** → back to KPI mode, open proposals cancelled ("Closed because <admin> switched this question back to the KPI answer"). **Keep my response** → stays Manual |
+| Turnover rate | Manual overwrites are excluded from live auto-fill; previous/prior years come from their own records; all three years go in **one** approval request; no "Total" |
+
+### Known gaps
+- **GAP:** Section A parts I-III use a plain save: a KPI-fed question there shows an error, not the overwrite dialog.
+- **GAP:** On a GRI disclosure save, a refused question still lets the others save and shows a green "N response(s) saved" with no mention of the refusal.
 - **GAP:** BRSR Section A multi-question save reloads the form after a refusal, so unsaved edits are lost.
+- **GAP:** Tracker reads a stored `resolved_status`; the reporting page recalculates. The KPI sync doesn't refresh the stored value, so they can differ.
 
 ---
 
-## 3. Reporting year and tracker rules
-- One Reporting Period selector controls all tracker tabs (Environment, Social, Governance, BRSR, GRI).
-- The year is saved on every assignment and every question response.
-- Filters on the BRSR/GRI tabs (Search, Status, Assignment, Assignee) work on whole sections. Environment/Social/Governance filters hide rows that do not match.
+## 6. Status meanings
+| Status | Meaning | Colour (tracker) |
+|---|---|---|
+| Pending | Nothing entered | Grey |
+| Draft | Saved as draft | Slate |
+| In progress | Partly entered | Yellow |
+| Completed | Fully entered | Blue |
+| Completed, Awaiting Approval | Entered, waiting in an approver queue | Purple |
+| Approved | Final | Green |
+| Rejected / Overdue | Refused by approver / past due | Red |
 
-## 4. Other standing rules from instructions
-- Approver queue and history must show rejection and supersede reasons.
-- Section A group I uses the numbered table layout; groups II-VII keep the old layout until changed.
-- The user instruction "don't change" means answer only; make no code changes.
+- Computed values alone (e.g. women-representation percentage) never make a question "In progress".
+- Workforce matrices are Completed only when all 12 expected cells are filled.
+- A table with only labels and `percentage: 0` is empty.
+- When a Yes/No answer changes so a follow-up no longer applies (Yes → No), the follow-up value (e.g. Agency Name) is removed on the next save. Old history is unchanged.
+
+---
+
+## 7. Reminders
+- Only Admin sends reminders. A reminder goes to the **assignee** when entry is pending and to the **approver at the current level** when approval is pending.
+- Completed and Approved questions can't be reminded; unassigned questions have nobody to remind.
+
+---
+
+## 8. Reporting year (tracker)
+- One Reporting Period selector controls the Environment, Social, Governance, BRSR and GRI tabs.
+- The year is saved on every assignment and every answer. Progress, stats and awaiting-approval counts show only the selected year.
