@@ -216,12 +216,3 @@ A question fed by ESG KPI starts in **KPI mode** (the KPI sync owns the answer).
 ## Both parts: Reporting year (tracker)
 - One Reporting Period selector controls the Environment, Social, Governance, BRSR and GRI tabs.
 - The year is saved on every assignment and every answer. Progress, stats and awaiting-approval counts show only the selected year.
-
-## Sessions & inactivity (server-enforced)
-- Every login/signup creates a server session (`auth_sessions`: sid, user_id, status, last_activity_at, expires_at, refresh_jti). Access and refresh tokens carry the `sid`; tokens without one are rejected.
-- Inactivity limit is 15 minutes (`SESSION_INACTIVITY_MINUTES`). Past it the session is marked expired and can never become active again; the user must log in with credentials.
-- Access token lifetime stays 1 hour, but never overrides the 15-minute inactivity rule. Refresh cookie stays 30 days, HttpOnly.
-- Authenticated API calls refresh `last_activity_at` (throttled to once per 30s). Requests sent with `X-Passive-Request: 1` (browser sends it when there was no user input for 60s, e.g. polling) and `/auth/refresh` do NOT count as activity.
-- The browser sends a heartbeat (`POST /auth/activity`) at most once a minute while the user is interacting, in any tab (activity is shared across tabs via localStorage).
-- `/auth/refresh` rotates the refresh token id (30s grace for concurrent tabs) and refuses if the session is expired/revoked. `/auth/logout` revokes the session server-side.
-- Dashboard WebSocket also requires an active session. The frontend 15-minute timer and wake-from-sleep check only speed up the logout; the server is the authority.
