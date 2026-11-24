@@ -1,7 +1,5 @@
 /**
  * KpiCard — premium card with title, animated value, trend % vs previous period.
- *
- * Variant `gauge` swaps the sparkline for a speedometer (used by Reduction Target).
  */
 import React from 'react';
 import { TrendingUp, TrendingDown, Minus, ArrowUpRight, ArrowDownRight } from 'lucide-react';

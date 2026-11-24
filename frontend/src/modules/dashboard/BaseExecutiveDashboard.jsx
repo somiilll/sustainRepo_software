@@ -15,7 +15,6 @@ import { useAuth } from '../../contexts/AuthContext';
 import StickyFilterBar from './components/filters/StickyFilterBar';
 import SectionCard from './components/layout/SectionCard';
 import KpiCard from './components/kpi/KpiCard';
-import GaugeCard from './components/kpi/GaugeCard';
 import ScopeTrendChart from './components/charts/ScopeTrendChart';
 import EmissionsByScopeDonut from './components/charts/EmissionsByScopeDonut';
 import FacilityChart from './components/charts/FacilityChart';
@@ -49,7 +48,7 @@ export default function BaseExecutiveDashboard({ data, hasScope3 }) {
   } = data;
 
   const [heatmapView, setHeatmapView] = useState('india');
-  // Targets — fetched once on mount. Errors swallowed (gauge has empty state).
+  // Targets — fetched once on mount for the PDF export. Errors swallowed.
   const [targets, setTargets] = useState([]);
   useEffect(() => {
     let cancelled = false;
@@ -58,7 +57,7 @@ export default function BaseExecutiveDashboard({ data, hasScope3 }) {
         // Fetch GHG targets from esg_targets where category is "GHG Emissions"
         const res = await axios.get(`${API}/esg-targets/with-progress?section=environment&category=GHG Emissions&status=active`, { headers: getAuthHeader() });
         if (!cancelled) {
-          // Transform esg_targets format to match expected target format for gauge card
+          // Transform esg_targets format to the shape the PDF export expects
           const ghgTargets = (res.data || []).map(t => {
             return {
               id: t.id,
@@ -141,12 +140,6 @@ export default function BaseExecutiveDashboard({ data, hasScope3 }) {
     ? (turnover && turnover > 0 ? scope12Emissions / turnover : null)
     : (productionQty && productionQty > 0 ? scope12Emissions / productionQty : null);
   const intensityUnit = intensityMode === 'revenue' ? 'tCO₂e/Cr' : `tCO₂e/${productionUnit || 'unit'}`;
-
-  const [selectedTargetId, setSelectedTargetId] = useState(null);
-  const selectedTarget =
-    targets.find((t) => t.id === selectedTargetId) ||
-    targets?.[0];
-  const targetProgressPct = selectedTarget?._progressPct;
 
   const dateRangeLabel = dateRange?.from && dateRange?.to
     ? `${format(dateRange.from, 'MMM yyyy')} – ${format(dateRange.to, 'MMM yyyy')}`
@@ -236,7 +229,7 @@ export default function BaseExecutiveDashboard({ data, hasScope3 }) {
         <>
           <div className="space-y-4">
           {/* ROW 1: KPI cards */}
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-[repeat(5,minmax(0,0.68fr))_minmax(0,0.82fr)]">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-5">
             <KpiCard
               title="Total Emissions"
               value={totals.total}
@@ -285,13 +278,6 @@ export default function BaseExecutiveDashboard({ data, hasScope3 }) {
               icon={Leaf}
               invertedColor
               ariaLabel="Avoided emissions due to renewable Scope 2 electricity"
-            />
-            <GaugeCard
-              targets={targets}
-              selectedTarget={selectedTarget}
-              selectedTargetId={selectedTargetId}
-              setSelectedTargetId={setSelectedTargetId}
-              progressPercentage={targetProgressPct}
             />
           </div>
 
