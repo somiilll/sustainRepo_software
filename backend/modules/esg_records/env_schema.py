@@ -612,7 +612,6 @@ STEAM = ("Energy", "Steam Within Organization")
 ENERGY_OUTSIDE = ("Energy", "Energy Outside the Organization")
 ENERGY_REDUCTION = ("Energy", "Reduction")
 FUEL_QTY_UNITS = ["kg", "tonnes", "Litres", "KiloLitres", "m3", "Nm3", "GJ"]
-SCOPE1_FUELS = ["Coal", "Diesel", "Petrol / Gasoline", "Natural Gas", "LPG", "CNG", "LNG", "Fuel Oil", "Furnace Oil", "Kerosene", "Biomass", "Biogas", "Biodiesel", "Wood / Wood Waste", "Other"]
 
 
 def _e(key, label, group, level=0, parent=None, **kw):
@@ -637,7 +636,7 @@ SPECS[FUEL] = [
     _e("quantity", "Fuel consumption", "Fuel Consumption", brsr="P6-E1 (B+E)", gri="302-1-a, 302-1-b, 103-2-a",
        kpi="Total Energy Consumption - Fuel", old="ENV_TOTAL_ENERGY_CONSUMPTION_FUEL", summary=_fuel_summary("fuel_types")),
     F("fuel_types", "By Fuel Type", type="table", group="Fuel Consumption", level=1, parent="quantity", cols=[
-        C("fuel_type", "Fuel Type", "dropdown", SCOPE1_FUELS, required=True, gri="302-1-a, 302-1-b"),
+        C("fuel_type", "Fuel Type", "dropdown", required=True, gri="302-1-a, 302-1-b", options_source="scope1_fuels"),
         C("energy", "Energy", "number", required=True, gri="302-1-a, 302-1-b"),
         C("energy_unit", "Energy unit", "dropdown", ENERGY_UNITS),
     ]),

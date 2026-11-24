@@ -103,6 +103,11 @@ def enrich_proposal_diff_details(version: Dict[str, Any], proposal: Dict[str, An
     version["requested_by_email"] = version.get("requested_by_email") or proposal.get("submitted_by_email")
 
 
+def _is_energy_fuel_type_column(category: Dict[str, Any], field: Dict[str, Any], column: Dict[str, Any]) -> bool:
+    """Energy "By Fuel Type" rows must offer the Scope 1 fuel database names, even for configs saved before options_source existed."""
+    return category.get("category") == "Energy" and field.get("field_key") == "fuel_types" and column.get("key") == "fuel_type"
+
+
 class ESGRecordsService:
     """Service for managing ESG records with versioning."""
     
@@ -165,7 +170,7 @@ class ESGRecordsService:
             if category.get("section") == "environment"
             for field in category.get("fields", [])
             for column in field.get("table_columns", [])
-            if column.get("options_source") == "scope1_fuels"
+            if column.get("options_source") == "scope1_fuels" or _is_energy_fuel_type_column(category, field, column)
         ]
         if not fuel_columns:
             return
