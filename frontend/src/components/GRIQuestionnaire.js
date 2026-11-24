@@ -926,9 +926,6 @@ export default function GRIQuestionnaire({ section, reportingPeriod: externalPer
                     <span className="font-medium text-text-primary text-sm truncate">
                       {disclosure.disclosure_name}
                     </span>
-                    <Badge variant="secondary" className="text-[10px] shrink-0 hidden sm:inline-flex">
-                      {disclosure.material_topic}
-                    </Badge>
                     {/* <span className="text-[11px] text-text-muted shrink-0">
                       {disclosure.questions.length}q
                     </span> */}
