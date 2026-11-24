@@ -34,6 +34,7 @@ import {
   Recycle,
   RefreshCw,
 } from 'lucide-react';
+import { formatNumber } from './services/numberFormat';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
@@ -62,7 +63,7 @@ const ChartTooltip = ({ active, payload, label }) => {
             {p.name}
           </span>
           <span className="font-semibold text-stone-900">
-            {Number(p.value).toLocaleString(undefined, { maximumFractionDigits: 2 })}
+            {formatNumber(Number(p.value))}
           </span>
         </div>
       ))}
@@ -107,7 +108,7 @@ function WaterFlowCard({ withdrawn, consumed, discharged, recycled }) {
               {b.label}
             </span>
             <span className="text-xs font-semibold tabular-nums" style={{ color: b.color }}>
-              {b.value.toLocaleString(undefined, { maximumFractionDigits: 1 })} KL
+              {formatNumber(b.value)} KL
             </span>
           </div>
           <div className="h-4 rounded-full bg-stone-100 overflow-hidden">
@@ -147,7 +148,7 @@ function RecyclingGauge({ percentage, target = 50 }) {
         {/* Center text */}
         <div className="absolute inset-0 flex flex-col items-center justify-center">
           <span className="text-3xl font-bold tabular-nums" style={{ color: statusColor }}>
-            {clampedPct.toFixed(1)}
+            {formatNumber(clampedPct)}
           </span>
           <span className="text-[11px] text-stone-500 -mt-0.5">% Recycled</span>
         </div>

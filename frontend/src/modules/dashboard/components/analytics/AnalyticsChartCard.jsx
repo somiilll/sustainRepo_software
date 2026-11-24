@@ -14,6 +14,7 @@ import {
   YAxis,
 } from "recharts";
 import { Expand, X } from "lucide-react";
+import { formatNumber } from '../../services/numberFormat';
 
 function GradientDef({ id, color }) {
   return (
@@ -108,7 +109,7 @@ export const AnalyticsChartCard = ({
     const matchingSeries = series.find((item) => item.label === name);
     const valueUnit = matchingSeries?.unit ?? unit;
     return [
-      `${Number(value).toLocaleString(undefined, { maximumFractionDigits: 2 })}${valueUnit ? ` ${valueUnit}` : ""}`,
+      `${formatNumber(Number(value))}${valueUnit ? ` ${valueUnit}` : ""}`,
       name,
     ];
   };

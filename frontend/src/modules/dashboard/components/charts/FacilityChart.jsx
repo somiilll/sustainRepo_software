@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, LabelList } from 'recharts';
 import { SCOPE_COLORS, SCOPE_SHADES } from '../../scopeColors';
+import { formatNumber } from '../../services/numberFormat';
 
 const SCOPE_TABS = [
   { id: 'all', label: 'All' },
@@ -17,7 +18,7 @@ const SCOPE_BARS = [
 
 const COLUMN_WIDTH = 96;
 
-const formatEmissions = (value) => Number(value || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+const formatEmissions = formatNumber;
 
 function FacilityTooltip({ active, payload, label }) {
   if (!active || !payload?.length) return null;

@@ -8,6 +8,7 @@ import {
   XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer,
 } from 'recharts';
 import { glassCardStyle, glassCardHover, SCOPE_COLORS } from '../dashboardConstants';
+import { formatNumber } from '../../../modules/dashboard/services/numberFormat';
 
 const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const DONUT_COLORS = [SCOPE_COLORS.scope1, SCOPE_COLORS.scope2, SCOPE_COLORS.scope3];
@@ -63,14 +64,14 @@ export function ScopeDonutChart({ scopeBreakdown }) {
             outerRadius={100}
             paddingAngle={3}
             dataKey="value"
-            label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
+            label={({ name, percent }) => `${name} ${formatNumber((percent * 100))}%`}
           >
             {data.map((_, i) => <Cell key={i} fill={DONUT_COLORS[i]} />)}
           </Pie>
-          <Tooltip formatter={(v) => `${v.toLocaleString()} tCO₂e`} />
+          <Tooltip formatter={(v) => `${formatNumber(v)} tCO₂e`} />
         </PieChart>
       </ResponsiveContainer>
-      <p className="text-center text-xs text-text-muted mt-1">Total: {total.toLocaleString()} tCO₂e</p>
+      <p className="text-center text-xs text-text-muted mt-1">Total: {formatNumber(total)} tCO₂e</p>
     </ChartCard>
   );
 }

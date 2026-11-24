@@ -2,6 +2,7 @@
  * WaterSourcesTreemap - Premium treemap for water sources
  */
 import React from 'react';
+import { formatNumber } from '../../services/numberFormat';
 
 const SOURCE_CONFIG = {
   groundwater: { label: 'Groundwater', color: '#0EA5E9' },
@@ -48,8 +49,8 @@ export default function WaterSourcesTreemap({ data = {} }) {
           >
             <div className="text-white/90 text-[10px] font-medium">{item.label}</div>
             <div>
-              <div className="text-white text-lg font-bold">{item.value.toLocaleString()}</div>
-              <div className="text-white/70 text-[9px]">{item.pct.toFixed(1)}%</div>
+              <div className="text-white text-lg font-bold">{formatNumber(item.value)}</div>
+              <div className="text-white/70 text-[9px]">{formatNumber(item.pct)}%</div>
             </div>
           </div>
         ))}
@@ -62,7 +63,7 @@ export default function WaterSourcesTreemap({ data = {} }) {
               style={{ backgroundColor: item.color }}
             >
               <div className="text-white/90 text-[9px] font-medium truncate">{item.label}</div>
-              <div className="text-white text-sm font-bold">{item.value.toLocaleString()}</div>
+              <div className="text-white text-sm font-bold">{formatNumber(item.value)}</div>
             </div>
           ))}
         </div>
@@ -77,14 +78,14 @@ export default function WaterSourcesTreemap({ data = {} }) {
               className="px-2 py-1 rounded-md text-white text-[9px] font-medium"
               style={{ backgroundColor: item.color }}
             >
-              {item.label}: {item.value.toLocaleString()} KL
+              {item.label}: {formatNumber(item.value)} KL
             </div>
           ))}
         </div>
       )}
 
       <div className="text-[9px] text-stone-500 text-right">
-        Total: {total.toLocaleString()} KL
+        Total: {formatNumber(total)} KL
       </div>
     </div>
   );

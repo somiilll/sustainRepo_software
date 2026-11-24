@@ -6,6 +6,7 @@ import { Target, Minus, ArrowUpRight, ArrowDownRight, Activity, UserRound } from
 import { Card } from '../../../../components/ui/card';
 import AnimatedNumber from '../../components/shared/AnimatedNumber';
 import TrendArrow from '../../components/shared/TrendArrow';
+import { decimalsForUnit, formatNumber } from '../../services/numberFormat';
 
 export default function PremiumKpiCard({
   title,
@@ -31,7 +32,7 @@ export default function PremiumKpiCard({
 }) {
   const displayValue = showIntensity && intensityValue != null ? intensityValue : value;
   const displayUnit = showIntensity && intensityUnit ? intensityUnit : unit;
-  const displayDecimals = decimals ?? (String(displayUnit || '').startsWith('tCO₂e') ? 2 : displayValue >= 100 ? 0 : 2);
+  const displayDecimals = decimals ?? decimalsForUnit(displayUnit);
 
   const trend = yoyChange == null ? 'flat' : Math.abs(yoyChange) < 0.5 ? 'flat' : yoyChange > 0 ? 'up' : 'down';
   const isPositiveTrend = invertedTrend ? trend === 'down' : trend === 'up';
@@ -88,7 +89,7 @@ export default function PremiumKpiCard({
           {yoyChange != null && trend !== 'flat' && (
             <div className={`mt-2 flex items-center gap-1 text-xs font-medium ${trendColor}`}>
               <TrendIcon className="w-3.5 h-3.5" />
-              <span>{Math.abs(yoyChange).toFixed(1)}%</span>
+              <span>{formatNumber(Math.abs(yoyChange))}%</span>
               <span className="text-stone-400 font-normal">vs prev period</span>
             </div>
           )}
@@ -97,13 +98,13 @@ export default function PremiumKpiCard({
         {trend !== 'flat' && <TrendArrow trend={trend} color={trendArrowColor} />}
       </div>
 
-      {secondaryLabel && <div className="absolute right-5 top-[3.75rem] text-right"><div className="flex items-center justify-end gap-1.5 text-sm font-medium text-stone-600" data-testid={`${secondaryTestId}-label`}><span>{secondaryLabel}</span><UserRound className="h-4 w-4 text-violet-600" aria-hidden="true" /></div><div className="mt-2 flex items-center justify-end gap-2"><span className={`h-3 w-3 rounded-full ${secondaryStatusDotClass}`} data-testid={`${secondaryTestId}-status`} /><p className="text-xl font-bold text-stone-900 tabular-nums" data-testid={secondaryTestId}>{secondaryValue != null ? `${secondaryNumericValue.toFixed(1)}${secondaryUnit}` : '—'}</p></div></div>}
+      {secondaryLabel && <div className="absolute right-5 top-[3.75rem] text-right"><div className="flex items-center justify-end gap-1.5 text-sm font-medium text-stone-600" data-testid={`${secondaryTestId}-label`}><span>{secondaryLabel}</span><UserRound className="h-4 w-4 text-violet-600" aria-hidden="true" /></div><div className="mt-2 flex items-center justify-end gap-2"><span className={`h-3 w-3 rounded-full ${secondaryStatusDotClass}`} data-testid={`${secondaryTestId}-status`} /><p className="text-xl font-bold text-stone-900 tabular-nums" data-testid={secondaryTestId}>{secondaryValue != null ? `${formatNumber(secondaryNumericValue)}${secondaryUnit}` : '—'}</p></div></div>}
 
       {targetValue != null && (
         <div className="flex items-center gap-2 text-xs mt-3">
           <Target className="w-3.5 h-3.5 text-stone-400" />
           <span className="text-stone-500">Target:</span>
-          <span className="font-semibold text-stone-700">{targetValue.toLocaleString()} {unit}</span>
+          <span className="font-semibold text-stone-700">{formatNumber(targetValue)} {unit}</span>
         </div>
       )}
 
@@ -112,7 +113,7 @@ export default function PremiumKpiCard({
           <Activity className="w-3.5 h-3.5 text-stone-400" />
           <span className="text-stone-500">vs Base Year:</span>
           <span className={`font-semibold ${baseYearReduction <= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
-            {baseYearReduction > 0 ? '+' : ''}{baseYearReduction.toFixed(1)}%
+            {baseYearReduction > 0 ? '+' : ''}{formatNumber(baseYearReduction)}%
           </span>
         </div>
       )}

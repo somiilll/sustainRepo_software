@@ -5,6 +5,7 @@
 import React, { useMemo } from 'react';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from 'recharts';
 import { SCOPE_COLORS } from '../../scopeColors';
+import { formatNumber } from '../../services/numberFormat';
 
 
 export default function EmissionCategoriesChart({ data = [], height = 370 }) {
@@ -44,7 +45,7 @@ export default function EmissionCategoriesChart({ data = [], height = 370 }) {
           />
           <Tooltip
             contentStyle={{ borderRadius: 10, border: '1px solid #E7E5E4', boxShadow: '0 6px 14px rgba(0,0,0,0.08)', fontSize: 12 }}
-            formatter={(v) => `${Number(v).toFixed(2)} tCO₂e`}
+            formatter={(v) => `${formatNumber(Number(v))} tCO₂e`}
           />
           <Legend wrapperStyle={{ fontSize: 11 }} iconType="circle" />
           <Bar dataKey="scope1" stackId="a" name="Scope 1" fill={SCOPE_COLORS.scope1} radius={[0, 4, 4, 0]} />

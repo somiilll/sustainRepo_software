@@ -5,6 +5,7 @@
  */
 import React from 'react';
 import { Zap, Flame, Leaf, MoreHorizontal } from 'lucide-react';
+import { formatNumber } from '../../services/numberFormat';
 
 const ENERGY_CONFIG = {
   electricity: { 
@@ -71,12 +72,12 @@ export default function EnergyTreemap({
           </div>
           <div>
             <div className="text-[10px] text-emerald-700 font-medium uppercase tracking-wide">Renewable Share</div>
-            <div className="text-lg font-bold text-emerald-800">{actualRenewablePct.toFixed(1)}%</div>
+            <div className="text-lg font-bold text-emerald-800">{formatNumber(actualRenewablePct)}%</div>
           </div>
         </div>
         <div className="text-right">
           <div className="text-[10px] text-stone-500">Total Energy</div>
-          <div className="text-sm font-semibold text-stone-700">{(totalEnergy || total).toLocaleString()} MWh</div>
+          <div className="text-sm font-semibold text-stone-700">{formatNumber((totalEnergy || total))} MWh</div>
         </div>
       </div>
 
@@ -95,8 +96,8 @@ export default function EnergyTreemap({
               <span className="text-white/90 text-sm font-medium">{largest.label}</span>
             </div>
             <div className="relative z-10">
-              <div className="text-white text-3xl font-bold">{largest.value.toLocaleString()}</div>
-              <div className="text-white/70 text-xs">MWh · {largest.pct.toFixed(1)}%</div>
+              <div className="text-white text-3xl font-bold">{formatNumber(largest.value)}</div>
+              <div className="text-white/70 text-xs">MWh · {formatNumber(largest.pct)}%</div>
             </div>
           </div>
         )}
@@ -113,8 +114,8 @@ export default function EnergyTreemap({
                 <span className="text-white/90 text-[11px] font-medium">{secondLargest.label}</span>
               </div>
               <div className="relative z-10">
-                <div className="text-white text-xl font-bold">{secondLargest.value.toLocaleString()}</div>
-                <div className="text-white/70 text-[10px]">{secondLargest.pct.toFixed(1)}%</div>
+                <div className="text-white text-xl font-bold">{formatNumber(secondLargest.value)}</div>
+                <div className="text-white/70 text-[10px]">{formatNumber(secondLargest.pct)}%</div>
               </div>
             </div>
           )}
@@ -130,8 +131,8 @@ export default function EnergyTreemap({
                   <div className="absolute inset-0 bg-gradient-to-br from-white/10 via-transparent to-transparent" />
                   <item.icon className="w-3.5 h-3.5 text-white/80 relative z-10" />
                   <div className="relative z-10">
-                    <div className="text-white text-sm font-bold">{item.value.toLocaleString()}</div>
-                    <div className="text-white/70 text-[9px]">{item.pct.toFixed(0)}%</div>
+                    <div className="text-white text-sm font-bold">{formatNumber(item.value)}</div>
+                    <div className="text-white/70 text-[9px]">{formatNumber(item.pct)}%</div>
                   </div>
                 </div>
               ))}

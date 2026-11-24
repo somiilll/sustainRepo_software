@@ -265,7 +265,7 @@ export function buildBaseYearChartData(
       ),
 
       changePct: Number(
-        changePct.toFixed(1)
+        changePct.toFixed(2)
       ),
 
       // IMPORTANT

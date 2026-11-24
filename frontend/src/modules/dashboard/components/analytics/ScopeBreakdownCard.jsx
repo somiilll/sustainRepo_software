@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
 import { Expand } from 'lucide-react';
 import { SCOPE_COLORS } from '../../scopeColors';
+import { formatNumber } from '../../services/numberFormat';
 
 const scopes = [
   { key: 'scope1', label: 'Scope 1', color: SCOPE_COLORS.scope1 }, 
@@ -17,7 +18,7 @@ const ScopeBreakdownTooltip = ({ active, payload }) => {
   return (
     <div className="rounded-md border border-stone-200 bg-white px-3 py-2 shadow-lg" data-testid="scope-breakdown-tooltip">
       <p className="text-xs font-semibold text-stone-900">{item.label}</p>
-      <p className="mt-1 text-xs text-stone-600">{Number(item.value).toLocaleString(undefined, { maximumFractionDigits: 2 })} tCO₂e</p>
+      <p className="mt-1 text-xs text-stone-600">{formatNumber(Number(item.value))} tCO₂e</p>
     </div>
   );
 };
@@ -81,7 +82,7 @@ export const ScopeBreakdownCard = ({
             <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
               <span className="text-[10px] uppercase text-stone-400">Total</span>
               <span className="text-base font-bold text-stone-900 dark:text-stone-100">
-                {total.toLocaleString(undefined, { maximumFractionDigits: 0 })}
+                {formatNumber(total)}
               </span>
               <span className="text-[10px] text-stone-400">tCO₂e</span>
             </div>
@@ -106,7 +107,7 @@ export const ScopeBreakdownCard = ({
                     {scope.label}
                   </span>
                   <span className="text-xs font-semibold text-stone-900">
-                    {total ? ((value / total) * 100).toFixed(1) : '0.0'}%
+                    {total ? formatNumber(((value / total) * 100)) : '0.00'}%
                   </span>
                 </button>
               ); 

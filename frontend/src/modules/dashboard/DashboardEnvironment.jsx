@@ -36,6 +36,7 @@ import {
   Leaf, Zap, Droplets, Trash2, FlameKindling, CloudSun,
   Recycle, RefreshCw, RadioTower,
 } from 'lucide-react';
+import { formatNumber } from './services/numberFormat';
 
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
@@ -59,7 +60,7 @@ const ChartTooltip = ({ active, payload, label }) => {
             <span className="h-2 w-2 rounded-full" style={{ backgroundColor: p.color }} />
             {p.name}
           </span>
-          <span className="font-semibold text-stone-900">{Number(p.value || 0).toLocaleString(undefined, { maximumFractionDigits: 1 })}</span>
+          <span className="font-semibold text-stone-900">{formatNumber(Number(p.value || 0))}</span>
         </div>
       ))}
     </div>
@@ -78,7 +79,7 @@ function HorizontalBarSection({ data, colors, unit = 'tCO₂e', maxValue }) {
             <div className="flex items-center justify-between mb-0.5">
               <span className="text-xs font-medium text-stone-700">{item.name}</span>
               <span className="text-xs font-semibold text-stone-900 tabular-nums">
-                {Number(item.value).toLocaleString(undefined, { maximumFractionDigits: 1 })} {unit}
+                {formatNumber(Number(item.value))} {unit}
               </span>
             </div>
             <div className="h-3 rounded-full bg-stone-100 overflow-hidden">
@@ -157,7 +158,7 @@ export function ScopeContributionCard({ scope1, scope2, scope3, splitScope3 = fa
                   {scope.label}
                 </h3>
                 <span className="text-stone-800 font-bold text-sm tracking-wider">
-                  {t.toLocaleString(undefined, { maximumFractionDigits: 0 })} tCO₂e
+                  {formatNumber(t)} tCO₂e
                 </span>
               </div>
               
@@ -189,10 +190,10 @@ export function ScopeContributionCard({ scope1, scope2, scope3, splitScope3 = fa
                       {/* Values */}
                       <div className="sm:w-1/3 flex justify-between sm:justify-end gap-4 text-stone-700 font-mono text-[11px]">
                         <span className="font-semibold">
-                          {d.value.toLocaleString(undefined, { maximumFractionDigits: 0 })} tCO₂e
+                          {formatNumber(d.value)} tCO₂e
                         </span>
                         <span className="text-stone-400 w-12 text-right">
-                          ({pct.toFixed(0)}%)
+                          ({formatNumber(pct)}%)
                         </span>
                       </div>
                       
@@ -243,7 +244,7 @@ function WaterBalanceCard({ data }) {
               {item.name}
             </span>
             <span className="text-xs font-semibold tabular-nums" style={{ color: item.color }}>
-              {item.value.toLocaleString(undefined, { maximumFractionDigits: 0 })} KL
+              {formatNumber(item.value)} KL
             </span>
           </div>
           <div className="h-4 rounded-full bg-stone-100 overflow-hidden">
@@ -533,7 +534,7 @@ export default function DashboardEnvironment({ data }) {
                     return (
                       <div className="rounded-lg border border-stone-200 bg-white/95 backdrop-blur-md p-2.5 shadow-xl text-xs">
                         <p className="font-semibold text-stone-800">{d.name}</p>
-                        <p className="text-stone-600">{Number(d.value).toLocaleString(undefined, { maximumFractionDigits: 1 })} tCO₂e</p>
+                        <p className="text-stone-600">{formatNumber(Number(d.value))} tCO₂e</p>
                       </div>
                     );
                   }}

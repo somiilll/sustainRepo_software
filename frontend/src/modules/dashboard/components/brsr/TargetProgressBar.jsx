@@ -3,6 +3,7 @@
  */
 import React from 'react';
 import { CheckCircle2, Target } from 'lucide-react';
+import { formatNumber } from '../../services/numberFormat';
 
 export default function TargetProgressBar({ 
   label, 
@@ -35,9 +36,9 @@ export default function TargetProgressBar({
       </div>
       <div className="flex items-center justify-between mt-1">
         <span className="text-xs text-stone-500">
-          <span className="font-medium" style={{ color }}>{current.toFixed(1)}{unit}</span> of {target}{unit} target
+          <span className="font-medium" style={{ color }}>{formatNumber(current)}{unit}</span> of {target}{unit} target
         </span>
-        <span className="text-xs font-semibold" style={{ color }}>{progress.toFixed(0)}% complete</span>
+        <span className="text-xs font-semibold" style={{ color }}>{formatNumber(progress)}% complete</span>
       </div>
     </div>
   );

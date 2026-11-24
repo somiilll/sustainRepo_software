@@ -9,6 +9,7 @@ import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip as RechartsTooltip } 
 import { Factory, Flame } from 'lucide-react';
 import { Card } from '../../../components/ui/card';
 import { COLORS, glassCardStyle, glassCardHover } from '../dashboardConstants';
+import { formatNumber } from '../../../modules/dashboard/services/numberFormat';
 
 function EmissionCategoriesCard({ stats }) {
   const allCategories = stats?.emissions_by_category || [];
@@ -18,13 +19,13 @@ function EmissionCategoriesCard({ stats }) {
     .filter(c => c.total_emissions > 0)
     .map(c => ({
       ...c,
-      percentage: totalEmissions > 0 ? ((c.total_emissions / totalEmissions) * 100).toFixed(1) : 0,
+      percentage: totalEmissions > 0 ? formatNumber(((c.total_emissions / totalEmissions) * 100)) : formatNumber(0),
     }))
     .sort((a, b) => b.total_emissions - a.total_emissions);
 
   const topCategories = sortedCategories.slice(0, 3);
   const othersEmissions = sortedCategories.slice(3).reduce((sum, c) => sum + c.total_emissions, 0);
-  const othersPercentage = totalEmissions > 0 ? ((othersEmissions / totalEmissions) * 100).toFixed(1) : 0;
+  const othersPercentage = totalEmissions > 0 ? formatNumber(((othersEmissions / totalEmissions) * 100)) : formatNumber(0);
 
   if (othersEmissions > 0) {
     topCategories.push({ category: 'Others', total_emissions: othersEmissions, percentage: othersPercentage });
@@ -75,7 +76,7 @@ function EmissionCategoriesCard({ stats }) {
                   <div className="flex items-center gap-2">
                     <span className="text-xs font-bold" style={{ color: barColor }}>{cat.percentage}%</span>
                     <span className="text-[10px] text-stone-500">
-                      {cat.total_emissions >= 1000 ? `${(cat.total_emissions / 1000).toFixed(1)}k` : `${cat.total_emissions.toFixed(1)}`}
+                      {cat.total_emissions >= 1000 ? `${formatNumber((cat.total_emissions / 1000))}k` : `${formatNumber(cat.total_emissions)}`}
                     </span>
                   </div>
                 </div>
@@ -110,13 +111,13 @@ function FuelAnalysisCard({ stats }) {
     .filter(f => f.total_emissions > 0)
     .map(f => ({
       ...f,
-      percentage: totalFuelEmissions > 0 ? ((f.total_emissions / totalFuelEmissions) * 100).toFixed(1) : 0,
+      percentage: totalFuelEmissions > 0 ? formatNumber(((f.total_emissions / totalFuelEmissions) * 100)) : formatNumber(0),
     }))
     .sort((a, b) => b.total_emissions - a.total_emissions);
 
   const topFuels = sortedFuels.slice(0, 5);
   const othersFuelEmissions = sortedFuels.slice(5).reduce((sum, f) => sum + f.total_emissions, 0);
-  const othersFuelPercentage = totalFuelEmissions > 0 ? ((othersFuelEmissions / totalFuelEmissions) * 100).toFixed(1) : 0;
+  const othersFuelPercentage = totalFuelEmissions > 0 ? formatNumber(((othersFuelEmissions / totalFuelEmissions) * 100)) : formatNumber(0);
 
   if (othersFuelEmissions > 0) {
     topFuels.push({ fuel_type: 'Others', total_emissions: othersFuelEmissions, percentage: othersFuelPercentage });
@@ -174,7 +175,7 @@ function FuelAnalysisCard({ stats }) {
                           <div className="space-y-1 text-xs">
                             <div className="flex justify-between gap-3">
                               <span className="text-stone-500">Emissions:</span>
-                              <span className="font-bold">{d?.value?.toLocaleString(undefined, { maximumFractionDigits: 2 })} tCO₂e</span>
+                              <span className="font-bold">{formatNumber(d?.value)} tCO₂e</span>
                             </div>
                             <div className="flex justify-between gap-3">
                               <span className="text-stone-500">Contribution:</span>
@@ -192,7 +193,7 @@ function FuelAnalysisCard({ stats }) {
             <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
               <div className="text-center">
                 <p className="text-sm font-bold text-stone-700">
-                  {totalFuelEmissions >= 1000 ? `${(totalFuelEmissions / 1000).toFixed(0)}k` : totalFuelEmissions.toFixed(0)}
+                  {totalFuelEmissions >= 1000 ? `${formatNumber((totalFuelEmissions / 1000))}k` : formatNumber(totalFuelEmissions)}
                 </p>
                 <p className="text-[9px] text-stone-400">tCO₂e</p>
               </div>

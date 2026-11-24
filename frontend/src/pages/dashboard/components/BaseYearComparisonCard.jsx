@@ -9,6 +9,7 @@ import React from 'react';
 import { Target } from 'lucide-react';
 import { Card } from '../../../components/ui/card';
 import { glassCardStyle, glassCardHover } from '../dashboardConstants';
+import { formatNumber } from '../../../modules/dashboard/services/numberFormat';
 
 function ScopeBars({ comparison }) {
   return (
@@ -23,7 +24,7 @@ function ScopeBars({ comparison }) {
             <div className="flex justify-between items-center text-xs">
               <span className="font-medium" style={{ color: item.color }}>{item.scope}</span>
               <span className={`text-[10px] font-semibold ${change < 0 ? 'text-green-600' : change > 0 ? 'text-red-500' : 'text-gray-500'}`}>
-                {change > 0 ? '+' : ''}{change.toFixed(1)}%
+                {change > 0 ? '+' : ''}{formatNumber(change)}%
               </span>
             </div>
             <div className="relative h-4 bg-white/80 rounded-full overflow-hidden">
@@ -62,7 +63,7 @@ export default function BaseYearComparisonCard({ baseYearComparison, hasScope3Ac
             c.changePercent < 0 ? 'bg-green-100 text-green-700' :
             c.changePercent > 0 ? 'bg-red-100 text-red-700' : 'bg-gray-100 text-gray-700'
           }`}>
-            {c.changePercent > 0 ? '+' : ''}{c.changePercent.toFixed(1)}% Overall
+            {c.changePercent > 0 ? '+' : ''}{formatNumber(c.changePercent)}% Overall
           </div>
         )}
       </div>
@@ -77,7 +78,7 @@ export default function BaseYearComparisonCard({ baseYearComparison, hasScope3Ac
                 c.directChangePercent < 0 ? 'bg-green-100 text-green-700' :
                 c.directChangePercent > 0 ? 'bg-red-100 text-red-700' : 'bg-gray-100 text-gray-700'
               }`}>
-                {c.directChangePercent > 0 ? '+' : ''}{c.directChangePercent.toFixed(1)}%
+                {c.directChangePercent > 0 ? '+' : ''}{formatNumber(c.directChangePercent)}%
               </div>
             ) : (
               <div className="px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-700">Not Configured</div>
@@ -91,11 +92,11 @@ export default function BaseYearComparisonCard({ baseYearComparison, hasScope3Ac
               <div className="grid grid-cols-2 gap-2 mb-3">
                 <div className="p-2 rounded-lg bg-white/70">
                   <p className="text-[10px] text-text-muted">Base</p>
-                  <p className="text-sm font-bold text-stone-600">{c.directBaseTotal.toFixed(1)}</p>
+                  <p className="text-sm font-bold text-stone-600">{formatNumber(c.directBaseTotal)}</p>
                 </div>
                 <div className="p-2 rounded-lg bg-white/70">
                   <p className="text-[10px] text-text-muted">Current</p>
-                  <p className="text-sm font-bold text-emerald-600">{c.directCurrentTotal.toFixed(1)}</p>
+                  <p className="text-sm font-bold text-emerald-600">{formatNumber(c.directCurrentTotal)}</p>
                 </div>
               </div>
               <ScopeBars comparison={c.directComparison} />
@@ -106,7 +107,7 @@ export default function BaseYearComparisonCard({ baseYearComparison, hasScope3Ac
                 <Target className="w-5 h-5 text-amber-500" />
               </div>
               <p className="text-xs font-medium text-text-secondary">Base Year Not Configured</p>
-              <p className="text-sm font-semibold text-emerald-600 mt-2">Current: {c.directCurrentTotal.toFixed(1)} tCO₂e</p>
+              <p className="text-sm font-semibold text-emerald-600 mt-2">Current: {formatNumber(c.directCurrentTotal)} tCO₂e</p>
             </div>
           )}
         </div>
@@ -121,7 +122,7 @@ export default function BaseYearComparisonCard({ baseYearComparison, hasScope3Ac
                   c.indirectChangePercent < 0 ? 'bg-green-100 text-green-700' :
                   c.indirectChangePercent > 0 ? 'bg-red-100 text-red-700' : 'bg-gray-100 text-gray-700'
                 }`}>
-                  {c.indirectChangePercent > 0 ? '+' : ''}{c.indirectChangePercent.toFixed(1)}%
+                  {c.indirectChangePercent > 0 ? '+' : ''}{formatNumber(c.indirectChangePercent)}%
                 </div>
               ) : (
                 <div className="px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-700">Not Configured</div>
@@ -135,11 +136,11 @@ export default function BaseYearComparisonCard({ baseYearComparison, hasScope3Ac
                 <div className="grid grid-cols-2 gap-2 mb-3">
                   <div className="p-2 rounded-lg bg-white/70">
                     <p className="text-[10px] text-text-muted">Base</p>
-                    <p className="text-sm font-bold text-stone-600">{c.indirectBaseTotal.toFixed(1)}</p>
+                    <p className="text-sm font-bold text-stone-600">{formatNumber(c.indirectBaseTotal)}</p>
                   </div>
                   <div className="p-2 rounded-lg bg-white/70">
                     <p className="text-[10px] text-text-muted">Current</p>
-                    <p className="text-sm font-bold text-purple-600">{c.indirectCurrentTotal.toFixed(1)}</p>
+                    <p className="text-sm font-bold text-purple-600">{formatNumber(c.indirectCurrentTotal)}</p>
                   </div>
                 </div>
                 <ScopeBars comparison={c.indirectComparison} />
@@ -150,7 +151,7 @@ export default function BaseYearComparisonCard({ baseYearComparison, hasScope3Ac
                   <Target className="w-5 h-5 text-amber-500" />
                 </div>
                 <p className="text-xs font-medium text-text-secondary">Base Year Not Configured</p>
-                <p className="text-sm font-semibold text-purple-600 mt-2">Current: {c.indirectCurrentTotal.toFixed(1)} tCO₂e</p>
+                <p className="text-sm font-semibold text-purple-600 mt-2">Current: {formatNumber(c.indirectCurrentTotal)} tCO₂e</p>
               </div>
             )}
           </div>

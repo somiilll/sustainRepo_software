@@ -2,6 +2,7 @@
  * WaterDischargeDestinations - Horizontal comparison bars for discharge destinations
  */
 import React from 'react';
+import { formatNumber } from '../../services/numberFormat';
 
 const DEST_CONFIG = {
   sewer: { label: 'Sewer', color: '#8B5CF6' },
@@ -45,8 +46,8 @@ export default function WaterDischargeDestinations({ data = {} }) {
             <div className="flex items-center justify-between text-[10px]">
               <span className="font-medium text-stone-700">{item.label}</span>
               <span className="text-stone-500">
-                {item.value.toLocaleString()} KL 
-                <span className="text-stone-400 ml-1">({item.pct.toFixed(1)}%)</span>
+                {formatNumber(item.value)} KL 
+                <span className="text-stone-400 ml-1">({formatNumber(item.pct)}%)</span>
               </span>
             </div>
             <div className="h-4 bg-stone-100 rounded-full overflow-hidden">
@@ -66,7 +67,7 @@ export default function WaterDischargeDestinations({ data = {} }) {
       </div>
 
       <div className="text-[9px] text-stone-500 text-right pt-1">
-        Total Discharge: {total.toLocaleString()} KL
+        Total Discharge: {formatNumber(total)} KL
       </div>
     </div>
   );

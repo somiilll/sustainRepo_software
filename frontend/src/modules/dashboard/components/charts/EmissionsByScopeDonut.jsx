@@ -4,6 +4,7 @@
 import React, { useMemo, useState } from 'react';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts';
 import { SCOPE_COLORS } from '../../scopeColors';
+import { formatNumber } from '../../services/numberFormat';
 
 const COLOR_MAP = SCOPE_COLORS;
 
@@ -49,7 +50,7 @@ export default function EmissionsByScopeDonut({ data = [], height = 200 }) {
                 boxShadow: '0 6px 14px rgba(0,0,0,0.08)',
                 fontSize: 12,
               }}
-              formatter={(v, _, p) => [`${Number(v).toFixed(2)} tCO₂e (${(p.payload.pct || 0).toFixed(1)}%)`, p.payload.name]}
+              formatter={(v, _, p) => [`${formatNumber(Number(v))} tCO₂e (${formatNumber((p.payload.pct || 0))}%)`, p.payload.name]}
             />
           </PieChart>
         </ResponsiveContainer>
@@ -59,7 +60,7 @@ export default function EmissionsByScopeDonut({ data = [], height = 200 }) {
           <div className="text-center">
             <div className="text-[10px] uppercase tracking-wider text-stone-400">{active ? active.name : 'Total'}</div>
             <div className="text-xl font-bold text-stone-900 tabular-nums">
-              {(active ? active.value : total).toFixed(2)}
+              {formatNumber((active ? active.value : total))}
             </div>
             <div className="text-[10px] text-stone-400">tCO₂e</div>
           </div>
@@ -78,7 +79,7 @@ export default function EmissionsByScopeDonut({ data = [], height = 200 }) {
               <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: COLOR_MAP[d.id] || '#A8A29E' }} />
               <span className="text-[11px] font-medium text-stone-700 whitespace-nowrap">{d.name}</span>
             </div>
-            <span className="text-[11px] font-semibold text-stone-900 tabular-nums">{(d.pct || 0).toFixed(1)}%</span>
+            <span className="text-[11px] font-semibold text-stone-900 tabular-nums">{formatNumber((d.pct || 0))}%</span>
           </div>
         ))}
       </div>

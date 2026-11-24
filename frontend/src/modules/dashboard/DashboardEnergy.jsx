@@ -19,6 +19,7 @@ import {
   Zap, TrendingUp, Factory, Leaf, RefreshCw,
 } from 'lucide-react';
 import { useIntensityData } from './hooks/useIntensityData';
+import { formatNumber } from './services/numberFormat';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
@@ -45,7 +46,7 @@ const ChartTooltip = ({ active, payload, label }) => {
             {p.name}
           </span>
           <span className="font-semibold text-stone-900">
-            {Number(p.value).toLocaleString(undefined, { maximumFractionDigits: 2 })}
+            {formatNumber(Number(p.value))}
           </span>
         </div>
       ))}
@@ -328,7 +329,7 @@ export default function DashboardEnergy({ data }) {
                   return (
                     <div className="rounded-lg border border-stone-200 bg-white px-3 py-2 shadow-xl">
                       <p className="text-[11px] font-semibold text-stone-700">{d?.name}</p>
-                      <p className="text-[11px] text-amber-600">Energy: {d?.total?.toLocaleString()} MWh</p>
+                      <p className="text-[11px] text-amber-600">Energy: {formatNumber(d?.total)} MWh</p>
                       <p className="text-[11px] text-green-600">Renewable: {d?.renewable_pct}%</p>
                     </div>
                   );

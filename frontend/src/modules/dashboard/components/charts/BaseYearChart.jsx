@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { Settings2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '../../../../components/ui/button';
+import { formatNumber } from '../../services/numberFormat';
 
 const SCOPE_COLORS = {
   'Scope 1': {
@@ -58,7 +59,6 @@ export default function BaseYearChart({
   }
 
   const maxValue = Math.max(...chartData.flatMap((r) => [r.baseYear, r.reportingYear]), 1);
-  const fmt = (v) => Number(v || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 });
   const pct = (v) => `${Math.max((Number(v || 0) / maxValue) * 100, v > 0 ? 2 : 0)}%`;
 
   const BarRow = ({ label, value, color, testId }) => (
@@ -67,7 +67,7 @@ export default function BaseYearChart({
       <div className="h-5 rounded-sm bg-stone-100">
         <div className="h-full rounded-sm transition-[width] duration-500" style={{ width: pct(value), background: color }} />
       </div>
-      <span className="text-right text-xs font-semibold tabular-nums text-stone-800">{fmt(value)}</span>
+      <span className="text-right text-xs font-semibold tabular-nums text-stone-800">{formatNumber(value)}</span>
     </div>
   );
 

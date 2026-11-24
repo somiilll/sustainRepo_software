@@ -3,6 +3,7 @@
  * Categories: Plastic, E-waste, Bio-medical, Construction, Battery, Radioactive, Hazardous, Non-hazardous
  */
 import React from 'react';
+import { formatNumber } from '../../services/numberFormat';
 
 const WASTE_COLORS = {
   plastic: '#3B82F6',
@@ -79,10 +80,10 @@ export default function WasteTreemap({ data = {} }) {
               </div>
               <div>
                 <div className="text-white text-sm font-bold">
-                  {item.value.toLocaleString()}
+                  {formatNumber(item.value)}
                 </div>
                 <div className="text-white/70 text-[9px]">
-                  {item.pct.toFixed(1)}%
+                  {formatNumber(item.pct)}%
                 </div>
               </div>
             </div>
@@ -96,7 +97,7 @@ export default function WasteTreemap({ data = {} }) {
     <div className="space-y-2">
       {renderTreemap()}
       <div className="text-[10px] text-stone-500 text-center">
-        Total: {total.toLocaleString()} MT
+        Total: {formatNumber(total)} MT
       </div>
     </div>
   );

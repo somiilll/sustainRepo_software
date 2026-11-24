@@ -2,6 +2,7 @@
  * WaterSourcesBar - Horizontal stacked bar for water sources/destinations
  */
 import React from 'react';
+import { formatNumber } from '../../services/numberFormat';
 
 const SOURCE_COLORS = {
   groundwater: '#0EA5E9',
@@ -88,7 +89,7 @@ export default function WaterSourcesBar({
               backgroundColor: item.color,
               minWidth: item.pct > 0 ? '4px' : '0',
             }}
-            title={`${item.label}: ${item.value.toLocaleString()} KL (${item.pct.toFixed(1)}%)`}
+            title={`${item.label}: ${formatNumber(item.value)} KL (${formatNumber(item.pct)}%)`}
           />
         ))}
       </div>
@@ -102,7 +103,7 @@ export default function WaterSourcesBar({
               style={{ backgroundColor: item.color }} 
             />
             <span className="text-[9px] text-stone-600">
-              {item.label}: {item.pct.toFixed(0)}%
+              {item.label}: {formatNumber(item.pct)}%
             </span>
           </div>
         ))}

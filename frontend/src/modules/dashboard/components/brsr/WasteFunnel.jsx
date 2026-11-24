@@ -4,6 +4,7 @@
  */
 import React from 'react';
 import { ArrowDown } from 'lucide-react';
+import { formatNumber } from '../../services/numberFormat';
 
 export default function WasteFunnel({ 
   generated = 0, 
@@ -71,7 +72,7 @@ export default function WasteFunnel({
                     {stage.label}
                   </div>
                   <div className="text-white text-xl font-bold">
-                    {stage.value.toLocaleString()} 
+                    {formatNumber(stage.value)} 
                     <span className="text-sm font-medium ml-1">MT</span>
                   </div>
                   <div className="text-white/60 text-[9px] mt-0.5">
@@ -82,7 +83,7 @@ export default function WasteFunnel({
                 {stage.pct !== undefined && (
                   <div className="text-right">
                     <div className="text-white text-2xl font-bold">
-                      {stage.pct.toFixed(1)}%
+                      {formatNumber(stage.pct)}%
                     </div>
                     <div className="text-white/60 text-[9px]">of generated</div>
                   </div>
@@ -97,11 +98,11 @@ export default function WasteFunnel({
       <div className="flex justify-center gap-6 pt-2 text-[10px] text-stone-500">
         <span>
           <span className="inline-block w-2 h-2 rounded-full bg-emerald-500 mr-1" />
-          Recovery Rate: <strong className="text-emerald-600">{recoveredPct.toFixed(1)}%</strong>
+          Recovery Rate: <strong className="text-emerald-600">{formatNumber(recoveredPct)}%</strong>
         </span>
         <span>
           <span className="inline-block w-2 h-2 rounded-full bg-rose-500 mr-1" />
-          Disposal Rate: <strong className="text-rose-600">{disposedPct.toFixed(1)}%</strong>
+          Disposal Rate: <strong className="text-rose-600">{formatNumber(disposedPct)}%</strong>
         </span>
       </div>
     </div>

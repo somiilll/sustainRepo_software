@@ -8,6 +8,7 @@ import {
   Rectangle,
 } from 'recharts';
 import { SCOPE_COLORS } from '../../scopeColors';
+import { formatNumber } from '../../services/numberFormat';
 
 const SCOPE_PALETTE = {
   'Scope 1': SCOPE_COLORS.scope1,
@@ -125,14 +126,12 @@ export default function BaseYearSankey({
 
               if (pl?.base != null && pl?.current != null) {
                 return [
-                  `Base ${pl.base.toFixed(
-                    2
-                  )} → Current ${pl.current.toFixed(2)} tCO₂e`,
+                  `Base ${formatNumber(pl.base)} → Current ${formatNumber(pl.current)} tCO₂e`,
                   pl.scope,
                 ];
               }
 
-              return `${Number(v).toFixed(2)} tCO₂e`;
+              return `${formatNumber(Number(v))} tCO₂e`;
             }}
           />
         </Sankey>

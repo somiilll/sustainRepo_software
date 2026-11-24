@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { ArrowRight, Box, Factory, Leaf, Plane, Smartphone, Zap } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { formatNumber } from '../../services/numberFormat';
 
 const FILTERS = [
   { id: 'all', label: 'All' },
@@ -15,10 +16,6 @@ const SCOPE_STYLE = {
   scope3: { label: 'Scope 3', color: '#4F46E5', pill: 'bg-indigo-50 text-indigo-700', icon: Box, iconWrap: 'bg-indigo-100 text-indigo-700' },
 };
 
-const formatValue = (value) => Number(value || 0).toLocaleString('en-IN', {
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2,
-});
 
 function getCategoryVisual(item) {
   const scope = SCOPE_STYLE[item.scope] || SCOPE_STYLE.scope1;
@@ -61,7 +58,7 @@ export default function EmissionsByScopeCategoryList({ data = [], showDescriptio
         </div>
         <div className="shrink-0 text-right" data-testid="emissions-by-scope-category-total">
           <p className="text-[10px] font-semibold uppercase text-stone-500">Total emissions</p>
-          <p className="text-sm font-bold tabular-nums text-stone-900">{formatValue(activeTotal)} <span className="text-[11px] font-medium text-stone-500">tCO₂e</span></p>
+          <p className="text-sm font-bold tabular-nums text-stone-900">{formatNumber(activeTotal)} <span className="text-[11px] font-medium text-stone-500">tCO₂e</span></p>
         </div>
       </div>
 
@@ -112,8 +109,8 @@ export default function EmissionsByScopeCategoryList({ data = [], showDescriptio
                     <div className="min-w-0"><p className="line-clamp-2 text-xs font-semibold leading-5 text-stone-800" title={name}>{name}</p>{showScopeTags && <span className={`mt-0.5 inline-flex rounded px-1.5 py-0.5 text-[9px] font-semibold ${visual.pill}`}>{visual.label}</span>}</div>
                   </div>
                   <div className="hidden h-2.5 overflow-hidden rounded-sm bg-stone-100 sm:block" aria-label={`${name} emissions bar`}><div className="h-full rounded-sm transition-[width] duration-500" style={{ width: `${width}%`, backgroundColor: visual.color }} /></div>
-                  <span className="text-right text-xs font-bold tabular-nums text-stone-800">{formatValue(value)}</span>
-                  <span className="rounded-md bg-stone-100 px-2 py-1 text-right text-[11px] font-semibold tabular-nums text-stone-600">{percentage.toFixed(0)}%</span>
+                  <span className="text-right text-xs font-bold tabular-nums text-stone-800">{formatNumber(value)}</span>
+                  <span className="rounded-md bg-stone-100 px-2 py-1 text-right text-[11px] font-semibold tabular-nums text-stone-600">{formatNumber(percentage)}%</span>
                 </div>
               );
             })}

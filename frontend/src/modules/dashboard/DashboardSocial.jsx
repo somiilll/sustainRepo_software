@@ -44,6 +44,7 @@ import {
   RefreshCw,
   Crown,
 } from 'lucide-react';
+import { formatNumber } from './services/numberFormat';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
@@ -69,7 +70,7 @@ const ChartTooltip = ({ active, payload, label }) => {
             <span className="h-2 w-2 rounded-full" style={{ backgroundColor: p.color }} />
             {p.name}
           </span>
-          <span className="font-semibold text-stone-900">{Number(p.value || 0).toLocaleString(undefined, { maximumFractionDigits: 1 })}</span>
+          <span className="font-semibold text-stone-900">{formatNumber(Number(p.value || 0))}</span>
         </div>
       ))}
     </div>
@@ -89,7 +90,7 @@ function HBarSection({ data, colors, unit = '' }) {
             <div className="flex items-center justify-between mb-0.5">
               <span className="text-xs font-medium text-stone-700">{item.name}</span>
               <span className="text-xs font-semibold text-stone-900 tabular-nums">
-                {Number(item.value).toLocaleString()}{unit ? ` ${unit}` : ''}
+                {formatNumber(Number(item.value))}{unit ? ` ${unit}` : ''}
               </span>
             </div>
             <div className="h-3 rounded-full bg-stone-100 overflow-hidden">
@@ -110,8 +111,8 @@ function EmptyChart({ message = 'No data available' }) {
 /* ── Employee Diversity Bar ────────────────── */
 function EmployeeDiversityBar({ male, female, total }) {
   const t = total || (male + female) || 1;
-  const malePct = ((male / t) * 100).toFixed(1);
-  const femalePct = ((female / t) * 100).toFixed(1);
+  const malePct = formatNumber(((male / t) * 100));
+  const femalePct = formatNumber(((female / t) * 100));
 
   if (t <= 0 || (male === 0 && female === 0)) {
     return <EmptyChart message="No employee data recorded" />;
@@ -120,7 +121,7 @@ function EmployeeDiversityBar({ male, female, total }) {
   return (
     <div className="space-y-4" data-testid="diversity-bar">
       <div className="text-center">
-        <p className="text-3xl font-bold text-stone-900">{t.toLocaleString()}</p>
+        <p className="text-3xl font-bold text-stone-900">{formatNumber(t)}</p>
         <p className="text-[11px] text-stone-500 mt-0.5">Total Employees</p>
       </div>
       <div className="w-full h-10 rounded-full flex overflow-hidden shadow-inner bg-stone-100 text-xs font-bold text-white">

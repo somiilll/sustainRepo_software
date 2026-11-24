@@ -5,6 +5,7 @@
  */
 import React from 'react';
 import { AlertTriangle, CheckCircle } from 'lucide-react';
+import { formatNumber } from '../../services/numberFormat';
 
 const EMISSIONS_CONFIG = {
   NOx: { 
@@ -77,7 +78,7 @@ export default function AirEmissionsCompareBars({
       <div className="flex items-center justify-between">
         <div>
           <div className="text-[11px] text-stone-500 font-medium uppercase tracking-wide">Total Air Emissions</div>
-          <div className="text-2xl font-bold text-stone-800">{total.toLocaleString()} <span className="text-sm font-medium text-stone-500">tonnes</span></div>
+          <div className="text-2xl font-bold text-stone-800">{formatNumber(total)} <span className="text-sm font-medium text-stone-500">tonnes</span></div>
         </div>
         <div className="flex items-center gap-2 text-[10px]">
           <span className="flex items-center gap-1 text-emerald-600">
@@ -106,7 +107,7 @@ export default function AirEmissionsCompareBars({
                 )}
               </div>
               <div className="text-right">
-                <span className="text-sm font-bold text-stone-800">{item.value.toLocaleString()}</span>
+                <span className="text-sm font-bold text-stone-800">{formatNumber(item.value)}</span>
                 <span className="text-[10px] text-stone-500 ml-1">tonnes</span>
                 {showLimits && (
                   <span className={`text-[9px] ml-2 ${item.isOverLimit ? 'text-rose-500' : 'text-stone-400'}`}>

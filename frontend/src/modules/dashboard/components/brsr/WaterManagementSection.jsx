@@ -3,6 +3,7 @@
  */
 import React from 'react';
 import { Droplets, Waves, ArrowDownRight, Recycle } from 'lucide-react';
+import { formatNumber } from '../../services/numberFormat';
 
 export default function WaterManagementSection({ data = {}, loading = false }) {
   const waterSources = [
@@ -32,28 +33,28 @@ export default function WaterManagementSection({ data = {}, loading = false }) {
             <Droplets className="w-4 h-4 text-blue-600" />
             <span className="text-xs font-medium text-blue-700">Withdrawn</span>
           </div>
-          <p className="text-xl font-bold text-blue-900">{totalWithdrawn.toLocaleString()}<span className="text-sm font-normal ml-1">KL</span></p>
+          <p className="text-xl font-bold text-blue-900">{formatNumber(totalWithdrawn)}<span className="text-sm font-normal ml-1">KL</span></p>
         </div>
         <div className="p-3 bg-cyan-50 rounded-xl border border-cyan-100">
           <div className="flex items-center gap-2 mb-1">
             <Waves className="w-4 h-4 text-cyan-600" />
             <span className="text-xs font-medium text-cyan-700">Consumed</span>
           </div>
-          <p className="text-xl font-bold text-cyan-900">{totalConsumed.toLocaleString()}<span className="text-sm font-normal ml-1">KL</span></p>
+          <p className="text-xl font-bold text-cyan-900">{formatNumber(totalConsumed)}<span className="text-sm font-normal ml-1">KL</span></p>
         </div>
         <div className="p-3 bg-sky-50 rounded-xl border border-sky-100">
           <div className="flex items-center gap-2 mb-1">
             <ArrowDownRight className="w-4 h-4 text-sky-600" />
             <span className="text-xs font-medium text-sky-700">Discharged</span>
           </div>
-          <p className="text-xl font-bold text-sky-900">{totalDischarged.toLocaleString()}<span className="text-sm font-normal ml-1">KL</span></p>
+          <p className="text-xl font-bold text-sky-900">{formatNumber(totalDischarged)}<span className="text-sm font-normal ml-1">KL</span></p>
         </div>
         <div className="p-3 bg-emerald-50 rounded-xl border border-emerald-100">
           <div className="flex items-center gap-2 mb-1">
             <Recycle className="w-4 h-4 text-emerald-600" />
             <span className="text-xs font-medium text-emerald-700">Recycled</span>
           </div>
-          <p className="text-xl font-bold text-emerald-900">{recycledPct.toFixed(1)}<span className="text-sm font-normal ml-1">%</span></p>
+          <p className="text-xl font-bold text-emerald-900">{formatNumber(recycledPct)}<span className="text-sm font-normal ml-1">%</span></p>
         </div>
       </div>
 
@@ -65,7 +66,7 @@ export default function WaterManagementSection({ data = {}, loading = false }) {
               <div key={source.name} className="flex items-center gap-3">
                 <span className="w-2 h-2 rounded-full" style={{ backgroundColor: source.color }} />
                 <span className="text-sm text-stone-600 flex-1">{source.name}</span>
-                <span className="text-sm font-medium text-stone-900">{source.value.toLocaleString()} KL</span>
+                <span className="text-sm font-medium text-stone-900">{formatNumber(source.value)} KL</span>
               </div>
             ))}
           </div>

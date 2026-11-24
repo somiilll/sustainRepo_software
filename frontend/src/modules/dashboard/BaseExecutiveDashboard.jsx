@@ -262,7 +262,6 @@ export default function BaseExecutiveDashboard({ data, hasScope3 }) {
               title="GHG Intensity"
               value={intensityValue}
               unit={intensityUnit}
-              decimals={4}
               sparkColor="#0F766E"
               icon={BarChart3}
               loading={intensityLoading}

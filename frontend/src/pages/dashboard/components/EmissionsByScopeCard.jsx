@@ -10,6 +10,7 @@ import { PieChart, Pie, ResponsiveContainer } from 'recharts';
 import { PieChart as PieChartIcon } from 'lucide-react';
 import { Card } from '../../../components/ui/card';
 import { glassCardStyle, glassCardHover, SCOPE_COLORS } from '../dashboardConstants';
+import { formatNumber } from '../../../modules/dashboard/services/numberFormat';
 
 export default function EmissionsByScopeCard({ filteredData, hasScope3Access }) {
   const pieData = [
@@ -34,7 +35,7 @@ export default function EmissionsByScopeCard({ filteredData, hasScope3Access }) 
             </div>
             <div>
               <h3 className="text-base font-heading font-semibold text-text-primary">Emissions by Scope</h3>
-              <p className="text-xs text-text-muted">GHG Protocol breakdown • {filteredData.totals.total.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} tCO₂e total</p>
+              <p className="text-xs text-text-muted">GHG Protocol breakdown • {formatNumber(filteredData.totals.total)} tCO₂e total</p>
             </div>
           </div>
         </div>
@@ -60,7 +61,7 @@ export default function EmissionsByScopeCard({ filteredData, hasScope3Access }) 
             <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
               <div className="text-center">
                 <p className="text-lg font-bold text-text-primary">
-                  {filteredData.totals.total.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  {formatNumber(filteredData.totals.total)}
                 </p>
                 <p className="text-[10px] text-text-muted">tCO₂e</p>
               </div>
@@ -79,8 +80,8 @@ export default function EmissionsByScopeCard({ filteredData, hasScope3Access }) 
                       <span className="text-sm font-medium text-text-primary">{scope.name}</span>
                     </div>
                     <div className="flex items-center gap-2">
-                      <span className="text-sm font-semibold" style={{ color: scope.color }}>{percentage.toFixed(1)}%</span>
-                      <span className="text-xs text-text-muted">{scope.value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} tCO₂e</span>
+                      <span className="text-sm font-semibold" style={{ color: scope.color }}>{formatNumber(percentage)}%</span>
+                      <span className="text-xs text-text-muted">{formatNumber(scope.value)} tCO₂e</span>
                     </div>
                   </div>
                   <div className="h-2 bg-white/70 rounded-full overflow-hidden">
@@ -95,7 +96,7 @@ export default function EmissionsByScopeCard({ filteredData, hasScope3Access }) 
             {filteredData.totals.biogenic > 0 && (
               <div className="flex items-center justify-between rounded-lg bg-amber-50 p-2.5" data-testid="biogenic-emissions-summary">
                 <span className="text-sm font-medium text-amber-800">Biogenic</span>
-                <span className="text-xs text-amber-700">{filteredData.totals.biogenic.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} tCO₂e</span>
+                <span className="text-xs text-amber-700">{formatNumber(filteredData.totals.biogenic)} tCO₂e</span>
               </div>
             )}
           </div>

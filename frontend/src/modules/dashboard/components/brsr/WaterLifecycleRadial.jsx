@@ -5,6 +5,7 @@
  */
 import React from 'react';
 import { TrendingUp, TrendingDown, Minus, Droplets, ArrowDown, ArrowUp, RefreshCw, Waves } from 'lucide-react';
+import { formatNumber } from '../../services/numberFormat';
 
 const MetricCard = ({ 
   label, 
@@ -63,7 +64,7 @@ const MetricCard = ({
 
       {/* Value */}
       <div className="flex items-baseline gap-1 mb-1">
-        <span className="text-xl font-bold text-stone-800">{value.toLocaleString()}</span>
+        <span className="text-xl font-bold text-stone-800">{formatNumber(value)}</span>
         <span className="text-[10px] text-stone-500">{unit}</span>
       </div>
 
@@ -162,7 +163,7 @@ export default function WaterLifecycleRadial({
           {/* Center content */}
           <div className="absolute inset-0 flex flex-col items-center justify-center">
             <Droplets className="w-6 h-6 text-sky-500 mb-1" />
-            <div className="text-2xl font-bold text-stone-800">{totalManaged.toLocaleString()}</div>
+            <div className="text-2xl font-bold text-stone-800">{formatNumber(totalManaged)}</div>
             <div className="text-[10px] text-stone-500 font-medium">Total KL Managed</div>
           </div>
         </div>

@@ -6,6 +6,7 @@ import React from 'react';
 import { Card } from '../../../components/ui/card';
 import { TrendingUp, TrendingDown, Minus, Flame, Zap, Users, Heart, BarChart3 } from 'lucide-react';
 import { glassCardStyle, glassCardHover } from '../dashboardConstants';
+import { formatNumber } from '../../../modules/dashboard/services/numberFormat';
 
 const KPI_CONFIG = [
   { key: 'total_emissions', label: 'Total Emissions', icon: Flame, color: 'emerald', tooltip: 'Scope 1 + 2 + 3' },
@@ -45,7 +46,7 @@ function KpiCard({ label, value, unit, change, icon: Icon, color, tooltip }) {
           <p className="text-text-muted text-[10px] font-medium uppercase tracking-wide truncate">{label}</p>
           <div className="flex items-baseline gap-1.5">
             <p className="text-xl font-heading font-bold text-text-primary">
-              {value != null ? Number(value).toLocaleString(undefined, { maximumFractionDigits: 1 }) : '—'}
+              {value != null ? formatNumber(Number(value)) : '—'}
             </p>
             {unit && <span className="text-[10px] text-text-muted">{unit}</span>}
           </div>

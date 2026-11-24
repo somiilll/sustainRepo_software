@@ -3,6 +3,7 @@
  * Flow: Withdrawal → Consumption → Discharge → Recycled
  */
 import React from 'react';
+import { formatNumber } from '../../services/numberFormat';
 
 export default function WaterFlowSankey({ 
   withdrawal = 0, 
@@ -90,16 +91,16 @@ export default function WaterFlowSankey({
 
         {/* Labels */}
         <text x="20" y="110" textAnchor="middle" className="text-[9px] fill-stone-600 font-medium">Withdrawal</text>
-        <text x="20" y="122" textAnchor="middle" className="text-[10px] fill-stone-800 font-bold">{withdrawal.toLocaleString()}</text>
+        <text x="20" y="122" textAnchor="middle" className="text-[10px] fill-stone-800 font-bold">{formatNumber(withdrawal)}</text>
         
         <text x="140" y="110" textAnchor="middle" className="text-[9px] fill-stone-600 font-medium">Consumption</text>
-        <text x="140" y="122" textAnchor="middle" className="text-[10px] fill-stone-800 font-bold">{consumption.toLocaleString()}</text>
+        <text x="140" y="122" textAnchor="middle" className="text-[10px] fill-stone-800 font-bold">{formatNumber(consumption)}</text>
         
         <text x="260" y="110" textAnchor="middle" className="text-[9px] fill-stone-600 font-medium">Discharge</text>
-        <text x="260" y="122" textAnchor="middle" className="text-[10px] fill-stone-800 font-bold">{discharge.toLocaleString()}</text>
+        <text x="260" y="122" textAnchor="middle" className="text-[10px] fill-stone-800 font-bold">{formatNumber(discharge)}</text>
         
         <text x="380" y="110" textAnchor="middle" className="text-[9px] fill-stone-600 font-medium">Recycled</text>
-        <text x="380" y="122" textAnchor="middle" className="text-[10px] fill-stone-800 font-bold">{recycled.toLocaleString()}</text>
+        <text x="380" y="122" textAnchor="middle" className="text-[10px] fill-stone-800 font-bold">{formatNumber(recycled)}</text>
       </svg>
     </div>
   );

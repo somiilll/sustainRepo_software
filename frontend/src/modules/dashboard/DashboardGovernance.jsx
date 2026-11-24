@@ -22,6 +22,7 @@ import {
   CalendarClock, Swords, ShieldOff, Gavel, Landmark,
   RadioTower, RefreshCw,
 } from 'lucide-react';
+import { formatNumber } from './services/numberFormat';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
@@ -43,7 +44,7 @@ const ChartTooltip = ({ active, payload, label }) => {
             <span className="h-2 w-2 rounded-full" style={{ backgroundColor: p.color }} />
             {p.name}
           </span>
-          <span className="font-semibold text-stone-900">{Number(p.value || 0).toLocaleString(undefined, { maximumFractionDigits: 1 })}</span>
+          <span className="font-semibold text-stone-900">{formatNumber(Number(p.value || 0))}</span>
         </div>
       ))}
     </div>

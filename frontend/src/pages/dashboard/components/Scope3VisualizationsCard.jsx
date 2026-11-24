@@ -12,6 +12,7 @@ import {
 import { TrendingUp, Layers } from 'lucide-react';
 import { Card } from '../../../components/ui/card';
 import { glassCardStyle, glassCardHover, SCOPE_COLORS } from '../dashboardConstants';
+import { formatNumber } from '../../../modules/dashboard/services/numberFormat';
 
 export default function Scope3VisualizationsCard({ stats, filteredData }) {
   if (!(stats?.scope3_by_category?.length > 0)) return null;
@@ -63,7 +64,7 @@ export default function Scope3VisualizationsCard({ stats, filteredData }) {
                 label={{ value: 'tCO₂e', angle: -90, position: 'insideLeft', style: { textAnchor: 'middle', fontSize: 10, fill: '#71717A' } }}
               />
               <RechartsTooltip
-                formatter={(value, name) => [`${Number(value).toFixed(2)} tCO₂e`, name]}
+                formatter={(value, name) => [`${formatNumber(Number(value))} tCO₂e`, name]}
                 contentStyle={{ backgroundColor: '#fff', border: '1px solid #e5e7eb', borderRadius: '8px', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)' }}
               />
               <Legend
@@ -120,7 +121,7 @@ export default function Scope3VisualizationsCard({ stats, filteredData }) {
                 <XAxis
                   type="number"
                   stroke="#71717A"
-                  tickFormatter={(v) => v >= 1000 ? `${(v / 1000).toFixed(0)}k` : v.toFixed(0)}
+                  tickFormatter={(v) => v >= 1000 ? `${formatNumber((v / 1000))}k` : formatNumber(v)}
                   tick={{ fontSize: 10 }}
                   label={{ value: 'tCO₂e', position: 'bottom', offset: 0, fontSize: 10, fill: '#71717A' }}
                 />
@@ -145,7 +146,7 @@ export default function Scope3VisualizationsCard({ stats, filteredData }) {
                           <div className="space-y-1 text-xs">
                             <div className="flex justify-between gap-3">
                               <span className="text-stone-500">Emissions:</span>
-                              <span className="font-bold text-stone-700">{d?.total_emissions?.toFixed(2)} tCO₂e</span>
+                              <span className="font-bold text-stone-700">{formatNumber(d?.total_emissions)} tCO₂e</span>
                             </div>
                             <div className="flex justify-between gap-3">
                               <span className="text-stone-500">Contribution:</span>
@@ -199,7 +200,7 @@ export default function Scope3VisualizationsCard({ stats, filteredData }) {
                   <div className="flex justify-between items-center mt-1">
                     <span className={`text-xs font-bold ${textColors[index] || textColors[3]}`}>{cat.percentage}%</span>
                     <span className="text-[9px] text-stone-400">
-                      {cat.total_emissions >= 1000 ? `${(cat.total_emissions / 1000).toFixed(1)}k` : cat.total_emissions.toFixed(0)}
+                      {cat.total_emissions >= 1000 ? `${formatNumber((cat.total_emissions / 1000))}k` : formatNumber(cat.total_emissions)}
                     </span>
                   </div>
                 </div>

@@ -18,6 +18,7 @@ import { DashboardExportButton } from './pdf-export';
 import {
   Trash2, Recycle, FlameKindling, RefreshCw,
 } from 'lucide-react';
+import { formatNumber } from './services/numberFormat';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
@@ -41,7 +42,7 @@ const ChartTooltip = ({ active, payload, label }) => {
             {p.name}
           </span>
           <span className="font-semibold text-stone-900">
-            {Number(p.value).toLocaleString(undefined, { maximumFractionDigits: 2 })}
+            {formatNumber(Number(p.value))}
           </span>
         </div>
       ))}
@@ -86,7 +87,7 @@ function WasteFlowCard({ hazardous, nonHazardous }) {
               {b.label}
             </span>
             <span className="text-xs font-semibold tabular-nums" style={{ color: b.color }}>
-              {b.value.toLocaleString(undefined, { maximumFractionDigits: 0 })} MT
+              {formatNumber(b.value)} MT
             </span>
           </div>
           <div className="h-3.5 rounded-full bg-stone-100 overflow-hidden">

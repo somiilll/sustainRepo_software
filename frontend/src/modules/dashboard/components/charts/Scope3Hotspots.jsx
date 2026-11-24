@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import { ResponsiveContainer, RadialBarChart, RadialBar, PolarAngleAxis, Tooltip } from 'recharts';
+import { formatNumber } from '../../services/numberFormat';
 
 const PALETTE = ['#F59E0B', '#F43F5E', '#8B5CF6', '#3B82F6'];
 
@@ -37,7 +38,7 @@ export default function Scope3Hotspots({ data = [], height = 320 }) {
             background={{ fill: '#F5F5F4' }}
           />
           <Tooltip
-            formatter={(v) => [`${Number(v).toFixed(1)}%`, 'Contribution']}
+            formatter={(v) => [`${formatNumber(Number(v))}%`, 'Contribution']}
           />
         </RadialBarChart>
       </ResponsiveContainer>
@@ -47,7 +48,7 @@ export default function Scope3Hotspots({ data = [], height = 320 }) {
           <div key={c.id} className="flex items-center gap-1.5 text-[11px] text-stone-600">
             <span className="w-2 h-2 rounded-full" style={{ background: c.fill }} />
             <span>{formatLabel(c.name)}</span>
-            <span className="text-stone-400 font-medium">{c.percentage.toFixed(0)}%</span>
+            <span className="text-stone-400 font-medium">{formatNumber(c.percentage)}%</span>
           </div>
         ))}
       </div>

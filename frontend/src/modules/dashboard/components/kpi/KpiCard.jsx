@@ -4,12 +4,13 @@
 import React from 'react';
 import { TrendingUp, TrendingDown, Minus, ArrowUpRight, ArrowDownRight } from 'lucide-react';
 import AnimatedNumber from '../shared/AnimatedNumber';
+import { decimalsForUnit, formatNumber } from '../../services/numberFormat';
 
 export default function KpiCard({
   title,
   value,
   unit = 'tCO₂e',
-  decimals = 2,
+  decimals,
   deltaPct = null,           // % change vs previous period
   invertedColor = false,     // for "Total Sinks" — positive delta is GOOD (green up arrow ok)
   sparkData = [],
@@ -66,7 +67,7 @@ export default function KpiCard({
             ) : value == null || !Number.isFinite(Number(value)) ? (
               <span className="text-base font-medium text-stone-400">{emptyLabel}</span>
             ) : (
-              <AnimatedNumber value={value} decimals={decimals} />
+              <AnimatedNumber value={value} decimals={decimals ?? decimalsForUnit(unit)} />
             )}
           </div>
         </div>
@@ -75,7 +76,7 @@ export default function KpiCard({
       {deltaPct != null && (
         <div className={`mt-1.5 flex items-center gap-1 whitespace-nowrap text-[9px] font-medium ${trendColor}`} data-testid={`kpi-comparison-delta-${title.toLowerCase().replace(/\s+/g, '-')}`}>
           <TrendIcon className="h-3 w-3 shrink-0" />
-          <span>{Math.abs(deltaPct).toFixed(1)}%</span>
+          <span>{formatNumber(Math.abs(deltaPct))}%</span>
           <span className="font-normal text-stone-400">{comparisonLabel ? `vs ${comparisonLabel.replace(/^Compared with\s*/i, '')}` : 'vs previous period'}</span>
         </div>
       )}
