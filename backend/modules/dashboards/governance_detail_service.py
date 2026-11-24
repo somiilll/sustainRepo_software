@@ -1,20 +1,14 @@
 """Governance detail service — financial governance, ethics, compliance, cybersecurity."""
 from typing import Dict, List, Optional
 
+from modules.dashboards.governance_data import fetch_governance_records
+
 
 async def get_governance_detail(
     db, org_id: str, start_date: str, end_date: str,
     facility_ids: Optional[List[str]] = None,
 ) -> dict:
-    org_query = {"org_id": org_id, "is_current": {"$ne": False}, "status": {"$ne": "draft"},
-                 "approval_status": {"$in": ["approved", "not_required", None]}}
-    if facility_ids:
-        org_query["facility_id"] = {"$in": facility_ids}
-
-    records = await db.governance_records.find(
-        org_query,
-        {"_id": 0, "category": 1, "subcategory": 1, "field_values": 1, "reporting_period": 1},
-    ).to_list(10000)
+    records = await fetch_governance_records(db, org_id, facility_ids)
 
     # KPI accumulators
     latest_ap = None

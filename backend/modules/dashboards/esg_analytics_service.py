@@ -2,7 +2,9 @@
 from datetime import date
 from typing import Dict, Iterable, List, Optional
 
-from shared.utils.emission_records import eligible_ghg_record_filter
+from modules.dashboards.environment_data import fetch_environment_emissions, fetch_environment_records
+from modules.dashboards.governance_data import fetch_governance_records
+from modules.dashboards.social_data import fetch_social_records
 
 
 MONTH_NAMES = [
@@ -297,36 +299,10 @@ async def get_esg_analytics(db, org_id: str, start_date: str, end_date: str, fac
     months = month_keys(start_date, end_date)
     previous_months = month_keys(f"{int(start_date[:4]) - 1}-{start_date[5:7]}", f"{int(end_date[:4]) - 1}-{end_date[5:7]}")
     all_months = set(months + previous_months)
-    org_query = {"org_id": org_id, "is_current": {"$ne": False}, "status": {"$ne": "draft"},
-                 "approval_status": {"$in": ["approved", "not_required", None]}}
-    if facility_ids:
-        org_query["facility_id"] = {"$in": facility_ids}
-
-    environment = await db.environment_records.find(org_query, {"_id": 0, "category": 1, "subcategory": 1, "field_values": 1, "reporting_period": 1}).to_list(10000)
-    social = await db.social_records.find(org_query, {"_id": 0, "field_values": 1, "reporting_period": 1, "created_at": 1}).to_list(10000)
-    governance = await db.governance_records.find(org_query, {"_id": 0, "category": 1, "subcategory": 1, "field_values": 1, "reporting_period": 1, "created_at": 1}).to_list(10000)
-    # Emissions query: monthly strings + quarterly/yearly formats
-    min_year = int(min(all_months)[:4])
-    max_year = int(max(all_months)[:4])
-    emissions_query = {"$or": [
-        # Monthly "YYYY-MM" range
-        {"reporting_period": {"$gte": min(all_months), "$lte": max(all_months)}},
-        # Yearly plain "YYYY"
-        {"reporting_period": {"$in": [str(y) for y in range(min_year, max_year + 1)]}},
-        # FY strings
-        {"reporting_period": {"$regex": f"^FY ({min_year - 1}|{'|'.join(str(y) for y in range(min_year, max_year + 1))})-"}},
-        # CY strings
-        {"reporting_period": {"$regex": f"^CY ({min_year}|{'|'.join(str(y) for y in range(min_year + 1, max_year + 1))})$"}},
-        # Quarterly "YYYY-Q*"
-        {"reporting_period": {"$regex": f"^({'|'.join(str(y) for y in range(min_year, max_year + 1))})-?Q[1-4]"}},
-    ]}
-    if facility_ids:
-        emissions_query["facility_id"] = {"$in": facility_ids}
-    else:
-        facilities = await db.facilities.find({"organization_id": org_id}, {"_id": 0, "id": 1}).to_list(1000)
-        emissions_query["facility_id"] = {"$in": [facility["id"] for facility in facilities]}
-    emissions_query.update(eligible_ghg_record_filter())
-    emissions = await db.emission_records.find(emissions_query, {"_id": 0, "scope": 1, "category": 1, "sub_category": 1, "total_emissions": 1, "co2e_emissions": 1, "reporting_period": 1, "dynamic_field_values": 1, "fuel_type": 1, "fuel_database_id": 1}).to_list(None)
+    environment = await fetch_environment_records(db, org_id, facility_ids)
+    social = await fetch_social_records(db, org_id, facility_ids, analytics=True)
+    governance = await fetch_governance_records(db, org_id, facility_ids)
+    emissions = await fetch_environment_emissions(db, org_id, min(all_months), max(all_months), facility_ids)
 
     emission_rows = blank_months(months + previous_months, ["scope1", "scope2", "scope3"])
     energy_rows = blank_months(months, ["renewable", "nonRenewable"])

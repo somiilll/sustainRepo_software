@@ -15,6 +15,7 @@ from fastapi import APIRouter, Depends, Query, HTTPException
 from modules.auth.dependencies import get_current_user
 import re
 from modules.dashboards.contracts import DashboardStats
+from modules.dashboards.environment_data import fetch_production_quantities, fetch_sinks
 from modules.dashboards.ghg_data import fetch_emission_records, UNSPECIFIED_FUEL_LABEL
 from modules.emissions.contracts import EmissionRecordResponse
 from modules.emissions.access_policy import resolve_ghg_access_scope
@@ -887,7 +888,7 @@ async def get_dashboard_stats(
             sinks_query["start_date"] = {"$lte": f"{end_period}-31"}
     sinks_query = access_scope.sink_query(sinks_query)
     
-    all_sinks = await db.sinks.find(sinks_query, {"_id": 0}).to_list(10000)
+    all_sinks = await fetch_sinks(db, sinks_query)
     
     # Calculate sink proportion based on overlap with filter period
     def calculate_sink_proportion(sink, filter_start: str, filter_end: str) -> float:
@@ -1298,9 +1299,7 @@ async def get_esg_summary(
                 break
         else:
             production_query["facility_id"] = {"$in": fac_ids}
-            production_rows = await db.production_quantities.find(
-                production_query, {"_id": 0, "quantity": 1}
-            ).to_list(10000)
+            production_rows = await fetch_production_quantities(db, production_query)
             if production_rows:
                 prod_val = sum(float(row.get("quantity") or 0) for row in production_rows)
                 break

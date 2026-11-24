@@ -1,6 +1,8 @@
 """Social detail service — workforce, diversity, training, complaints, health & safety breakdowns."""
 from typing import Dict, List, Optional
 
+from modules.dashboards.social_data import fetch_social_records
+
 
 async def get_social_detail(
     db, org_id: str, start_date: str, end_date: str,
@@ -8,15 +10,7 @@ async def get_social_detail(
 ) -> dict:
     """Aggregate social_records for the Social Dashboard."""
 
-    org_query = {"org_id": org_id, "is_current": {"$ne": False}, "status": {"$ne": "draft"},
-                 "approval_status": {"$in": ["approved", "not_required", None]}}
-    if facility_ids:
-        org_query["facility_id"] = {"$in": facility_ids}
-
-    records = await db.social_records.find(
-        org_query,
-        {"_id": 0, "category": 1, "subcategory": 1, "field_values": 1, "reporting_period": 1},
-    ).to_list(10000)
+    records = await fetch_social_records(db, org_id, facility_ids)
 
     # --- KPI accumulators ---
     total_employees = 0

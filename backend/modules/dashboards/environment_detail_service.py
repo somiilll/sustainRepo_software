@@ -1,9 +1,8 @@
 """Environment detail service — scope breakdowns, hotspots, water sources, waste types."""
 from typing import Dict, List, Optional
 from modules.esg_records.services.dashboard.waste_utils import to_metric_tonnes
-from modules.esg_records.services.dashboard.date_utils import build_date_filter
+from modules.dashboards.environment_data import fetch_environment_emissions, fetch_resource_records
 from modules.esg_records.services.dashboard.unit_utils import to_kilolitres
-from shared.utils.emission_records import eligible_ghg_record_filter
 
 
 # Standard GHG Protocol category mapping
@@ -101,33 +100,7 @@ async def get_environment_detail(
 ) -> dict:
     """Aggregate emission_records and environment_records for detailed env dashboard."""
 
-    # Build facility filter
-    if facility_ids:
-        fac_filter = facility_ids
-    else:
-        facilities = await db.facilities.find(
-            {"organization_id": org_id}, {"_id": 0, "id": 1}
-        ).to_list(1000)
-        fac_filter = [f["id"] for f in facilities]
-
-    # --- Emission records aggregation ---
-    min_year = int(start_date[:4])
-    max_year = int(end_date[:4])
-    emissions_query = {
-        "facility_id": {"$in": fac_filter},
-        "$or": [
-            {"reporting_period": {"$gte": start_date, "$lte": end_date}},
-            {"reporting_period": {"$in": [str(y) for y in range(min_year, max_year + 1)]}},
-            {"reporting_period": {"$regex": f"^FY ({min_year - 1}|{'|'.join(str(y) for y in range(min_year, max_year + 1))})-"}},
-            {"reporting_period": {"$regex": f"^CY ({min_year}|{'|'.join(str(y) for y in range(min_year + 1, max_year + 1))})$"}},
-            {"reporting_period": {"$regex": f"^({'|'.join(str(y) for y in range(min_year, max_year + 1))})-?Q[1-4]"}},
-        ],
-    }
-    emissions_query.update(eligible_ghg_record_filter())
-    records = await db.emission_records.find(
-        emissions_query,
-        {"_id": 0, "scope": 1, "category": 1, "sub_category": 1, "total_emissions": 1, "co2e_emissions": 1},
-    ).to_list(10000)
+    records = await fetch_environment_emissions(db, org_id, start_date, end_date, facility_ids)
 
     # Scope breakdowns
     scope1_breakdown: Dict[str, float] = {
@@ -187,25 +160,7 @@ async def get_environment_detail(
         )
 
     # --- Water source breakdown from environment_records ---
-    org_query = {
-        "org_id": org_id,
-        "is_current": {"$ne": False},
-        "status": {"$ne": "draft"},
-        "approval_status": {"$in": ["approved", "not_required", None]},
-    }
-    if facility_ids:
-        org_query["facility_id"] = {"$in": facility_ids}
-
-    resource_period_filter = build_date_filter(start_date, end_date)
-
-    def resource_query(category: str) -> dict:
-        base = {**org_query, "category": category}
-        return {"$and": [base, {"$or": resource_period_filter}]} if resource_period_filter else base
-
-    water_records = await db.environment_records.find(
-        resource_query("Water"),
-        {"_id": 0, "subcategory": 1, "field_values": 1, "reporting_period": 1},
-    ).to_list(5000)
+    water_records = await fetch_resource_records(db, org_id, "Water", start_date, end_date, facility_ids)
 
     # Source key mappings
     WITHDRAWAL_KEYS = {
@@ -287,10 +242,7 @@ async def get_environment_detail(
         water_monthly_sources_list.append(entry)
 
     # --- Waste type breakdown ---
-    waste_records = await db.environment_records.find(
-        resource_query("Waste"),
-        {"_id": 0, "subcategory": 1, "field_values": 1, "reporting_period": 1},
-    ).to_list(5000)
+    waste_records = await fetch_resource_records(db, org_id, "Waste", start_date, end_date, facility_ids)
 
     hazardous_waste = {"generated": 0.0, "recovered": 0.0, "disposed": 0.0}
     non_hazardous_waste = {"generated": 0.0, "recovered": 0.0, "disposed": 0.0}
