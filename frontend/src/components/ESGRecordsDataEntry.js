@@ -136,6 +136,13 @@ const reportingTypeOptions = (info, facilityId, keepType) => {
   return ALL_REPORTING_TYPES.filter(t => types.includes(t));
 };
 
+// Records saved without a category_id (e.g. GHG-derived Energy) are matched to their category by name.
+const findCategoryId = (categories, record) => {
+  const sameName = categories.filter(c => c.category === record.category && c.subcategory === record.subcategory);
+  const exact = sameName.find(c => (c.sub_subcategory || '') === (record.sub_subcategory || ''));
+  return (exact || sameName[0])?.id;
+};
+
 export default function ESGRecordsDataEntry({ 
   section, 
   framework = 'BRSR', 
@@ -962,10 +969,11 @@ export default function ESGRecordsDataEntry({
     });
     
     // Fetch category config for dynamic fields
-    if (record.category_id) {
+    const categoryId = record.category_id || findCategoryId(categories, record);
+    if (categoryId) {
       try {
         const res = await axios.get(
-          `${API}/api/esg-records/categories/${section}/${record.category_id}`,
+          `${API}/api/esg-records/categories/${section}/${categoryId}`,
           { headers }
         );
         setSelectedCategory(res.data);
