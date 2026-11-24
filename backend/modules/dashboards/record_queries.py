@@ -3,10 +3,13 @@ from typing import Any, AsyncIterator, Dict, List, Optional
 
 _BATCH_SIZE = 1000
 
+# Dashboards count a row only when it is approved, or when approval is not required and it is completed.
 APPROVED_RECORD_FILTER: Dict[str, Any] = {
     "is_current": {"$ne": False},
-    "status": {"$ne": "draft"},
-    "approval_status": {"$in": ["approved", "not_required", None]},
+    "$and": [{"$or": [
+        {"approval_status": "approved"},
+        {"approval_status": "not_required", "status": "completed"},
+    ]}],
 }
 
 

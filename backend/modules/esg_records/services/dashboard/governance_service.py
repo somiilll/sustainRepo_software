@@ -2,6 +2,7 @@
 Governance Metrics Service - Safety incidents, data breaches, fatalities, regulatory escalations
 """
 from typing import Optional, List, Dict, Any
+from modules.dashboards.record_queries import APPROVED_RECORD_FILTER
 from .date_utils import build_date_filter
 
 
@@ -54,8 +55,7 @@ class GovernanceMetricsService:
         """Build query for a specific category with date filter"""
         query = {
             "org_id": org_id,
-            "is_current": {"$ne": False},
-            "status": {"$ne": "draft"},
+            **APPROVED_RECORD_FILTER,
             "category": category
         }
         if facility_ids:
@@ -184,8 +184,7 @@ class GovernanceMetricsService:
         """Count records by field_values.type pattern"""
         query = {
             "org_id": org_id,
-            "is_current": {"$ne": False},
-            "status": {"$ne": "draft"},
+            **APPROVED_RECORD_FILTER,
             "field_values.type": {"$regex": type_pattern, "$options": "i"}
         }
         if facility_ids:
@@ -209,8 +208,7 @@ class GovernanceMetricsService:
         """Count records by subcategory pattern"""
         query = {
             "org_id": org_id,
-            "is_current": {"$ne": False},
-            "status": {"$ne": "draft"},
+            **APPROVED_RECORD_FILTER,
             "subcategory": {"$regex": subcategory_pattern, "$options": "i"}
         }
         if facility_ids:

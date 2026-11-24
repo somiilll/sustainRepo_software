@@ -15,6 +15,8 @@ from fastapi import APIRouter, Depends, Query, HTTPException
 from modules.auth.dependencies import get_current_user
 import re
 from modules.dashboards.contracts import DashboardStats
+from modules.dashboards.record_queries import APPROVED_RECORD_FILTER
+from modules.dashboards.social_data import fetch_employee_diversity_totals
 from modules.dashboards.environment_data import fetch_production_quantities, fetch_sinks
 from modules.dashboards.ghg_data import fetch_emission_records, UNSPECIFIED_FUEL_LABEL
 from modules.emissions.contracts import EmissionRecordResponse
@@ -1202,9 +1204,7 @@ async def get_esg_summary(
         """Get social record field value within the current FY reporting period."""
         base_q = {
             "org_id": org_id,
-            "is_current": {"$ne": False},
-            "status": {"$ne": "draft"},
-            "approval_status": {"$in": ["approved", "not_required", None]},
+            **APPROVED_RECORD_FILTER,
             f"field_values.{field_key}": {"$exists": True, "$ne": None},
         }
         if period_conditions:
@@ -1272,10 +1272,12 @@ async def get_esg_summary(
     ghg_intensity = round((s1_curr + s2_curr) / prod_val, 4) if prod_val else None
 
     # Social KPIs
-    total_employees = await get_social_value("no_of_employees")
-    female_employees = await get_social_value("no_of_female")
-    male_employees = await get_social_value("no_of_male")
-    diversity_pct = round((female_employees / total_employees) * 100, 1) if total_employees and female_employees else None
+    workforce = await fetch_employee_diversity_totals(db, org_id, period_conditions)
+    total_employees = workforce["employees"] or None
+    female_employees = workforce["female"]
+    male_employees = workforce["male"]
+    gendered_total = female_employees + male_employees
+    diversity_pct = round(female_employees / gendered_total * 100, 2) if gendered_total and female_employees else None
 
     # Employee Turnover
     emp_start = await get_social_value("employees_at_the_start_of_the_year")
@@ -1295,9 +1297,7 @@ async def get_esg_summary(
         """Get governance record field value within the current FY reporting period."""
         base_q = {
             "org_id": org_id,
-            "is_current": {"$ne": False},
-            "status": {"$ne": "draft"},
-            "approval_status": {"$in": ["approved", "not_required", None]},
+            **APPROVED_RECORD_FILTER,
             f"field_values.{field_key}": {"$exists": True, "$ne": None},
         }
         if period_conditions:
@@ -1328,7 +1328,7 @@ async def get_esg_summary(
     safety_count = await db.governance_records.count_documents({
         "org_id": org_id,
         "subcategory": "Health & Safety Incidents",
-        "approval_status": {"$in": ["approved", "not_required", None]},
+        **APPROVED_RECORD_FILTER,
     })
 
     if current_user.get("role") == "user" and current_user.get("user_type") != "supplier":

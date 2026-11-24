@@ -3,6 +3,7 @@ Water Metrics Service - Fetches water-related data from environment_records
 Subcategories: Consumption, Withdrawal, Discharge
 """
 from typing import Optional, List, Dict, Any
+from modules.dashboards.record_queries import APPROVED_RECORD_FILTER
 from .date_utils import build_date_filter
 from .unit_utils import to_kilolitres
 
@@ -51,9 +52,7 @@ class WaterMetricsService:
         """Get recycled-water quantity in KL from the dedicated Recycle records."""
         base_query = {
             "org_id": org_id,
-            "is_current": {"$ne": False},
-            "status": {"$ne": "draft"},
-            "approval_status": {"$in": ["approved", "not_required", None]},
+            **APPROVED_RECORD_FILTER,
             "category": {"$regex": f"^{self.CATEGORY}$", "$options": "i"},
             "subcategory": {"$regex": "^Recycle$", "$options": "i"},
         }
@@ -94,9 +93,7 @@ class WaterMetricsService:
         """Get total quantity for a water subcategory in KL (unit-aware)"""
         base_query = {
             "org_id": org_id,
-            "is_current": {"$ne": False},
-            "status": {"$ne": "draft"},
-            "approval_status": {"$in": ["approved", "not_required", None]},
+            **APPROVED_RECORD_FILTER,
             "category": {"$regex": f"^{self.CATEGORY}$", "$options": "i"},
             "subcategory": {"$regex": f"^{subcategory}$", "$options": "i"}
         }

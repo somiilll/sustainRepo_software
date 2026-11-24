@@ -10,6 +10,7 @@ Calculation logic:
   when available, otherwise falls back to generic 'quantity' field.
 """
 from typing import Optional, List, Dict, Any
+from modules.dashboards.record_queries import APPROVED_RECORD_FILTER
 from .date_utils import build_date_filter
 from .waste_utils import to_metric_tonnes
 
@@ -90,10 +91,8 @@ class WasteMetricsService:
         """
         base_query = {
             "org_id": org_id,
-            "is_current": {"$ne": False},
-            "status": {"$ne": "draft"},
             "category": {"$regex": f"^{self.CATEGORY}$", "$options": "i"},
-            "approval_status": {"$in": ["approved", "not_required", None]}
+            **APPROVED_RECORD_FILTER,
         }
         if facility_ids:
             base_query["facility_id"] = {"$in": facility_ids}

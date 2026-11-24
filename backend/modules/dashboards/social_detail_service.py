@@ -1,7 +1,7 @@
 """Social detail service — workforce, diversity, training, complaints, health & safety breakdowns."""
 from typing import Dict, List, Optional
 
-from modules.dashboards.social_data import fetch_social_records
+from modules.dashboards.social_data import fetch_social_records, is_employee_diversity
 
 
 async def get_social_detail(
@@ -85,7 +85,7 @@ async def get_social_detail(
         period = _period_key(rec.get("reporting_period"))
 
         # --- Employee Diversity ---
-        if "diversity" in sub or "employee" in sub:
+        if is_employee_diversity(sub):
             emps = int(fv.get("no_of_employees") or 0)
             male = int(fv.get("no_of_male") or 0)
             female = int(fv.get("no_of_female") or 0)
