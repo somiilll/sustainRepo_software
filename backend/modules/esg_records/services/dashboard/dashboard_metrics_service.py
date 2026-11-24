@@ -4,6 +4,7 @@ Dashboard Metrics Service - Aggregates ESG data for dashboard KPIs
 from typing import Optional, List, Dict, Any
 from .water_service import WaterMetricsService
 from .waste_service import WasteMetricsService
+from modules.dashboards.record_queries import esg_record_query, fetch_records
 from .energy_service import EnergyMetricsService
 from .emissions_service import EmissionsMetricsService
 from .training_service import TrainingMetricsService
@@ -73,13 +74,11 @@ class DashboardMetricsService:
     
     async def _get_record_counts(self, org_id: str, facility_ids: Optional[List[str]]) -> Dict[str, int]:
         """Get record counts by section"""
-        query = {"org_id": org_id, "is_current": {"$ne": False}, "status": {"$ne": "draft"}}
-        if facility_ids:
-            query["facility_id"] = {"$in": facility_ids}
-        
+        query = esg_record_query(org_id, facility_ids)
+
         env_count = await self.db.environment_records.count_documents(query)
         social_count = await self.db.social_records.count_documents(query)
-        gov_count = await self.db.governance_records.count_documents({"org_id": org_id, "is_current": {"$ne": False}, "status": {"$ne": "draft"}})
+        gov_count = await self.db.governance_records.count_documents(query)
         
         return {
             "environment": env_count,
@@ -96,11 +95,8 @@ class DashboardMetricsService:
         end_date: Optional[str]
     ) -> Dict[str, int]:
         """Get safety incidents count by type from governance_records"""
-        query = {"org_id": org_id, "is_current": {"$ne": False}, "status": {"$ne": "draft"}, "category": {"$regex": "^Safety Incidents$", "$options": "i"}}
-        if facility_ids:
-            query["facility_id"] = {"$in": facility_ids}
-        
-        records = await self.db.governance_records.find(query, {"_id": 0, "field_values.type": 1}).to_list(10000)
+        query = {**esg_record_query(org_id, facility_ids), "category": {"$regex": "^Safety Incidents$", "$options": "i"}}
+        records = await fetch_records(self.db, "governance_records", query, {"_id": 0, "field_values.type": 1})
         
         result = {"injury": 0, "fatality": 0, "ill_health": 0, "others": 0, "total": 0}
         for r in records:
