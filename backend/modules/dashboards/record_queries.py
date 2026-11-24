@@ -13,6 +13,11 @@ APPROVED_RECORD_FILTER: Dict[str, Any] = {
 }
 
 
+def with_approved_records(query: Dict[str, Any]) -> Dict[str, Any]:
+    """Restrict any record query to approved (or not-required and completed) rows without clobbering its own $and/$or."""
+    return {"$and": [APPROVED_RECORD_FILTER, query]}
+
+
 def esg_record_query(org_id: str, facility_ids: Optional[List[str]] = None) -> Dict[str, Any]:
     """Approved, current environment/social/governance records of one organization."""
     query: Dict[str, Any] = {"org_id": org_id, **APPROVED_RECORD_FILTER}

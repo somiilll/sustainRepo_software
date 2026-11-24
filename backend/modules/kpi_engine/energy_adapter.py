@@ -9,14 +9,10 @@ approval-not-required, non-draft, current records are counted.
 from typing import Any, Dict, List, Optional
 from shared.database.mongo import db
 from shared.unit_registry import convert as unit_convert
+from modules.dashboards.record_queries import with_approved_records
 from .utils import build_period_filter, format_result
 
 CARRIERS = ("fuel", "electricity", "heating", "cooling", "steam")
-ELIGIBLE_RECORD_FILTER = {
-    "is_current": {"$ne": False},
-    "status": {"$ne": "draft"},
-    "approval_status": {"$in": ["approved", "not_required", None]},
-}
 
 
 def to_gj(value: float, unit: str) -> float:
@@ -43,7 +39,7 @@ def _gj(fv: Dict[str, Any], key: str) -> float:
     return to_gj(value, fv.get(f"{key}_unit") or "J") if value else 0.0
 
 
-def _record_energy(rec: Dict[str, Any]) -> Optional[Dict[str, float]]:
+def record_energy(rec: Dict[str, Any]) -> Optional[Dict[str, float]]:
     """{"total", "renewable"} in GJ for one Energy record, or None if it is not within-organisation consumption."""
     carrier = _carrier(rec.get("subcategory"))
     if not carrier:
@@ -65,16 +61,17 @@ def _record_energy(rec: Dict[str, Any]) -> Optional[Dict[str, float]]:
 async def _energy_totals(
     org_id: str, scope_type: str, facility_ids: Optional[List[str]], period: Optional[Dict[str, Any]],
 ) -> Dict[str, float]:
-    query: Dict[str, Any] = {"org_id": org_id, "category": {"$regex": "^Energy$", "$options": "i"}, **ELIGIBLE_RECORD_FILTER}
+    query: Dict[str, Any] = {"org_id": org_id, "category": {"$regex": "^Energy$", "$options": "i"}}
     if scope_type == "facility" and facility_ids:
         query["facility_id"] = {"$in": facility_ids}
     if period:
         query.update(build_period_filter(**{k: v for k, v in period.items() if k != "reporting_year_type"}))
+    query = with_approved_records(query)
 
     total = renewable = 0.0
     count = 0
     async for rec in db.environment_records.find(query, {"_id": 0, "subcategory": 1, "sub_subcategory": 1, "field_values": 1}):
-        energy = _record_energy(rec)
+        energy = record_energy(rec)
         if energy and (energy["total"] > 0 or energy["renewable"] > 0):
             total += energy["total"]
             renewable += energy["renewable"]

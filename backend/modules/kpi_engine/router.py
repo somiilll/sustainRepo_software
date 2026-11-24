@@ -10,8 +10,8 @@ All endpoints require authentication.
 """
 
 from typing import Any, Dict, List, Optional
-from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel, Field
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
 
 from modules.auth.dependencies import get_current_user
 from .calculator import kpi_calculator

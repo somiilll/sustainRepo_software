@@ -6,7 +6,7 @@ from modules.dashboards.record_queries import (
     emission_period_query, esg_record_query, fetch_records, organization_facility_ids,
 )
 from modules.esg_records.services.dashboard.date_utils import build_date_filter
-from modules.esg_records.services.dashboard.unit_utils import to_mwh
+from modules.kpi_engine.energy_adapter import record_energy
 
 _DETAIL_EMISSION_FIELDS = ("sub_category", "total_emissions", "co2e_emissions")
 _ANALYTICS_EMISSION_FIELDS = (*_DETAIL_EMISSION_FIELDS, "dynamic_field_values", "fuel_database_id")
@@ -47,30 +47,16 @@ async def fetch_production_quantities(db, query: Dict[str, Any]) -> List[Dict[st
     return await fetch_records(db, "production_quantities", query, {"_id": 0, "quantity": 1})
 
 
+GJ_PER_MWH = 3.6
 _ENERGY_PROJECTION = {"_id": 0, "subcategory": 1, "sub_subcategory": 1, "field_values": 1, "reporting_period": 1, "facility_id": 1}
 
 
-def _number(value: Any) -> float:
-    try:
-        return float(value or 0)
-    except (TypeError, ValueError):
-        return 0.0
-
-
 def energy_mwh_split(record: Dict[str, Any]) -> tuple:
-    """(renewable MWh, total MWh) of one environment Energy record, whatever unit it was entered in."""
-    values = record.get("field_values") or {}
-    unit = values.get("quantity_unit") or values.get("unit")
-    total = to_mwh(_number(values.get("quantity")), unit)
-    reported_renewable = values.get("renewable_energy_consumption")
-    if reported_renewable not in (None, ""):
-        renewable = to_mwh(_number(reported_renewable), unit)
-    else:
-        sub_type = (record.get("sub_subcategory") or "").lower()
-        flag = str(values.get("is_renewable") or "").lower()
-        is_renewable = ("renewable" in sub_type and "non" not in sub_type) or flag in {"renewable", "yes", "true"}
-        renewable = total if is_renewable else 0.0
-    return min(renewable, total), total
+    """(renewable MWh, total MWh) of one Energy record, using the same rules as Targets."""
+    energy = record_energy(record)
+    if not energy:
+        return 0.0, 0.0
+    return energy["renewable"] / GJ_PER_MWH, energy["total"] / GJ_PER_MWH
 
 
 async def fetch_energy_records(

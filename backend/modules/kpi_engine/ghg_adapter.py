@@ -15,7 +15,6 @@ from typing import Any, Dict, List, Optional
 from shared.database.mongo import db
 from modules.esg_targets.baseline_config import get_metric_mapping
 from shared.utils.emission_records import (
-    canonicalize_emission_record,
     eligible_ghg_record_filter,
     reporting_period_variants,
 )

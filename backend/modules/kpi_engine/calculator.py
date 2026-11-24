@@ -35,6 +35,7 @@ Usage:
 
 from typing import Any, Dict, List, Optional
 from shared.database.mongo import db
+from modules.dashboards.record_queries import with_approved_records
 from .utils import (
     get_collection_for_section,
     build_period_filter,
@@ -380,7 +381,7 @@ class KPICalculator:
         Returns:
             MongoDB query dict
         """
-        # Start with scope filter (org_id, facility_id, is_current)
+        # Start with scope filter (org_id, facility_id); approval filtering is applied on return
         query = build_scope_filter(
             org_id=org_id,
             scope_type=scope_type,
@@ -414,8 +415,8 @@ class KPICalculator:
         if additional_filters:
             additional_query = FilterBuilder.build_filters(additional_filters)
             query.update(additional_query)
-        
-        return query
+
+        return with_approved_records(query)
     
     async def calculate_with_dimensions(
         self,
