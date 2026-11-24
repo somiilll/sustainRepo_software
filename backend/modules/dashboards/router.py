@@ -16,7 +16,8 @@ from modules.auth.dependencies import get_current_user
 import re
 from modules.dashboards.contracts import DashboardStats
 from modules.dashboards.record_queries import APPROVED_RECORD_FILTER
-from modules.dashboards.social_data import fetch_employee_diversity_totals
+from modules.dashboards.social_data import fetch_employee_diversity_totals, fetch_social_records
+from modules.dashboards.workforce_formulas import turnover_inputs, workforce_rates
 from modules.dashboards.environment_data import fetch_production_quantities, fetch_sinks
 from modules.dashboards.ghg_data import fetch_emission_records, UNSPECIFIED_FUEL_LABEL
 from modules.emissions.contracts import EmissionRecordResponse
@@ -1280,11 +1281,10 @@ async def get_esg_summary(
     diversity_pct = round(female_employees / gendered_total * 100, 2) if gendered_total and female_employees else None
 
     # Employee Turnover
-    emp_start = await get_social_value("employees_at_the_start_of_the_year")
-    emp_end = await get_social_value("employees_at_the_end_of_the_year")
-    emp_left = await get_social_value("employees_who_left_during_the_reporting_period")
-    avg_employees = ((emp_start or 0) + (emp_end or 0)) / 2 if emp_start and emp_end else None
-    turnover_pct = round((emp_left / avg_employees) * 100, 1) if emp_left and avg_employees else None
+    social_rows = await fetch_social_records(db, org_id, period_conditions=period_conditions)
+    rates = workforce_rates(social_rows)
+    turnover_counts = turnover_inputs(social_rows)
+    turnover_pct = round(rates["turnover_rate"], 2) if rates["turnover_rate"] else None
 
     # Age breakdown
     emp_under30 = await get_social_value("no_of_employees_under_30")
@@ -1320,9 +1320,7 @@ async def get_esg_summary(
     ap_days = round((accounts_payable * 365) / cogs, 1) if accounts_payable and cogs else None
 
     # LTIFR = Lost Time Injuries × 1,000,000 / Total Hours Worked
-    lost_time_injuries = await get_social_value("no_of_loss_time_injuries")
-    total_hours_worked = await get_social_value("total_hours_worked")
-    ltifr = round((lost_time_injuries * 1000000) / total_hours_worked, 2) if lost_time_injuries and total_hours_worked else None
+    ltifr = round(rates["ltifr"], 2) if rates["ltifr"] else None
 
     # Safety incidents count
     safety_count = await db.governance_records.count_documents({
@@ -1378,9 +1376,9 @@ async def get_esg_summary(
             "vulnerable": emp_vulnerable,
         },
         "turnover": {
-            "start": emp_start,
-            "end": emp_end,
-            "left": emp_left,
+            "start": turnover_counts["start"] or None,
+            "end": turnover_counts["end"] or None,
+            "left": turnover_counts["left"] or None,
             "rate": turnover_pct,
         },
     }

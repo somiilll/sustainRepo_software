@@ -2,6 +2,8 @@
 from typing import Dict, List, Optional
 
 from modules.dashboards.social_data import fetch_social_records, is_employee_diversity
+from modules.dashboards.workforce_formulas import workforce_rates
+from modules.esg_records.services.dashboard.date_utils import build_date_filter
 
 
 async def get_social_detail(
@@ -10,7 +12,7 @@ async def get_social_detail(
 ) -> dict:
     """Aggregate social_records for the Social Dashboard."""
 
-    records = await fetch_social_records(db, org_id, facility_ids)
+    records = await fetch_social_records(db, org_id, facility_ids, period_conditions=build_date_filter(start_date, end_date))
 
     # --- KPI accumulators ---
     total_employees = 0
@@ -33,9 +35,7 @@ async def get_social_detail(
     total_hours_worked = 0
     total_fatalities = 0
     return_to_work = 0
-    retention_rate = 0.0
     new_hires = 0
-    turnover = 0
     internal_complaints = 0
     posh_complaints = 0
     customer_complaints = 0
@@ -115,7 +115,6 @@ async def get_social_detail(
 
         # --- Board ---
         if "board" in sub or "director" in sub:
-            # total_board += int(fv.get("total_board_of_directors") or fv.get("no_of_board_members") or 0)
             board_male += int(fv.get("no_of_male_directors") or fv.get("no_of_male") or 0)
             board_female += int(fv.get("no_of_female_directors") or fv.get("no_of_female") or 0)
             board_minority += int(fv.get("no_of_directors_minority") or fv.get("no_of_employees_belonging_to_minority") or 0)
@@ -141,9 +140,6 @@ async def get_social_detail(
             rr = float(fv.get("retention_rate") or fv.get("employee_retention_rate") or 0)
             rtw = int(fv.get("return_to_work") or fv.get("return_to_work_rate") or 0)
             new_hires += nh
-            turnover += to
-            if rr > 0:
-                retention_rate = rr
             return_to_work += rtw
 
             if period not in employee_movement:
@@ -212,8 +208,7 @@ async def get_social_detail(
             key=lambda x: x["value"], reverse=True,
         )
 
-    # LTIFR calculation
-    ltifr = (loss_time_injuries / total_hours_worked * 1_000_000) if total_hours_worked > 0 else 0
+    rates = workforce_rates(records)
 
     return {
         "kpis": {
@@ -223,7 +218,8 @@ async def get_social_detail(
             "total_trainings": total_trainings,
             "total_board": total_board,
             "return_to_work": return_to_work,
-            "retention_rate": round(retention_rate, 1),
+            "retention_rate": rates["retention_rate"] or 0,
+            "turnover_rate": rates["turnover_rate"] or 0,
             "internal_complaints": internal_complaints,
             "posh_complaints": posh_complaints,
             "customer_complaints": customer_complaints,
@@ -231,9 +227,8 @@ async def get_social_detail(
             "total_incidents": total_incidents,
             "loss_time_injuries": loss_time_injuries,
             "total_fatalities": total_fatalities,
-            "ltifr": round(ltifr, 2),
+            "ltifr": rates["ltifr"] or 0,
             "new_hires": new_hires,
-            "turnover": turnover,
         },
         "diversity": {
             "male": total_male,

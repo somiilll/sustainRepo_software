@@ -36,6 +36,7 @@ import {
   User,
   GraduationCap,
   UserCheck,
+  UserMinus,
   RotateCcw,
   ShieldAlert,
   MessageSquareWarning,
@@ -298,6 +299,7 @@ export default function DashboardSocial({ data }) {
         <PremiumKpiCard isCount title="Board of Directors" value={kpis.total_board || 0} unit="" icon={Crown} accentColor={TEAL[500]} loading={false} />
         <PremiumKpiCard isCount title="Return to Work" value={kpis.return_to_work || 0} unit="" icon={RotateCcw} accentColor={GREEN[500]} loading={false} />
         <PremiumKpiCard title="Retention Rate" value={kpis.retention_rate || 0} unit="%" icon={UserCheck} accentColor={GREEN[400]} loading={false} />
+        <PremiumKpiCard title="Turnover Rate" value={kpis.turnover_rate || 0} unit="%" icon={UserMinus} accentColor={GREEN[400]} loading={false} />
         <PremiumKpiCard isCount title="Internal Complaints" value={kpis.internal_complaints || 0} unit="" icon={MessageSquareWarning} accentColor={ORANGE[500]} loading={false} />
         <PremiumKpiCard isCount title="POSH Complaints" value={kpis.posh_complaints || 0} unit="" icon={Scale} accentColor={ORANGE[400]} loading={false} />
         <PremiumKpiCard isCount title="Customer Complaints" value={kpis.customer_complaints || 0} unit="" icon={ShieldAlert} accentColor={RED[500]} loading={false} />

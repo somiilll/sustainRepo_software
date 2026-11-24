@@ -4,6 +4,7 @@ from typing import Dict, Iterable, List, Optional
 from modules.dashboards.environment_data import energy_mwh_split, fetch_environment_emissions, fetch_environment_records
 from modules.dashboards.governance_data import fetch_governance_records
 from modules.dashboards.social_data import fetch_social_records
+from modules.dashboards.workforce_formulas import ltifr, turnover_rate
 
 
 MONTH_NAMES = [
@@ -374,9 +375,8 @@ async def get_esg_analytics(db, org_id: str, start_date: str, end_date: str, fac
 
         # ratio: turnover — carry forward
         start_v, end_v, left = number(values.get("employees_at_the_start_of_the_year")), number(values.get("employees_at_the_end_of_the_year")), number(values.get("employees_who_left_during_the_reporting_period"))
-        average = (start_v + end_v) / 2 if start_v and end_v else 0
-        if left and average:
-            turnover = (left / average) * 100
+        turnover = turnover_rate(left, start_v, end_v)
+        if left and turnover:
             for m in spread:
                 workforce_rows[m]["turnover"] = turnover
 
@@ -391,10 +391,10 @@ async def get_esg_analytics(db, org_id: str, start_date: str, end_date: str, fac
             incidents_rows[flow_m]["healthSafety"] += total_incidents or injuries
 
         # ratio: ltifr — carry forward
-        if injuries and hours:
-            ltifr = (injuries * 1000000) / hours
+        ltifr_value = ltifr(injuries, hours)
+        if injuries and ltifr_value:
             for m in spread:
-                workforce_rows[m]["ltifr"] = ltifr
+                workforce_rows[m]["ltifr"] = ltifr_value
 
     for record in governance:
         values = record.get("field_values") or {}

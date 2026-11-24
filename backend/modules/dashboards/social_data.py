@@ -10,10 +10,14 @@ _ANALYTICS_PROJECTION = {"_id": 0, "field_values": 1, "reporting_period": 1, "cr
 
 
 async def fetch_social_records(
-    db, org_id: str, facility_ids: Optional[List[str]] = None, analytics: bool = False
+    db, org_id: str, facility_ids: Optional[List[str]] = None, analytics: bool = False,
+    period_conditions: Optional[List[Dict[str, Any]]] = None,
 ) -> List[Dict[str, Any]]:
     projection = _ANALYTICS_PROJECTION if analytics else _DETAIL_PROJECTION
-    return await fetch_records(db, "social_records", esg_record_query(org_id, facility_ids), projection)
+    query = esg_record_query(org_id, facility_ids)
+    if period_conditions:
+        query = {"$and": [query, {"$or": period_conditions}]}
+    return await fetch_records(db, "social_records", query, projection)
 
 
 def is_employee_diversity(subcategory: Optional[str]) -> bool:
