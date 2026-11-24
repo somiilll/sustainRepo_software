@@ -316,3 +316,9 @@
   - Quantity and period inputs, Scope 3 method fields, Scope 1/2 fuel fields, submit and validation.
 - Remove the leftover unused destructured values (value/setter pairs) in `EmissionEntryForm.js` and `Emissions.js`.
 - Add the duplicate-evidence check to `ESGRecords.js` (older ESG records page); tag old ESG uploads with an evidence scope.
+
+## TO DO (staging + prod data) - Energy rows copied from GHG have no category_id
+- Code fix is in place (sync now takes `category_id` from `esg_record_categories` by name; the record dialog finds the category by name if the id is missing; fuel dropdown reads the Scope 1 fuel database at read time, so it needs no data change).
+- Existing rows in staging and prod were not touched. Backfill once per environment: set `category_id` on `environment_records` (also social and governance) where it is null or missing, matching `esg_record_categories` on section + category + subcategory + sub_subcategory (fall back to sub_subcategory empty). Run it before relying on the Energy record dialog there.
+- Done in the preview database only (23 `ghg_derived` Energy rows).
+- Also check in staging/prod: the Energy list page rewrites "Last Updated" on every load (cause not yet investigated).
