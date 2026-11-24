@@ -239,13 +239,13 @@ export default function DashboardWaste({ data }) {
 
       {/* ── KPI Row ────────────────────────── */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4" data-testid="waste-kpi-row">
-        <PremiumKpiCard title="Total Generated" value={Math.round(totals.generated)} unit="MT"
+        <PremiumKpiCard title="Total Generated" value={totals.generated} unit="MT"
           icon={Trash2} accentColor="#78716c" testId="kpi-waste-generated" />
-        <PremiumKpiCard title="Total Recovered" value={Math.round(totals.recovered)} unit="MT"
+        <PremiumKpiCard title="Total Recovered" value={totals.recovered} unit="MT"
           icon={Recycle} accentColor="#059669" testId="kpi-waste-recovered" />
-        <PremiumKpiCard title="Total Disposed" value={Math.round(totals.disposed)} unit="MT"
+        <PremiumKpiCard title="Total Disposed" value={totals.disposed} unit="MT"
           icon={FlameKindling} accentColor="#ef4444" testId="kpi-waste-disposed" />
-        <PremiumKpiCard title="Recovery Rate" value={Math.round(totals.recoveryRate * 10) / 10} unit="%"
+        <PremiumKpiCard title="Recovery Rate" value={totals.recoveryRate} unit="%"
           icon={Recycle} accentColor="#059669" testId="kpi-recovery-rate" />
       </div>
 

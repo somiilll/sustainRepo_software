@@ -242,7 +242,7 @@ export default function ExecutiveAnalyticsDashboard({ data }) {
         <PremiumKpiCard title="Water Recycled" value={metrics?.water?.recycled} unit="KL" icon={Droplets} accentColor="#0284C7" loading={analyticsLoading} />
         <PremiumKpiCard title="Waste Recovery" value={metrics?.waste?.recovered} unit="MT" icon={Trash2} accentColor="#57534E" loading={analyticsLoading} />
         <PremiumKpiCard
-          title="Employees" value={summary?.kpis?.total_employees?.value}
+          isCount title="Employees" value={summary?.kpis?.total_employees?.value}
           secondaryLabel="Female" secondaryValue={summary?.kpis?.diversity_pct?.value}
           secondaryUnit="%" secondaryTestId="kpi-employees-female-workforce"
           unit="" icon={Users} accentColor="#7C3AED"

@@ -29,10 +29,11 @@ export default function PremiumKpiCard({
   actionSlot,
   invertedTrend = true,
   decimals,
+  isCount = false,
 }) {
   const displayValue = showIntensity && intensityValue != null ? intensityValue : value;
   const displayUnit = showIntensity && intensityUnit ? intensityUnit : unit;
-  const displayDecimals = decimals ?? decimalsForUnit(displayUnit);
+  const displayDecimals = decimals ?? (isCount ? 0 : decimalsForUnit(displayUnit));
 
   const trend = yoyChange == null ? 'flat' : Math.abs(yoyChange) < 0.5 ? 'flat' : yoyChange > 0 ? 'up' : 'down';
   const isPositiveTrend = invertedTrend ? trend === 'down' : trend === 'up';

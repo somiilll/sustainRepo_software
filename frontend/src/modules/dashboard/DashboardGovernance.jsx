@@ -195,10 +195,10 @@ export default function DashboardGovernance({ data }) {
       {/* ── ROW 1: KPI CARDS ─────────────────────── */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3" data-testid="governance-kpi-row">
         <PremiumKpiCard title="AP Days" value={kpis.ap_days || 0} unit="days" icon={CalendarClock} accentColor={INDIGO} loading={false} />
-        <PremiumKpiCard title="Anti-Competitive Cases" value={kpis.anti_competitive_cases || 0} unit="" icon={Swords} accentColor={ORANGE} loading={false} />
-        <PremiumKpiCard title="Data Breaches" value={kpis.data_breaches || 0} unit="" icon={ShieldOff} accentColor={RED} loading={false} />
-        <PremiumKpiCard title="Compliance Violations" value={kpis.violations || 0} unit="" icon={Gavel} accentColor={RED} loading={false} />
-        <PremiumKpiCard title="Corruption Cases" value={kpis.corruption_cases || 0} unit="" icon={Landmark} accentColor={SLATE} loading={false} />
+        <PremiumKpiCard isCount title="Anti-Competitive Cases" value={kpis.anti_competitive_cases || 0} unit="" icon={Swords} accentColor={ORANGE} loading={false} />
+        <PremiumKpiCard isCount title="Data Breaches" value={kpis.data_breaches || 0} unit="" icon={ShieldOff} accentColor={RED} loading={false} />
+        <PremiumKpiCard isCount title="Compliance Violations" value={kpis.violations || 0} unit="" icon={Gavel} accentColor={RED} loading={false} />
+        <PremiumKpiCard isCount title="Corruption Cases" value={kpis.corruption_cases || 0} unit="" icon={Landmark} accentColor={SLATE} loading={false} />
       </div>
 
       {/* ── ROW 2: TREND LINES ───────────────────── */}
