@@ -1,7 +1,7 @@
 """Live ESG analytics aggregation for the executive dashboard."""
 from typing import Dict, Iterable, List, Optional
 
-from modules.dashboards.environment_data import fetch_environment_emissions, fetch_environment_records
+from modules.dashboards.environment_data import energy_mwh_split, fetch_environment_emissions, fetch_environment_records
 from modules.dashboards.governance_data import fetch_governance_records
 from modules.dashboards.social_data import fetch_social_records
 
@@ -182,11 +182,6 @@ def number(value) -> float:
         return 0.0
 
 
-def energy_mwh(value: float, unit: str) -> float:
-    from modules.esg_records.services.dashboard.unit_utils import to_mwh
-    return to_mwh(value, unit)
-
-
 def water_kl(value: float, unit: str) -> float:
     from modules.esg_records.services.dashboard.unit_utils import to_kilolitres
     return to_kilolitres(value, unit)
@@ -325,31 +320,6 @@ async def get_esg_analytics(db, org_id: str, start_date: str, end_date: str, fac
             if scope in emission_rows[month_key]:
                 emission_rows[month_key][scope] += value * fraction
 
-    # GHG energy: feed emission_records energy data into energy time series
-    from modules.esg_records.ghg_integration import get_ghg_integration_service
-    try:
-        ghg_service = get_ghg_integration_service(db)
-        ghg_energy_records = await ghg_service.get_energy_from_ghg(
-            org_id=org_id,
-            facility_ids=facility_ids,
-            start_date=start_date,
-            end_date=end_date
-        )
-        months_set = set(months)
-        for rec in ghg_energy_records:
-            sub_sub = (rec.get("sub_subcategory") or "").lower()
-            is_renewable = "renewable" in sub_sub and "non" not in sub_sub
-            fv = rec.get("field_values") or {}
-            energy_val = number(fv.get("total_energy"))
-            unit = fv.get("energy_unit", "MWh")
-            if unit == "TJ":
-                energy_val = energy_val * 277.778
-            distribution = emission_month_distribution(rec, months_set)
-            for month_key, fraction in distribution:
-                energy_rows[month_key]["renewable" if is_renewable else "nonRenewable"] += energy_val * fraction
-    except Exception:
-        pass
-
     for record in environment:
         period = record_month(record)
         if period not in months:
@@ -359,9 +329,9 @@ async def get_esg_analytics(db, org_id: str, start_date: str, end_date: str, fac
         subcategory = (record.get("subcategory") or "").lower()
         quantity = number(values.get("quantity"))
         if category == "energy":
-            value = energy_mwh(quantity, values.get("unit"))
-            renewable = "renewable" in str(values.get("is_renewable") or "").lower() or "renewable" in str(values.get("source_type") or "").lower() or "renewable" in subcategory
-            energy_rows[period]["renewable" if renewable else "nonRenewable"] += value
+            renewable_mwh, total_mwh = energy_mwh_split(record)
+            energy_rows[period]["renewable"] += renewable_mwh
+            energy_rows[period]["nonRenewable"] += total_mwh - renewable_mwh
         elif category == "water":
             if subcategory == "recycle":
                 quantity = number(values.get("total_quantity_of_water_recycled", quantity))

@@ -37,7 +37,7 @@ def build_date_filter(start_date: str, end_date: str) -> List[Dict]:
                     continue
                 conditions.append({
                     "reporting_period.year": year,
-                    "reporting_period.month": {"$in": [months[mi - 1], str(mi)]},
+                    "reporting_period.month": {"$in": [months[mi - 1], str(mi), mi]},
                 })
 
         # --- 2. Daily / Weekly: date string falls within range ---

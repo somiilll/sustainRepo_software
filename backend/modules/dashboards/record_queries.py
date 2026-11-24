@@ -55,3 +55,12 @@ async def organization_facility_ids(db, org_id: str, facility_ids: Optional[List
         return facility_ids
     facilities = await fetch_records(db, "facilities", {"organization_id": org_id}, {"_id": 0, "id": 1})
     return [facility["id"] for facility in facilities]
+
+
+async def facility_names(db, org_id: str, facility_ids: List[str]) -> Dict[str, str]:
+    if not facility_ids:
+        return {}
+    facilities = await fetch_records(
+        db, "facilities", {"organization_id": org_id, "id": {"$in": list(facility_ids)}}, {"_id": 0, "id": 1, "name": 1}
+    )
+    return {facility["id"]: facility.get("name") or facility["id"] for facility in facilities}

@@ -36,7 +36,7 @@ def eligible_ghg_record_filter() -> dict[str, Any]:
         "is_draft": {"$ne": True},
         "is_current_revision": {"$ne": False},
         "status": {"$nin": ["draft", "pending", "rejected", "deleted", "superseded"]},
-        "approval_status": {"$in": ["approved", "not_required", None]},
+        "approval_status": {"$in": ["approved", "not_required"]},
     }
 
 
