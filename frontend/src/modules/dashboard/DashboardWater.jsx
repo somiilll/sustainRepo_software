@@ -7,8 +7,20 @@ import axios from 'axios';
 import { format } from 'date-fns';
 import { useAuth } from '../../contexts/AuthContext';
 import {
-  AreaChart, Area, BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer,
-  CartesianGrid, LineChart, Line, Legend, PieChart, Pie, Cell,
+  AreaChart,
+  Area,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  Tooltip,
+  ResponsiveContainer,
+  CartesianGrid,
+  Line,
+  Legend,
+  PieChart,
+  Pie,
+  Cell,
 } from 'recharts';
 
 import StickyFilterBar from './components/filters/StickyFilterBar';
@@ -16,7 +28,11 @@ import SectionCard from './components/layout/SectionCard';
 import PremiumKpiCard from './components/kpi/PremiumKpiCard';
 import { DashboardExportButton } from './pdf-export';
 import {
-  Droplets, ArrowDownToLine, ArrowUpFromLine, Recycle, RefreshCw, Waves,
+  Droplets,
+  ArrowDownToLine,
+  ArrowUpFromLine,
+  Recycle,
+  RefreshCw,
 } from 'lucide-react';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
@@ -30,7 +46,6 @@ const GREEN    = { 500: '#059669', 400: '#34d399' };
 const TEAL     = { 500: '#14b8a6', 400: '#2dd4bf' };
 const PURPLE   = { 500: '#8b5cf6' };
 const ROSE     = { 500: '#f43f5e' };
-const SLATE    = { 500: '#64748b' };
 
 const SOURCE_COLORS = [WATER[500], BLUE[500], TEAL[500], GREEN[500], ORANGE[500], PURPLE[500], INDIGO[500], ROSE[500]];
 

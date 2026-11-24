@@ -98,12 +98,18 @@ async def ensure_indexes(db: AsyncIOMotorDatabase):
         "environment_records": [
             ([("organization_id", 1), ("category", 1), ("subcategory", 1)], {}),
             ([("org_id", 1), ("category", 1)], {}),
+            ([("org_id", 1), ("facility_id", 1)], {}),
         ],
         "social_records": [
             ([("organization_id", 1), ("category", 1)], {}),
+            ([("org_id", 1), ("facility_id", 1)], {}),
         ],
         "governance_records": [
             ([("organization_id", 1), ("category", 1)], {}),
+            ([("org_id", 1), ("facility_id", 1)], {}),
+        ],
+        "sinks": [
+            ([("organization_id", 1), ("facility_id", 1)], {}),
         ],
 
         # Base Year Emissions

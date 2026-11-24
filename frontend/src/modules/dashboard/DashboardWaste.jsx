@@ -27,10 +27,6 @@ const GREEN  = { 500: '#059669', 400: '#34d399' };
 const RED    = { 500: '#ef4444', 400: '#f87171' };
 const AMBER  = { 500: '#f59e0b', 400: '#fbbf24' };
 const ORANGE = { 500: '#f97316' };
-const BLUE   = { 500: '#3b82f6' };
-const PURPLE = { 500: '#8b5cf6' };
-const TEAL   = { 500: '#14b8a6' };
-const ROSE   = { 500: '#f43f5e' };
 
 /* ── shared tooltip ────────────────────────── */
 const ChartTooltip = ({ active, payload, label }) => {

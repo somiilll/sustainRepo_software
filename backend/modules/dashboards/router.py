@@ -376,33 +376,6 @@ async def get_dashboard_stats(
             emission_id = e.get("id", id(e))
             proration_factors[emission_id] = 1.0
     
-    # # Build a set of yearly record keys: (facility_id, category, scope, year)
-    # yearly_keys = set()
-    # for e in all_emissions:
-    #     if e.get("frequency_type") == "yearly":
-    #         year = extract_year_from_period(e.get("reporting_period"))
-    #         if year:
-    #             key = (e.get("facility_id"), e.get("category"), e.get("scope"), year)
-    #             yearly_keys.add(key)
-    
-    # # Filter out monthly records that conflict with yearly records
-    # def should_include_emission(e):
-    #     """Returns True if emission should be included in aggregations"""
-    #     freq = e.get("frequency_type", "monthly")
-    #     # Always include yearly records
-    #     if freq == "yearly":
-    #         return True
-    #     # For monthly records, check if a yearly record exists for the same combination
-    #     year = extract_year_from_period(e.get("reporting_period"))
-    #     print("YEAR", year)
-    #     if year:
-    #         key = (e.get("facility_id"), e.get("category"), e.get("scope"), year)
-    #         print("key", key)
-    #         if key in yearly_keys:
-    #             # Monthly record conflicts with yearly - exclude to prevent double counting
-    #             return False
-    #     return True
-    
     # Monthly and yearly records are both reported inputs. Do not infer that
     # overlapping periods are duplicates: target calculations sum the same rows.
     deduplicated_emissions = all_emissions
@@ -837,7 +810,6 @@ async def get_dashboard_stats(
     
     if sorted_periods:
         # Fill in missing months between first and last period
-        from dateutil.relativedelta import relativedelta
         first = datetime.strptime(sorted_periods[0], "%Y-%m")
         last = datetime.strptime(sorted_periods[-1], "%Y-%m")
         all_months = []
@@ -873,13 +845,6 @@ async def get_dashboard_stats(
     
     # Apply date filtering to sinks using start_date (YYYY-MM-DD format, present on all sinks)
     if start_period or end_period:
-        date_filter = {}
-        if start_period:
-            date_filter["$gte"] = f"{start_period}-01"
-        if end_period:
-            date_filter["$lte"] = f"{end_period}-31"
-        # if date_filter:
-        #     sinks_query["start_date"] = date_filter
         if start_period:
             # The record must end AFTER the requested start period begins
             sinks_query["end_date"] = {"$gte": f"{start_period}-01"}

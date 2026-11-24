@@ -4,7 +4,7 @@ One place for: loading eligible emission records without a silent cap, and
 identifying categories and fuels by a stable key instead of display text.
 """
 import re
-from typing import Any, AsyncIterator, Dict, List, Optional
+from typing import Any, AsyncIterator, Dict, Iterable, List, Optional
 
 from modules.emissions.categories.registry import category_registry
 from shared.utils.emission_records import canonicalize_emission_record, eligible_ghg_record_filter
@@ -13,6 +13,7 @@ UNSPECIFIED_FUEL_KEY = "unspecified_fuel"
 UNSPECIFIED_FUEL_LABEL = "Not specified"
 _SCOPE3_LABEL_RE = re.compile(r"^C(\d{1,2})\b", re.IGNORECASE)
 _BATCH_SIZE = 1000
+_IDENTITY_FIELDS = ("scope", "reporting_period", "frequency_type", "category", "category_key", "category_id", "fuel_type")
 
 
 def category_slug(label: str) -> str:
@@ -81,15 +82,25 @@ def _target_key(target: str, record: Dict[str, Any]) -> str:
     return category_slug(target)
 
 
-async def iter_emission_records(db, query: Dict[str, Any]) -> AsyncIterator[Dict[str, Any]]:
-    """Stream every eligible, canonical record with keys attached. No row cap."""
+async def iter_emission_records(
+    db, query: Dict[str, Any], fields: Optional[Iterable[str]] = None
+) -> AsyncIterator[Dict[str, Any]]:
+    """Stream every eligible, canonical record with keys attached. No row cap.
+
+    `fields` limits what Mongo returns; the fields needed to identify scope, period, category and fuel are always kept.
+    """
+    projection = {"_id": 0}
+    if fields is not None:
+        projection.update({name: 1 for name in (*_IDENTITY_FIELDS, *fields)})
     full_query = {**eligible_ghg_record_filter(), **query}
-    cursor = db.emission_records.find(full_query, {"_id": 0}).batch_size(_BATCH_SIZE)
+    cursor = db.emission_records.find(full_query, projection).batch_size(_BATCH_SIZE)
     async for raw in cursor:
         canonical = canonicalize_emission_record(raw)
         if canonical is not None:
             yield with_keys(canonical)
 
 
-async def fetch_emission_records(db, query: Dict[str, Any]) -> List[Dict[str, Any]]:
-    return [record async for record in iter_emission_records(db, query)]
+async def fetch_emission_records(
+    db, query: Dict[str, Any], fields: Optional[Iterable[str]] = None
+) -> List[Dict[str, Any]]:
+    return [record async for record in iter_emission_records(db, query, fields)]

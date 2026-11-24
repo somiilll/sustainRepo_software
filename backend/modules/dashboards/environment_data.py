@@ -7,16 +7,19 @@ from modules.dashboards.record_queries import (
 )
 from modules.esg_records.services.dashboard.date_utils import build_date_filter
 
+_DETAIL_EMISSION_FIELDS = ("sub_category", "total_emissions", "co2e_emissions")
+_ANALYTICS_EMISSION_FIELDS = (*_DETAIL_EMISSION_FIELDS, "dynamic_field_values", "fuel_database_id")
 _RESOURCE_PROJECTION = {"_id": 0, "subcategory": 1, "field_values": 1, "reporting_period": 1}
 _ANALYTICS_PROJECTION = {"_id": 0, "category": 1, "subcategory": 1, "field_values": 1, "reporting_period": 1}
 
 
 async def fetch_environment_emissions(
-    db, org_id: str, range_start: str, range_end: str, facility_ids: Optional[List[str]] = None
+    db, org_id: str, range_start: str, range_end: str, facility_ids: Optional[List[str]] = None,
+    analytics: bool = False,
 ) -> List[Dict[str, Any]]:
     facilities = await organization_facility_ids(db, org_id, facility_ids)
     query = {"facility_id": {"$in": facilities}, **emission_period_query(range_start, range_end)}
-    return await fetch_emission_records(db, query)
+    return await fetch_emission_records(db, query, _ANALYTICS_EMISSION_FIELDS if analytics else _DETAIL_EMISSION_FIELDS)
 
 
 async def fetch_resource_records(

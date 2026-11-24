@@ -40,7 +40,7 @@ function FacilityTooltip({ active, payload, label }) {
 }
 
 const totalLabel = (props) => {
-  const { x, y, width, height, value } = props;
+  const { x, y, width, value } = props;
   if (!value) return null;
   return <text x={x + width / 2} y={y - 6} textAnchor="middle" fontSize={11} fontWeight={600} fill="#44403C">{formatEmissions(value)}</text>;
 };

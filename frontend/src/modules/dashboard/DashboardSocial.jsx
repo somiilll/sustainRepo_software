@@ -8,13 +8,24 @@
  * Row 5: Complaint Status (Stacked Bar) + Filed Against (Horizontal Bar) + Categories (Grouped Bar)
  * Row 6: Health & Safety Incident Trend (Line)
  */
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { format } from 'date-fns';
 import { useAuth } from '../../contexts/AuthContext';
 import {
-  BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid,
-  LineChart, Line, Legend, ComposedChart, PieChart, Pie, Cell,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  Tooltip,
+  ResponsiveContainer,
+  CartesianGrid,
+  LineChart,
+  Line,
+  Legend,
+  PieChart,
+  Pie,
+  Cell,
 } from 'recharts';
 
 import StickyFilterBar from './components/filters/StickyFilterBar';
@@ -22,9 +33,16 @@ import SectionCard from './components/layout/SectionCard';
 import PremiumKpiCard from './components/kpi/PremiumKpiCard';
 import { DashboardExportButton } from './pdf-export';
 import {
-  Users, User, GraduationCap, UserCheck, RotateCcw, ShieldAlert,
-  MessageSquareWarning, Scale, HeartPulse, RadioTower, RefreshCw,
-  UserPlus, UserMinus, Crown,
+  User,
+  GraduationCap,
+  UserCheck,
+  RotateCcw,
+  ShieldAlert,
+  MessageSquareWarning,
+  Scale,
+  RadioTower,
+  RefreshCw,
+  Crown,
 } from 'lucide-react';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
@@ -37,8 +55,6 @@ const ORANGE = { 500: '#f97316', 400: '#fb923c', 300: '#fdba74', 200: '#fed7aa' 
 const RED    = { 500: '#ef4444', 400: '#f87171', 300: '#fca5a5' };
 const GREEN  = { 500: '#059669', 400: '#34d399' };
 
-const WORKFORCE_COLORS = [PURPLE[500], PURPLE[400], PURPLE[300], PURPLE[200]];
-const DIVERSITY_COLORS = [BLUE[500], '#ec4899', TEAL[500], ORANGE[500]];
 const COMPLAINT_COLORS = [RED[500], ORANGE[400], TEAL[500]];
 
 /* ── shared tooltip ────────────────────────── */
@@ -89,44 +105,6 @@ function HBarSection({ data, colors, unit = '' }) {
 /* ── empty chart ───────────────────────────── */
 function EmptyChart({ message = 'No data available' }) {
   return <div className="flex items-center justify-center h-48 text-xs text-stone-400">{message}</div>;
-}
-
-/* ── Employee Diversity Bar ────────────────── */
-function z({ male, female, total }) {
-  const t = total || (male + female) || 1;
-  const malePct = ((male / t) * 100).toFixed(1);
-  const femalePct = ((female / t) * 100).toFixed(1);
-
-  if (t <= 0 || (male === 0 && female === 0)) {
-    return <EmptyChart message="No employee data recorded" />;
-  }
-
-  return (
-    <div className="space-y-4" data-testid="diversity-bar">
-      <div className="text-center">
-        <p className="text-3xl font-bold text-stone-900">{t.toLocaleString()}</p>
-        <p className="text-[11px] text-stone-500 mt-0.5">Total Employees</p>
-      </div>
-      <div className="h-5 rounded-full overflow-hidden flex bg-stone-100">
-        {male > 0 && (
-          <div className="h-full transition-all duration-700 flex items-center justify-center"
-            style={{ width: `${malePct}%`, backgroundColor: BLUE[500] }}>
-            {parseFloat(malePct) > 15 && <span className="text-[9px] font-bold text-white">{malePct}%</span>}
-          </div>
-        )}
-        {female > 0 && (
-          <div className="h-full transition-all duration-700 flex items-center justify-center"
-            style={{ width: `${femalePct}%`, backgroundColor: '#ec4899' }}>
-            {parseFloat(femalePct) > 15 && <span className="text-[9px] font-bold text-white">{femalePct}%</span>}
-          </div>
-        )}
-      </div>
-      <div className="flex justify-between text-xs">
-        <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: BLUE[500] }} /> Male ({male})</span>
-        <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: '#ec4899' }} /> Female ({female})</span>
-      </div>
-    </div>
-  );
 }
 
 /* ── Employee Diversity Bar ────────────────── */
@@ -201,7 +179,7 @@ function WaffleChart({ total, fatal }) {
 export default function DashboardSocial({ data }) {
   const { getAuthHeader } = useAuth();
   const {
-    stats, loading, organization, facilities,
+    loading, organization, facilities,
     selectedFacilities, setSelectedFacilities,
     dateRange, setDateRange,
     showFilters, setShowFilters,
@@ -230,7 +208,6 @@ export default function DashboardSocial({ data }) {
   const diversity = detail?.diversity || { male: 0, female: 0, minority: 0, vulnerable: 0 };
   const boardDiv = detail?.board_diversity || {};
   const workforceComp = detail?.workforce_composition || [];
-  const empMovement = detail?.employee_movement || [];
   const trainingByAtt = detail?.training_by_attendee || [];
   const trainingTrend = detail?.training_trend || [];
   const complaintStatus = detail?.complaint_status || [];

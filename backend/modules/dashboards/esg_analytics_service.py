@@ -1,5 +1,4 @@
 """Live ESG analytics aggregation for the executive dashboard."""
-from datetime import date
 from typing import Dict, Iterable, List, Optional
 
 from modules.dashboards.environment_data import fetch_environment_emissions, fetch_environment_records
@@ -302,7 +301,7 @@ async def get_esg_analytics(db, org_id: str, start_date: str, end_date: str, fac
     environment = await fetch_environment_records(db, org_id, facility_ids)
     social = await fetch_social_records(db, org_id, facility_ids, analytics=True)
     governance = await fetch_governance_records(db, org_id, facility_ids)
-    emissions = await fetch_environment_emissions(db, org_id, min(all_months), max(all_months), facility_ids)
+    emissions = await fetch_environment_emissions(db, org_id, min(all_months), max(all_months), facility_ids, analytics=True)
 
     emission_rows = blank_months(months + previous_months, ["scope1", "scope2", "scope3"])
     energy_rows = blank_months(months, ["renewable", "nonRenewable"])

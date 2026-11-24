@@ -80,7 +80,6 @@ async def get_social_detail(
         return "unknown"
 
     for rec in records:
-        cat = (rec.get("category") or "").lower()
         sub = (rec.get("subcategory") or "").lower()
         fv = rec.get("field_values") or {}
         period = _period_key(rec.get("reporting_period"))

@@ -101,8 +101,6 @@ export function buildScope3Hotspots(categories = []) {
 
   if (!s3.length) return [];
 
-  const total = s3.reduce((sum, item) => sum + item.value, 0);
-  
   // Sort by value DESC to identify top 3
   const sorted = [...s3].sort((a, b) => b.value - a.value);
   const top = sorted.slice(0, 3);

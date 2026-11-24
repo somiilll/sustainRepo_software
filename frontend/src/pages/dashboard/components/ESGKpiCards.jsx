@@ -4,7 +4,7 @@
  */
 import React from 'react';
 import { Card } from '../../../components/ui/card';
-import { TrendingUp, TrendingDown, Minus, Flame, Zap, Droplets, Trash2, Users, Heart, ShieldAlert, CreditCard, BarChart3, Recycle } from 'lucide-react';
+import { TrendingUp, TrendingDown, Minus, Flame, Zap, Users, Heart, BarChart3 } from 'lucide-react';
 import { glassCardStyle, glassCardHover } from '../dashboardConstants';
 
 const KPI_CONFIG = [

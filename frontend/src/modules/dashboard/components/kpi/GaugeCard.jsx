@@ -5,7 +5,7 @@
  * multiple targets exist; empty-state CTA when none configured.
  */
 import React from 'react';
-import { Target as TargetIcon, Plus } from 'lucide-react';
+import { Target as TargetIcon } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '../../../../components/ui/button';
 import AnimatedNumber from '../shared/AnimatedNumber';

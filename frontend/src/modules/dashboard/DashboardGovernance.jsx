@@ -29,7 +29,6 @@ const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 const INDIGO = '#6366f1';
 const ORANGE = '#f97316';
 const RED    = '#ef4444';
-const GREEN  = '#059669';
 const SLATE  = '#64748b';
 
 /* ── shared tooltip ────────────────────────── */

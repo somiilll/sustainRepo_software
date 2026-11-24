@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { format } from 'date-fns';
 import {
@@ -49,20 +49,11 @@ const aggregateSeries = (rows, granularity, keys) => {
   }));
 };
 
-const percentageSeries = (rows, numerator, denominator, output) =>
-  rows.map((row) => ({
-    ...row,
-    [output]: row[denominator] ? (row[numerator] / row[denominator]) * 100 : 0,
-  }));
-
 // ---------------------------------------------------------------------------
 // Chart row configurations
 // ---------------------------------------------------------------------------
 
 const EMISSION_SERIES_BASE = [
-  // { key: 'scope1', label: 'Scope 1', color: SCOPE_COLORS.scope1 },
-  // { key: 'scope2', label: 'Scope 2', color: SCOPE_COLORS.scope2 },
-  // { key: 'scope3', label: 'Scope 3', color: SCOPE_COLORS.scope3 },
   { key: 'scope1', label: 'Scope 1', color: SCOPE_COLORS.scope1 },
   { key: 'scope2', label: 'Scope 2', color: SCOPE_COLORS.scope2 },
   { key: 'scope3', label: 'Scope 3', color: SCOPE_COLORS.scope3 },
@@ -93,7 +84,7 @@ const WASTE_SERIES = [
 export default function ExecutiveAnalyticsDashboard({ data }) {
   const { getAuthHeader } = useAuth();
   const {
-    stats, loading, organization, facilities,
+    loading, organization, facilities,
     selectedFacilities, setSelectedFacilities,
     dateRange, setDateRange,
     showFilters, setShowFilters,
@@ -168,9 +159,7 @@ export default function ExecutiveAnalyticsDashboard({ data }) {
   const waterRows = aggregateSeries(analyticsData.water, granularity, ['withdrawn', 'consumed', 'discharged', 'recycled']);
   const wasteRows = aggregateSeries(analyticsData.waste, granularity, ['generated', 'recovered', 'disposed']);
   const workforceRows = aggregateSeries(analyticsData.workforce, granularity, ['employees', 'turnover', 'ltifr', 'lostTimeInjuries']);
-  const safetyRows = aggregateSeries(analyticsData.safety, granularity, ['fatalities', 'lostTimeInjuries', 'nearMisses']);
   const financeRows = aggregateSeries(analyticsData.finance, granularity, ['apDays', 'aging0to30', 'aging31to60', 'aging61to90', 'agingOver90', 'cashConversion']);
-  const breachRows = aggregateSeries(analyticsData.breaches, granularity, ['breaches', 'confidentiality', 'integrity', 'availability', 'privacy']);
 
   const renewableIntensityRows = energyRows.map((row) => ({
     ...row,

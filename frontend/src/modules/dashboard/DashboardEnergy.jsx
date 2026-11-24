@@ -76,7 +76,6 @@ export default function DashboardEnergy({ data }) {
     selectedFacilities, setSelectedFacilities,
     showFilters, setShowFilters,
     showFacilityDropdown, setShowFacilityDropdown, facilityDropdownRef,
-    isLive,
   } = data;
 
   const [esgAnalytics, setEsgAnalytics] = useState(null);

@@ -8,21 +8,30 @@
  * Row 5: Water (Balance Flow + Sources Bar + Recycling% Line)
  * Row 6: Waste (Overview + Hazardous + Non-Hazardous stacked bars)
  */
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import axios from 'axios';
 import { format } from 'date-fns';
 import { useAuth } from '../../contexts/AuthContext';
 import {
-  BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid,
-  LineChart, Line, Treemap, Cell, Legend, ComposedChart, Area,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  Tooltip,
+  ResponsiveContainer,
+  CartesianGrid,
+  LineChart,
+  Line,
+  Legend,
+  ComposedChart,
+  Area,
 } from 'recharts';
 
 import StickyFilterBar from './components/filters/StickyFilterBar';
 import SectionCard from './components/layout/SectionCard';
 import PremiumKpiCard from './components/kpi/PremiumKpiCard';
 import { DashboardExportButton } from './pdf-export';
-import { SCOPE_COLORS as SHARED_SCOPE_COLORS } from './scopeColors';
-import { useIntensityData, useIntensityCalculations, usePrevYearIntensity } from './hooks/useIntensityData';
+
 import {
   Leaf, Zap, Droplets, Trash2, FlameKindling, CloudSun,
   Recycle, RefreshCw, RadioTower,
@@ -31,14 +40,9 @@ import {
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
-/* ── colour palette ────────────────────────────── */
-// A slightly deeper, mature rust for the main tab/text so it remains readable
-const SCOPE_COLORS = SHARED_SCOPE_COLORS;
-
 const S1_COLORS = ['#86306F', '#6E2759', '#A24D8B', '#5A1F49'];
 const S2_COLORS = ['#0EA5E9', '#38BDF8', '#0284C7', '#7DD3FC'];
 const S3_COLORS = ['#4F46E5', '#6366F1', '#4338CA', '#A5B4FC', '#3730A3', '#C7D2FE', '#818CF8'];
-const TREEMAP_COLORS = ['#059669', '#0ea5e9', '#f59e0b', '#8b5cf6', '#ef4444', '#ec4899', '#14b8a6', '#f97316', '#6366f1', '#84cc16'];
 const ENERGY_COLORS = { renewable: '#059669', nonRenewable: '#f59e0b' };
 const WATER_COLORS = { withdrawn: '#0ea5e9', consumed: '#6366f1', discharged: '#f97316', recycled: '#059669' };
 const WASTE_COLORS = { generated: '#78716c', recovered: '#059669', disposed: '#ef4444' };
@@ -59,26 +63,6 @@ const ChartTooltip = ({ active, payload, label }) => {
         </div>
       ))}
     </div>
-  );
-};
-
-/* ── treemap custom content ────────────────────── */
-const TreemapContent = ({ x, y, width, height, name, value, index }) => {
-  if (width < 30 || height < 20) return null;
-  const color = TREEMAP_COLORS[index % TREEMAP_COLORS.length];
-  return (
-    <g>
-      <rect x={x} y={y} width={width} height={height} rx={4} fill={color} fillOpacity={0.85}
-        stroke="#fff" strokeWidth={2} className="transition-all duration-200 hover:fill-opacity-100" />
-      {width > 50 && height > 35 && (
-        <>
-          <text x={x + 6} y={y + 16} fontSize={11} fontWeight={600} fill="#fff">{name}</text>
-          <text x={x + 6} y={y + 30} fontSize={10} fill="rgba(255,255,255,0.8)">
-            {Number(value).toLocaleString(undefined, { maximumFractionDigits: 0 })} tCO₂e
-          </text>
-        </>
-      )}
-    </g>
   );
 };
 
@@ -111,242 +95,6 @@ function HorizontalBarSection({ data, colors, unit = 'tCO₂e', maxValue }) {
 }
 
 /* ── Scope Contribution stacked bar ───────────── */
-// function ScopeContributionCard({ scope1, scope2, scope3 }) {
-//   const scopes = [
-//     { label: 'Scope 1', data: scope1, colors: S1_COLORS, color: SCOPE_COLORS.scope1 },
-//     { label: 'Scope 2', data: scope2, colors: S2_COLORS, color: SCOPE_COLORS.scope2 },
-//     // { label: 'Scope 3 Upstream', data: scope3?.upstream || [], colors: S3_COLORS, color: SCOPE_COLORS.scope3 },
-//     { label: 'Scope 3', data: scope3?.upstream || [], colors: S3_COLORS, color: SCOPE_COLORS.scope3 },
-//   ];
-//   const total = (d) => d.reduce((s, i) => s + i.value, 0);
-
-//   return (
-//     <div className="space-y-5" data-testid="scope-contribution">
-//       {scopes.map((scope) => {
-//         const t = total(scope.data);
-//         if (t <= 0) return null;
-//         return (
-//           <div key={scope.label}>
-//             <div className="flex items-center justify-between mb-2">
-//               <span className="text-xs font-semibold text-stone-800">{scope.label}</span>
-//               <span className="text-xs font-bold tabular-nums" style={{ color: scope.color }}>
-//                 {t.toLocaleString(undefined, { maximumFractionDigits: 0 })} tCO₂e
-//               </span>
-//             </div>
-//             {/* Stacked horizontal bar */}
-//             <div className="h-6 rounded-full bg-stone-100 overflow-hidden flex">
-//               {scope.data.filter(d => d.value > 0).map((d, i) => {
-//                 const pct = (d.value / t) * 100;
-//                 return (
-//                   <div
-//                     key={d.name}
-//                     className="h-full relative group cursor-pointer transition-opacity hover:opacity-80"
-//                     style={{ width: `${pct}%`, backgroundColor: scope.colors[i % scope.colors.length] }}
-//                     title={`${d.name}: ${d.value.toLocaleString(undefined, { maximumFractionDigits: 1 })} tCO₂e (${pct.toFixed(1)}%)`}
-//                   >
-//                     {pct > 12 && (
-//                       <span className="absolute inset-0 flex items-center justify-center text-[9px] font-semibold text-white truncate px-1">
-//                         {d.name.replace('Purchased ', '')}
-//                       </span>
-//                     )}
-//                   </div>
-//                 );
-//               })}
-//             </div>
-//             {/* Legend */}
-//             <div className="flex flex-wrap gap-x-3 gap-y-1 mt-1.5">
-//               {scope.data.filter(d => d.value > 0).map((d, i) => (
-//                 <span key={d.name} className="flex items-center gap-1 text-[10px] text-stone-500">
-//                   <span className="h-2 w-2 rounded-sm" style={{ backgroundColor: scope.colors[i % scope.colors.length] }} />
-//                   {d.name}
-//                 </span>
-//               ))}
-//             </div>
-//           </div>
-//         );
-//       })}
-//     </div>
-//   );
-// }
-
-// export function ScopeContributionCard({ scope1, scope2, scope3 }) {
-//   // We structure the data to iterate through each scope panel cleanly
-//   const scopes = [
-//     { label: 'Scope 1 (Direct Emissions)', data: scope1, colors: S1_COLORS },
-//     { label: 'Scope 2 (Indirect Grid Energy)', data: scope2, colors: S2_COLORS },
-//     // Combining upstream and downstream for Scope 3 if needed, or just using upstream based on your original code
-//     { label: 'Scope 3 (Value Chain)', data: [...(scope3?.upstream || []), ...(scope3?.downstream || [])], colors: S3_COLORS },
-//   ];
-
-//   const total = (d) => d.reduce((s, i) => s + i.value, 0);
-
-//   return (
-//     // Main Container - Dark industrial theme with subtle border
-//     <div 
-//       className="bg-[#1e2329] p-4 sm:p-5 rounded-xl border border-slate-700 shadow-2xl font-sans" 
-//       data-testid="scope-contribution-industrial"
-//     >
-//       <div className="space-y-4">
-//         {scopes.map((scope) => {
-//           const t = total(scope.data);
-//           if (t <= 0) return null;
-
-//           // Sort data highest to lowest for a cleaner waterfall look
-//           const sortedData = [...scope.data]
-//             .filter(d => d.value > 0)
-//             .sort((a, b) => b.value - a.value);
-
-//           return (
-//             // Individual Scope Panel
-//             <div key={scope.label} className="border border-slate-600 rounded-lg overflow-hidden bg-[#242a31]">
-              
-//               {/* Panel Header */}
-//               <div className="flex justify-between items-center px-4 py-2.5 border-b border-slate-600 bg-[#2a3139]">
-//                 <h3 className="text-slate-200 font-medium text-sm tracking-wide">
-//                   {scope.label}
-//                 </h3>
-//                 <span className="text-[#00D4FF] font-bold text-sm tracking-wider">
-//                   {t.toLocaleString(undefined, { maximumFractionDigits: 0 })} tCO₂e
-//                 </span>
-//               </div>
-              
-//               {/* Data Rows */}
-//               <div className="p-4 space-y-3.5">
-//                 {sortedData.map((d, i) => {
-//                   const pct = (d.value / t) * 100;
-//                   const barColor = scope.colors[i % scope.colors.length];
-                  
-//                   return (
-//                     <div key={d.name} className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 text-xs group">
-                      
-//                       {/* Label */}
-//                       <div className="sm:w-1/3 text-slate-300 truncate font-medium tracking-wide" title={d.name}>
-//                         {d.name}
-//                       </div>
-                      
-//                       {/* Progress Bar Container */}
-//                       <div className="flex-1 h-2.5 bg-slate-700/50 rounded-sm overflow-hidden flex relative">
-//                         <div 
-//                           className="h-full rounded-sm transition-all duration-500 ease-out"
-//                           style={{ 
-//                             width: `${pct}%`, 
-//                             backgroundColor: barColor,
-//                             // Adding a subtle neon glow to the bars
-//                             boxShadow: `0 0 10px ${barColor}40` 
-//                           }} 
-//                         />
-//                       </div>
-                      
-//                       {/* Values (Aligned to the right, using mono font for numbers) */}
-//                       <div className="sm:w-1/3 flex justify-between sm:justify-end gap-4 text-slate-300 font-mono text-[11px]">
-//                         <span>
-//                           {d.value.toLocaleString(undefined, { maximumFractionDigits: 0 })} tCO₂e
-//                         </span>
-//                         <span className="text-slate-500 w-12 text-right">
-//                           ({pct.toFixed(0)}%)
-//                         </span>
-//                       </div>
-                      
-//                     </div>
-//                   );
-//                 })}
-//               </div>
-//             </div>
-//           );
-//         })}
-//       </div>
-//     </div>
-//   );
-// }
-
-
-// export function ScopeContributionCard({ scope1, scope2, scope3 }) {
-//   const scopes = [
-//     { label: 'Scope 1 (Direct Emissions)', data: scope1, colors: S1_COLORS, accent: '#86306F' },
-//     { label: 'Scope 2 (Indirect Grid Energy)', data: scope2, colors: S2_COLORS, accent: '#3B82F6' },
-//     { label: 'Scope 3 (Value Chain)', data: [...(scope3?.upstream || []), ...(scope3?.downstream || [])], colors: S3_COLORS, accent: '#3B82F6' },
-//   ];
-
-//   const total = (d) => d.reduce((s, i) => s + i.value, 0);
-
-//   return (
-//     // Main Container - Clean white theme with soft shadow
-//     <div 
-//       className="bg-white p-4 sm:p-5 rounded-xl font-sans w-full" 
-//       data-testid="scope-contribution-clean"
-//     >
-//       <div className="space-y-5">
-//         {scopes.map((scope) => {
-//           const t = total(scope.data);
-//           if (t <= 0) return null;
-
-//           // Sort data highest to lowest for a clear hierarchy
-//           const sortedData = [...scope.data]
-//             .filter(d => d.value > 0)
-//             .sort((a, b) => b.value - a.value);
-
-//           return (
-//             // Individual Scope Panel - Light borders and soft background for the header
-//             <div key={scope.label} className="border border-stone-200 rounded-lg overflow-hidden bg-white shadow-sm">
-              
-//               {/* Panel Header */}
-//               <div className="flex justify-between items-center px-5 py-3 border-b border-stone-100 bg-stone-50/50">
-//                 <h3 className="text-stone-800 font-semibold text-sm tracking-wide flex items-center gap-2">
-//                   <div className="w-2 h-2 rounded-full" style={{ backgroundColor: scope.accent }} />
-//                   {scope.label}
-//                 </h3>
-//                 <span className="text-stone-800 font-bold text-sm tracking-wider">
-//                   {t.toLocaleString(undefined, { maximumFractionDigits: 0 })} tCO₂e
-//                 </span>
-//               </div>
-              
-//               {/* Data Rows */}
-//               <div className="p-5 space-y-4">
-//                 {sortedData.map((d, i) => {
-//                   const pct = (d.value / t) * 100;
-//                   const barColor = scope.colors[i % scope.colors.length];
-                  
-//                   return (
-//                     <div key={d.name} className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 text-xs group">
-                      
-//                       {/* Label */}
-//                       <div className="sm:w-1/3 text-stone-600 truncate font-medium" title={d.name}>
-//                         {d.name}
-//                       </div>
-                      
-//                       {/* Progress Bar Container - Light gray track */}
-//                       <div className="flex-1 h-2.5 bg-stone-100 rounded-full overflow-hidden flex relative">
-//                         <div 
-//                           className="h-full rounded-full transition-all duration-500 ease-out"
-//                           style={{ 
-//                             width: `${pct}%`, 
-//                             backgroundColor: barColor 
-//                           }} 
-//                         />
-//                       </div>
-                      
-//                       {/* Values */}
-//                       <div className="sm:w-1/3 flex justify-between sm:justify-end gap-4 text-stone-700 font-mono text-[11px]">
-//                         <span className="font-semibold">
-//                           {d.value.toLocaleString(undefined, { maximumFractionDigits: 0 })} tCO₂e
-//                         </span>
-//                         <span className="text-stone-400 w-12 text-right">
-//                           ({pct.toFixed(0)}%)
-//                         </span>
-//                       </div>
-                      
-//                     </div>
-//                   );
-//                 })}
-//               </div>
-//             </div>
-//           );
-//         })}
-//       </div>
-//     </div>
-//   );
-// }
-
 
 export function ScopeContributionCard({ scope1, scope2, scope3, splitScope3 = false, }) {
   const scopes = [
@@ -460,154 +208,6 @@ export function ScopeContributionCard({ scope1, scope2, scope3, splitScope3 = fa
   );
 }
 
-/* ── Scope Summary Card (independent, expandable) ── */
-function ScopeSummaryCard({ title, subtitle, total, data, colors, badgeColor, testId, children }) {
-  const [expanded, setExpanded] = useState(false);
-  const sorted = [...data].sort((a, b) => b.value - a.value);
-  const top3 = sorted.slice(0, 3);
-  const hasData = sorted.some(d => d.value > 0);
-  const maxVal = Math.max(...sorted.map(d => d.value), 1);
-
-  return (
-    <div className="rounded-xl border border-stone-200 bg-white shadow-sm overflow-hidden transition-all duration-300" data-testid={testId}>
-      {/* Header */}
-      <div className="px-5 py-4 flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <span className="h-8 w-1.5 rounded-full" style={{ backgroundColor: badgeColor }} />
-          <div>
-            <h3 className="text-sm font-bold text-stone-900">{title}</h3>
-            <p className="text-[11px] text-stone-500">{subtitle}</p>
-          </div>
-        </div>
-        <div className="flex items-center gap-3">
-          <span className="text-lg font-bold tabular-nums" style={{ color: badgeColor }}>
-            {total > 0 ? total.toLocaleString(undefined, { maximumFractionDigits: 0 }) : '—'}
-          </span>
-          <span className="text-[10px] font-medium text-stone-400">tCO₂e</span>
-          {hasData && (
-            <button onClick={() => setExpanded(e => !e)}
-              className="ml-1 p-1.5 rounded-lg hover:bg-stone-100 transition-colors text-stone-400 hover:text-stone-600"
-              data-testid={`${testId}-toggle`}>
-              <svg className={`w-4 h-4 transition-transform duration-300 ${expanded ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
-              </svg>
-            </button>
-          )}
-        </div>
-      </div>
-
-      {!hasData ? (
-        <div className="px-5 pb-5">
-          <div className="flex flex-col items-center justify-center py-8 bg-stone-50/60 rounded-lg border border-dashed border-stone-200">
-            <p className="text-xs text-stone-400">No emission data recorded</p>
-          </div>
-        </div>
-      ) : (
-        <>
-          {/* Collapsed: top 3 preview */}
-          {!expanded && (
-            <div className="px-5 pb-4 space-y-2">
-              {top3.map((item, i) => {
-                const pct = (item.value / maxVal) * 100;
-                const contribution = total > 0 ? ((item.value / total) * 100).toFixed(1) : 0;
-                return (
-                  <div key={item.name}>
-                    <div className="flex items-center justify-between mb-0.5">
-                      <span className="text-[11px] font-medium text-stone-600 truncate max-w-[60%]">{item.name}</span>
-                      <span className="text-[11px] tabular-nums text-stone-500">
-                        <span className="font-semibold text-stone-800">{item.value.toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>
-                        <span className="ml-1 text-stone-400">({contribution}%)</span>
-                      </span>
-                    </div>
-                    <div className="h-2 rounded-full bg-stone-100 overflow-hidden">
-                      <div className="h-full rounded-full transition-all duration-700" style={{ width: `${Math.max(pct, 0.5)}%`, backgroundColor: colors[i % colors.length] }} />
-                    </div>
-                  </div>
-                );
-              })}
-              {sorted.length > 3 && (
-                <button onClick={() => setExpanded(true)} className="text-[10px] font-medium text-stone-400 hover:text-stone-600 transition-colors pt-0.5">
-                  + {sorted.length - 3} more categories
-                </button>
-              )}
-            </div>
-          )}
-
-          {/* Expanded: full breakdown */}
-          {expanded && (
-            <div className="px-5 pb-5 border-t border-stone-100 pt-4 space-y-2.5 animate-in fade-in slide-in-from-top-1 duration-200">
-              {children ? children : sorted.map((item, i) => {
-                const pct = (item.value / maxVal) * 100;
-                const contribution = total > 0 ? ((item.value / total) * 100).toFixed(1) : 0;
-                return (
-                  <div key={item.name}>
-                    <div className="flex items-center justify-between mb-0.5">
-                      <span className="text-xs font-medium text-stone-700">{item.name}</span>
-                      <span className="text-xs tabular-nums">
-                        <span className="font-semibold text-stone-900">{item.value.toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>
-                        <span className="ml-1 text-stone-400">tCO₂e ({contribution}%)</span>
-                      </span>
-                    </div>
-                    <div className="h-3 rounded-full bg-stone-100 overflow-hidden">
-                      <div className="h-full rounded-full transition-all duration-700" style={{ width: `${Math.max(pct, 0.5)}%`, backgroundColor: colors[i % colors.length] }} />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </>
-      )}
-    </div>
-  );
-}
-
-/* ── Scope 3 expanded content (upstream + downstream) ── */
-function Scope3ExpandedContent({ upstream, downstream, colors }) {
-  const allData = [...upstream, ...downstream];
-  const maxVal = Math.max(...allData.map(d => d.value), 1);
-  const total = allData.reduce((s, d) => s + d.value, 0);
-
-  const renderSection = (label, data, offset) => {
-    if (!data.length) return null;
-    return (
-      <div>
-        <div className="flex items-center gap-2 mb-3">
-          <span className="h-3 w-0.5 rounded-full bg-stone-300" />
-          <h4 className="text-[11px] font-bold text-stone-500 uppercase tracking-widest">{label}</h4>
-        </div>
-        <div className="space-y-2.5">
-          {data.map((item, i) => {
-            const pct = (item.value / maxVal) * 100;
-            const contribution = total > 0 ? ((item.value / total) * 100).toFixed(1) : 0;
-            return (
-              <div key={item.name}>
-                <div className="flex items-center justify-between mb-0.5">
-                  <span className="text-xs font-medium text-stone-700">{item.name}</span>
-                  <span className="text-xs tabular-nums">
-                    <span className="font-semibold text-stone-900">{item.value.toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>
-                    <span className="ml-1 text-stone-400">tCO₂e ({contribution}%)</span>
-                  </span>
-                </div>
-                <div className="h-3 rounded-full bg-stone-100 overflow-hidden">
-                  <div className="h-full rounded-full transition-all duration-700" style={{ width: `${Math.max(pct, 0.5)}%`, backgroundColor: colors[(i + offset) % colors.length] }} />
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-    );
-  };
-
-  return (
-    <div className="space-y-5">
-      {renderSection('Upstream Activities', upstream, 0)}
-      {renderSection('Downstream Activities', downstream, upstream.length)}
-    </div>
-  );
-}
-
 /* ── Water Balance Flow ────────────────────────── */
 function WaterBalanceCard({ data }) {
   const waterFlow = useMemo(() => {
@@ -685,12 +285,12 @@ function shortMonth(period) {
 export default function DashboardEnvironment({ data }) {
   const { getAuthHeader } = useAuth();
   const {
-    stats, loading, organization, facilities,
+    loading, organization, facilities,
     selectedFacilities, setSelectedFacilities,
     dateRange, setDateRange,
     showFilters, setShowFilters,
     showFacilityDropdown, setShowFacilityDropdown, facilityDropdownRef,
-    filteredData, isLive,
+    isLive,
   } = data;
 
   const [envDetail, setEnvDetail] = useState(null);
@@ -734,8 +334,6 @@ export default function DashboardEnvironment({ data }) {
     const totalRenewable = energy.reduce((s, e) => s + (e.renewable || 0), 0);
     const totalWaterWithdrawn = water.reduce((s, e) => s + (e.withdrawn || 0), 0);
     const totalWaterRecycled = water.reduce((s, e) => s + (e.recycled || 0), 0);
-    const totalWaterConsumed = water.reduce((s, e) => s + (e.consumed || 0), 0);
-    const totalWaterDischarged = water.reduce((s, e) => s + (e.discharged || 0), 0);
     const totalWasteGenerated = waste.reduce((s, e) => s + (e.generated || 0), 0);
     const totalWasteRecovered = waste.reduce((s, e) => s + (e.recovered || 0), 0);
 
