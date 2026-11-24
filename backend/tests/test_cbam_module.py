@@ -23,7 +23,15 @@ def _mint(email):
     u = _db.users.find_one({"email": email}, {"_id": 0, "id": 1})
     if not u:
         pytest.skip(f"user {email} missing")
-    return create_access_token({"sub": u["id"]})
+    import datetime as _dt
+    now = _dt.datetime.now(_dt.timezone.utc)
+    sid = f"test-{u['id']}"
+    _db.auth_sessions.update_one(
+        {"sid": sid},
+        {"$set": {"user_id": u["id"], "status": "active", "last_activity_at": now, "expires_at": now + _dt.timedelta(days=1)}},
+        upsert=True,
+    )
+    return create_access_token({"sub": u["id"], "sid": sid})
 
 
 @pytest.fixture(scope="module")

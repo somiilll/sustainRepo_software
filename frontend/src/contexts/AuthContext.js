@@ -6,6 +6,8 @@ import {
   getStoredAccessToken,
   installAuthSessionInterceptors,
   refreshAccessToken,
+  markUserActivity,
+  getLastUserActivity,
   storeAccessToken,
 } from '../lib/authSession';
 
@@ -16,6 +18,7 @@ const API = `${BACKEND_URL}/api`;
 
 // Inactivity timeout in milliseconds (15 minutes)
 const INACTIVITY_TIMEOUT = 15 * 60 * 1000;
+const HEARTBEAT_INTERVAL = 60 * 1000;
 const ACCESS_TOKEN_REFRESH_BUFFER = 5 * 60 * 1000;
 
 const getAccessExpiry = (accessToken) => {
@@ -56,7 +59,7 @@ export const AuthProvider = ({ children }) => {
       tokenRefreshTimerRef.current = null;
     }
     
-    if (reason === 'inactivity') {
+    if (reason === 'inactivity' || reason === 'session_expired') {
       toast.warning('You have been logged out due to inactivity.');
     } else if (reason === 'subscription_required') {
       toast.error('Subscription is required. Please contact your administrator.');
@@ -68,7 +71,7 @@ export const AuthProvider = ({ children }) => {
       setToken(nextToken);
       if (nextUser) setUser(nextUser);
     },
-    onSessionExpired: () => logout(),
+    onSessionExpired: () => logout('session_expired'),
   }), [logout]);
 
   useEffect(() => {
@@ -81,49 +84,60 @@ export const AuthProvider = ({ children }) => {
     return () => clearTimeout(tokenRefreshTimerRef.current);
   }, [token, logout]);
 
-  // Reset inactivity timer on user activity
+  // Activity is shared across tabs via localStorage; the server is the authority on expiry.
   const resetInactivityTimer = useCallback(() => {
     if (!token || !user) return;
-    
-    lastActivityRef.current = Date.now();
-    
-    if (inactivityTimerRef.current) {
-      clearTimeout(inactivityTimerRef.current);
-    }
-    
-    inactivityTimerRef.current = setTimeout(() => {
-      logout('inactivity');
-    }, INACTIVITY_TIMEOUT);
+    if (inactivityTimerRef.current) clearTimeout(inactivityTimerRef.current);
+
+    const arm = (delay) => {
+      inactivityTimerRef.current = setTimeout(() => {
+        const idleFor = Date.now() - Math.max(lastActivityRef.current, getLastUserActivity());
+        if (idleFor >= INACTIVITY_TIMEOUT) logout('inactivity');
+        else arm(INACTIVITY_TIMEOUT - idleFor + 500);
+      }, delay);
+    };
+    arm(INACTIVITY_TIMEOUT);
   }, [token, user, logout]);
 
-  // Set up activity listeners
   useEffect(() => {
-    if (!token || !user) return;
+    if (!token || !user) return undefined;
 
     const activityEvents = ['mousedown', 'mousemove', 'keydown', 'scroll', 'touchstart', 'click'];
-    
+    let lastMark = 0;
+    let lastBeat = Date.now();
+
     const handleActivity = () => {
-      resetInactivityTimer();
+      const now = Date.now();
+      if (now - lastMark < 1000) return;
+      lastMark = now;
+      lastActivityRef.current = now;
+      markUserActivity();
+      if (now - lastBeat >= HEARTBEAT_INTERVAL) {
+        lastBeat = now;
+        axios.post(`${API}/auth/activity`, {}, { withCredentials: true }).catch(() => null);
+      }
+      if (!inactivityTimerRef.current) resetInactivityTimer();
     };
 
-    // Add event listeners
-    activityEvents.forEach(event => {
-      document.addEventListener(event, handleActivity, { passive: true });
-    });
+    const handleVisible = () => {
+      if (document.visibilityState !== 'visible') return;
+      const idleFor = Date.now() - Math.max(lastActivityRef.current, getLastUserActivity());
+      if (idleFor >= INACTIVITY_TIMEOUT) logout('inactivity');
+    };
 
-    // Start the initial timer
+    activityEvents.forEach(event => document.addEventListener(event, handleActivity, { passive: true }));
+    document.addEventListener('visibilitychange', handleVisible);
     resetInactivityTimer();
 
-    // Cleanup
     return () => {
-      activityEvents.forEach(event => {
-        document.removeEventListener(event, handleActivity);
-      });
+      activityEvents.forEach(event => document.removeEventListener(event, handleActivity));
+      document.removeEventListener('visibilitychange', handleVisible);
       if (inactivityTimerRef.current) {
         clearTimeout(inactivityTimerRef.current);
+        inactivityTimerRef.current = null;
       }
     };
-  }, [token, user, resetInactivityTimer]);
+  }, [token, user, resetInactivityTimer, logout]);
 
   const checkSubscriptionStatus = useCallback(async (authToken, userData) => {
     // Super admin doesn't need subscription check
@@ -213,6 +227,8 @@ export const AuthProvider = ({ children }) => {
     const response = await axios.post(`${API}/auth/login`, { email, password }, { withCredentials: true, skipAuthRefresh: true });
     const { access_token, user: userData } = response.data;
     storeAccessToken(access_token);
+    markUserActivity();
+    lastActivityRef.current = Date.now();
     setToken(access_token);
     
     // Fetch org_type for non-super_admin users
@@ -246,6 +262,8 @@ export const AuthProvider = ({ children }) => {
     }, { withCredentials: true, skipAuthRefresh: true });
     const { access_token, user: userData } = response.data;
     storeAccessToken(access_token);
+    markUserActivity();
+    lastActivityRef.current = Date.now();
     setToken(access_token);
     setUser(userData);
     return userData;

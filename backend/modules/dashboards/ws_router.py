@@ -151,6 +151,9 @@ async def _authenticate(token: Optional[str]) -> Optional[Dict[str, Any]]:
     user_id = payload.get("sub")
     if not user_id:
         return None
+    from modules.auth.sessions import is_session_active
+    if not await is_session_active(payload.get("sid"), user_id):
+        return None
     user = await db.users.find_one({"id": user_id}, {"_id": 0})
     if not user or user.get("deleted_at"):
         return None
