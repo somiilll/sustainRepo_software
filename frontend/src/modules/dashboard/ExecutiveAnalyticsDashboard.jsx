@@ -101,11 +101,11 @@ export default function ExecutiveAnalyticsDashboard({ data }) {
   const { data: analytics, loading: analyticsLoading } = useDashboardApi('esg-analytics', dateRange, selectedFacilities, getAuthHeader);
   const { data: envDetail } = useDashboardApi('environment-detail', dateRange, selectedFacilities, getAuthHeader);
   const { data: socialDetail } = useDashboardApi('social-detail', dateRange, selectedFacilities, getAuthHeader);
-  const { data: governanceSummary } = useDashboardApi('esg-summary', dateRange, selectedFacilities, getAuthHeader);
+  const { data: governanceSummary } = useDashboardApi('governance-detail', dateRange, selectedFacilities, getAuthHeader);
 
   const env = useMemo(() => summarizeEnvironment(analytics, envDetail), [analytics, envDetail]);
   const workforce = socialDetail?.workforce;
-  const apDays = governanceSummary?.kpis?.ap_days?.value;
+  const apDays = governanceSummary?.kpis?.ap_days;
 
   const metrics = useMemo(() => ({
     emissions: { ghg_emissions: { total_scope1: env.emissions.s1, total_scope2: env.emissions.s2, total_scope3: env.emissions.s3, total: env.emissions.total } },

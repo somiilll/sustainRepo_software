@@ -5,10 +5,10 @@
  * Row 2: AP Days Trend + Data Breach Trend + Violations Trend (3 line charts)
  * Row 3: Anti-Competitive Cases + Corruption Cases (2 bar charts)
  */
-import React, { useState, useEffect } from 'react';
-import axios from 'axios';
+import React from 'react';
 import { format } from 'date-fns';
 import { useAuth } from '../../contexts/AuthContext';
+import { useDashboardApi } from './hooks/useDashboardApi';
 import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid,
   LineChart, Line,
@@ -19,12 +19,11 @@ import SectionCard from './components/layout/SectionCard';
 import PremiumKpiCard from './components/kpi/PremiumKpiCard';
 import { DashboardExportButton } from './pdf-export';
 import {
-  CalendarClock, Swords, ShieldOff, Gavel, Landmark,
+  CalendarClock, ShieldOff, Gavel, Landmark,
   RadioTower, RefreshCw,
 } from 'lucide-react';
 import { formatNumber } from './services/numberFormat';
 
-const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
 /* ── palette ───────────────────────────────── */
 const INDIGO = '#6366f1';
@@ -57,14 +56,14 @@ function EmptyChart({ message = 'No data available' }) {
 }
 
 /* ── reusable line trend card ──────────────── */
-function TrendLineCard({ data, dataKey = 'value', name, color, unit = '' }) {
+function TrendLineCard({ data, dataKey = 'value', name, color, allowDecimals = false }) {
   if (!data?.length) return <EmptyChart message={`No ${name.toLowerCase()} data`} />;
   return (
     <ResponsiveContainer width="100%" height={220}>
       <LineChart data={data}>
         <CartesianGrid strokeDasharray="3 3" stroke="#f5f5f4" />
         <XAxis dataKey="period" tick={{ fontSize: 10, fill: '#78716c' }} axisLine={false} tickLine={false} />
-        <YAxis tick={{ fontSize: 10, fill: '#78716c' }} axisLine={false} tickLine={false} width={45} allowDecimals={false} />
+        <YAxis tick={{ fontSize: 10, fill: '#78716c' }} axisLine={false} tickLine={false} width={45} allowDecimals={allowDecimals} />
         <Tooltip content={<ChartTooltip />} />
         <Line dataKey={dataKey} name={name} stroke={color} strokeWidth={2.5}
           dot={{ r: 4, fill: color, stroke: '#fff', strokeWidth: 2 }} />
@@ -104,22 +103,7 @@ export default function DashboardGovernance({ data }) {
     isLive,
   } = data;
 
-  const [detail, setDetail] = useState(null);
-  const [detailLoading, setDetailLoading] = useState(true);
-
-  useEffect(() => {
-    if (!dateRange.from || !dateRange.to) return;
-    const start = format(dateRange.from, 'yyyy-MM');
-    const end = format(dateRange.to, 'yyyy-MM');
-    const facParam = selectedFacilities.length > 0 ? `&facility_ids=${selectedFacilities.join(',')}` : '';
-    const headers = getAuthHeader();
-
-    setDetailLoading(true);
-    axios.get(`${API}/dashboard/governance-detail?start_date=${start}&end_date=${end}${facParam}`, { headers })
-      .then(r => setDetail(r.data))
-      .catch(() => setDetail(null))
-      .finally(() => setDetailLoading(false));
-  }, [dateRange, selectedFacilities, getAuthHeader]);
+  const { data: detail, loading: detailLoading } = useDashboardApi('governance-detail', dateRange, selectedFacilities, getAuthHeader);
 
   const kpis = detail?.kpis || {};
 
@@ -172,7 +156,6 @@ export default function DashboardGovernance({ data }) {
               },
               governance: {
                 ap_days: kpis.ap_days,
-                anti_competitive: kpis.anti_competitive_cases,
                 data_breaches: kpis.data_breaches,
                 violations: kpis.violations,
                 corruption_cases: kpis.corruption_cases,
@@ -192,18 +175,17 @@ export default function DashboardGovernance({ data }) {
       />
 
       {/* ── ROW 1: KPI CARDS ─────────────────────── */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3" data-testid="governance-kpi-row">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3" data-testid="governance-kpi-row">
         <PremiumKpiCard title="AP Days" value={kpis.ap_days || 0} unit="days" icon={CalendarClock} accentColor={INDIGO} loading={false} />
-        <PremiumKpiCard isCount title="Anti-Competitive Cases" value={kpis.anti_competitive_cases || 0} unit="" icon={Swords} accentColor={ORANGE} loading={false} />
         <PremiumKpiCard isCount title="Data Breaches" value={kpis.data_breaches || 0} unit="" icon={ShieldOff} accentColor={RED} loading={false} />
         <PremiumKpiCard isCount title="Compliance Violations" value={kpis.violations || 0} unit="" icon={Gavel} accentColor={RED} loading={false} />
         <PremiumKpiCard isCount title="Corruption Cases" value={kpis.corruption_cases || 0} unit="" icon={Landmark} accentColor={SLATE} loading={false} />
       </div>
 
-      {/* ── ROW 2: TREND LINES ───────────────────── */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <SectionCard title="Accounts Payable Days Trend" subtitle="AP Days over time" accent={INDIGO} testId="section-ap-trend">
-          <TrendLineCard data={detail?.ap_trend} name="AP Days" color={INDIGO} />
+      {/* ── ROW 2: TRENDS ────────────────────────── */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <SectionCard title="Accounts Payable Days Trend" subtitle="AP Days by reporting period" accent={INDIGO} testId="section-ap-trend">
+          <TrendLineCard data={detail?.ap_trend} name="AP Days" color={INDIGO} allowDecimals />
         </SectionCard>
 
         <SectionCard title="Data Breach Trend" subtitle="Number of breaches over time" accent={RED} testId="section-breach-trend">
@@ -212,13 +194,6 @@ export default function DashboardGovernance({ data }) {
 
         <SectionCard title="Compliance Violations Trend" subtitle="Violations over time" accent={ORANGE} testId="section-violation-trend">
           <TrendLineCard data={detail?.violation_trend} name="Violations" color={ORANGE} />
-        </SectionCard>
-      </div>
-
-      {/* ── ROW 3: ETHICS & BUSINESS CONDUCT ─────── */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <SectionCard title="Anti-Competitive Cases" subtitle="Cases by reporting period" accent={ORANGE} testId="section-anti-competitive">
-          <TrendBarCard data={detail?.anti_competitive_trend} name="Cases" color={ORANGE} />
         </SectionCard>
 
         <SectionCard title="Corruption Cases" subtitle="Cases by reporting period" accent={SLATE} testId="section-corruption">

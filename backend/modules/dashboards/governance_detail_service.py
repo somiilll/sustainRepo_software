@@ -1,107 +1,74 @@
-"""Governance detail service — financial governance, ethics, compliance, cybersecurity."""
-from typing import Dict, List, Optional
+"""Governance detail service — accounts payable days, data breaches, compliance violations, corruption."""
+from typing import Any, Dict, List, Optional, Tuple
 
 from modules.dashboards.governance_data import fetch_governance_records
+from modules.dashboards.social_data import subcategory_in
+from modules.dashboards.trend_buckets import build_trend
+from modules.esg_records.services.dashboard.date_utils import build_date_filter
+
+AP_DAYS = "Accounts Payable Days"
+DATA_BREACH = "Data Breach"
+NON_COMPLIANCE = "Non-compliance"
+CORRUPTION = "Confirmed Corruption Incidents"
+DAYS_IN_YEAR = 365
+
+
+def _number(value: Any) -> float:
+    try:
+        return float(value or 0)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def _count_trend(records: List[Dict[str, Any]], subcategory: str, *keys: str) -> List[Dict[str, Any]]:
+    """Per record the first filled key, bucketed by month or financial quarter."""
+    entries: List[Tuple[Dict[str, Any], float]] = []
+    for rec in records:
+        if not subcategory_in(rec.get("subcategory"), subcategory):
+            continue
+        values = rec.get("field_values") or {}
+        entries.append((rec.get("reporting_period") or {}, next((_number(values.get(k)) for k in keys if _number(values.get(k))), 0.0)))
+    return entries
+
+
+def _ap_days_trend(records: List[Dict[str, Any]], start_date: str, end_date: str) -> List[Dict[str, Any]]:
+    payable, cogs = [], []
+    for rec in records:
+        if not subcategory_in(rec.get("subcategory"), AP_DAYS):
+            continue
+        values, period = rec.get("field_values") or {}, rec.get("reporting_period") or {}
+        payable.append((period, _number(values.get("accounts_payable"))))
+        cogs.append((period, _number(values.get("cost_of_goods_services_procured"))))
+    cogs_by_period = {row["period"]: row["value"] for row in build_trend(cogs, start_date, end_date)}
+    rows = []
+    for row in build_trend(payable, start_date, end_date):
+        denominator = cogs_by_period.get(row["period"])
+        if denominator:
+            rows.append({"period": row["period"], "key": row["key"], "value": round(row["value"] * DAYS_IN_YEAR / denominator, 2)})
+    return rows
 
 
 async def get_governance_detail(
     db, org_id: str, start_date: str, end_date: str,
     facility_ids: Optional[List[str]] = None,
 ) -> dict:
-    records = await fetch_governance_records(db, org_id, facility_ids)
-
-    # KPI accumulators
-    latest_ap = None
-    latest_cogs = None
-    total_anti_competitive = 0
-    total_data_breaches = 0
-    total_violations = 0
-    total_corruption = 0
-
-    # Trends by period
-    ap_trend: Dict[str, float] = {}
-    breach_trend: Dict[str, int] = {}
-    violation_trend: Dict[str, int] = {}
-    anti_comp_trend: Dict[str, int] = {}
-    corruption_trend: Dict[str, int] = {}
-
-    def _period_key(rp):
-        if isinstance(rp, dict):
-            y = rp.get("year")
-            m = rp.get("month")
-            fy = rp.get("financial_year")
-            if y and m:
-                return f"{y}-{str(m).zfill(2)}"
-            if fy:
-                return fy
-            if y:
-                return str(y)
-        if isinstance(rp, str):
-            return rp
-        return "unknown"
-
-    for rec in records:
-        sub = (rec.get("subcategory") or "").lower()
-        fv = rec.get("field_values") or {}
-        period = _period_key(rec.get("reporting_period"))
-
-        # Accounts Payable Days — keep latest values seen
-        if "payable" in sub or "accounts" in sub:
-            ap = float(fv.get("accounts_payable") or 0)
-            cogs = float(fv.get("cost_of_goods_services_procured") or fv.get("cogs") or 0)
-            if ap:
-                latest_ap = ap
-            if cogs:
-                latest_cogs = cogs
-            if ap and cogs:
-                days = (ap * 365) / cogs
-                if period != "unknown":
-                    ap_trend[period] = ap_trend.get(period, 0) + days
-
-        # Anti-Competitive Cases
-        if "anti-competitive" in sub or "Competitive" in sub:
-            cases = int(fv.get("total_no_of_cases") or 0)
-            total_anti_competitive += cases
-            if period != "unknown":
-                anti_comp_trend[period] = anti_comp_trend.get(period, 0) + cases
-
-        # Data Breaches
-        if "breach" in sub or "data" in sub:
-            breaches = int(fv.get("no_of_incidents_of_data_breach") or 0)
-            total_data_breaches += breaches
-            if period != "unknown":
-                breach_trend[period] = breach_trend.get(period, 0) + breaches
-
-        # Regulatory / Compliance Violations
-        if "violations" in sub or "compliance" in sub or "regulatory" in sub:
-            violations = int(fv.get("no_of_incidents_of_violations") or 0)
-            total_violations += violations
-            if period != "unknown":
-                violation_trend[period] = violation_trend.get(period, 0) + violations
-
-        # Corruption Cases
-        if "corruption" in sub:
-            cases = int(fv.get("no_of_confirmed_corruption_incidents") or 0)
-            total_corruption += cases
-            if period != "unknown":
-                corruption_trend[period] = corruption_trend.get(period, 0) + cases
-
-    avg_ap_days = round((latest_ap * 365) / latest_cogs, 1) if latest_ap and latest_cogs else 0.0
-
-    def _sorted_trend(d):
-        return [{"period": k, "value": round(v, 1)} for k, v in sorted(d.items())]
+    records = await fetch_governance_records(db, org_id, facility_ids, build_date_filter(start_date, end_date))
+    trend = lambda sub, *keys: build_trend(_count_trend(records, sub, *keys), start_date, end_date)  # noqa: E731
+    ap_trend = _ap_days_trend(records, start_date, end_date)
+    breach_trend = trend(DATA_BREACH, "no_of_incidents_of_data_breach")
+    violation_trend = trend(NON_COMPLIANCE, "no_of_cases", "no_of_incidents_of_violations")
+    corruption_trend = trend(CORRUPTION, "no_of_confirmed_corruption_incidents")
+    total = lambda rows: round(sum(row["value"] for row in rows), 2)  # noqa: E731
 
     return {
         "kpis": {
-            "ap_days": avg_ap_days,
-            "anti_competitive_cases": total_anti_competitive,
-            "data_breaches": total_data_breaches,
-            "violations": total_violations,
-            "corruption_cases": total_corruption,
+            "ap_days": ap_trend[-1]["value"] if ap_trend else 0.0,
+            "data_breaches": total(breach_trend),
+            "violations": total(violation_trend),
+            "corruption_cases": total(corruption_trend),
         },
-        "ap_trend": _sorted_trend(ap_trend),
-        "breach_trend": _sorted_trend(breach_trend),
-        "violation_trend": _sorted_trend(violation_trend),
-        "anti_competitive_trend": _sorted_trend(anti_comp_trend),
-        "corruption_trend": _sorted_trend(corruption_trend),
+        "ap_trend": ap_trend,
+        "breach_trend": breach_trend,
+        "violation_trend": violation_trend,
+        "corruption_trend": corruption_trend,
     }
