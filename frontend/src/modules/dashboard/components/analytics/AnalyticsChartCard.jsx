@@ -1,233 +1,143 @@
-import React, { useMemo, useState } from "react";
+import React, { useMemo } from "react";
 import {
-  Area,
-  AreaChart,
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Legend,
-  Line,
-  LineChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
+  Area, Bar, CartesianGrid, ComposedChart, LabelList, Line, ReferenceArea, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from "recharts";
-import { Expand, X } from "lucide-react";
 import { formatNumber } from '../../services/numberFormat';
 
-function GradientDef({ id, color }) {
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const GRID = '#EEEDEA';
+const MUTED = '#A8A29E';
+
+const compact = (v) => (Math.abs(v) >= 10000 ? `${+(v / 1000).toFixed(1)}k` : Number(v).toLocaleString('en-IN', { maximumFractionDigits: 2 }));
+const isMonthKey = (p) => /^\d{4}-\d{2}$/.test(p || '');
+
+function Swatch({ item, kind }) {
+  if (kind === 'bar') return <span className="h-2.5 w-2.5 rounded-[3px]" style={{ backgroundColor: item.color }} />;
+  return <span className="h-0 w-4 border-t-2" style={{ borderColor: item.color, borderStyle: item.dashed ? 'dashed' : 'solid' }} />;
+}
+
+function ChartTooltip({ active, payload, label, unit, series }) {
+  if (!active || !payload?.length) return null;
+  const rows = payload.filter((p) => !String(p.dataKey).startsWith('__') && p.value != null);
+  if (!rows.length) return null;
   return (
-    <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stopColor={color} stopOpacity={0.35} />
-      <stop offset="60%" stopColor={color} stopOpacity={0.15} />
-      <stop offset="100%" stopColor={color} stopOpacity={0} />
-    </linearGradient>
+    <div className="rounded-lg bg-stone-900 px-3 py-2 text-xs text-white shadow-lg" data-testid="chart-tooltip">
+      <p className="mb-1 font-semibold">{label}</p>
+      {rows.map((p) => {
+        const item = series.find((s) => s.key === p.dataKey);
+        const u = item?.unit ?? unit;
+        return (
+          <p key={p.dataKey} className="flex items-center gap-2">
+            <span className="h-2 w-2 rounded-full" style={{ backgroundColor: item?.color || p.color }} />
+            <span className="text-stone-300">{p.name}</span>
+            <span className="ml-auto pl-3 font-semibold tabular-nums">{formatNumber(Number(p.value))}{u ? ` ${u}` : ''}</span>
+          </p>
+        );
+      })}
+    </div>
   );
 }
 
-const renderSeries = (chartType, series, stacked) =>
-  series.map((item, index) => {
-    const commonProps = {
-      dataKey: item.key,
-      name: item.label,
-      stroke: item.color,
-      strokeWidth: 2.5,
-      stackId: stacked ? "stack" : undefined,
-      yAxisId: item.yAxisId,
-    };
-
-    if (chartType === "bar") {
-      return (
-        <Bar
-          key={item.key}
-          {...commonProps}
-          fill={item.color}
-          radius={index === series.length - 1 ? [4, 4, 0, 0] : 0}
-        />
-      );
-    }
-
-    if (chartType === "area") {
-      return (
-        <Area
-          key={item.key}
-          {...commonProps}
-          type="monotone"
-          fill={`url(#grad-${item.key})`}
-          fillOpacity={1}
-          activeDot={{ r: 5 }}
-        />
-      );
-    }
-
-    return (
-      <Line
-        key={item.key}
-        {...commonProps}
-        type="monotone"
-        dot={false}
-        activeDot={{ r: 5 }}
-      />
-    );
-  });
+function SingleValue({ single }) {
+  const { Icon, tint, color, value, label, decimals = 2 } = single;
+  return (
+    <div className="flex h-full min-h-[240px] flex-col items-center justify-center text-center" data-testid="chart-single-value">
+      <span className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl" style={{ backgroundColor: tint, color }}><Icon className="h-6 w-6" /></span>
+      <p className="text-3xl font-bold text-stone-900">{value == null ? '—' : formatNumber(value, decimals)}</p>
+      <p className="mt-1 text-sm font-semibold text-stone-800">{label}</p>
+      <p className="mt-3 max-w-[220px] text-xs text-stone-400">No monthly trend reported for the selected filters yet.</p>
+    </div>
+  );
+}
 
 export const AnalyticsChartCard = ({
-  className = "",
-  headerAction,
-  title,
-  subtitle,
-  data = [],
-  series = [],
-  chartType = "area",
-  stacked = false,
-  accent = "#1A4D2E",
-  unit = "",
-  yAxisLabel = "",
-  testId,
-  onDrilldown,
-  loading = false,
+  className = "", headerAction, title, subtitle, data = [], series = [], chartType = "area", stacked = false,
+  accent = "#1A4D2E", unit = "", testId, loading = false, showTotals = false, areaFirst = false, singleValue = null,
 }) => {
-  const [fullscreen, setFullscreen] = useState(false);
+  const kind = chartType === 'bar' ? 'bar' : 'line';
+  const usesRight = series.some((s) => s.yAxisId === 'right');
+  const rightSeries = series.find((s) => s.yAxisId === 'right');
 
-  const hasData = useMemo(() => {
-    return data.some((row) =>
-      series.some((item) => Number(row[item.key]) > 0)
-    );
-  }, [data, series]);
+  const { rows, lastIdx, distinct, points } = useMemo(() => {
+    const last = data.reduce((acc, row, i) => (series.some((s) => Number(row[s.key]) > 0) ? i : acc), -1);
+    const manyYears = data.length > 12;
+    const out = data.map((row, i) => {
+      const next = { ...row, label: isMonthKey(row.period) ? `${MONTHS[Number(row.period.slice(5, 7)) - 1]}${manyYears ? ` ${row.period.slice(2, 4)}` : ''}` : row.period };
+      if (kind === 'line') series.forEach((s) => { if (i > last || (s.nullZero && !Number(row[s.key]))) next[s.key] = null; });
+      if (showTotals) next.__total = series.reduce((t, s) => t + (Number(row[s.key]) || 0), 0);
+      return next;
+    });
+    const values = new Set(data.flatMap((row) => series.map((s) => Number(row[s.key])).filter((v) => v > 0).map((v) => v.toFixed(4))));
+    return { rows: out, lastIdx: last, distinct: values.size, points: data.filter((row) => series.some((s) => Number(row[s.key]) > 0)).length };
+  }, [data, series, kind, showTotals]);
 
-  const Chart =
-    chartType === "bar"
-      ? BarChart
-      : chartType === "area"
-      ? AreaChart
-      : LineChart;
-  const usesDualAxis = series.some((item) => item.yAxisId === "right");
-  const leftAxisSeries = series.find((item) => item.yAxisId !== "right") || series[0];
-  const rightAxisSeries = series.find((item) => item.yAxisId === "right");
-  const formatChartValue = (value, name) => {
-    const matchingSeries = series.find((item) => item.label === name);
-    const valueUnit = matchingSeries?.unit ?? unit;
-    return [
-      `${formatNumber(Number(value))}${valueUnit ? ` ${valueUnit}` : ""}`,
-      name,
-    ];
-  };
+  const empty = lastIdx < 0;
+  const useSingle = singleValue && !loading && (points < 2 || distinct < 2);
+  const shaded = lastIdx >= 0 && lastIdx < rows.length - 1 ? [rows[lastIdx + 1].period, rows[rows.length - 1].period] : null;
 
-  const chartContent = loading ? (
-    <div className="h-full w-full animate-pulse rounded-md bg-stone-100" />
-  ) : hasData ? (
-    <ResponsiveContainer width="100%" height="100%">
-      <Chart
-        data={data}
-        margin={{ top: 10, right: 16, left: 12, bottom: usesDualAxis ? 12 : 0 }}
-        onClick={(state) =>
-          onDrilldown?.(state?.activePayload?.[0]?.payload, title)
-        }
-      >
-        <defs>
-          {series.map((item) => (
-            <GradientDef
-              key={item.key}
-              id={`grad-${item.key}`}
-              color={item.color}
-            />
-          ))}
-        </defs>
+  const labelOf = useMemo(() => new Map(rows.map((r) => [r.period, r.label])), [rows]);
 
-        <CartesianGrid
-          vertical={false}
-          stroke="#E7E5E4"
-          strokeDasharray="3 3"
-        />
+  const renderSeries = () => series.map((item, i) => {
+    const common = { key: item.key, dataKey: item.key, name: item.label, yAxisId: item.yAxisId || 'left' };
+    if (kind === 'bar') {
+      const isLast = i === series.length - 1;
+      return (
+        <Bar {...common} fill={item.color} stackId={stacked ? 'stack' : undefined} radius={stacked ? (isLast ? [5, 5, 0, 0] : 0) : [4, 4, 0, 0]} maxBarSize={stacked ? 38 : 22}>
+          {stacked && showTotals && isLast && (
+            <LabelList dataKey="__total" position="top" formatter={(v) => (v ? Number(v).toLocaleString('en-IN', { maximumFractionDigits: 0 }) : '')} style={{ fontSize: 11, fontWeight: 600, fill: '#44403C' }} />
+          )}
+        </Bar>
+      );
+    }
+    const dot = { r: 3.5, fill: '#fff', stroke: item.color, strokeWidth: 2 };
+    if (areaFirst && i === 0) {
+      return <Area {...common} type="monotone" stroke={item.color} strokeWidth={2.5} fill={`url(#fill-${testId})`} dot={dot} activeDot={{ r: 5 }} connectNulls={!!item.nullZero} />;
+    }
+    return <Line {...common} type="monotone" stroke={item.color} strokeWidth={2.5} strokeDasharray={item.dashed ? '5 4' : undefined} dot={dot} activeDot={{ r: 5 }} connectNulls={!!item.nullZero} />;
+  });
 
-        <XAxis
-          dataKey="period"
-          tickLine={false}
-          axisLine={false}
-          tick={{ fill: "#78716C", fontSize: 11 }}
-        />
-
-        {usesDualAxis ? <>
-          <YAxis yAxisId="left" tickLine={false} axisLine={false} tick={{ fill: leftAxisSeries?.color || "#78716C", fontSize: 11 }} width={58} label={leftAxisSeries?.axisLabel ? { value: leftAxisSeries.axisLabel, angle: -90, position: "insideLeft", offset: 2, style: { textAnchor: "middle", fill: leftAxisSeries.color, fontSize: 10, fontWeight: 600 } } : undefined} />
-          <YAxis yAxisId="right" orientation="right" tickLine={false} axisLine={false} tick={{ fill: rightAxisSeries?.color || "#78716C", fontSize: 11 }} width={58} label={rightAxisSeries?.axisLabel ? { value: rightAxisSeries.axisLabel, angle: 90, position: "insideRight", offset: 2, style: { textAnchor: "middle", fill: rightAxisSeries.color, fontSize: 10, fontWeight: 600 } } : undefined} />
-        </> : <YAxis tickLine={false} axisLine={false} tick={{ fill: "#78716C", fontSize: 11 }} width={yAxisLabel ? 58 : 45} label={yAxisLabel ? { value: yAxisLabel, angle: -90, position: "insideLeft", offset: 2, style: { textAnchor: "middle", fill: "#78716C", fontSize: 10, fontWeight: 600 } } : undefined} />}
-
-        <Tooltip
-          formatter={formatChartValue}
-          contentStyle={{
-            borderRadius: 10,
-            border: "1px solid #E7E5E4",
-            boxShadow: "0 8px 20px rgba(0,0,0,.08)",
-          }}
-        />
-
-        <Legend iconType="circle" verticalAlign="bottom" align="center" wrapperStyle={{ paddingLeft: 12, paddingRight: 12 }} />
-
-        {renderSeries(chartType, series, stacked)}
-      </Chart>
-    </ResponsiveContainer>
+  const body = loading ? (
+    <div className="h-full min-h-[260px] w-full animate-pulse rounded-md bg-stone-100" />
+  ) : useSingle ? (
+    <SingleValue single={singleValue} />
+  ) : empty ? (
+    <div className="flex h-full min-h-[260px] items-center justify-center text-sm text-stone-400">No reported data for these filters</div>
   ) : (
-    <div className="flex h-full items-center justify-center text-sm text-stone-400">
-      No reported data for these filters
-    </div>
+    <ResponsiveContainer width="100%" height={300}>
+      <ComposedChart data={rows} margin={{ top: 22, right: usesRight ? 4 : 12, left: 0, bottom: 4 }}>
+        <defs>
+          <linearGradient id={`fill-${testId}`} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor={series[0]?.color} stopOpacity={0.28} />
+            <stop offset="100%" stopColor={series[0]?.color} stopOpacity={0} />
+          </linearGradient>
+        </defs>
+        <CartesianGrid vertical={false} stroke={GRID} />
+        {shaded && <ReferenceArea yAxisId="left" x1={shaded[0]} x2={shaded[1]} fill="#F6F5F2" fillOpacity={1} ifOverflow="extendDomain" />}
+        <XAxis dataKey="period" tickLine={false} axisLine={false} tick={{ fill: '#78716C', fontSize: 11 }} tickFormatter={(p) => labelOf.get(p) ?? p} interval={0} height={30} />
+        <YAxis yAxisId="left" tickLine={false} axisLine={false} tick={{ fill: MUTED, fontSize: 11 }} tickFormatter={compact} width={usesRight ? 44 : 48} />
+        {usesRight && <YAxis yAxisId="right" orientation="right" tickLine={false} axisLine={false} tick={{ fill: rightSeries?.color || MUTED, fontSize: 11 }} tickFormatter={compact} width={48} />}
+        <Tooltip content={<ChartTooltip unit={unit} series={series} />} cursor={{ fill: 'rgba(120,113,108,0.06)' }} />
+        {renderSeries()}
+      </ComposedChart>
+    </ResponsiveContainer>
   );
 
   return (
-    <>
-      <section
-        data-testid={testId}
-        className={`relative flex min-w-0 flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white p-5 shadow-sm hover:shadow-lg ${className}`}
-      >
-        <div
-          className="absolute inset-x-0 top-0 h-1"
-          style={{ background: accent }}
-        />
-
-        <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h3 className="text-sm font-semibold">{title}</h3>
-            <p className="mt-1 text-xs text-stone-500">{subtitle}</p>
-          </div>
-
-          <div className="flex flex-wrap items-center justify-end gap-3">
-            {headerAction}
-
-            {onDrilldown && <button
-              type="button"
-              onClick={() => setFullscreen(true)}
-              className="rounded-md p-1.5 hover:bg-stone-100"
-              aria-label={`Expand ${title}`}
-              data-testid={`${testId}-fullscreen-button`}
-            >
-              <Expand className="h-4 w-4" />
-            </button>}
-          </div>
+    <section data-testid={testId} className={`relative flex min-w-0 flex-col overflow-hidden rounded-2xl border border-stone-200/70 bg-white p-6 shadow-sm ${className}`}>
+      <div className="absolute inset-x-0 top-0 h-[3px]" style={{ background: `linear-gradient(90deg, ${accent}, ${accent}22)` }} />
+      <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h3 className="text-[15px] font-semibold text-stone-900">{title}</h3>
+          <p className="mt-1 text-xs text-stone-500">{subtitle}</p>
         </div>
-
-        <div className="min-h-[280px] min-w-0 flex-1">{chartContent}</div>
-      </section>
-
-      {fullscreen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/50 p-3 sm:p-6" data-testid={`${testId}-fullscreen-overlay`}>
-          <div className="relative flex h-[90vh] w-full max-w-[1600px] flex-col overflow-hidden rounded-xl bg-white p-4 sm:p-6">
-            <button
-              type="button"
-              onClick={() => setFullscreen(false)}
-              className="absolute right-3 top-3 z-10 rounded-md p-2 text-stone-600 hover:bg-stone-100"
-              aria-label={`Close expanded ${title}`}
-              data-testid={`${testId}-fullscreen-close-button`}
-            >
-              <X className="h-5 w-5" />
-            </button>
-
-            <h2 className="text-lg font-semibold">{title}</h2>
-            <p className="mb-5 text-sm text-stone-500">{subtitle}</p>
-
-            <div className="min-h-0 min-w-0 flex-1">{chartContent}</div>
-          </div>
+        {headerAction}
+      </div>
+      {!useSingle && series.length > 0 && (
+        <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-stone-600" data-testid={`${testId}-legend`}>
+          {series.map((s) => <span key={s.key} className="flex items-center gap-1.5"><Swatch item={s} kind={kind} />{s.label}</span>)}
         </div>
       )}
-    </>
+      <div className="min-h-[280px] min-w-0 flex-1">{body}</div>
+    </section>
   );
 };
