@@ -1,4 +1,4 @@
-"""Water (Consumption / Withdrawal / Discharge / Recycle): field keys, KPI rows and entry rules."""
+"""Water (Consumption / Withdrawal / Discharge / Recycled): field keys, KPI rows and entry rules."""
 from typing import Any, Dict, List, Optional
 
 from .env_schema import ENV_LABELS, ENV_SUM_RULES, apply_table_rules, field_default_unit
@@ -108,10 +108,10 @@ def discharge_rows() -> List[Dict[str, Any]]:
 
 
 def recycle_rows() -> List[Dict[str, Any]]:
-    return [_row("total_quantity_of_water_recycled", "Total Quantity of Water Recycled", old_code="ENV_WATER_CONSUPTION_COPY_1")]
+    return [_row("total_quantity_of_water_recycled", "Total Water recycled", old_code="ENV_WATER_CONSUPTION_COPY_1")]
 
 
-ROWS = {"Withdrawal": withdrawal_rows, "Discharge": discharge_rows, "Recycle": recycle_rows}
+ROWS = {"Withdrawal": withdrawal_rows, "Discharge": discharge_rows, "Recycled": recycle_rows}
 
 # ----------------------------------------------------------------------------
 # Entry rules (leaf -> root order)

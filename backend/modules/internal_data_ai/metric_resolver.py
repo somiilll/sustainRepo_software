@@ -62,8 +62,8 @@ _WATER_FIELDS = {
         "secondary": ("water_discharged_with_secondary_level_treatment_done", "Water discharged with Secondary Level Treatment Done", ("secondary level treatment", "secondary treatment")),
         "tertiary": ("water_discharged_with_tertiary_level_treatment_done", "Water discharged with Tertiary Level Treatment Done", ("tertiary level treatment", "tertiary treatment")),
     },
-    "Recycle": {
-        "default": ("total_quantity_of_water_recycled", "Total Quantity of water recycled", ("total quantity of water recycled", "water recycled", "water reuse", "recycled water")),
+    "Recycled": {
+        "default": ("total_quantity_of_water_recycled", "Total Water recycled", ("total quantity of water recycled", "water recycled", "water reuse", "recycled water")),
     },
 }
 
@@ -97,11 +97,11 @@ def resolve_water_metric(question: str) -> Optional[MetricResolution]:
 
     if (_contains_any(text, ("recycling percentage", "recycle percentage", "water recycle %", "water recycling %"))
             or ("percentage" in text and _contains_any(text, ("recycle", "recycled", "recycling", "reuse", "reused")))):
-        recycle = _field_definition("Recycle", "default")
+        recycle = _field_definition("Recycled", "default")
         return MetricResolution(**{**recycle.__dict__, "derived_metric": "water_recycling_percentage"})
 
     if _contains_any(text, ("recycle", "recycled", "recycling", "reuse", "reused")):
-        return _field_definition("Recycle", "default")
+        return _field_definition("Recycled", "default")
     if _contains_any(text, ("discharge", "discharged", "outflow", "release", "released", "wastewater")):
         subcategory = "Discharge"
     elif _contains_any(text, ("withdrawal", "withdraw", "withdrawn", "intake", "water taken", "abstraction")):

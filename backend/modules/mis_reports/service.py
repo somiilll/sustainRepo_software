@@ -447,7 +447,7 @@ async def build_executive_mis_report(filters: Dict[str, Any], current_user: dict
 
 async def dashboard_recycled_water(organization_id: str, facility_ids: Optional[List[str]], filters: Optional[Dict[str, Any]] = None) -> float:
     """Apply the Environment dashboard's approved-record scope to Water Recycle."""
-    query: Dict[str, Any] = {"org_id": organization_id, "category": "Water", "subcategory": "Recycle", "approval_status": {"$in": ["approved", "not_required", None]}}
+    query: Dict[str, Any] = {"org_id": organization_id, "category": "Water", "subcategory": "Recycled", "approval_status": {"$in": ["approved", "not_required", None]}}
     if facility_ids:
         query["facility_id"] = {"$in": facility_ids}
     if filters:
