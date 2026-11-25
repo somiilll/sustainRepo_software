@@ -132,12 +132,12 @@ export const AnalyticsChartCard = ({
         </div>
         {headerAction}
       </div>
+      <div className="min-h-[280px] min-w-0 flex-1">{body}</div>
       {!useSingle && series.length > 0 && (
-        <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-stone-600" data-testid={`${testId}-legend`}>
+        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-stone-600" data-testid={`${testId}-legend`}>
           {series.map((s) => <span key={s.key} className="flex items-center gap-1.5"><Swatch item={s} kind={kind} />{s.label}</span>)}
         </div>
       )}
-      <div className="min-h-[280px] min-w-0 flex-1">{body}</div>
     </section>
   );
 };
