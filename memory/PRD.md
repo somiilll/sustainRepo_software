@@ -1188,3 +1188,9 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 - Energy dashboard shows Joules auto-scaled (J..EJ); intensities J/<currency> and scaled J/<production unit>.
 - KPI cards use GHG KpiCard with % change vs previous month/year; trend + intensity charts use shared MonthlyTrendChart (No data / Upcoming); new source-breakdown card, facility stacked-by-source bars, renewable donut.
 - Only a smoke screenshot taken (user asked not to test further).
+
+## Update 2026-11-25 (Energy cleanup, Water & Waste dashboards)
+- Energy: removed unused esg-analytics fetch and dead backend fields (environment-detail energy_source_breakdown/facility_energy).
+- Water & Waste: KpiCard with % change vs previous period, auto-scaled units (services/unitScale.js), trend charts on shared MonthlyTrendChart (No data / Upcoming).
+- Shared: hooks/useDashboardApi.js, services/previousPeriod.js. Deleted dead components/brsr/* (15 files).
+- Not browser-verified after these edits.

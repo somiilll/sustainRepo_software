@@ -1,7 +1,7 @@
 import React from 'react';
 import { Zap, Flame, Thermometer } from 'lucide-react';
 import { formatNumber } from '../../services/numberFormat';
-import { pickJouleUnit, inUnit } from '../../services/energyUnits';
+import { pickJouleUnit, inUnit } from '../../services/unitScale';
 import { ENERGY_SOURCES } from './energySources';
 
 const pct = (value, total) => (total > 0 ? (value / total) * 100 : 0);

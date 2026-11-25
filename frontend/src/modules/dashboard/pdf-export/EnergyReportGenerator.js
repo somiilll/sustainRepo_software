@@ -16,7 +16,6 @@ export class EnergyReportGenerator extends BasePDFGenerator {
     
     // Energy-specific data
     this.energy = options.energy || {};
-    this.analytics = options.analytics || {};
     this.productionQty = options.productionQty || 0;
     this.productionUnit = options.productionUnit || 'unit';
     

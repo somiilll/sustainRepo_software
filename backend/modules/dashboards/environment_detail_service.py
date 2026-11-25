@@ -2,9 +2,8 @@
 from typing import Dict, List, Optional
 from modules.esg_records.services.dashboard.waste_utils import to_metric_tonnes
 from modules.dashboards.environment_data import (
-    energy_mwh_split, fetch_energy_records, fetch_environment_emissions, fetch_resource_records,
+    fetch_environment_emissions, fetch_resource_records,
 )
-from modules.dashboards.record_queries import facility_names
 from modules.esg_records.services.dashboard.unit_utils import to_kilolitres
 
 
@@ -329,48 +328,6 @@ async def get_environment_detail(
             "nhaz_disposed": round(m["nhaz_disposed"], 2),
         })
 
-    # --- Energy source breakdown & facility energy from environment_records ---
-    energy_records = await fetch_energy_records(db, org_id, start_date, end_date, facility_ids)
-    names = await facility_names(db, org_id, list({r["facility_id"] for r in energy_records if r.get("facility_id")}))
-
-    source_map: Dict[str, float] = {}
-    fac_map: Dict[str, Dict] = {}
-    for rec in energy_records:
-        renewable, energy_val = energy_mwh_split(rec)
-        subcat = rec.get("subcategory") or ""
-        if "Electricity" in subcat:
-            source_name = "Electricity"
-        elif "Fuel" in subcat:
-            source_name = "Fuel"
-        elif "Heating" in subcat:
-            source_name = "Heating & Steam"
-        else:
-            source_name = "Other"
-        source_map[source_name] = source_map.get(source_name, 0) + energy_val
-
-        fac_id = rec.get("facility_id") or ""
-        if fac_id:
-            fac = fac_map.setdefault(fac_id, {"name": names.get(fac_id, fac_id), "total": 0.0, "renewable": 0.0})
-            fac["total"] += energy_val
-            fac["renewable"] += renewable
-
-    energy_source_breakdown = sorted(
-        [{"name": k, "value": round(v, 2)} for k, v in source_map.items() if v > 0],
-        key=lambda x: -x["value"],
-    )
-    facility_energy = sorted(
-        [
-            {
-                "name": v["name"],
-                "total": round(v["total"], 2),
-                "renewable_pct": round(v["renewable"] / v["total"] * 100, 1) if v["total"] > 0 else 0,
-            }
-            for v in fac_map.values()
-            if v["total"] > 0
-        ],
-        key=lambda x: -x["total"],
-    )
-
     return {
         "scope1_breakdown": fmt_breakdown(scope1_breakdown),
         "scope2_breakdown": fmt_breakdown(scope2_breakdown),
@@ -384,6 +341,4 @@ async def get_environment_detail(
         "hazardous_waste": hazardous_waste,
         "non_hazardous_waste": non_hazardous_waste,
         "waste_monthly": waste_monthly_list,
-        "energy_source_breakdown": energy_source_breakdown,
-        "facility_energy": facility_energy,
     }

@@ -2,8 +2,7 @@
  * Energy Dashboard — KPI cards, monthly trend, source mix, renewable split, facility sources and intensity.
  * Energy comes from /dashboard/energy-detail in GJ and is shown in Joules with an auto-scaled prefix.
  */
-import React, { useEffect, useState, useMemo } from 'react';
-import axios from 'axios';
+import React, { useMemo } from 'react';
 import { format } from 'date-fns';
 import { useAuth } from '../../contexts/AuthContext';
 import {
@@ -22,9 +21,10 @@ import { DashboardExportButton } from './pdf-export';
 import { Zap, TrendingUp, Factory, Leaf, RefreshCw } from 'lucide-react';
 import { useIntensityData } from './hooks/useIntensityData';
 import { formatNumber } from './services/numberFormat';
-import { gjToJoules, pickJouleUnit, inUnit } from './services/energyUnits';
+import { gjToJoules, pickJouleUnit, inUnit } from './services/unitScale';
+import { previousRange, pctChange } from './services/previousPeriod';
+import { useDashboardApi } from './hooks/useDashboardApi';
 
-const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 const GJ_PER_MWH = 3.6;
 
 const AMBER = '#f59e0b';
@@ -36,39 +36,7 @@ const TEAL = '#14b8a6';
 
 const SOURCE_KEYS = ENERGY_SOURCES.map((s) => s.key);
 
-const pctChange = (current, previous) => (previous ? ((current - previous) / previous) * 100 : null);
 const toJoulesRow = (row) => Object.fromEntries(Object.entries(row).map(([k, v]) => [k, typeof v === 'number' ? gjToJoules(v) : v]));
-
-/** Same period one month back (single month) or one year back, as on the GHG dashboard. */
-function previousRange(dateRange) {
-  if (!dateRange?.from || !dateRange?.to) return null;
-  const from = new Date(dateRange.from);
-  const to = new Date(dateRange.to);
-  const singleMonth = from.getFullYear() === to.getFullYear() && from.getMonth() === to.getMonth();
-  const shift = (d) => {
-    const copy = new Date(d);
-    if (singleMonth) copy.setMonth(copy.getMonth() - 1);
-    else copy.setFullYear(copy.getFullYear() - 1);
-    return copy;
-  };
-  return { range: { from: shift(from), to: shift(to) }, label: singleMonth ? 'previous month' : 'previous year' };
-}
-
-function useEnergyDetail(range, selectedFacilities, getAuthHeader) {
-  const [detail, setDetail] = useState(null);
-  const [loading, setLoading] = useState(true);
-  useEffect(() => {
-    if (!range?.from || !range?.to) return undefined;
-    let cancelled = false;
-    const facParam = selectedFacilities.length > 0 ? `&facility_ids=${selectedFacilities.join(',')}` : '';
-    setLoading(true);
-    axios.get(`${API}/dashboard/energy-detail?start_date=${format(range.from, 'yyyy-MM')}&end_date=${format(range.to, 'yyyy-MM')}${facParam}`, { headers: getAuthHeader() })
-      .then((r) => r.data).catch(() => null)
-      .then((d) => { if (!cancelled) { setDetail(d); setLoading(false); } });
-    return () => { cancelled = true; };
-  }, [range, selectedFacilities, getAuthHeader]);
-  return { detail, loading };
-}
 
 function EmptyChart({ message = 'No data available' }) {
   return <div className="flex items-center justify-center h-48 text-xs text-stone-400">{message}</div>;
@@ -101,20 +69,12 @@ export default function DashboardEnergy({ data }) {
     showFilters, setShowFilters,
     showFacilityDropdown, setShowFacilityDropdown, facilityDropdownRef,
   } = data;
-  const [esgAnalytics, setEsgAnalytics] = useState(null);
 
   const previous = useMemo(() => previousRange(dateRange), [dateRange]);
-  const { detail, loading } = useEnergyDetail(dateRange, selectedFacilities, getAuthHeader);
-  const { detail: previousDetail } = useEnergyDetail(previous?.range, selectedFacilities, getAuthHeader);
+  const { data: detail, loading } = useDashboardApi('energy-detail', dateRange, selectedFacilities, getAuthHeader);
+  const { data: previousDetail } = useDashboardApi('energy-detail', previous?.range, selectedFacilities, getAuthHeader);
   const { turnover, productionQty, productionUnit } = useIntensityData(dateRange, selectedFacilities);
   const { turnover: previousTurnover, productionQty: previousProduction } = useIntensityData(previous?.range, selectedFacilities);
-
-  useEffect(() => {
-    if (!dateRange.from || !dateRange.to) return;
-    const facParam = selectedFacilities.length > 0 ? `&facility_ids=${selectedFacilities.join(',')}` : '';
-    axios.get(`${API}/dashboard/esg-analytics?start_date=${format(dateRange.from, 'yyyy-MM')}&end_date=${format(dateRange.to, 'yyyy-MM')}${facParam}`, { headers: getAuthHeader() })
-      .then((r) => setEsgAnalytics(r.data)).catch(() => setEsgAnalytics(null));
-  }, [dateRange, selectedFacilities, getAuthHeader]);
 
   const totals = useMemo(() => toJoulesRow(detail?.totals || {}), [detail]);
   const monthly = useMemo(() => (detail?.monthly || []).map(toJoulesRow), [detail]);
@@ -213,7 +173,6 @@ export default function DashboardEnergy({ data }) {
                 total: Math.round((detail?.totals?.total || 0) / GJ_PER_MWH * 100) / 100,
                 renewable_pct: Math.round(renewablePct * 10) / 10,
               },
-              analytics: esgAnalytics,
               productionQty,
               productionUnit,
             }}
