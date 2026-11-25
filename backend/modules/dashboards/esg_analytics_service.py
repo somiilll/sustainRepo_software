@@ -4,6 +4,8 @@ from typing import Dict, Iterable, List, Optional
 from modules.dashboards.environment_data import energy_mwh_split, fetch_environment_emissions, fetch_environment_records
 from modules.dashboards.governance_data import fetch_governance_records
 from modules.dashboards.social_data import HEALTH_SAFETY, fetch_social_records, subcategory_in
+from modules.dashboards.ap_days import ap_days, days_in_month
+from modules.dashboards.trend_buckets import months_covered
 from modules.dashboards.workforce_formulas import ltifr, turnover_rate
 
 
@@ -17,7 +19,7 @@ def get_spread_months(record: dict, available: set) -> List[str]:
     """Return every month a record's period covers that exists in *available*.
 
     Monthly/daily → single month.
-    Quarterly Q3 2026 → Jul, Aug, Sep 2026.
+    Quarterly follows the saved year type: financial Q1 = Apr-Jun, calendar Q1 = Jan-Mar.
     Yearly FY 2025-2026 → Apr 2025 … Mar 2026.
     Yearly CY / plain → Jan … Dec.
     """
@@ -35,10 +37,8 @@ def get_spread_months(record: dict, available: set) -> List[str]:
     year = period.get("year")
 
     if rp_type == "quarterly":
-        quarter = period.get("quarter")
-        q_months = {"Q1": (1, 2, 3), "Q2": (4, 5, 6), "Q3": (7, 8, 9), "Q4": (10, 11, 12)}
-        if year and quarter in q_months:
-            return [f"{year}-{m:02d}" for m in q_months[quarter] if f"{year}-{m:02d}" in available]
+        keys = [f"{y}-{m:02d}" for y, m in months_covered(period)]
+        return [k for k in keys if k in available]
 
     if rp_type == "yearly":
         fy = period.get("financial_year")
@@ -76,11 +76,9 @@ def get_flow_month(record: dict, available: set) -> Optional[str]:
         return m if m and m in available else None
 
     if rp_type == "quarterly":
-        q_last = {"Q1": 3, "Q2": 6, "Q3": 9, "Q4": 12}
-        mi = q_last.get(period.get("quarter"))
-        if year and mi:
-            k = f"{year}-{mi:02d}"
-            return k if k in available else None
+        covered = months_covered(period)
+        k = f"{covered[-1][0]}-{covered[-1][1]:02d}" if covered else None
+        return k if k in available else None
 
     if rp_type == "yearly":
         fy = period.get("financial_year")
@@ -410,9 +408,9 @@ async def get_esg_analytics(db, org_id: str, start_date: str, end_date: str, fac
         # ratio: apDays — carry forward
         payable, cogs = number(values.get("accounts_payable")), number(values.get("cost_of_goods_services_procured"))
         if payable and cogs:
-            ap_days = (payable * 365) / cogs
+            covered = len(months_covered(record.get("reporting_period") or {})) or len(spread)
             for m in spread:
-                finance_rows[m]["apDays"] = ap_days
+                finance_rows[m]["apDays"] = ap_days(payable, cogs / covered, days_in_month(int(m[:4]), int(m[5:7])))
 
         # snapshot: aging buckets — carry forward
         a0 = number(values.get("payment_aging_0_30") or values.get("aging_0_30"))

@@ -38,7 +38,7 @@ def months_covered(period: Dict[str, Any]) -> List[Tuple[int, int]]:
     return _span(year, 1 if calendar or legacy_year else 4, 12)
 
 
-def _bucket(year: int, month: int, by_quarter: bool) -> Tuple[int, str]:
+def bucket_of(year: int, month: int, by_quarter: bool) -> Tuple[int, str]:
     if not by_quarter:
         return year * 12 + month, f"{MONTH_NAMES[month - 1]} {year}"
     fy = year if month >= 4 else year - 1
@@ -63,7 +63,7 @@ def build_trend(entries: Iterable[Tuple[Dict[str, Any], float]], start_date: str
         for year, month in months:
             if not first <= year * 12 + month <= last:
                 continue
-            order, label = _bucket(year, month, by_quarter)
+            order, label = bucket_of(year, month, by_quarter)
             slot = buckets.setdefault(order, [label, 0.0, None if by_quarter else f"{year}-{month:02d}"])
             slot[1] += share
     return [{"period": label, "key": key, "value": round(total, 2)} for _, (label, total, key) in sorted(buckets.items())]
