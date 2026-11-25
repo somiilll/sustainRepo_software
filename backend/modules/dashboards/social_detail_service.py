@@ -5,7 +5,8 @@ from modules.dashboards.social_data import (
     BOARD_DIVERSITY, COMPLAINT_SUBCATEGORIES, EMPLOYEE_DIVERSITY, EMPLOYEE_TURNOVER, HEALTH_SAFETY,
     TRAINING_SUBCATEGORIES, fetch_social_records, subcategory_in,
 )
-from modules.dashboards.workforce_formulas import PARENTAL_LEAVE_SUBCATEGORY, RETURNED_KEYS, workforce_rates
+from modules.dashboards.trend_buckets import build_trend
+from modules.dashboards.workforce_formulas import PARENTAL_LEAVE_SUBCATEGORY, RETURNED_KEYS, TOOK_LEAVE_KEYS, return_to_work_rate, workforce_rates
 from modules.esg_records.services.dashboard.date_utils import build_date_filter
 
 
@@ -48,7 +49,7 @@ async def get_social_detail(
 
     # Training breakdowns
     training_by_attendee: Dict[str, int] = {}
-    training_trend: Dict[str, int] = {}  # period -> count
+    training_entries: list = []  # (reporting_period, count)
 
     # Complaint breakdowns
     complaint_status: Dict[str, int] = {"Open": 0, "Closed": 0, "Pending": 0}
@@ -64,7 +65,8 @@ async def get_social_detail(
     employee_movement: Dict[str, dict] = {}  # period -> {new_hires, turnover, retention}
 
     # Health & safety trend
-    safety_trend: Dict[str, int] = {}  # period -> incidents
+    safety_entries: list = []  # (reporting_period, incidents)
+    took_leave = 0
 
     def _period_key(rp):
         """Extract a sortable period key from reporting_period."""
@@ -135,8 +137,7 @@ async def get_social_detail(
             attendee = fv.get("training_recipient_type") or fv.get("training_attendes_type") or "General"
             training_by_attendee[attendee] = training_by_attendee.get(attendee, 0) + count
 
-            if period != "unknown":
-                training_trend[period] = training_trend.get(period, 0) + count
+            training_entries.append((rec.get("reporting_period") or {}, count))
 
         # --- Employee Movement ---
         if subcategory_in(sub, EMPLOYEE_TURNOVER):
@@ -154,6 +155,7 @@ async def get_social_detail(
         # --- Return to work (parental leave) ---
         if subcategory_in(sub, PARENTAL_LEAVE_SUBCATEGORY):
             return_to_work += sum(int(fv.get(key) or 0) for key in RETURNED_KEYS)
+            took_leave += sum(int(fv.get(key) or 0) for key in TOOK_LEAVE_KEYS)
 
         # --- Complaints ---
         if subcategory_in(sub, *COMPLAINT_SUBCATEGORIES):
@@ -190,17 +192,16 @@ async def get_social_detail(
 
         # --- Health & Safety ---
         if subcategory_in(sub, HEALTH_SAFETY):
-            incidents = int(fv.get("total_no_of_incidents") or fv.get("total_incidents") or 0)
-            lti = int(fv.get("no_of_loss_time_injuries") or fv.get("loss_time_injuries") or 0)
-            fatalities = int(fv.get("no_of_fatality") or fv.get("no_of_fatalities") or 0)
-            hw = float(fv.get("total_hours_worked") or 0)
+            incidents = int(fv.get("all_incidents") or fv.get("total_no_of_incidents") or fv.get("total_incidents") or 0)
+            lti = int(fv.get("all_lost_time") or fv.get("no_of_loss_time_injuries") or fv.get("loss_time_injuries") or 0)
+            fatalities = int(fv.get("all_fatalities") or fv.get("no_of_fatality") or fv.get("no_of_fatalities") or 0)
+            hw = float(fv.get("all_hours") or fv.get("total_hours_worked") or 0)
             total_incidents += incidents
             loss_time_injuries += lti
             total_fatalities += fatalities
             total_hours_worked += hw
 
-            if period != "unknown":
-                safety_trend[period] = safety_trend.get(period, 0) + incidents
+            safety_entries.append((rec.get("reporting_period") or {}, incidents))
 
     # Format time series
     def _sorted_series(d):
@@ -224,7 +225,8 @@ async def get_social_detail(
             "total_female": total_female,
             "total_trainings": total_trainings,
             "total_board": total_board,
-            "return_to_work": return_to_work,
+            "return_to_work": return_to_work_rate(return_to_work, took_leave) or 0,
+            "return_to_work_count": return_to_work,
             "retention_rate": rates["retention_rate"] or 0,
             "turnover_rate": rates["turnover_rate"] or 0,
             "internal_complaints": internal_complaints,
@@ -252,9 +254,9 @@ async def get_social_detail(
         "workforce_composition": _sorted_series(workforce_composition),
         "employee_movement": _sorted_series(employee_movement),
         "training_by_attendee": _sorted_breakdown(training_by_attendee),
-        "training_trend": _sorted_trend(training_trend),
+        "training_trend": build_trend(training_entries, start_date, end_date),
         "complaint_status": _sorted_breakdown(complaint_status),
         "complaint_filed_against": _sorted_breakdown(complaint_filed_against),
         "complaint_categories": _sorted_breakdown(complaint_categories),
-        "safety_trend": _sorted_trend(safety_trend),
+        "safety_trend": build_trend(safety_entries, start_date, end_date),
     }

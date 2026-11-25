@@ -43,7 +43,6 @@ import {
   Scale,
   RadioTower,
   RefreshCw,
-  Crown,
 } from 'lucide-react';
 import { formatNumber } from './services/numberFormat';
 
@@ -296,8 +295,7 @@ export default function DashboardSocial({ data }) {
       {/* ── ROW 1: KPI CARDS ─────────────────────── */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 gap-3" data-testid="social-kpi-row">
         <PremiumKpiCard isCount title="Trainings" value={kpis.total_trainings || 0} unit="" icon={GraduationCap} accentColor={BLUE[500]} loading={false} />
-        <PremiumKpiCard isCount title="Board of Directors" value={kpis.total_board || 0} unit="" icon={Crown} accentColor={TEAL[500]} loading={false} />
-        <PremiumKpiCard isCount title="Return to Work" value={kpis.return_to_work || 0} unit="" icon={RotateCcw} accentColor={GREEN[500]} loading={false} />
+        <PremiumKpiCard title="Return to Work Rate" value={kpis.return_to_work || 0} unit="%" icon={RotateCcw} accentColor={GREEN[500]} loading={false} />
         <PremiumKpiCard title="Retention Rate" value={kpis.retention_rate || 0} unit="%" icon={UserCheck} accentColor={GREEN[400]} loading={false} />
         <PremiumKpiCard title="Turnover Rate" value={kpis.turnover_rate || 0} unit="%" icon={UserMinus} accentColor={GREEN[400]} loading={false} />
         <PremiumKpiCard isCount title="Internal Complaints" value={kpis.internal_complaints || 0} unit="" icon={MessageSquareWarning} accentColor={ORANGE[500]} loading={false} />
@@ -368,7 +366,7 @@ export default function DashboardSocial({ data }) {
               <LineChart data={trainingTrend}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#f5f5f4" />
                 <XAxis dataKey="period" tick={{ fontSize: 10, fill: '#78716c' }} axisLine={false} tickLine={false} />
-                <YAxis tick={{ fontSize: 10, fill: '#78716c' }} axisLine={false} tickLine={false} width={40} allowDecimals={false} />
+                <YAxis tick={{ fontSize: 10, fill: '#78716c' }} axisLine={false} tickLine={false} width={40} />
                 <Tooltip content={<ChartTooltip />} />
                 <Line dataKey="value" name="Trainings" stroke={BLUE[500]} strokeWidth={2} dot={{ r: 3, fill: BLUE[500] }} />
               </LineChart>
@@ -403,7 +401,7 @@ export default function DashboardSocial({ data }) {
               <BarChart data={complaintFiled} barSize={28}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#f5f5f4" vertical={false} />
                 <XAxis dataKey="name" tick={{ fontSize: 10, fill: '#78716c' }} axisLine={false} tickLine={false} />
-                <YAxis tick={{ fontSize: 10, fill: '#78716c' }} axisLine={false} tickLine={false} width={40} allowDecimals={false} />
+                <YAxis tick={{ fontSize: 10, fill: '#78716c' }} axisLine={false} tickLine={false} width={40} />
                 <Tooltip content={<ChartTooltip />} />
                 <Bar dataKey="value" name="Complaints" radius={[4, 4, 0, 0]}>
                   {complaintFiled.map((_, i) => <Cell key={i} fill={[ORANGE[500], ORANGE[400], ORANGE[300], RED[500], PURPLE[500]][i % 5]} />)}
@@ -440,7 +438,7 @@ export default function DashboardSocial({ data }) {
               <LineChart data={safetyTrend}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#f5f5f4" />
                 <XAxis dataKey="period" tick={{ fontSize: 10, fill: '#78716c' }} axisLine={false} tickLine={false} />
-                <YAxis tick={{ fontSize: 10, fill: '#78716c' }} axisLine={false} tickLine={false} width={40} allowDecimals={false} />
+                <YAxis tick={{ fontSize: 10, fill: '#78716c' }} axisLine={false} tickLine={false} width={40} />
                 <Tooltip content={<ChartTooltip />} />
                 <Line dataKey="value" name="Incidents" stroke={RED[500]} strokeWidth={2.5} dot={{ r: 4, fill: RED[500], stroke: '#fff', strokeWidth: 2 }} />
               </LineChart>

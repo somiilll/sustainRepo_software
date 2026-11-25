@@ -1219,3 +1219,10 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 - Complaint status: Closed = total - pending (POSH is a subset, no longer added).
 - Internal Complaints: added rules pending <= total, pending rows sum to pending total, per-row pending <= filed, POSH <= sexual harassment, upheld <= POSH, conflict directors+KMPs <= conflict.
 - Not run through testing_agent (user asked not to); verified via API calls and direct validator runs.
+
+## Update — Social dashboard (Nov 2026)
+- Return to Work card now shows the rate (returned / took parental leave x 100), matching BRSR (53.49%).
+- Board of Directors KPI card removed; the 7 KPI cards fit one row.
+- Health & Safety reads new `all_*` incident fields (incidents, fatalities, lost time, hours).
+- Training and incident trends use `dashboards/trend_buckets.py`: months (default) or financial quarters (when quarterly entries outnumber monthly); yearly/quarterly entries are split equally over months, monthly entries roll up into quarters.
+- Not run through testing_agent (user asked not to); verified via API and one screenshot.

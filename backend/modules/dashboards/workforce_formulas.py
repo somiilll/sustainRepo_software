@@ -12,6 +12,7 @@ END_KEY = "employees_at_the_end_of_the_year"
 INJURIES_KEY = "no_of_loss_time_injuries"
 HOURS_KEY = "total_hours_worked"
 RETAINED_KEYS = ("female_employees_retained_after_12_months", "male_employees_retained_after_12_months")
+TOOK_LEAVE_KEYS = ("no_of_female_employee_took_leave", "no_of_male_employee_took_leave")
 RETURNED_KEYS = ("female_employees_who_returned_to_work", "male_employees_who_returned_to_work")
 
 
@@ -30,6 +31,11 @@ def turnover_rate(left: float, start: float, end: float) -> Optional[float]:
     """Employees leaving / average headcount x 100."""
     average = (start + end) / 2
     return left / average * 100 if average > 0 else None
+
+
+def return_to_work_rate(returned: float, took_leave: float) -> Optional[float]:
+    """Employees who returned to work / employees who took parental leave x 100."""
+    return returned / took_leave * 100 if took_leave > 0 else None
 
 
 def ltifr(injuries: float, hours: float) -> Optional[float]:
