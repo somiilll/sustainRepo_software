@@ -22,7 +22,7 @@ function ScopeBlock({ color, shades, title, subtitle, items: rawItems, grandTota
         <span className="ml-auto rounded-full px-2 py-0.5 text-[11px] font-semibold" style={{ backgroundColor: `${color}1a`, color }}>{formatNumber(pct(total, grandTotal), 1)}% of total</span>
         <span className="tabular-nums"><b className="text-lg text-stone-900">{formatNumber(total)}</b><span className="ml-1 text-xs text-stone-400">tCO₂e</span></span>
       </div>
-      <ul className="mt-4 space-y-3">
+      <ul className="mt-4 flex flex-col gap-3">
         {items.filter((i) => i.value > 0).map((item, idx) => (
           <li key={item.name} className="grid grid-cols-[minmax(0,1.2fr)_minmax(0,1.6fr)_auto_auto] items-center gap-3 text-xs">
             <span className="text-stone-600">{sentenceCase(item.name)}</span>
@@ -54,7 +54,7 @@ function TopSources({ hotspots, total, colorOf }) {
   return (
     <div className="mt-6" data-testid="ghg-top-sources">
       <p className="text-[11px] font-semibold uppercase tracking-wider text-stone-500">Top emission sources · all scopes</p>
-      <ol className="mt-4 space-y-[11px]">
+      <ol className="mt-4 flex flex-col gap-[11px]">
         {top.map((h, i) => (
           <li key={h.name} className="grid grid-cols-[1rem_minmax(0,1.3fr)_minmax(0,1.6fr)_3rem] items-center gap-3 text-xs">
             <span className="text-stone-400">{i + 1}</span>
