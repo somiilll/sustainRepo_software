@@ -756,7 +756,7 @@ export default function ESGTargetForm({ section, initialData, onSubmit, onCancel
                 {(formData.target_type === 'intensity_revenue' || formData.target_type === 'intensity_production')
                   ? 'Enter base year intensity value manually (e.g., 0.85 tCO₂e/tonne)'
                   : formData.tracking_mode === 'single_year' 
-                    ? (isShareTarget ? `Optional. Enter the baseline year's % share (${shareOf} based). The comparison then starts from that year.` : 'Optional. If you add a baseline year, enter its value too; the comparison then starts from that year.')
+                    ? (isShareTarget ? "Optional. Enter the baseline year's % share" : 'Optional. If you add a baseline year, enter its value too; the comparison then starts from that year.')
                     : 'Reference point for progress calculations'}
               </p>
               <div className="grid grid-cols-2 gap-4">

@@ -12,7 +12,7 @@ export function buildSparklineSeries(trend = [], metric = 'total') {
 }
 
 // % change between current and previous bucket (last vs first non-zero).
-export function computeChangePct(current = 0, previous = 0) {
+function computeChangePct(current = 0, previous = 0) {
   if (!previous || previous === 0) return null;
   return ((current - previous) / previous) * 100;
 }
@@ -58,25 +58,7 @@ export function buildFacilitySeries(facilitiesData = []) {
   }));
 }
 
-// Sparkline per facility — derived from monthly_comparison if available; else
-// build a synthetic mini series from scope split (just for the glow visual).
-export function buildFacilitySparkline(facility) {
-  const seed = [
-    facility.scope1 || 0,
-    facility.scope2 || 0,
-    facility.scope3 || 0,
-    facility.biogenic || 0,
-    facility.total || 0,
-  ];
-  // turn into a "trendy" line: prefix-sum normalized
-  const norm = seed.map((_, i) => seed.slice(0, i + 1).reduce((a, b) => a + b, 0));
-  return norm.map((y, x) => ({ x, y }));
-}
-
-// Detect scope from category name + per-scope numeric fields returned by the API.
-// emissions_by_category items look like: { category, total_emissions, scope1, scope2 }
-// Scope 3 categories follow "C1 - ...", "C2 - ...", ..., "C15 - ..." naming.
-// Biogenic categories include the word "Biogenic".
+// Scope 3 categories follow "C1 - ..." naming; biogenic categories include the word "Biogenic".
 function detectScopeForCategory(c) {
   if (c.scope) return String(c.scope).toLowerCase().replace(/\s+/g, '');
   const name = String(c.category || c.name || '');
@@ -85,49 +67,6 @@ function detectScopeForCategory(c) {
   if ((c.scope1 || 0) > 0) return 'scope1';
   if ((c.scope2 || 0) > 0) return 'scope2';
   return 'scope1';
-}
-
-// ---- Scope 3 hotspots: pick categories where detected scope === scope3 ----
-// Returns only the TOP 3 by emissions; everything else gets aggregated into
-// a single "Others" bucket so the executive view stays leadership-focused.
-export function buildScope3Hotspots(categories = []) {
-  const s3 = (categories || [])
-    .filter((c) => detectScopeForCategory(c) === 'scope3')
-    .map((c) => ({
-      id: c.category || c.name,
-      name: c.category || c.name,
-      value: c.total_emissions || c.value || 0,
-    }));
-
-  if (!s3.length) return [];
-
-  // Sort by value DESC to identify top 3
-  const sorted = [...s3].sort((a, b) => b.value - a.value);
-  const top = sorted.slice(0, 3);
-  const remaining = sorted.slice(3);
-
-  if (remaining.length > 0) {
-    top.push({
-      id: 'others',
-      name: 'Others',
-      value: remaining.reduce((sum, item) => sum + item.value, 0),
-    });
-  }
-
-  // Sort ASC for rendering (Innermost to Outermost)
-  return top.sort((a, b) => a.value - b.value);
-}
-
-// ---- Emission categories breakdown (TOP 3 across scopes, stacked) ----
-export function buildCategoryBreakdown(categories = []) {
-  return (categories || [])
-    .map((c) => ({
-      name: c.category || c.name,
-      scope: detectScopeForCategory(c),
-      value: c.total_emissions || c.value || 0,
-    }))
-    .sort((a, b) => b.value - a.value)
-    .slice(0, 5);
 }
 
 export function buildScopedCategoryList(categories = []) {
