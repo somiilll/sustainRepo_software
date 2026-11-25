@@ -58,7 +58,7 @@ function TrendTooltip({ active, payload, label, rows, decimals }) {
   );
 }
 
-export default function MonthlyTrendChart({ data = [], series = [], dateRange, yLabel, decimals = 2, height = 280, testId = 'monthly-trend-chart', emptyMessage = 'No trend data', legendTop = false, compact = false, peakUnit = null }) {
+export default function MonthlyTrendChart({ data = [], series = [], dateRange, yLabel, decimals = 2, height = 280, testId = 'monthly-trend-chart', emptyMessage = 'No trend data', legendTop = false, compact = false, peakUnit = null, legendLine = false }) {
   const rows = useMemo(() => buildRows(data || [], dateRange, series), [data, dateRange, series]);
   const firstUpcoming = rows.find((r) => r.upcoming);
   const rowByKey = new Map(rows.map((r) => [r.key, r]));
@@ -81,7 +81,7 @@ export default function MonthlyTrendChart({ data = [], series = [], dateRange, y
       <div className={`flex gap-4 text-[11px] ${legendTop ? 'mb-2' : 'mt-1 justify-center'}`} data-testid={`${testId}-legend`}>
         {series.map((s) => (
           <span key={s.key} className="flex items-center gap-1.5" style={{ color: s.color }}>
-            {legendTop
+            {legendLine
               ? <span className="w-4 border-t-2" style={{ borderColor: s.color, borderStyle: s.dashed ? 'dashed' : 'solid' }} />
               : <span className="h-2 w-2 rounded-full" style={{ background: s.color }} />}{s.name}
           </span>
@@ -100,6 +100,7 @@ export default function MonthlyTrendChart({ data = [], series = [], dateRange, y
   return (
     <div data-testid={testId}>
       {legendTop && legend}
+      {compact && yLabel && <p className="mb-1 text-[10px] font-semibold text-stone-400" data-testid={`${testId}-unit`}>{yLabel}</p>}
       {firstUpcoming && (
         <style>{`[data-testid="${testId}"] .recharts-xAxis-tick-labels .recharts-cartesian-axis-tick-label:nth-child(n+${rows.indexOf(firstUpcoming) + 1}) text { fill: #D6D3D1 !important; }`}</style>
       )}

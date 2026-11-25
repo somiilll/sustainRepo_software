@@ -73,7 +73,7 @@ export default function DashboardEnvironment({ data }) {
   const { data: envDetail, loading: detailLoading } = useDashboardApi('environment-detail', dateRange, selectedFacilities, getAuthHeader);
   const { data: analytics, loading: analyticsLoading } = useDashboardApi('esg-analytics', dateRange, selectedFacilities, getAuthHeader);
 
-  const summary = useMemo(() => summarizeEnvironment(analytics), [analytics]);
+  const summary = useMemo(() => summarizeEnvironment(analytics, envDetail), [analytics, envDetail]);
   const energy = analytics?.energy || [];
   const water = analytics?.water || [];
   const waste = analytics?.waste || [];
@@ -183,19 +183,19 @@ export default function DashboardEnvironment({ data }) {
       <SectionHeader icon={Zap} color={ENV_COLORS.energy} title="Energy" testId="env-section-energy"
         subtitle={`${formatNumber(energyTotals.total)} MWh consumed · ${formatNumber(energyTotals.renewablePct)}% renewable`} to="/environment/energy/analysis" linkLabel="Energy dashboard" />
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <SectionCard title="Energy consumption" subtitle="Monthly renewable vs non-renewable · MWh" accent={ENV_COLORS.energy} testId="section-energy-consumption">
+        <SectionCard title="Energy consumption" subtitle="Monthly renewable vs non-renewable" accent={ENV_COLORS.energy} testId="section-energy-consumption">
           {hasValues(energy, ['renewable', 'nonRenewable'])
-            ? <StackedMonthlyBars data={energy} series={series.energy} dateRange={dateRange} unit="MWh" height={240} compact testId="env-energy-chart" />
+            ? <StackedMonthlyBars data={energy} series={series.energy} dateRange={dateRange} unit="MWh" compact legendBelow height={240} testId="env-energy-chart" />
             : <EmptyChart message="No energy data recorded yet" />}
         </SectionCard>
-        <SectionCard title="Renewable energy %" subtitle="Monthly renewable share · %" accent={ENV_COLORS.renewable} testId="section-renewable-pct">
+        <SectionCard title="Renewable energy %" subtitle="Monthly renewable share" accent={ENV_COLORS.renewable} testId="section-renewable-pct">
           {hasValues(renewableTrend, ['pct'])
-            ? <MonthlyTrendChart data={renewableTrend} series={series.renewable} dateRange={dateRange} yLabel="%" decimals={1} legendTop height={240} compact testId="env-renewable-chart" />
+            ? <MonthlyTrendChart data={renewableTrend} series={series.renewable} dateRange={dateRange} yLabel="%" decimals={1} compact legendLine height={240} testId="env-renewable-chart" />
             : <EmptyChart message="No renewable energy data" />}
         </SectionCard>
-        <SectionCard title="Energy intensity" subtitle="Average MWh per month (rolling)" accent="#9A4A1E" testId="section-energy-intensity">
+        <SectionCard title="Energy intensity" subtitle="Rolling monthly average" accent="#9A4A1E" testId="section-energy-intensity">
           {hasValues(intensityTrend, ['intensity'])
-            ? <MonthlyTrendChart data={intensityTrend} series={series.intensity} dateRange={dateRange} yLabel="MWh" legendTop height={240} compact testId="env-intensity-chart" />
+            ? <MonthlyTrendChart data={intensityTrend} series={series.intensity} dateRange={dateRange} yLabel="MWh" compact legendLine height={240} testId="env-intensity-chart" />
             : <EmptyChart message="No energy intensity data" />}
         </SectionCard>
       </div>
@@ -211,9 +211,9 @@ export default function DashboardEnvironment({ data }) {
         <SectionCard title="Water withdrawal sources" subtitle={`Breakdown by source type · ${waterHeadline.unit}`} accent={sourceColor('ground water')} testId="section-water-sources" className="h-full" contentClassName="flex h-full flex-col">
           {(envDetail?.water_sources || []).length > 0 ? <WaterSourcesDonut sources={envDetail.water_sources} /> : <EmptyChart message="No water source data recorded" />}
         </SectionCard>
-        <SectionCard title="Water trends" subtitle={`Monthly withdrawal, consumption and discharge · ${waterUnit.unit}`} accent={WATER_COLORS.discharged} testId="section-water-trends">
+        <SectionCard title="Water trends" subtitle="Monthly withdrawal, consumption and discharge" accent={WATER_COLORS.discharged} testId="section-water-trends">
           {hasValues(waterTrend, ['withdrawn', 'consumed', 'discharged'])
-            ? <MonthlyTrendChart data={waterTrend} series={series.water} dateRange={dateRange} yLabel={waterUnit.unit} peakUnit={waterUnit.unit} compact legendTop height={240} compact testId="env-water-chart" />
+            ? <MonthlyTrendChart data={waterTrend} series={series.water} dateRange={dateRange} yLabel={waterUnit.unit} peakUnit={waterUnit.unit} compact legendLine height={240} testId="env-water-chart" />
             : <EmptyChart message="No water trend data" />}
         </SectionCard>
       </div>
@@ -221,9 +221,9 @@ export default function DashboardEnvironment({ data }) {
       <SectionHeader icon={Trash2} color={ENV_COLORS.waste} title="Waste" testId="env-section-waste"
         subtitle={`${formatNumber(inUnit(wasteTotals.generated, wasteHeadline))} ${wasteHeadline.unit} generated · ${formatNumber(wasteTotals.recoveredPct)}% recovered`} to="/environment/waste/analysis" linkLabel="Waste dashboard" />
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <SectionCard title="Waste overview" subtitle={`Generated vs recovered vs disposed · ${wasteUnit.unit}`} accent={ENV_COLORS.waste} testId="section-waste-overview" className="h-full lg:col-span-2">
+        <SectionCard title="Waste overview" subtitle="Generated vs recovered vs disposed" accent={ENV_COLORS.waste} testId="section-waste-overview" className="h-full lg:col-span-2">
           {hasValues(wasteTrend, ['generated', 'recovered', 'disposed'])
-            ? <StackedMonthlyBars data={wasteTrend} series={series.waste} dateRange={dateRange} unit={wasteUnit.unit} grouped height={300} testId="env-waste-chart" />
+            ? <StackedMonthlyBars data={wasteTrend} series={series.waste} dateRange={dateRange} unit={wasteUnit.unit} grouped compact legendBelow height={300} testId="env-waste-chart" />
             : <EmptyChart message="No waste data recorded yet" />}
         </SectionCard>
         <SectionCard title="Hazardous vs non-hazardous" subtitle="Generated / recovered / disposed by waste type" accent={WASTE_COLORS.hazardous} testId="section-hazardous-waste" className="h-full" contentClassName="flex h-full flex-col">

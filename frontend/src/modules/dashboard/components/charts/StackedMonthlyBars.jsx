@@ -52,6 +52,7 @@ export default function StackedMonthlyBars({ data, series, dateRange, unit, heig
   return (
     <div data-testid={testId}>
       {!legendBelow && legend}
+      {compact && unit && <p className="mb-1 text-[10px] font-semibold text-stone-400" data-testid={`${testId}-unit`}>{unit}</p>}
       <ResponsiveContainer width="100%" height={height}>
         <BarChart data={rows} margin={{ top: 24, right: 12, left: 0, bottom: 0 }} barCategoryGap="22%">
           <CartesianGrid stroke="#F5F5F4" vertical={false} />
