@@ -2,8 +2,7 @@
  * Water Dashboard — Premium KPI cards + 6 charts
  * Reuses esg-analytics + environment-detail APIs (same pattern as Energy/Environment).
  */
-import React, { useEffect, useState, useMemo } from 'react';
-import axios from 'axios';
+import React, { useMemo } from 'react';
 import { format } from 'date-fns';
 import { useAuth } from '../../contexts/AuthContext';
 import {
@@ -37,8 +36,6 @@ import { formatNumber } from './services/numberFormat';
 import { pickVolumeUnit, inUnit } from './services/unitScale';
 import { previousRange, pctChange } from './services/previousPeriod';
 import { useDashboardApi } from './hooks/useDashboardApi';
-
-const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
 /* ── colours ───────────────────────────────── */
 const WATER    = { 500: '#0ea5e9', 400: '#38bdf8', 300: '#7dd3fc' };
@@ -143,28 +140,9 @@ export default function DashboardWater({ data }) {
     showFacilityDropdown, setShowFacilityDropdown, facilityDropdownRef,
   } = data;
 
-  const [esgAnalytics, setEsgAnalytics] = useState(null);
-  const [envDetail, setEnvDetail] = useState(null);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    if (!dateRange.from || !dateRange.to) return;
-    const start = format(dateRange.from, 'yyyy-MM');
-    const end = format(dateRange.to, 'yyyy-MM');
-    const facParam = selectedFacilities.length > 0 ? `&facility_ids=${selectedFacilities.join(',')}` : '';
-    const headers = getAuthHeader();
-
-    setLoading(true);
-    Promise.all([
-      axios.get(`${API}/dashboard/esg-analytics?start_date=${start}&end_date=${end}${facParam}`, { headers })
-        .then(r => r.data).catch(() => null),
-      axios.get(`${API}/dashboard/environment-detail?start_date=${start}&end_date=${end}${facParam}`, { headers })
-        .then(r => r.data).catch(() => null),
-    ]).then(([analytics, detail]) => {
-      setEsgAnalytics(analytics);
-      setEnvDetail(detail);
-    }).finally(() => setLoading(false));
-  }, [dateRange, selectedFacilities, getAuthHeader]);
+  const { data: esgAnalytics, loading: analyticsLoading } = useDashboardApi('esg-analytics', dateRange, selectedFacilities, getAuthHeader);
+  const { data: envDetail, loading: detailLoading } = useDashboardApi('environment-detail', dateRange, selectedFacilities, getAuthHeader);
+  const loading = analyticsLoading || detailLoading;
 
   /* ── derived data ────────────────────────── */
   const water = esgAnalytics?.water || [];

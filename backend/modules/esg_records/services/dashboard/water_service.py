@@ -54,7 +54,7 @@ class WaterMetricsService:
             "org_id": org_id,
             **APPROVED_RECORD_FILTER,
             "category": {"$regex": f"^{self.CATEGORY}$", "$options": "i"},
-            "subcategory": {"$regex": "^Recycle$", "$options": "i"},
+            "subcategory": {"$regex": "^Recycled?$", "$options": "i"},
         }
         if facility_ids:
             base_query["facility_id"] = {"$in": facility_ids}

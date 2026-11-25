@@ -334,10 +334,10 @@ async def get_esg_analytics(db, org_id: str, start_date: str, end_date: str, fac
             energy_rows[period]["renewable"] += renewable_mwh
             energy_rows[period]["nonRenewable"] += total_mwh - renewable_mwh
         elif category == "water":
-            if subcategory == "recycled":
+            if subcategory in ("recycle", "recycled"):
                 quantity = number(values.get("total_quantity_of_water_recycled", quantity))
             value = water_kl(quantity, values.get("unit"))
-            key = {"withdrawal": "withdrawn", "consumption": "consumed", "discharge": "discharged", "recycled": "recycled"}.get(subcategory)
+            key = {"withdrawal": "withdrawn", "consumption": "consumed", "discharge": "discharged", "recycle": "recycled", "recycled": "recycled"}.get(subcategory)
             if key:
                 water_rows[period][key] += value
         elif category == "waste":
