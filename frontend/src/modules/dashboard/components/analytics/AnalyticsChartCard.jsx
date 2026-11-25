@@ -106,7 +106,13 @@ export const AnalyticsChartCard = ({
   ) : empty ? (
     <div className="flex h-full min-h-[260px] items-center justify-center text-sm text-stone-400">No reported data for these filters</div>
   ) : (
-    <ResponsiveContainer width="100%" height={300}>
+    <>
+    {(yLabel || yLabelRight) && (
+      <div className="mb-1 flex justify-between px-1 text-[10px] font-semibold text-stone-500" data-testid={`${testId}-axis-units`}>
+        <span>{yLabel}</span><span style={{ color: rightSeries?.color }}>{yLabelRight}</span>
+      </div>
+    )}
+    <ResponsiveContainer width="100%" height={290}>
       <ComposedChart data={rows} margin={{ top: 22, right: usesRight ? 4 : 12, left: 0, bottom: 4 }}>
         <defs>
           <linearGradient id={`fill-${testId}`} x1="0" y1="0" x2="0" y2="1">
@@ -117,14 +123,13 @@ export const AnalyticsChartCard = ({
         <CartesianGrid vertical={false} stroke={GRID} />
         {shaded && <ReferenceArea yAxisId="left" x1={shaded[0]} x2={shaded[1]} fill="#F6F5F2" fillOpacity={1} ifOverflow="extendDomain" label={{ value: 'Upcoming', position: 'insideTop', fill: '#A8A29E', fontSize: 11 }} />}
         <XAxis dataKey="period" tickLine={false} axisLine={false} tick={{ fill: '#78716C', fontSize: 11 }} tickFormatter={(p) => labelOf.get(p) ?? p} interval={0} height={30} />
-        <YAxis yAxisId="left" tickLine={false} axisLine={false} tick={{ fill: MUTED, fontSize: 11 }} tickFormatter={compact} width={yLabel ? 64 : 48}
-          label={yLabel ? { value: yLabel, angle: -90, position: 'insideLeft', offset: 2, style: { textAnchor: 'middle', fill: '#78716C', fontSize: 10, fontWeight: 600 } } : undefined} />
-        {usesRight && <YAxis yAxisId="right" orientation="right" tickLine={false} axisLine={false} tick={{ fill: rightSeries?.color || MUTED, fontSize: 11 }} tickFormatter={compact} width={yLabelRight ? 64 : 48}
-          label={yLabelRight ? { value: yLabelRight, angle: 90, position: 'insideRight', offset: 2, style: { textAnchor: 'middle', fill: rightSeries?.color || '#78716C', fontSize: 10, fontWeight: 600 } } : undefined} />}
+        <YAxis yAxisId="left" tickLine={false} axisLine={false} tick={{ fill: MUTED, fontSize: 11 }} tickFormatter={compact} width={48} />
+        {usesRight && <YAxis yAxisId="right" orientation="right" tickLine={false} axisLine={false} tick={{ fill: rightSeries?.color || MUTED, fontSize: 11 }} tickFormatter={compact} width={48} />}
         <Tooltip content={<ChartTooltip unit={unit} series={series} />} cursor={{ fill: 'rgba(120,113,108,0.06)' }} />
         {renderSeries()}
       </ComposedChart>
     </ResponsiveContainer>
+    </>
   );
 
   return (

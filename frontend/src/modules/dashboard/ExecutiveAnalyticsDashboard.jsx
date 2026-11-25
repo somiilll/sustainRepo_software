@@ -19,39 +19,9 @@ import { ENV_COLORS } from './components/environment/SummaryCards';
 import { WATER_COLORS } from './components/water/waterColors';
 import { WASTE_COLORS } from './components/waste/wasteColors';
 
-const MONTH = 'monthly';
-
 // ---------------------------------------------------------------------------
 // Utility helpers
 // ---------------------------------------------------------------------------
-
-const aggregateSeries = (rows, granularity, keys) => {
-  if (granularity === MONTH) return rows;
-  const groups = new Map();
-  rows.forEach((row) => {
-    const month = Number(row.period?.slice(5, 7));
-    const year = Number(row.period?.slice(0, 4));
-    const fy = month >= 4 ? year : year - 1;
-    const fyLabel = `FY${fy}-${String(fy + 1).slice(2)}`;
-    const group = granularity === 'quarterly' ? `Q${Math.floor(((month + 8) % 12) / 3) + 1} ${fyLabel}` : fyLabel;
-    const current = groups.get(group) || { period: group, count: 0 };
-    keys.forEach((k) => { current[k] = (current[k] || 0) + Number(row[k] || 0); });
-    current.count += 1;
-    groups.set(group, current);
-  });
-  const ratioKeys = new Set(
-    keys.filter((k) =>
-      k.toLowerCase().includes('pct') ||
-      ['turnover', 'ltifr', 'apDays', 'cashConversion'].includes(k),
-    ),
-  );
-  return Array.from(groups.values()).map((row) => ({
-    ...row,
-    ...Object.fromEntries(
-      [...ratioKeys].map((k) => [k, row[k] / row.count]),
-    ),
-  }));
-};
 
 // ---------------------------------------------------------------------------
 // Chart row configurations
@@ -69,7 +39,6 @@ const ENERGY_SERIES = [
 ];
 
 const MWH_TO_JOULES = 3.6e9;
-const BUCKETS_PER_YEAR = { monthly: 12, quarterly: 4, yearly: 1 };
 
 /** Multiplies the keys into a base unit, picks one display unit for the whole chart and rescales to it. */
 function autoScale(rows, keys, toBase, pick, stacked = false) {
@@ -107,7 +76,6 @@ export default function ExecutiveAnalyticsDashboard({ data }) {
     filteredData, isLive, getCurrentFinancialYear,
   } = data;
 
-  const [granularity, setGranularity] = useState(MONTH);
   const [activeScopes, setActiveScopes] = useState([]);
   const { productionQty, productionUnit } = useIntensityData(dateRange, selectedFacilities);
 
@@ -164,21 +132,21 @@ export default function ExecutiveAnalyticsDashboard({ data }) {
     workforce: [], safety: [], finance: [], breaches: [],
     governance: {},
   };
-  const emissionRows = aggregateSeries(analyticsData.emissions, granularity, ['scope1', 'scope2', 'scope3'])
+  const emissionRows = analyticsData.emissions
     .map((row) => ({
       ...row,
       totalEmissions: Number(row.scope1 || 0) + Number(row.scope2 || 0) + Number(row.scope3 || 0),
     }));
-  const energyRows = aggregateSeries(analyticsData.energy, granularity, ['renewable', 'nonRenewable']);
-  const waterRows = aggregateSeries(analyticsData.water, granularity, ['withdrawn', 'consumed', 'discharged', 'recycled']);
-  const wasteRows = aggregateSeries(analyticsData.waste, granularity, ['generated', 'recovered', 'disposed']);
-  const workforceRows = aggregateSeries(analyticsData.workforce, granularity, ['employees', 'turnover', 'ltifr', 'lostTimeInjuries']);
-  const financeRows = aggregateSeries(analyticsData.finance, granularity, ['apDays', 'aging0to30', 'aging31to60', 'aging61to90', 'agingOver90', 'cashConversion']);
+  const energyRows = analyticsData.energy;
+  const waterRows = analyticsData.water;
+  const wasteRows = analyticsData.waste;
+  const workforceRows = analyticsData.workforce;
+  const financeRows = analyticsData.finance;
 
   const energyScaled = autoScale(energyRows, ['renewable', 'nonRenewable'], MWH_TO_JOULES, pickJouleUnit, true);
   const waterScaled = autoScale(waterRows, ['withdrawn', 'consumed', 'discharged', 'recycled'], 1, pickVolumeUnit);
   const wasteScaled = autoScale(wasteRows, ['generated', 'recovered', 'disposed'], 1, pickMassUnit);
-  const productionPerBucket = productionQty ? productionQty / BUCKETS_PER_YEAR[granularity] : 0;
+  const productionPerBucket = productionQty ? productionQty / 12 : 0;
   const intensityJoules = energyRows.map((row) => {
     const total = (row.renewable + row.nonRenewable) * MWH_TO_JOULES;
     return productionPerBucket && total ? total / productionPerBucket : null;
@@ -193,7 +161,7 @@ export default function ExecutiveAnalyticsDashboard({ data }) {
     };
   });
   const intensityAxisUnit = `${intensityRowUnit.unit}/${productionUnit || 'unit'}`;
-  const incidentsRows = aggregateSeries(analyticsData.incidents || [], granularity, ['dataBreaches', 'healthSafety', 'violations']);
+  const incidentsRows = analyticsData.incidents || [];
 
   const emissionSeries = EMISSION_SERIES_BASE.filter((s) => !activeScopes.length || activeScopes.includes(s.key));
 
@@ -240,7 +208,6 @@ export default function ExecutiveAnalyticsDashboard({ data }) {
             analytics={analytics}
             summary={summary}
             filteredData={filteredData}
-            granularity={granularity}
             productionUnit={productionUnit || 'unit'}
             productionQty={productionQty}
           />
@@ -289,20 +256,6 @@ export default function ExecutiveAnalyticsDashboard({ data }) {
             unit="tCO₂e"
             testId="ghg-emission-trend"
             loading={analyticsLoading}
-            headerAction={
-              <div className="flex gap-1 rounded-xl bg-stone-100 p-1" data-testid="emission-granularity-toggle">
-                {[['monthly', 'Monthly'], ['quarterly', 'Quarterly'], ['yearly', 'Yearly']].map(([value, label]) => (
-                  <button
-                    type="button" key={value}
-                    onClick={() => setGranularity(value)}
-                    className={`rounded-lg px-3.5 py-1.5 text-xs font-medium transition-colors duration-200 ${granularity === value ? 'bg-stone-900 text-white shadow-sm' : 'text-stone-500 hover:text-stone-800'}`}
-                    data-testid={`emission-granularity-${value}`}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            }
           />
         </div>
 
