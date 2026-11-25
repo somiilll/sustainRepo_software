@@ -58,7 +58,7 @@ function TrendTooltip({ active, payload, label, rows, decimals }) {
   );
 }
 
-export default function MonthlyTrendChart({ data = [], series = [], dateRange, yLabel, decimals = 2, height = 280, testId = 'monthly-trend-chart', emptyMessage = 'No trend data', legendTop = false, compact = false, peakUnit = null, legendLine = false }) {
+export default function MonthlyTrendChart({ data = [], series = [], dateRange, yLabel, decimals = 2, height = 280, testId = 'monthly-trend-chart', emptyMessage = 'No trend data', legendTop = false, compact = false, peakUnit = null, legendLine = false, pointLabels = false }) {
   const rows = useMemo(() => buildRows(data || [], dateRange, series), [data, dateRange, series]);
   const firstUpcoming = rows.find((r) => r.upcoming);
   const rowByKey = new Map(rows.map((r) => [r.key, r]));
@@ -76,6 +76,11 @@ export default function MonthlyTrendChart({ data = [], series = [], dateRange, y
     ? rows.reduce((best, r) => ((r[series[0].key] ?? -1) > (best?.[series[0].key] ?? -1) ? r : best), null) : null;
   const peakValue = peakRow ? peakRow[series[0].key] : null;
   const peakLabel = peakValue > 0 ? `${formatNumber(peakValue)} ${peakUnit}` : null;
+
+  const pillShape = (text, withDot = false, dotColor = '#C65A4A') => ({ cx, cy }) => React.createElement('g', null,
+    withDot && React.createElement('circle', { cx, cy, r: 4.5, fill: '#fff', stroke: dotColor, strokeWidth: 2 }),
+    React.createElement('rect', { x: cx - (text.length * 3.2 + 8), y: cy - (withDot ? 40 : 34), width: text.length * 6.4 + 16, height: 20, rx: 10, fill: '#1C1917' }),
+    React.createElement('text', { x: cx, y: cy - (withDot ? 26 : 20), textAnchor: 'middle', fontSize: 10, fontWeight: 700, fill: '#fff' }, text));
 
   const legend = (
       <div className={`flex gap-4 text-[11px] ${legendTop ? 'mb-2' : 'mt-1 justify-center'}`} data-testid={`${testId}-legend`}>
@@ -124,12 +129,12 @@ export default function MonthlyTrendChart({ data = [], series = [], dateRange, y
               label={compact && !noDataRuns.has(r.key) ? undefined : { value: noDataRuns.get(r.key) || 'No data', position: 'top', fill: '#A16207', fontSize: compact ? 8 : 11 }} />
           ))}
           <XAxis dataKey="key" height={30} tickLine={false} axisLine={false} interval={0} tick={{ fontSize: compact ? 8 : 11, fill: '#57534E' }} tickFormatter={(key) => rowByKey.get(key)?.label} />
-          <YAxis stroke="#A8A29E" fontSize={compact ? 9 : 11} width={compact ? 44 : 64} tickLine={false} axisLine={false} label={compact ? undefined : { value: yLabel, angle: -90, position: 'insideLeft', offset: 8, style: { textAnchor: 'middle', fill: '#78716C', fontSize: 10, fontWeight: 600 } }} tickFormatter={(v) => formatNumber(v, decimals > 2 ? 2 : 0)} />
-          {peakLabel && (
-            <ReferenceDot x={peakRow.key} y={peakValue} r={0} ifOverflow="visible" shape={({ cx, cy }) => React.createElement('g', null,
-              React.createElement('rect', { x: cx - (peakLabel.length * 3.2 + 8), y: cy - 34, width: peakLabel.length * 6.4 + 16, height: 20, rx: 10, fill: '#1C1917' }),
-              React.createElement('text', { x: cx, y: cy - 20, textAnchor: 'middle', fontSize: 10, fontWeight: 700, fill: '#fff' }, peakLabel))} />
-          )}
+          <YAxis domain={pointLabels || peakUnit ? [0, (max) => Math.ceil(max * 1.3)] : undefined} stroke="#A8A29E" fontSize={compact ? 9 : 11} width={compact ? 44 : 64} tickLine={false} axisLine={false} label={compact ? undefined : { value: yLabel, angle: -90, position: 'insideLeft', offset: 8, style: { textAnchor: 'middle', fill: '#78716C', fontSize: 10, fontWeight: 600 } }} tickFormatter={(v) => formatNumber(v, decimals > 2 ? 2 : 0)} />
+          {peakLabel && <ReferenceDot x={peakRow.key} y={peakValue} r={0} ifOverflow="visible" shape={pillShape(peakLabel)} />}
+          {pointLabels && rows.filter((r) => (r[series[0].key] ?? 0) > 0).map((r) => (
+            <ReferenceDot key={`pt-${r.key}`} x={r.key} y={r[series[0].key]} r={4} fill="#fff" stroke={series[0].color} strokeWidth={2} ifOverflow="visible"
+              shape={pillShape(formatNumber(r[series[0].key], decimals), true, series[0].color)} />
+          ))}
           <Tooltip content={<TrendTooltip rows={rows} decimals={decimals} />} />
           {series.map((s) => (
             <Area key={s.key} type="monotone" dataKey={s.key} name={s.name} stroke={s.color} strokeWidth={2.2} strokeDasharray={s.dashed ? '5 4' : undefined}

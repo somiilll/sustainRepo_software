@@ -1226,3 +1226,8 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 - Health & Safety reads new `all_*` incident fields (incidents, fatalities, lost time, hours).
 - Training and incident trends use `dashboards/trend_buckets.py`: months (default) or financial quarters (when quarterly entries outnumber monthly); yearly/quarterly entries are split equally over months, monthly entries roll up into quarters.
 - Not run through testing_agent (user asked not to); verified via API and one screenshot.
+
+## Update — Social: H&S card and complaint types (Nov 2026)
+- Health & Safety section: stat tiles (incidents, fatalities, LTIFR) plus monthly incident chart with value pills (MonthlyTrendChart `pointLabels`).
+- Complaints Filed Against / Complaint Categories replaced by Internal complaint types (bars) and Customer complaint types (lollipops); backend returns `internal_complaint_types` / `customer_complaint_types`.
+- Not run through testing_agent (user asked not to).

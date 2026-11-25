@@ -30,6 +30,8 @@ import {
 
 import StickyFilterBar from './components/filters/StickyFilterBar';
 import SectionCard from './components/layout/SectionCard';
+import IncidentTrendCard from './components/social/IncidentTrendCard';
+import { InternalComplaintTypes, CustomerComplaintTypes } from './components/social/ComplaintTypes';
 import PremiumKpiCard from './components/kpi/PremiumKpiCard';
 import { DashboardExportButton } from './pdf-export';
 import {
@@ -211,6 +213,8 @@ export default function DashboardSocial({ data }) {
   const workforceComp = detail?.workforce_composition || [];
   const trainingByAtt = detail?.training_by_attendee || [];
   const trainingTrend = detail?.training_trend || [];
+  const internalTypes = detail?.internal_complaint_types || [];
+  const customerTypes = detail?.customer_complaint_types || [];
   const complaintStatus = detail?.complaint_status || [];
   const complaintFiled = detail?.complaint_filed_against || [];
   const complaintCats = detail?.complaint_categories || [];
@@ -395,57 +399,19 @@ export default function DashboardSocial({ data }) {
           )}
         </SectionCard>
 
-        <SectionCard title="Complaints Filed Against" subtitle="By responsible party" accent={ORANGE[400]} testId="section-complaint-filed">
-          {complaintFiled.length > 0 ? (
-            <ResponsiveContainer width="100%" height={220}>
-              <BarChart data={complaintFiled} barSize={28}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#f5f5f4" vertical={false} />
-                <XAxis dataKey="name" tick={{ fontSize: 10, fill: '#78716c' }} axisLine={false} tickLine={false} />
-                <YAxis tick={{ fontSize: 10, fill: '#78716c' }} axisLine={false} tickLine={false} width={40} />
-                <Tooltip content={<ChartTooltip />} />
-                <Bar dataKey="value" name="Complaints" radius={[4, 4, 0, 0]}>
-                  {complaintFiled.map((_, i) => <Cell key={i} fill={[ORANGE[500], ORANGE[400], ORANGE[300], RED[500], PURPLE[500]][i % 5]} />)}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
-          ) : (
-            <EmptyChart message="No complaint data" />
-          )}
+        <SectionCard title="Internal complaint types" subtitle={`${kpis.internal_complaints || 0} internal complaints by type`} accent={ORANGE[500]} testId="section-internal-complaint-types">
+          {internalTypes.length > 0 ? <InternalComplaintTypes types={internalTypes} /> : <EmptyChart message="No internal complaint data" />}
         </SectionCard>
 
-        <SectionCard title="Complaint Categories" subtitle="By complaint type" accent={RED[500]} testId="section-complaint-categories">
-          {complaintCats.length > 0 ? (
-            <ResponsiveContainer width="100%" height={220}>
-              <BarChart data={complaintCats} layout="vertical" barSize={18}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#f5f5f4" horizontal={false} />
-                <XAxis type="number" tick={{ fontSize: 10, fill: '#78716c' }} axisLine={false} tickLine={false} allowDecimals={false} />
-                <YAxis type="category" dataKey="name" tick={{ fontSize: 10, fill: '#78716c' }} axisLine={false} tickLine={false} width={90} />
-                <Tooltip content={<ChartTooltip />} />
-                <Bar dataKey="value" name="Complaints" fill={ORANGE[500]} radius={[0, 3, 3, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          ) : (
-            <EmptyChart message="No complaint categories" />
-          )}
+        <SectionCard title="Customer complaint types" subtitle={`${kpis.customer_complaints || 0} customer complaints by type`} accent={RED[500]} testId="section-customer-complaint-types">
+          {customerTypes.length > 0 ? <CustomerComplaintTypes types={customerTypes} /> : <EmptyChart message="No customer complaint data" />}
         </SectionCard>
       </div>
 
       {/* ── ROW 6: HEALTH & SAFETY ───────────────── */}
       <div className="grid grid-cols-1 gap-4">
-        <SectionCard title="Health & Safety Incident Trend" subtitle="Total incidents over time" accent={RED[500]} testId="section-safety-trend">
-          {safetyTrend.length > 0 ? (
-            <ResponsiveContainer width="100%" height={220}>
-              <LineChart data={safetyTrend}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#f5f5f4" />
-                <XAxis dataKey="period" tick={{ fontSize: 10, fill: '#78716c' }} axisLine={false} tickLine={false} />
-                <YAxis tick={{ fontSize: 10, fill: '#78716c' }} axisLine={false} tickLine={false} width={40} />
-                <Tooltip content={<ChartTooltip />} />
-                <Line dataKey="value" name="Incidents" stroke={RED[500]} strokeWidth={2.5} dot={{ r: 4, fill: RED[500], stroke: '#fff', strokeWidth: 2 }} />
-              </LineChart>
-            </ResponsiveContainer>
-          ) : (
-            <EmptyChart message="No safety incident data recorded" />
-          )}
+        <SectionCard title="Health & Safety" subtitle="Incidents, fatalities and lost-time injury frequency" accent={RED[500]} testId="section-safety-trend">
+          <IncidentTrendCard kpis={kpis} trend={safetyTrend} dateRange={dateRange} />
         </SectionCard>
       </div>
     </div>

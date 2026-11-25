@@ -46,12 +46,12 @@ def _bucket(year: int, month: int, by_quarter: bool) -> Tuple[int, str]:
     return fy * 4 + quarter, f"Q{quarter} FY{str(fy)[2:]}-{str(fy + 1)[2:]}"
 
 
-def build_trend(entries: Iterable[Tuple[Dict[str, Any], float]], start_date: str, end_date: str) -> List[Dict[str, Any]]:
+def build_trend(entries: Iterable[Tuple[Dict[str, Any], float]], start_date: str, end_date: str, force_month: bool = False) -> List[Dict[str, Any]]:
     """entries are (reporting_period, value). Quarters are used when quarterly entries outnumber monthly ones."""
     entries = list(entries)
     quarterly = sum(1 for period, _ in entries if period.get("reporting_type") == "quarterly")
     fine = sum(1 for period, _ in entries if period.get("reporting_type") in FINE_TYPES)
-    by_quarter = quarterly > fine
+    by_quarter = quarterly > fine and not force_month
     first = int(start_date[:4]) * 12 + int(start_date[5:7])
     last = int(end_date[:4]) * 12 + int(end_date[5:7])
     buckets: Dict[int, List[Any]] = {}
@@ -64,6 +64,6 @@ def build_trend(entries: Iterable[Tuple[Dict[str, Any], float]], start_date: str
             if not first <= year * 12 + month <= last:
                 continue
             order, label = _bucket(year, month, by_quarter)
-            slot = buckets.setdefault(order, [label, 0.0])
+            slot = buckets.setdefault(order, [label, 0.0, None if by_quarter else f"{year}-{month:02d}"])
             slot[1] += share
-    return [{"period": label, "value": round(total, 2)} for _, (label, total) in sorted(buckets.items())]
+    return [{"period": label, "key": key, "value": round(total, 2)} for _, (label, total, key) in sorted(buckets.items())]

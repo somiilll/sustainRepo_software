@@ -10,6 +10,37 @@ from modules.dashboards.workforce_formulas import PARENTAL_LEAVE_SUBCATEGORY, RE
 from modules.esg_records.services.dashboard.date_utils import build_date_filter
 
 
+INTERNAL_TYPE_KEYS = {
+    "no_of_complaints_regarding_conflict_of_interest": "Conflict of interest",
+    "no_of_complaints_regarding_working_conditions": "Working conditions",
+    "no_of_complaints_regarding_health_safety": "Health & safety",
+    "no_of_complaints_regarding_sexual_harassment": "Sexual harassment",
+    "no_of_complaints_regarding_discrimination_at_workplace": "Discrimination",
+    "no_of_complaints_regarding_child_labour": "Child labour",
+    "no_of_complaints_regarding_forced_labour_involuntary_labour": "Forced labour",
+    "no_of_complaints_regarding_wages": "Wages",
+    "no_of_complaints_regarding_other_human_rights_related_issues": "Other human rights",
+}
+CUSTOMER_TYPE_KEYS = {
+    "no_of_complaints_on_data_privacy": "Data privacy",
+    "no_of_complaints_on_advertising": "Advertising",
+    "no_of_complaints_on_cyber_security": "Cyber-security",
+    "no_of_complaints_on_delivery_of_essential_services": "Essential services",
+    "no_of_complaints_on_restrictive_trade_practices": "Restrictive trade practices",
+    "no_of_complaints_on_unfair_trade_practices": "Unfair trade practices",
+    "no_of_other_consumer_complaints": "Other",
+}
+
+
+def _top_types(counts: Dict[str, int], limit: int):
+    """Largest types first; anything beyond `limit` is folded into "Other"."""
+    ranked = sorted(((n, v) for n, v in counts.items() if v > 0 and n != "Other"), key=lambda x: -x[1])
+    other = counts.get("Other", 0) + sum(v for _, v in ranked[limit - 1:] if len(ranked) > limit)
+    shown = ranked[:limit - 1] if len(ranked) > limit else ranked
+    rows = [{"name": n, "value": v} for n, v in shown]
+    return rows + ([{"name": "Other", "value": other}] if other else [])
+
+
 async def get_social_detail(
     db, org_id: str, start_date: str, end_date: str,
     facility_ids: Optional[List[str]] = None,
@@ -67,6 +98,8 @@ async def get_social_detail(
     # Health & safety trend
     safety_entries: list = []  # (reporting_period, incidents)
     took_leave = 0
+    internal_types: Dict[str, int] = {}
+    customer_types: Dict[str, int] = {}
 
     def _period_key(rp):
         """Extract a sortable period key from reporting_period."""
@@ -156,6 +189,14 @@ async def get_social_detail(
         if subcategory_in(sub, PARENTAL_LEAVE_SUBCATEGORY):
             return_to_work += sum(int(fv.get(key) or 0) for key in RETURNED_KEYS)
             took_leave += sum(int(fv.get(key) or 0) for key in TOOK_LEAVE_KEYS)
+
+        # --- Complaint types ---
+        if subcategory_in(sub, "Internal Complaints"):
+            for key, label in INTERNAL_TYPE_KEYS.items():
+                internal_types[label] = internal_types.get(label, 0) + int(fv.get(key) or 0)
+        if subcategory_in(sub, "Consumer Complaints"):
+            for key, label in CUSTOMER_TYPE_KEYS.items():
+                customer_types[label] = customer_types.get(label, 0) + int(fv.get(key) or 0)
 
         # --- Complaints ---
         if subcategory_in(sub, *COMPLAINT_SUBCATEGORIES):
@@ -258,5 +299,7 @@ async def get_social_detail(
         "complaint_status": _sorted_breakdown(complaint_status),
         "complaint_filed_against": _sorted_breakdown(complaint_filed_against),
         "complaint_categories": _sorted_breakdown(complaint_categories),
-        "safety_trend": build_trend(safety_entries, start_date, end_date),
+        "internal_complaint_types": _top_types(internal_types, 5),
+        "customer_complaint_types": _top_types(customer_types, 7),
+        "safety_trend": build_trend(safety_entries, start_date, end_date, force_month=True),
     }
