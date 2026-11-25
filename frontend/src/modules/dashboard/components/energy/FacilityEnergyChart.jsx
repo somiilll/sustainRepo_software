@@ -40,7 +40,7 @@ export default function FacilityEnergyChart({ rows, unit }) {
             label={{ value: unit.unit, position: 'insideBottom', offset: -10, style: { fill: '#78716C', fontSize: 10, fontWeight: 600 } }} />
           <YAxis type="category" dataKey="name" tick={{ fontSize: 10, fill: '#78716c' }} width={100} axisLine={false} tickLine={false} />
           <Tooltip content={<FacilityTooltip unit={unit.unit} />} cursor={{ fill: 'rgba(0,0,0,0.03)' }} />
-          <Legend wrapperStyle={{ fontSize: 11 }} />
+          <Legend verticalAlign="top" wrapperStyle={{ fontSize: 11, paddingBottom: 8 }} />
           {sources.map((s, i) => (
             <Bar key={s.key} dataKey={s.key} name={s.name} stackId="facility" fill={s.color} stroke="#fff" strokeWidth={1.5}
               barSize={22} radius={i === sources.length - 1 ? [0, 4, 4, 0] : 0} />

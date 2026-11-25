@@ -148,19 +148,26 @@ export default function DashboardEnergy({ data }) {
     { key: 'non_renewable', name: 'Non-Renewable', color: RED, dashed: true },
   ], []);
 
-  const intensityTrend = useMemo(() => {
+  const intensityMonths = useMemo(() => {
     const monthlyTurnover = (turnover || 0) / 12;
     const monthlyProduction = (productionQty || 0) / 12;
     return monthly.filter((m) => m.total > 0).map((m) => ({
       period: m.period,
-      intensity_revenue: monthlyTurnover > 0 ? m.total / monthlyTurnover : 0,
-      intensity_production: monthlyProduction > 0 ? m.total / monthlyProduction : 0,
+      revenue: monthlyTurnover > 0 ? m.total / monthlyTurnover : 0,
+      production: monthlyProduction > 0 ? m.total / monthlyProduction : 0,
     }));
   }, [monthly, turnover, productionQty]);
+  const trendRevenueScale = pickJouleUnit(Math.max(0, ...intensityMonths.map((m) => m.revenue)));
+  const trendProductionScale = pickJouleUnit(Math.max(0, ...intensityMonths.map((m) => m.production)));
+  const intensityTrend = useMemo(() => intensityMonths.map((m) => ({
+    period: m.period,
+    intensity_revenue: inUnit(m.revenue, trendRevenueScale),
+    intensity_production: inUnit(m.production, trendProductionScale),
+  })), [intensityMonths, trendRevenueScale, trendProductionScale]);
   const intensitySeries = useMemo(() => [
-    { key: 'intensity_revenue', name: `Revenue Intensity (J/${currency})`, color: BLUE },
-    { key: 'intensity_production', name: `Production Intensity (J/${productionUnit || 'unit'})`, color: TEAL, dashed: true },
-  ], [currency, productionUnit]);
+    { key: 'intensity_revenue', name: `Revenue Intensity (${trendRevenueScale.unit}/${currency})`, color: BLUE },
+    { key: 'intensity_production', name: `Production Intensity (${trendProductionScale.unit}/${productionUnit || 'unit'})`, color: TEAL, dashed: true },
+  ], [currency, productionUnit, trendRevenueScale, trendProductionScale]);
 
   const sourceUnit = pickJouleUnit(totals.total);
   const dateRangeLabel = dateRange.from && dateRange.to
@@ -239,13 +246,13 @@ export default function DashboardEnergy({ data }) {
 
       {/* ── Monthly trend + source breakdown ── */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <SectionCard title="Monthly Energy Consumption Trend" subtitle={`Total, Renewable & Non-Renewable · ${monthlyUnit.unit}`} accent={AMBER} testId="section-energy-trend" className="lg:col-span-2">
+        <SectionCard title="Monthly Energy Consumption Trend" accent={AMBER} testId="section-energy-trend" className="lg:col-span-2">
           {hasEnergy
             ? <MonthlyTrendChart data={monthlyTrend} series={trendSeries} dateRange={dateRange} yLabel={monthlyUnit.unit} height={340} testId="energy-trend-chart" />
             : <EmptyChart message="No monthly energy data" />}
         </SectionCard>
 
-        <SectionCard title="Renewable vs Non-Renewable share" subtitle={`Selected period · ${sourceUnit.unit}`} accent={GREEN} testId="section-renewable-donut">
+        <SectionCard title="Renewable vs Non-Renewable share" accent={GREEN} testId="section-renewable-donut">
           {hasEnergy
             ? <RenewableDonut renewable={totals.renewable} nonRenewable={Math.max(totals.total - totals.renewable, 0)} unit={sourceUnit} />
             : <EmptyChart message="No energy data" />}
@@ -254,25 +261,25 @@ export default function DashboardEnergy({ data }) {
 
       {/* ── Monthly split + donut ── */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <SectionCard title="Renewable vs Non-Renewable" subtitle={`Monthly comparison · ${monthlyUnit.unit}`} accent={GREEN} testId="section-renew-vs-nonrenew">
+        <SectionCard title="Renewable vs Non-Renewable" accent={GREEN} testId="section-renew-vs-nonrenew">
           {hasEnergy ? <MonthlyBars rows={monthlyBars} unit={monthlyUnit.unit} /> : <EmptyChart message="No monthly data" />}
         </SectionCard>
 
-        <SectionCard title="Energy source breakdown" subtitle="By source type" accent={BLUE} testId="section-source-breakdown">
+        <SectionCard title="Energy source breakdown" accent={BLUE} testId="section-source-breakdown">
           {hasEnergy ? <EnergySourceBreakdown totals={Object.fromEntries(SOURCE_KEYS.map((k) => [k, totals[k] || 0]))} /> : <EmptyChart message="No source breakdown data" />}
         </SectionCard>
       </div>
 
       {/* ── Facility sources + Intensity trend ── */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <SectionCard title="Facility-wise Energy Consumption" subtitle={`By energy source · ${facilityUnit.unit}`} accent={PURPLE} testId="section-facility-consumption">
+        <SectionCard title="Facility-wise Energy Consumption" accent={PURPLE} testId="section-facility-consumption">
           {facilityRows.length > 0 ? <FacilityEnergyChart rows={facilityRows} unit={facilityUnit} /> : <EmptyChart message="No facility data" />}
         </SectionCard>
 
-        <SectionCard title="Energy Intensity Trend" subtitle="Revenue & Production intensity" accent={TEAL} testId="section-intensity-trend">
+        <SectionCard title="Energy Intensity Trend" accent={TEAL} testId="section-intensity-trend">
           {(turnover || productionQty)
             ? <MonthlyTrendChart data={intensityTrend} series={intensitySeries} dateRange={dateRange} decimals={4}
-              yLabel={`J/${currency} · J/${productionUnit || 'unit'}`} height={300} testId="energy-intensity-chart" />
+              height={300} testId="energy-intensity-chart" />
             : <EmptyChart message="No intensity data — set revenue/production in organization settings" />}
         </SectionCard>
       </div>
