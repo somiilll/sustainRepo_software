@@ -13,11 +13,11 @@ export default function RenewableDonut({ renewable, nonRenewable, unit }) {
     { name: 'Non-renewable', value: nonRenewable, color: NON_RENEWABLE },
   ];
   return (
-    <div data-testid="renewable-donut">
+    <div className="flex flex-1 flex-col justify-center" data-testid="renewable-donut">
       <div className="relative">
-        <ResponsiveContainer width="100%" height={210}>
+        <ResponsiveContainer width="100%" height={250}>
           <PieChart>
-            <Pie data={parts} dataKey="value" innerRadius={62} outerRadius={92} startAngle={90} endAngle={-270} stroke="#fff" strokeWidth={3}>
+            <Pie data={parts} dataKey="value" innerRadius={72} outerRadius={108} startAngle={90} endAngle={-270} stroke="#fff" strokeWidth={3}>
               {parts.map((p) => <Cell key={p.name} fill={p.color} />)}
             </Pie>
           </PieChart>

@@ -33,14 +33,14 @@ export default function FacilityEnergyChart({ rows, unit }) {
   }));
   return (
     <div data-testid="facility-energy-chart">
-      <ResponsiveContainer width="100%" height={Math.max(220, rows.length * 48 + 70)}>
-        <BarChart data={data} layout="vertical" margin={{ top: 4, right: 20, left: 10, bottom: 24 }}>
+      <ResponsiveContainer width="100%" height={Math.max(240, rows.length * 48 + 100)}>
+        <BarChart data={data} layout="vertical" margin={{ top: 4, right: 20, left: 10, bottom: 4 }}>
           <CartesianGrid strokeDasharray="3 3" stroke="#f5f5f4" horizontal={false} />
-          <XAxis type="number" tick={{ fontSize: 10, fill: '#78716c' }} axisLine={false} tickLine={false}
-            label={{ value: unit.unit, position: 'insideBottom', offset: -10, style: { fill: '#78716C', fontSize: 10, fontWeight: 600 } }} />
+          <XAxis type="number" height={44} tick={{ fontSize: 10, fill: '#78716c' }} axisLine={false} tickLine={false}
+            label={{ value: unit.unit, position: 'insideBottom', offset: 0, style: { fill: '#78716C', fontSize: 10, fontWeight: 600 } }} />
           <YAxis type="category" dataKey="name" tick={{ fontSize: 10, fill: '#78716c' }} width={100} axisLine={false} tickLine={false} />
           <Tooltip content={<FacilityTooltip unit={unit.unit} />} cursor={{ fill: 'rgba(0,0,0,0.03)' }} />
-          <Legend verticalAlign="top" wrapperStyle={{ fontSize: 11, paddingBottom: 8 }} />
+          <Legend verticalAlign="bottom" wrapperStyle={{ fontSize: 11, paddingTop: 8 }} />
           {sources.map((s, i) => (
             <Bar key={s.key} dataKey={s.key} name={s.name} stackId="facility" fill={s.color} stroke="#fff" strokeWidth={1.5}
               barSize={22} radius={i === sources.length - 1 ? [0, 4, 4, 0] : 0} />

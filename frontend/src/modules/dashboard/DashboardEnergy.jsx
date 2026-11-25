@@ -252,7 +252,7 @@ export default function DashboardEnergy({ data }) {
             : <EmptyChart message="No monthly energy data" />}
         </SectionCard>
 
-        <SectionCard title="Renewable vs Non-Renewable share" accent={GREEN} testId="section-renewable-donut">
+        <SectionCard title="Renewable vs Non-Renewable share" accent={GREEN} testId="section-renewable-donut" contentClassName="flex h-full flex-col">
           {hasEnergy
             ? <RenewableDonut renewable={totals.renewable} nonRenewable={Math.max(totals.total - totals.renewable, 0)} unit={sourceUnit} />
             : <EmptyChart message="No energy data" />}
