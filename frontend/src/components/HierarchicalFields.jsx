@@ -6,6 +6,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronRight, Plus, Trash2 } from 'lucide-react';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
+import { isAllowedNumber, blockInvalidKeys, isPercentField } from '../lib/numericGuards';
 import { Label } from './ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 
@@ -109,8 +110,10 @@ function TransposedTable({ field, fields, rows, onChange, testIdPrefix, keyColum
               </td>
               {groups.map((g) => (
                 <td key={g} className="px-2 py-1.5">
-                  <Input type="number" min={0} value={cellValue(g, m)} disabled={m.computed}
-                         onChange={(e) => setCell(g, m.stem, e.target.value !== '' ? parseFloat(e.target.value) : '')}
+                  <Input type="number" min={0} max={isPercentField({ label: m.label, key: m.stem }) ? 100 : undefined}
+                         value={cellValue(g, m)} disabled={m.computed} onKeyDown={blockInvalidKeys}
+                         onChange={(e) => isAllowedNumber(e.target.value, isPercentField({ label: m.label, key: m.stem }) ? 100 : undefined)
+                           && setCell(g, m.stem, e.target.value !== '' ? parseFloat(e.target.value) : '')}
                          className="h-9 rounded-[10px] border-stone-300"
                          data-testid={`${testId}-${m.stem}-${g.toLowerCase()}`} />
                 </td>
@@ -172,9 +175,13 @@ function RepeatableTable({ field, rows, onChange, testIdPrefix }) {
                       <Input
                         type={c.type === 'number' ? 'number' : 'text'}
                         min={c.type === 'number' ? 0 : undefined}
+                        max={c.type === 'number' && isPercentField(c) ? 100 : undefined}
                         value={row[c.key] ?? ''}
-                        onChange={(e) => setCell(i, c.key,
-                          c.type === 'number' && e.target.value !== '' ? parseFloat(e.target.value) : e.target.value)}
+                        onKeyDown={c.type === 'number' ? blockInvalidKeys : undefined}
+                        onChange={(e) => {
+                          if (c.type === 'number' && !isAllowedNumber(e.target.value, isPercentField(c) ? 100 : undefined)) return;
+                          setCell(i, c.key, c.type === 'number' && e.target.value !== '' ? parseFloat(e.target.value) : e.target.value);
+                        }}
                         className="h-9 rounded-[10px] border-stone-300"
                         data-testid={`${testIdPrefix}-${field.field_key}-${c.key}-${i}`}
                       />
@@ -453,8 +460,10 @@ export function HierarchicalFields({ fields, values, onChange, testIdPrefix = 'm
             type="number"
             value={values?.[key] ?? ''}
             disabled={summaryLocked(field) || !!field.ratio}
-            onChange={(e) => handleValue(key, e.target.value)}
-            min={field.validation?.min}
+            onKeyDown={blockInvalidKeys}
+            onChange={(e) => isAllowedNumber(e.target.value, isPercentField(field) ? 100 : undefined) && handleValue(key, e.target.value)}
+            min={0}
+            max={isPercentField(field) ? 100 : field.validation?.max}
             step={field.validation?.step}
             className="w-40 rounded-[10px] border-stone-300"
             data-testid={`${testIdPrefix}-${key}-input`}

@@ -9,6 +9,7 @@ If a request with the same key was already processed within 24 hours,
 the original response is returned instead of processing again.
 """
 
+from shared.validators.numeric_rules import check_values
 from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, File, Header
 from typing import Optional, List
 from pydantic import BaseModel
@@ -1401,6 +1402,10 @@ async def save_record_as_draft(
     current_user: dict = Depends(get_current_user)
 ):
     """Save a record as draft for the current user."""
+    try:
+        check_values(data.get("field_values"))
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error))
     org_id = current_user.get("organization_id")
     user_id = current_user.get("id")
     if not org_id:

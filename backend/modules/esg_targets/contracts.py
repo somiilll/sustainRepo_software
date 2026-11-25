@@ -73,15 +73,29 @@ class BaselineConfig(BaseModel):
     period: Optional[str] = None      # e.g., "FY 2024-25"
     value: Optional[float] = None
 
+    @field_validator("value")
+    @classmethod
+    def _baseline_not_negative(cls, v):
+        if v is not None and v < 0:
+            raise ValueError("Baseline value cannot be negative")
+        return v
+
 
 class NonNegativeTargets(BaseModel):
-    """Target values (single value or per-period values) can never be negative."""
+    """Target values (single value or per-period values) can never be negative; percentages stay within 0-100."""
 
-    @field_validator("target_value", "minimum_value", check_fields=False)
+    @field_validator("target_value", "minimum_value", "maximum_value", check_fields=False)
     @classmethod
     def _target_not_negative(cls, v):
         if v is not None and v < 0:
             raise ValueError("Target value cannot be negative")
+        return v
+
+    @field_validator("percentage_amount", check_fields=False)
+    @classmethod
+    def _percentage_in_range(cls, v):
+        if v is not None and not 0 <= v <= 100:
+            raise ValueError("Target % change must be between 0 and 100")
         return v
 
     @field_validator("tracking_values", check_fields=False)

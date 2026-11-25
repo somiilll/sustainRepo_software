@@ -12,6 +12,7 @@ from typing import Any, Dict, List, Optional
 from pydantic import BaseModel, ConfigDict, field_validator, model_validator
 
 from shared.utils.emission_records import normalize_reporting_period_for_storage
+from shared.validators.numeric_rules import check_values
 
 
 class DynamicFieldValue(BaseModel):
@@ -125,6 +126,14 @@ class EmissionRecordCreate(BaseModel):
         if not normalized:
             raise ValueError("reporting_period must be a valid YYYY-MM, CYyyyy, or FY yyyy-yyyy value")
         return normalized
+
+    @model_validator(mode="after")
+    def validate_non_negative_inputs(self):
+        check_values(self.dynamic_field_values)
+        check_values(self.employees)
+        check_values(self.monthly_totals)
+        check_values(self.yearly_total)
+        return self
 
     @model_validator(mode="after")
     def validate_c6_travel_counts_for_reporting_period(self):

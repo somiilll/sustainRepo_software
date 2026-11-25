@@ -4,9 +4,17 @@ ESG Records Module - Contracts/Models
 Reusable architecture for Environment, Social, and Governance records.
 """
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 from typing import Optional, List, Dict, Any, Literal
 from datetime import datetime
+
+from shared.validators.numeric_rules import check_values
+
+
+def validate_field_values(value):
+    if value:
+        check_values(value)
+    return value
 
 
 # =============================================================================
@@ -187,6 +195,8 @@ class CreateRecordRequest(BaseModel):
     notes: Optional[str] = None
     status: Optional[str] = None  # 'draft' or 'completed' (default completed)
 
+    _check_field_values = field_validator("field_values")(validate_field_values)
+
     @model_validator(mode="after")
     def validate_complete_reporting_period(self):
         if self.status == "draft":
@@ -206,6 +216,8 @@ class UpdateRecordRequest(BaseModel):
     notes: Optional[str] = None
     change_reason: Optional[str] = None
     status: Optional[str] = None  # For resubmitting rejected records
+
+    _check_field_values = field_validator("field_values")(validate_field_values)
 
     @model_validator(mode="after")
     def validate_complete_reporting_period(self):

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { numberGuard } from '../lib/numericGuards';
 import axios from 'axios';
 import { useAuth } from '../contexts/AuthContext';
 import { toast } from 'sonner';
@@ -455,9 +456,9 @@ function TargetFormDialog({ open, onClose, onSubmit, editData, kpis, orgReportin
           {isPct && (
             <>
               <div className="grid grid-cols-3 gap-4">
-                <div><Label className="text-sm">Base Year Value *</Label><Input type="number" value={form.base_year_value} onChange={e => setForm(f => ({...f, base_year_value: e.target.value}))} className="mt-1" /></div>
-                <div><Label className="text-sm">Avg Annual Growth Rate % *</Label><Input type="number" value={form.growth_rate} onChange={e => setForm(f => ({...f, growth_rate: e.target.value}))} placeholder="e.g., 20" className="mt-1" /></div>
-                <div><Label className="text-sm">Reduction Target % *</Label><Input type="number" value={form.reduction_percentage} onChange={e => setForm(f => ({...f, reduction_percentage: e.target.value}))} placeholder="e.g., 50" className="mt-1" /></div>
+                <div><Label className="text-sm">Base Year Value *</Label><Input type="number" value={form.base_year_value} {...numberGuard(e => setForm(f => ({...f, base_year_value: e.target.value})))} className="mt-1" /></div>
+                <div><Label className="text-sm">Avg Annual Growth Rate % *</Label><Input type="number" value={form.growth_rate} {...numberGuard(e => setForm(f => ({...f, growth_rate: e.target.value})), { max: 100 })} placeholder="e.g., 20" className="mt-1" /></div>
+                <div><Label className="text-sm">Reduction Target % *</Label><Input type="number" value={form.reduction_percentage} {...numberGuard(e => setForm(f => ({...f, reduction_percentage: e.target.value})), { max: 100 })} placeholder="e.g., 50" className="mt-1" /></div>
               </div>
               {computedTarget != null && <p className="text-xs text-emerald-600">Computed Target Value: {computedTarget.toLocaleString()} {form.unit}</p>}
             </>
@@ -465,8 +466,8 @@ function TargetFormDialog({ open, onClose, onSubmit, editData, kpis, orgReportin
 
           {isIntensity && (
             <div className="grid grid-cols-2 gap-4">
-              <div><Label className="text-sm">Base Year Intensity *</Label><Input type="number" step="any" value={form.base_year_intensity} onChange={e => setForm(f => ({...f, base_year_intensity: e.target.value}))} placeholder="e.g., 3.1" className="mt-1" /></div>
-              <div><Label className="text-sm">Target Year Intensity *</Label><Input type="number" step="any" value={form.target_intensity} onChange={e => setForm(f => ({...f, target_intensity: e.target.value}))} placeholder="e.g., 1.1" className="mt-1" /></div>
+              <div><Label className="text-sm">Base Year Intensity *</Label><Input type="number" step="any" value={form.base_year_intensity} {...numberGuard(e => setForm(f => ({...f, base_year_intensity: e.target.value})))} placeholder="e.g., 3.1" className="mt-1" /></div>
+              <div><Label className="text-sm">Target Year Intensity *</Label><Input type="number" step="any" value={form.target_intensity} {...numberGuard(e => setForm(f => ({...f, target_intensity: e.target.value})))} placeholder="e.g., 1.1" className="mt-1" /></div>
             </div>
           )}
 

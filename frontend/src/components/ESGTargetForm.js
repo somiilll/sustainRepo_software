@@ -7,6 +7,7 @@
  * 3. Target Definition (Type, Goal, Baseline)
  * 4. Tracking (Mode, Values, Thresholds)
  */
+import { numberGuard } from '../lib/numericGuards';
 import React, { useState, useEffect, useMemo } from 'react';
 import axios from 'axios';
 import { useAuth } from '../contexts/AuthContext';
@@ -736,7 +737,7 @@ export default function ESGTargetForm({ section, initialData, onSubmit, onCancel
                     <Input
                       type="number"
                       value={formData.minimum_value}
-                      onChange={(e) => updateField('minimum_value', e.target.value)}
+                      {...numberGuard((e) => updateField('minimum_value', e.target.value))}
                       placeholder="Min value"
                       className="mt-1"
                     />
@@ -746,7 +747,7 @@ export default function ESGTargetForm({ section, initialData, onSubmit, onCancel
                     <Input
                       type="number"
                       value={formData.maximum_value}
-                      onChange={(e) => updateField('maximum_value', e.target.value)}
+                      {...numberGuard((e) => updateField('maximum_value', e.target.value))}
                       placeholder="Max value"
                       className="mt-1"
                     />
@@ -800,12 +801,11 @@ export default function ESGTargetForm({ section, initialData, onSubmit, onCancel
                   <Input
                     type="number"
                     value={formData.baseline?.value || ''}
-                    onChange={(e) => {
+                    {...numberGuard((e) => {
                       updateNestedField('baseline', 'value', e.target.value);
                       setBaselineFromGHG(false); // User modified, no longer from GHG
-                    }}
+                    })}
                     placeholder="Baseline value"
-                    min="0"
                     className="mt-1"
                   />
                 </div>
@@ -859,7 +859,7 @@ export default function ESGTargetForm({ section, initialData, onSubmit, onCancel
                           <Input
                             type="number"
                             value={formData.percentage_amount}
-                            onChange={(e) => updateField('percentage_amount', e.target.value)}
+                            {...numberGuard((e) => updateField('percentage_amount', e.target.value), { max: 100 })}
                             placeholder="e.g., 20"
                             data-testid="percentage-amount-input"
                           />
@@ -887,10 +887,8 @@ export default function ESGTargetForm({ section, initialData, onSubmit, onCancel
                       <div className="flex gap-2 mt-1">
                         <Input
                           type="number"
-                          min="0"
-                          max={isShareTarget ? 100 : undefined}
                           value={formData.target_value}
-                          onChange={(e) => updateField('target_value', e.target.value)}
+                          {...numberGuard((e) => updateField('target_value', e.target.value), { max: isShareTarget ? 100 : undefined })}
                           placeholder={isShareTarget ? 'e.g., 40' : formData.target_type === 'intensity_revenue' ? 'e.g., 0.45' : formData.target_type === 'intensity_production' ? 'e.g., 0.45' : 'Enter target value'}
                           className="flex-1"
                           data-testid="target-value-input"
@@ -950,9 +948,8 @@ export default function ESGTargetForm({ section, initialData, onSubmit, onCancel
                           <Label className="text-xs text-text-muted">{year}</Label>
                           <Input
                             type="number"
-                            min="0"
                             value={formData.tracking_values?.[year] || ''}
-                            onChange={(e) => updateField('tracking_values', { ...formData.tracking_values, [year]: e.target.value })}
+                            {...numberGuard((e) => updateField('tracking_values', { ...formData.tracking_values, [year]: e.target.value }))}
                             placeholder="Value"
                             className="mt-1"
                           />
@@ -990,9 +987,8 @@ export default function ESGTargetForm({ section, initialData, onSubmit, onCancel
                           <Label className="text-xs text-text-muted">{label}</Label>
                           <Input
                             type="number"
-                            min="0"
                             value={formData.tracking_values?.[key] || ''}
-                            onChange={(e) => updateField('tracking_values', { ...formData.tracking_values, [key]: e.target.value })}
+                            {...numberGuard((e) => updateField('tracking_values', { ...formData.tracking_values, [key]: e.target.value }))}
                             placeholder="Value"
                             className="mt-1"
                           />
