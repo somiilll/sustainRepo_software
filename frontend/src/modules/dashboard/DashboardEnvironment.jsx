@@ -202,7 +202,7 @@ export default function DashboardEnvironment({ data }) {
 
       <SectionHeader icon={Droplets} color={ENV_COLORS.water} title="Water" testId="env-section-water"
         subtitle={`${formatNumber(inUnit(waterTotals.withdrawn, waterHeadline))} ${waterHeadline.unit} withdrawn · ${formatNumber(waterTotals.recycledPct)}% recycled`} to="/environment/water/analysis" linkLabel="Water dashboard" />
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_1fr_1.7fr]">
         <SectionCard title="Water balance" subtitle={`Withdrawal → consumption → discharge → recycle · ${waterHeadline.unit}`} accent={WATER_COLORS.withdrawn} testId="section-water-balance" className="h-full" contentClassName="flex h-full flex-col">
           {waterTotals.withdrawn > 0
             ? <div className="flex flex-1 items-center"><WaterSankey withdrawn={waterTotals.withdrawn} consumed={waterTotals.consumed} discharged={waterTotals.discharged} recycled={waterTotals.recycled} /></div>

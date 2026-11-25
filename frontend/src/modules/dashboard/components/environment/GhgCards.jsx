@@ -49,35 +49,14 @@ function ScopeStack({ scopes, total }) {
   );
 }
 
-function TopSources({ hotspots, total, colorOf }) {
-  const top = hotspots.slice(0, 5);
-  return (
-    <div className="mt-6" data-testid="ghg-top-sources">
-      <p className="text-[11px] font-semibold uppercase tracking-wider text-stone-500">Top emission sources · all scopes</p>
-      <ol className="mt-4 flex flex-col gap-[11px]">
-        {top.map((h, i) => (
-          <li key={h.name} className="grid grid-cols-[1rem_minmax(0,1.3fr)_minmax(0,1.6fr)_3rem] items-center gap-3 text-xs">
-            <span className="text-stone-400">{i + 1}</span>
-            <span className="flex items-center gap-2 text-stone-700"><span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: colorOf(h.name) }} />{sentenceCase(h.name)}</span>
-            <span className="h-1.5 overflow-hidden rounded-full bg-stone-100"><span className="block h-full rounded-full" style={{ width: `${(h.value / (top[0]?.value || 1)) * 100}%`, backgroundColor: colorOf(h.name) }} /></span>
-            <span className="text-right font-semibold tabular-nums text-stone-800">{formatNumber(pct(h.value, total), 1)}%</span>
-          </li>
-        ))}
-      </ol>
-    </div>
-  );
-}
-
 export default function GhgCards({ detail }) {
   const scope1 = (detail?.scope1_breakdown || []).filter((i) => i.value > 0);
   const scope2 = (detail?.scope2_breakdown || []).filter((i) => i.value > 0);
   const upstream = detail?.scope3_upstream || [];
   const downstream = detail?.scope3_downstream || [];
-  const hotspots = detail?.hotspots || [];
   const s1 = sumOf(scope1); const s2 = sumOf(scope2); const s3 = sumOf(upstream) + sumOf(downstream);
   const total = s1 + s2 + s3;
-  const names1 = new Set(scope1.map((i) => i.name)); const names2 = new Set(scope2.map((i) => i.name));
-  const colorOf = (name) => (names1.has(name) ? SCOPE_COLORS.scope1 : names2.has(name) ? SCOPE_COLORS.scope2 : SCOPE_COLORS.scope3);
+  const scope3 = [...upstream, ...downstream].filter((i) => i.value > 0);
   const stack = [{ name: 'Scope 1', value: s1, color: SCOPE_COLORS.scope1 }, { name: 'Scope 2', value: s2, color: SCOPE_COLORS.scope2 }, { name: 'Scope 3', value: s3, color: SCOPE_COLORS.scope3 }];
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
@@ -90,11 +69,9 @@ export default function GhgCards({ detail }) {
       </SectionCard>
       <SectionCard title="Value chain emissions" subtitle="Scope 3 composition · tCO₂e" accent={SCOPE_COLORS.scope3} testId="section-scope-3">
         <div className="flex flex-col gap-6">
-          {upstream.length > 0 && <ScopeBlock color={SCOPE_COLORS.scope3} shades={SHADES.scope3} title="Scope 3" subtitle="Upstream" items={upstream} grandTotal={total} testId="ghg-scope3-upstream" />}
-          {downstream.length > 0 && <ScopeBlock color={SCOPE_COLORS.scope3} shades={SHADES.scope3} title="Scope 3" subtitle="Downstream" items={downstream} grandTotal={total} testId="ghg-scope3-downstream" />}
+          {s3 > 0 && <ScopeBlock color={SCOPE_COLORS.scope3} shades={SHADES.scope3} title="Scope 3" subtitle="Value chain categories" items={scope3} grandTotal={total} testId="ghg-scope3-block" />}
           {s3 === 0 && <p className="py-6 text-center text-xs text-stone-400">No Scope 3 emissions recorded</p>}
         </div>
-        {hotspots.length > 0 && <TopSources hotspots={hotspots} total={total} colorOf={colorOf} />}
       </SectionCard>
     </div>
   );

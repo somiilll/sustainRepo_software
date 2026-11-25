@@ -37,16 +37,16 @@ export default function WaterSankey({ withdrawn, consumed, discharged, recycled 
   const midX = (LEFT_X + BAR + RIGHT_X) / 2;
   const fmt = (v) => `${formatNumber(inUnit(v, unit))} ${unit.unit}`;
   const h = React.createElement;
-  const label = (x, y, props, text) => h('text', { x, y, fontSize: 11, fill: '#292524', ...props }, text);
+  const label = (x, y, props, text) => h('text', { x, y, fontSize: 14, fill: '#292524', ...props }, text);
   const parts = [
     h('rect', { key: 'bar', x: LEFT_X, y: TOP, width: BAR, height: barHeight, rx: 2, fill: WATER_COLORS.withdrawn }),
     label(LEFT_X, TOP - 12, { key: 'wl', fontWeight: 700 }, 'Withdrawal'),
-    label(LEFT_X + 66, TOP - 12, { key: 'wv', fontSize: 10, fill: '#78716C' }, fmt(withdrawn)),
+    label(LEFT_X + 84, TOP - 12, { key: 'wv', fontSize: 12, fill: '#78716C' }, fmt(withdrawn)),
     ...nodes.map((n) => h('g', { key: n.key, 'data-testid': `env-sankey-${n.key}` },
       h('path', { fill: n.color, fillOpacity: 0.32, d: `M${LEFT_X + BAR},${n.sy} C${midX},${n.sy} ${midX},${n.ty} ${RIGHT_X},${n.ty} L${RIGHT_X},${n.ty + n.height} C${midX},${n.ty + n.height} ${midX},${n.sy + n.flow} ${LEFT_X + BAR},${n.sy + n.flow} Z` }),
       h('rect', { x: RIGHT_X, y: n.ty, width: BAR, height: n.height, rx: 2, fill: n.color }),
       label(RIGHT_X + BAR + 12, n.ty + n.height / 2 + 4, { fontWeight: 700 }, n.label),
-      label(W - 4, n.ty + n.height / 2 + 4, { fontSize: 10, textAnchor: 'end', fill: '#78716C' }, fmt(n.value)))),
+      label(W - 4, n.ty + n.height / 2 + 4, { fontSize: 12, textAnchor: 'end', fill: '#78716C' }, fmt(n.value)))),
   ];
   return h('svg', { viewBox: `0 0 ${W} ${targetY - GAP + 16}`, className: 'w-full', role: 'img', 'aria-label': 'Water balance flow', 'data-testid': 'env-water-sankey' }, parts);
 }
