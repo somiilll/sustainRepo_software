@@ -26,6 +26,7 @@ from modules.dashboards.avoided_emissions import calculate_avoided_green_energy_
 from shared.database.mongo import db
 from modules.esg_records.visibility import scoped_dashboard_db
 from modules.dashboards.esg_analytics_service import get_esg_analytics
+from modules.dashboards.energy_detail_service import get_energy_detail
 from modules.dashboards.environment_detail_service import get_environment_detail
 from modules.dashboards.social_detail_service import get_social_detail
 from modules.dashboards.governance_detail_service import get_governance_detail
@@ -84,6 +85,21 @@ async def get_dashboard_environment_detail(
         raise HTTPException(status_code=400, detail="No organization")
     selected_facilities = [item.strip() for item in facility_ids.split(",") if item.strip()] if facility_ids else None
     return await get_environment_detail(await scoped_dashboard_db(db, current_user), org_id, start_date, end_date, selected_facilities)
+
+
+@router.get("/dashboard/energy-detail")
+async def get_dashboard_energy_detail(
+    start_date: str,
+    end_date: str,
+    facility_ids: Optional[str] = None,
+    current_user: dict = Depends(get_current_user),
+):
+    """Energy dashboard data in GJ: monthly totals, energy sources and per-facility sources."""
+    org_id = current_user.get("organization_id")
+    if not org_id:
+        raise HTTPException(status_code=400, detail="No organization")
+    selected_facilities = [item.strip() for item in facility_ids.split(",") if item.strip()] if facility_ids else None
+    return await get_energy_detail(await scoped_dashboard_db(db, current_user), org_id, start_date, end_date, selected_facilities)
 
 
 @router.get("/dashboard/esg-analytics")

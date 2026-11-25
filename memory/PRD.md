@@ -1182,3 +1182,9 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 - Emissions by Scope donut restyled (thicker ring, white gaps, larger TOTAL/tCO2e centre).
 - Facility-wise Emissions: fills box height, eased bar animation on resize, tCO2e y-axis label. Emissions trend: tCO2e y-axis label.
 - Not browser-verified after the last edit (user asked not to test): donut look, resize smoothness, greyed upcoming labels.
+
+## Update 2026-11-25 (Energy dashboard)
+- New `/api/dashboard/energy-detail` (GJ): monthly totals, six energy sources, per-facility sources.
+- Energy dashboard shows Joules auto-scaled (J..EJ); intensities J/<currency> and scaled J/<production unit>.
+- KPI cards use GHG KpiCard with % change vs previous month/year; trend + intensity charts use shared MonthlyTrendChart (No data / Upcoming); new source-breakdown card, facility stacked-by-source bars, renewable donut.
+- Only a smoke screenshot taken (user asked not to test further).
