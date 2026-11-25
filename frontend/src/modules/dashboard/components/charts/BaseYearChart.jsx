@@ -62,7 +62,7 @@ export default function BaseYearChart({
   const pct = (v) => `${Math.max((Number(v || 0) / maxValue) * 100, v > 0 ? 2 : 0)}%`;
 
   const BarRow = ({ label, value, color, testId }) => (
-    <div className="grid grid-cols-[130px_minmax(0,1fr)_96px] items-center gap-3" data-testid={testId}>
+    <div className="grid grid-cols-[190px_minmax(0,1fr)_96px] items-center gap-3" data-testid={testId}>
       <span className="truncate text-[11px] text-stone-500" title={label}>{label}</span>
       <div className="h-5 rounded-sm bg-stone-100">
         <div className="h-full rounded-sm transition-[width] duration-500" style={{ width: pct(value), background: color }} />
@@ -88,12 +88,12 @@ export default function BaseYearChart({
             {r.hasBase === false ? (
               <>
                 <p className="mb-1.5 text-xs text-stone-500" data-testid="base-year-missing-note">No base year has been set for {r.scope}, so there is nothing to compare against.</p>
-                <BarRow label={r.reportingYearLabel} value={r.reportingYear} color={r.reportingColor} testId={`base-year-reporting-${r.scope.replace(' ', '').toLowerCase()}`} />
+                <BarRow label={`Current : ${r.reportingYearLabel}`} value={r.reportingYear} color={r.reportingColor} testId={`base-year-reporting-${r.scope.replace(' ', '').toLowerCase()}`} />
               </>
             ) : (
               <div className="space-y-1.5">
-                <BarRow label={r.baseYearLabel} value={r.baseYear} color={r.baseColor} testId={`base-year-base-${r.scope.replace(' ', '').toLowerCase()}`} />
-                <BarRow label={r.reportingYearLabel} value={r.reportingYear} color={r.reportingColor} testId={`base-year-reporting-${r.scope.replace(' ', '').toLowerCase()}`} />
+                <BarRow label={`Base : ${r.baseYearLabel}`} value={r.baseYear} color={r.baseColor} testId={`base-year-base-${r.scope.replace(' ', '').toLowerCase()}`} />
+                <BarRow label={`Current : ${r.reportingYearLabel}`} value={r.reportingYear} color={r.reportingColor} testId={`base-year-reporting-${r.scope.replace(' ', '').toLowerCase()}`} />
               </div>
             )}
           </div>

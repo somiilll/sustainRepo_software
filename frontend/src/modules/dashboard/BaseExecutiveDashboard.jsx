@@ -289,7 +289,7 @@ export default function BaseExecutiveDashboard({ data, hasScope3 }) {
               accent="#10B981"
               testId="section-scope-trend"
             >
-              <ScopeTrendChart data={filteredData.trend} hasScope3={hasScope3} />
+              <ScopeTrendChart data={filteredData.trend} hasScope3={hasScope3} dateRange={dateRange} />
             </SectionCard>
 
             <SectionCard

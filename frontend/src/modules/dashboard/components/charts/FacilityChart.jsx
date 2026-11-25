@@ -16,7 +16,7 @@ const SCOPE_BARS = [
   { key: 'scope3', label: 'Scope 3', color: SCOPE_COLORS.scope3 },
 ];
 
-const COLUMN_WIDTH = 96;
+const COLUMN_WIDTH = 56;
 
 const formatEmissions = formatNumber;
 
@@ -86,9 +86,9 @@ export default function FacilityChart({ facilities = [], height = 400, className
           <button key={tab.id} type="button" role="tab" aria-selected={activeScope === tab.id} onClick={() => setActiveScope(tab.id)} data-testid={`facility-emissions-filter-${tab.id}`} className={`rounded-md border px-2.5 py-1 text-[11px] font-semibold transition-colors ${activeScope === tab.id ? 'border-primary bg-primary text-white' : 'border-stone-200 bg-white text-stone-600 hover:border-primary/30 hover:text-primary'}`}>{tab.label}</button>
         ))}
       </div>
-      <div className="overflow-x-auto" data-testid="facility-chart-scroll">
-        <div style={{ minWidth: chartWidth }}>
-          <ResponsiveContainer width="100%" height={isFluid ? 360 : Math.max(Number(height) || 340, 300)}>
+      <div className={`overflow-x-auto ${isFluid ? 'relative min-h-[300px] flex-1' : ''}`} data-testid="facility-chart-scroll">
+        <div className={isFluid ? 'absolute inset-y-0 left-0 w-full' : ''} style={{ minWidth: chartWidth }}>
+          <ResponsiveContainer width="100%" height={isFluid ? '100%' : Math.max(Number(height) || 340, 300)}>
             <BarChart data={rows} margin={{ top: 24, right: 12, left: 0, bottom: 4 }} barCategoryGap="30%">
               <CartesianGrid strokeDasharray="3 3" stroke="#E7E5E4" vertical={false} />
               <XAxis dataKey="name" stroke="#57534E" fontSize={11} tickLine={false} axisLine={false} interval={0} />
