@@ -3,7 +3,12 @@ from typing import Any, Dict, List, Optional
 
 from modules.dashboards.record_queries import esg_record_query, fetch_records
 
-EMPLOYEE_DIVERSITY_REGEX = "diversity|employee"
+EMPLOYEE_DIVERSITY = "Employee Diversity"
+BOARD_DIVERSITY = "Board of Directors Diversity"
+TRAINING_SUBCATEGORIES = ("General Training", "Training on BRSR Principles")
+EMPLOYEE_TURNOVER = "Employee Turnover"
+COMPLAINT_SUBCATEGORIES = ("Internal Complaints", "Consumer Complaints", "Complaints on Principles")
+HEALTH_SAFETY = "Health & Safety Incidents"
 
 _DETAIL_PROJECTION = {"_id": 0, "category": 1, "subcategory": 1, "field_values": 1, "reporting_period": 1}
 _ANALYTICS_PROJECTION = {"_id": 0, "field_values": 1, "reporting_period": 1, "created_at": 1}
@@ -20,9 +25,9 @@ async def fetch_social_records(
     return await fetch_records(db, "social_records", query, projection)
 
 
-def is_employee_diversity(subcategory: Optional[str]) -> bool:
-    sub = (subcategory or "").lower()
-    return "diversity" in sub or "employee" in sub
+def subcategory_in(subcategory: Optional[str], *names: str) -> bool:
+    """Exact (case-insensitive) match against the subcategory names from the record category setup."""
+    return (subcategory or "").strip().lower() in {name.lower() for name in names}
 
 
 async def fetch_employee_diversity_totals(
@@ -32,7 +37,7 @@ async def fetch_employee_diversity_totals(
     """Employees, male and female headcount summed over approved Employee Diversity records."""
     query: Dict[str, Any] = {
         **esg_record_query(org_id, facility_ids),
-        "subcategory": {"$regex": EMPLOYEE_DIVERSITY_REGEX, "$options": "i"},
+        "subcategory": EMPLOYEE_DIVERSITY,
     }
     if period_conditions:
         query = {"$and": [query, {"$or": period_conditions}]}

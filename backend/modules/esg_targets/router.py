@@ -209,23 +209,6 @@ def _resolve_target_value(target: dict, period: dict) -> Optional[float]:
 
 
 
-def _resolve_effective_target_value(target: dict, period: dict) -> Optional[float]:
-    """Resolve percentage targets from their explicit reduction fields."""
-    if target.get("target_type") != "percentage" or target.get("percentage_amount") is None:
-        return _resolve_target_value(target, period)
-
-    baseline = target.get("baseline") or {}
-    try:
-        baseline_value = float(baseline.get("value"))
-        percentage_amount = float(target.get("percentage_amount"))
-    except (TypeError, ValueError):
-        return _resolve_target_value(target, period)
-
-    direction = target.get("percentage_direction", "decrease")
-    multiplier = 1 + percentage_amount / 100 if direction == "increase" else 1 - percentage_amount / 100
-    return baseline_value * multiplier
-
-
 async def _is_share_target(target: dict) -> bool:
     """Percentage-type target on a KPI that is a share of a Total KPI (e.g. Renewable Energy / Total Energy)."""
     from modules.kpi_engine.share_calculator import resolve_share
@@ -505,7 +488,7 @@ async def list_targets_with_progress(
                     target_with_progress["unit"] = "%"
                 
                 actual_value = calculation.get("value")
-                target_value = _resolve_effective_target_value(target, period)
+                target_value = _resolve_target_value(target, period)
                 goal_type = target.get("goal_type", "upper_limit")
                 
                 # For intensity targets: compute actual_intensity = emissions / denominator
@@ -630,7 +613,7 @@ async def get_target_progress(
     calculation = await _target_calc(target, org_id, facility_ids, period)
     
     actual_value = calculation.get("value")
-    target_value = _resolve_effective_target_value(target, period)
+    target_value = _resolve_target_value(target, period)
     goal_type = target.get("goal_type", "upper_limit")
     
     progress_result = _calculate_progress(actual_value, target_value, goal_type, target)

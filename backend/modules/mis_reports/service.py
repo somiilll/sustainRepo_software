@@ -207,7 +207,7 @@ async def _enrich_targets_with_progress(targets_raw: List[Dict], organization_id
             "gap": None,
             "target_type": t.get("target_type", "absolute"),
             "goal_type": t.get("goal_type", "upper_limit"),
-            "target_direction": t.get("target_direction") or t.get("percentage_direction") or inferred_legacy_target_direction(t.get("name") or t.get("target_name", "")),
+            "target_direction": t.get("target_direction") or inferred_legacy_target_direction(t.get("name") or t.get("target_name", "")),
             "status": "No Data",
             "tracking_values": t.get("tracking_values"),
         }
@@ -234,17 +234,6 @@ async def _enrich_targets_with_progress(targets_raw: List[Dict], organization_id
                         actual_value = None
                     elif actual_value is not None:
                         actual_value = round(actual_value / denom["value"], 6)
-
-                # Percentage targets: recalculate absolute target from baseline × percentage
-                if t.get("target_type") == "percentage" and t.get("percentage_amount"):
-                    baseline = t.get("baseline") or {}
-                    bv = float(baseline.get("value", 0)) if baseline else 0
-                    pct = float(t.get("percentage_amount", 0))
-                    if bv and pct:
-                        direction = t.get("percentage_direction", "decrease")
-                        new_tv = bv * (1 + pct / 100) if direction == "increase" else bv * (1 - pct / 100)
-                        if target_value is None or abs((target_value or 0) - new_tv) > 0.01:
-                            target_value = new_tv
 
                 progress = _calculate_progress(actual_value, target_value, goal_type, t)
                 entry["actual_value"] = actual_value

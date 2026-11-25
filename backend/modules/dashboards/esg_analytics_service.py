@@ -3,7 +3,7 @@ from typing import Dict, Iterable, List, Optional
 
 from modules.dashboards.environment_data import energy_mwh_split, fetch_environment_emissions, fetch_environment_records
 from modules.dashboards.governance_data import fetch_governance_records
-from modules.dashboards.social_data import fetch_social_records
+from modules.dashboards.social_data import HEALTH_SAFETY, fetch_social_records, subcategory_in
 from modules.dashboards.workforce_formulas import ltifr, turnover_rate
 
 
@@ -410,7 +410,7 @@ async def get_esg_analytics(db, org_id: str, start_date: str, end_date: str, fac
             safety_rows[flow_m]["fatalities"] += fatalities
             safety_rows[flow_m]["lostTimeInjuries"] += injuries_gov
             safety_rows[flow_m]["nearMisses"] += near_misses
-            if "health" in subcategory or "safety" in subcategory:
+            if subcategory_in(subcategory, HEALTH_SAFETY):
                 incidents_rows[flow_m]["healthSafety"] += fatalities + injuries_gov + near_misses
             if "violation" in subcategory:
                 incidents_rows[flow_m]["violations"] += number(values.get("no_of_incidents") or values.get("number_of_incidents") or values.get("count") or values.get("quantity") or 1)

@@ -1,7 +1,10 @@
 """Social detail service — workforce, diversity, training, complaints, health & safety breakdowns."""
 from typing import Dict, List, Optional
 
-from modules.dashboards.social_data import fetch_social_records, is_employee_diversity
+from modules.dashboards.social_data import (
+    BOARD_DIVERSITY, COMPLAINT_SUBCATEGORIES, EMPLOYEE_DIVERSITY, EMPLOYEE_TURNOVER, HEALTH_SAFETY,
+    TRAINING_SUBCATEGORIES, fetch_social_records, subcategory_in,
+)
 from modules.dashboards.workforce_formulas import workforce_rates
 from modules.esg_records.services.dashboard.date_utils import build_date_filter
 
@@ -85,7 +88,7 @@ async def get_social_detail(
         period = _period_key(rec.get("reporting_period"))
 
         # --- Employee Diversity ---
-        if is_employee_diversity(sub):
+        if subcategory_in(sub, EMPLOYEE_DIVERSITY):
             emps = int(fv.get("no_of_employees") or 0)
             male = int(fv.get("no_of_male") or 0)
             female = int(fv.get("no_of_female") or 0)
@@ -114,7 +117,7 @@ async def get_social_detail(
             workforce_composition[period]["contract"] += contract
 
         # --- Board ---
-        if "board" in sub or "director" in sub:
+        if subcategory_in(sub, BOARD_DIVERSITY):
             board_male += int(fv.get("no_of_male_directors") or fv.get("no_of_male") or 0)
             board_female += int(fv.get("no_of_female_directors") or fv.get("no_of_female") or 0)
             board_minority += int(fv.get("no_of_directors_minority") or fv.get("no_of_employees_belonging_to_minority") or 0)
@@ -123,7 +126,7 @@ async def get_social_detail(
             total_board = int(board_male + board_female)
 
         # --- Training ---
-        if "training" in sub or "learning" in sub:
+        if subcategory_in(sub, *TRAINING_SUBCATEGORIES):
             count = int(fv.get("no_of_trainings_done") or 0)
             total_trainings += count
 
@@ -134,7 +137,7 @@ async def get_social_detail(
                 training_trend[period] = training_trend.get(period, 0) + count
 
         # --- Employee Movement ---
-        if "movement" in sub or "hire" in sub or "turnover" in sub or "retention" in sub:
+        if subcategory_in(sub, EMPLOYEE_TURNOVER):
             nh = int(fv.get("new_hires") or fv.get("no_of_new_hires") or 0)
             to = int(fv.get("turnover") or fv.get("employee_turnover") or 0)
             rr = float(fv.get("retention_rate") or fv.get("employee_retention_rate") or 0)
@@ -149,7 +152,7 @@ async def get_social_detail(
             employee_movement[period]["retention"] = rr
 
         # --- Complaints ---
-        if "complaint" in sub:
+        if subcategory_in(sub, *COMPLAINT_SUBCATEGORIES):
             ic = int(fv.get("total_no_of_complaints_recieved") or 0)
             pc = int(fv.get("no_of_posh_complaints") or 0)
             cc = int(fv.get("total_no_of_complaints") or 0)
@@ -182,7 +185,7 @@ async def get_social_detail(
                 complaint_filed_against[fa] = complaint_filed_against.get(fa, 0) + ic + pc + cc + ec + sc
 
         # --- Health & Safety ---
-        if "health" in sub or "safety" in sub or "incident" in sub:
+        if subcategory_in(sub, HEALTH_SAFETY):
             incidents = int(fv.get("total_no_of_incidents") or fv.get("total_incidents") or 0)
             lti = int(fv.get("no_of_loss_time_injuries") or fv.get("loss_time_injuries") or 0)
             fatalities = int(fv.get("no_of_fatality") or fv.get("no_of_fatalities") or 0)

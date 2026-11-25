@@ -82,20 +82,13 @@ class BaselineConfig(BaseModel):
 
 
 class NonNegativeTargets(BaseModel):
-    """Target values (single value or per-period values) can never be negative; percentages stay within 0-100."""
+    """Target values (single value or per-period values) can never be negative."""
 
     @field_validator("target_value", "minimum_value", "maximum_value", check_fields=False)
     @classmethod
     def _target_not_negative(cls, v):
         if v is not None and v < 0:
             raise ValueError("Target value cannot be negative")
-        return v
-
-    @field_validator("percentage_amount", check_fields=False)
-    @classmethod
-    def _percentage_in_range(cls, v):
-        if v is not None and not 0 <= v <= 100:
-            raise ValueError("Target % change must be between 0 and 100")
         return v
 
     @field_validator("tracking_values", check_fields=False)
@@ -134,8 +127,6 @@ class ESGTargetCreate(NonNegativeTargets):
     minimum_value: Optional[float] = None      # For RANGE
     maximum_value: Optional[float] = None      # For RANGE
     unit: Optional[str] = None                 # Inherited from KPI, stored for display
-    percentage_direction: Optional[str] = None  # "increase" or "decrease" for percentage targets
-    percentage_amount: Optional[float] = None   # The % value (e.g., 20 for 20%)
     target_direction: Optional[str] = None      # decrease, increase, or maintain; derived from goal_type when omitted
     
     # Baseline
@@ -178,8 +169,6 @@ class ESGTargetUpdate(NonNegativeTargets):
     minimum_value: Optional[float] = None
     maximum_value: Optional[float] = None
     unit: Optional[str] = None
-    percentage_direction: Optional[str] = None
-    percentage_amount: Optional[float] = None
     target_direction: Optional[str] = None
     
     baseline: Optional[BaselineConfig] = None
@@ -226,8 +215,6 @@ class ESGTargetResponse(BaseModel):
     minimum_value: Optional[float] = None
     maximum_value: Optional[float] = None
     unit: Optional[str] = None
-    percentage_direction: Optional[str] = None
-    percentage_amount: Optional[float] = None
     target_direction: Optional[str] = None
     
     baseline: Optional[Dict[str, Any]] = None
