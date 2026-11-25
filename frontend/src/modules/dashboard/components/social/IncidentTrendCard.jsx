@@ -21,7 +21,7 @@ export default function IncidentTrendCard({ kpis, trend, dateRange }) {
       <div className="grid grid-cols-3 gap-3">
         <Tile value={formatNumber(kpis.total_incidents || 0, 0)} label="Total incidents" color="#292524" testId="hs-total-incidents" />
         <Tile value={formatNumber(kpis.total_fatalities || 0, 0)} label="Fatalities" color="#D2544E" testId="hs-fatalities" />
-        <Tile value={formatNumber(kpis.ltifr || 0, 1)} label="LTIFR · per 1M hours" color="#B5502D" testId="hs-ltifr" />
+        <Tile value={formatNumber(kpis.ltifr || 0, 2)} label="LTIFR · per 1M hours" color="#B5502D" testId="hs-ltifr" />
       </div>
       <div className="mt-3">
         {rows.length > 0

@@ -49,7 +49,7 @@ def return_to_work_rate(returned: float, took_leave: float) -> Optional[float]:
 
 def ltifr(injuries: float, hours: float) -> Optional[float]:
     """Lost-time injuries per 1,000,000 hours worked."""
-    return injuries / hours * 1_000_000 if hours > 0 else None
+    return round(injuries / hours * 1_000_000, 2) if hours > 0 else None
 
 
 def retention_rate(retained: float, returned: float) -> Optional[float]:
