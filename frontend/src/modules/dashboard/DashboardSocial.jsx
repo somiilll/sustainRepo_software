@@ -13,8 +13,6 @@ import { format } from 'date-fns';
 import { useAuth } from '../../contexts/AuthContext';
 import { useDashboardApi } from './hooks/useDashboardApi';
 import {
-  BarChart,
-  Bar,
   XAxis,
   YAxis,
   Tooltip,
@@ -22,10 +20,6 @@ import {
   CartesianGrid,
   LineChart,
   Line,
-  Legend,
-  PieChart,
-  Pie,
-  Cell,
 } from 'recharts';
 
 import StickyFilterBar from './components/filters/StickyFilterBar';
@@ -58,7 +52,6 @@ const ORANGE = { 500: '#f97316', 400: '#fb923c', 300: '#fdba74', 200: '#fed7aa' 
 const RED    = { 500: '#ef4444', 400: '#f87171', 300: '#fca5a5' };
 const GREEN  = { 500: '#059669', 400: '#34d399' };
 
-const COMPLAINT_COLORS = [RED[500], ORANGE[400], TEAL[500]];
 
 /* ── shared tooltip ────────────────────────── */
 const ChartTooltip = ({ active, payload, label }) => {
@@ -78,32 +71,6 @@ const ChartTooltip = ({ active, payload, label }) => {
     </div>
   );
 };
-
-/* ── horizontal bar helper ─────────────────── */
-function HBarSection({ data, colors, unit = '' }) {
-  const max = Math.max(...data.map(d => d.value), 1);
-  if (!data.length) return <EmptyChart />;
-  return (
-    <div className="space-y-2.5">
-      {data.map((item, i) => {
-        const pct = (item.value / max) * 100;
-        return (
-          <div key={item.name} data-testid={`hbar-${item.name}`}>
-            <div className="flex items-center justify-between mb-0.5">
-              <span className="text-xs font-medium text-stone-700">{item.name}</span>
-              <span className="text-xs font-semibold text-stone-900 tabular-nums">
-                {formatNumber(Number(item.value), unit ? 2 : 0)}{unit ? ` ${unit}` : ''}
-              </span>
-            </div>
-            <div className="h-3 rounded-full bg-stone-100 overflow-hidden">
-              <div className="h-full rounded-full transition-all duration-700" style={{ width: `${Math.max(pct, 0.5)}%`, backgroundColor: colors[i % colors.length] }} />
-            </div>
-          </div>
-        );
-      })}
-    </div>
-  );
-}
 
 /* ── empty chart ───────────────────────────── */
 function EmptyChart({ message = 'No data available' }) {
@@ -201,8 +168,6 @@ export default function DashboardSocial({ data }) {
   const internalTypes = detail?.internal_complaint_types || [];
   const customerTypes = detail?.customer_complaint_types || [];
   const complaintStatus = detail?.complaint_status || [];
-  const complaintFiled = detail?.complaint_filed_against || [];
-  const complaintCats = detail?.complaint_categories || [];
   const safetyTrend = detail?.safety_trend || [];
 
   // Filter props

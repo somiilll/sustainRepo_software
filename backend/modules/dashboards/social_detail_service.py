@@ -78,16 +78,10 @@ async def get_social_detail(
 
     # Complaint breakdowns
     complaint_status: Dict[str, int] = {"Open": 0, "Closed": 0, "Pending": 0}
-    complaint_filed_against: Dict[str, int] = {}
-    complaint_categories: Dict[str, int] = {
-        "Internal": 0, "External": 0, "POSH": 0, "Customer": 0, "Sensitive Data": 0,
-    }
 
     # Workforce composition over time
     workforce_composition: Dict[str, dict] = {}  # period -> {permanent, temporary, workers, contract}
 
-    # Employee movement over time
-    employee_movement: Dict[str, dict] = {}  # period -> {new_hires, turnover, retention}
 
     # Health & safety trend
     safety_entries: list = []  # (reporting_period, incidents)
@@ -165,15 +159,7 @@ async def get_social_detail(
         # --- Employee Movement ---
         if subcategory_in(sub, EMPLOYEE_TURNOVER):
             nh = int(fv.get("new_hires") or fv.get("no_of_new_hires") or 0)
-            to = int(fv.get("turnover") or fv.get("employee_turnover") or 0)
-            rr = float(fv.get("retention_rate") or fv.get("employee_retention_rate") or 0)
             new_hires += nh
-
-            if period not in employee_movement:
-                employee_movement[period] = {"new_hires": 0, "turnover": 0, "retention": 0}
-            employee_movement[period]["new_hires"] += nh
-            employee_movement[period]["turnover"] += to
-            employee_movement[period]["retention"] = rr
 
         # --- Return to work (parental leave) ---
         if subcategory_in(sub, PARENTAL_LEAVE_SUBCATEGORY):
@@ -203,11 +189,6 @@ async def get_social_detail(
             customer_complaints += cc
             external_complaints += ec
 
-            complaint_categories["Internal"] += ic
-            complaint_categories["External"] += ec
-            complaint_categories["POSH"] += pc
-            complaint_categories["Customer"] += cc
-            complaint_categories["Sensitive Data"] += sc
             # Complaint status tracking
             total_for_record = ic + cc + ec + sc
             if pending_complaints > 0:
@@ -215,11 +196,6 @@ async def get_social_detail(
                 complaint_status["Closed"] += max(0, total_for_record - pending_complaints)
             else:
                 complaint_status["Closed"] += total_for_record
-
-            # Filed against
-            fa = fv.get("complaint_filed_against") or ""
-            if fa:
-                complaint_filed_against[fa] = complaint_filed_against.get(fa, 0) + ic + pc + cc + ec + sc
 
         # --- Health & Safety ---
         if subcategory_in(sub, HEALTH_SAFETY):
@@ -235,9 +211,6 @@ async def get_social_detail(
     # Format time series
     def _sorted_series(d):
         return [{"period": k, **v} for k, v in sorted(d.items())]
-
-    def _sorted_trend(d):
-        return [{"period": k, "value": v} for k, v in sorted(d.items())]
 
     def _sorted_breakdown(d):
         return sorted(
@@ -282,12 +255,9 @@ async def get_social_detail(
             "vulnerable": board_vulnerable,
         },
         "workforce_composition": _sorted_series(workforce_composition),
-        "employee_movement": _sorted_series(employee_movement),
         "training_by_attendee": _sorted_breakdown(training_by_attendee),
         "training_trend": build_trend(training_entries, start_date, end_date),
         "complaint_status": _sorted_breakdown(complaint_status),
-        "complaint_filed_against": _sorted_breakdown(complaint_filed_against),
-        "complaint_categories": _sorted_breakdown(complaint_categories),
         "internal_complaint_types": _top_types(internal_types, 5),
         "customer_complaint_types": _top_types(customer_types, 7),
         "safety_trend": build_trend(safety_entries, start_date, end_date, force_month=True),

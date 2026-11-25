@@ -3,7 +3,7 @@
  * Generates comprehensive Social performance report
  */
 
-import { BasePDFGenerator, COLORS, PAGE, BENCHMARKS } from './BasePDFGenerator';
+import { BasePDFGenerator, COLORS, BENCHMARKS } from './BasePDFGenerator';
 
 export class SocialReportGenerator extends BasePDFGenerator {
   constructor(options = {}) {

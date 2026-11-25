@@ -3,7 +3,7 @@
  * Generates comprehensive Governance performance report
  */
 
-import { BasePDFGenerator, COLORS, PAGE, BENCHMARKS } from './BasePDFGenerator';
+import { BasePDFGenerator, COLORS, BENCHMARKS } from './BasePDFGenerator';
 
 export class GovernanceReportGenerator extends BasePDFGenerator {
   constructor(options = {}) {

@@ -6,8 +6,7 @@
  * Data contract: takes the output of `useDashboardData` AS-IS plus a
  * `targets` array from the targets API. No API calls happen here.
  */
-import React, { useEffect, useMemo, useState } from 'react';
-import axios from 'axios';
+import React, { useMemo, useState } from 'react';
 import { format } from 'date-fns';
 import { Activity, BarChart3, Flame, Leaf, Loader2, TreeDeciduous } from 'lucide-react';
 
@@ -32,8 +31,8 @@ import {
 } from './services/dataTransformers';
 import usePreviousYearData from './services/fetchPreviousYearData';
 import { useIntensityData } from './hooks/useIntensityData';
+import { useGhgTargets } from './hooks/useGhgTargets';
 
-const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
 export default function BaseExecutiveDashboard({ data, hasScope3 }) {
   const { getAuthHeader } = useAuth();
@@ -48,38 +47,7 @@ export default function BaseExecutiveDashboard({ data, hasScope3 }) {
   } = data;
 
   const [heatmapView, setHeatmapView] = useState('india');
-  // Targets — fetched once on mount for the PDF export. Errors swallowed.
-  const [targets, setTargets] = useState([]);
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        // Fetch GHG targets from esg_targets where category is "GHG Emissions"
-        const res = await axios.get(`${API}/esg-targets/with-progress?section=environment&category=GHG Emissions&status=active`, { headers: getAuthHeader() });
-        if (!cancelled) {
-          // Transform esg_targets format to the shape the PDF export expects
-          const ghgTargets = (res.data || []).map(t => {
-            return {
-              id: t.id,
-              name: t.target_name || t.name || t.kpi_name || t.subcategory || 'Untitled target',
-              kpi_id: t.kpi_id,
-              category: t.category,
-              subcategory: t.subcategory,
-              _progressPct: t.progress_percentage,
-              actualValue: t.actual_value,
-              targetValue: t.target_value,
-              goalType: t.goal_type,
-              unit: t.unit,
-              reportingPeriod: t.reporting_period,
-            };
-          });
-          setTargets(ghgTargets);
-        }
-      } catch { /* leave empty */ }
-    })();
-    return () => { cancelled = true; };
-  }, [getAuthHeader]);
-
+  const targets = useGhgTargets(getAuthHeader);
   const previousYearTotals = usePreviousYearData({
     dateRange,
     selectedFacilities,
@@ -87,7 +55,6 @@ export default function BaseExecutiveDashboard({ data, hasScope3 }) {
   });
   // --- derived chart data ---
   const totals = filteredData.totals;
-  // const trendDeltas = useMemo(() => deriveTrendDeltas(filteredData.trend), [filteredData.trend]);
   const totalSparkData = useMemo(() => buildSparklineSeries(filteredData.trend, 'total'), [filteredData.trend]);
   const donutData = useMemo(() => buildEmissionsByScope(totals, hasScope3), [totals, hasScope3]);
   const facilitySeries = useMemo(() => buildFacilitySeries(filteredData.facilities), [filteredData.facilities]);

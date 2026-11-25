@@ -3,7 +3,7 @@
  * Generates comprehensive Energy performance report
  */
 
-import { BasePDFGenerator, COLORS, PAGE, BENCHMARKS } from './BasePDFGenerator';
+import { BasePDFGenerator, COLORS, BENCHMARKS } from './BasePDFGenerator';
 
 export class EnergyReportGenerator extends BasePDFGenerator {
   constructor(options = {}) {

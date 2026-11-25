@@ -95,7 +95,7 @@ export function useIntensityData(dateRange, selectedFacilities = []) {
                 totalProduction += monthlyTotal;
                 unit = unit || data.unit;
               }
-            } catch (err) {
+            } catch {
               // Skip facilities with no production data
               console.warn(`No production data for facility ${facilityId}`);
             }
