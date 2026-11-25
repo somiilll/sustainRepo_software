@@ -37,7 +37,7 @@ def _add(target: Dict[str, float], record: dict) -> None:
 
 
 def _rounded(values: Dict[str, float]) -> Dict[str, float]:
-    return {key: round(value, 4) for key, value in values.items()}
+    return {key: round(value, 12) for key, value in values.items()}
 
 
 async def get_energy_detail(db, org_id: str, start_date: str, end_date: str, facility_ids: Optional[List[str]] = None) -> dict:
@@ -64,6 +64,6 @@ async def get_energy_detail(db, org_id: str, start_date: str, end_date: str, fac
     return {
         "unit": "GJ",
         "totals": _rounded(totals),
-        "monthly": [{"period": key, **_rounded(values), "non_renewable": round(max(values["total"] - values["renewable"], 0.0), 4)} for key, values in monthly.items()],
+        "monthly": [{"period": key, **_rounded(values), "non_renewable": round(max(values["total"] - values["renewable"], 0.0), 12)} for key, values in monthly.items()],
         "facilities": facilities,
     }

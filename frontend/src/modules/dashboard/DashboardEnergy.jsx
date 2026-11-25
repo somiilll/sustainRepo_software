@@ -131,6 +131,7 @@ export default function DashboardEnergy({ data }) {
 
   const totalUnit = pickJouleUnit(totals.total);
   const productionUnitScale = pickJouleUnit(productionIntensity);
+  const revenueUnitScale = pickJouleUnit(revenueIntensity);
   const monthlyUnit = pickJouleUnit(Math.max(0, ...monthly.map((m) => m.total)));
   const facilityUnit = pickJouleUnit(Math.max(0, ...facilityRows.map((f) => f.total)));
 
@@ -225,7 +226,7 @@ export default function DashboardEnergy({ data }) {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4" data-testid="energy-kpi-row">
         <KpiCard title="Total Energy Consumed" value={hasEnergy ? inUnit(totals.total, totalUnit) : null} unit={totalUnit.unit}
           deltaPct={pctChange(totals.total, previousTotals.total)} comparisonLabel={comparison} icon={Zap} sparkColor={AMBER} />
-        <KpiCard title="Energy Intensity (Revenue)" value={revenueIntensity} unit={`J/${currency}`}
+        <KpiCard title="Energy Intensity (Revenue)" value={revenueIntensity != null ? inUnit(revenueIntensity, revenueUnitScale) : null} unit={`${revenueUnitScale.unit}/${currency}`}
           deltaPct={pctChange(revenueIntensity, previousRevenueIntensity)} comparisonLabel={comparison}
           icon={TrendingUp} sparkColor={BLUE} emptyLabel="Revenue unavailable" />
         <KpiCard title="Energy Intensity (Production)" value={productionIntensity != null ? inUnit(productionIntensity, productionUnitScale) : null}
@@ -236,19 +237,21 @@ export default function DashboardEnergy({ data }) {
           deltaPct={pctChange(renewablePct, previousRenewablePct)} comparisonLabel={comparison} icon={Leaf} sparkColor={GREEN} />
       </div>
 
-      {/* ── Monthly Trend ───────────────────── */}
-      <SectionCard title="Monthly Energy Consumption Trend" subtitle={`Total, Renewable & Non-Renewable · ${monthlyUnit.unit}`} accent={AMBER} testId="section-energy-trend">
-        {hasEnergy
-          ? <MonthlyTrendChart data={monthlyTrend} series={trendSeries} dateRange={dateRange} yLabel={monthlyUnit.unit} height={300} testId="energy-trend-chart" />
-          : <EmptyChart message="No monthly energy data" />}
-      </SectionCard>
-
-      {/* ── Source breakdown · monthly split · donut ── */}
+      {/* ── Monthly trend + source breakdown ── */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <SectionCard title="Energy source breakdown" subtitle={`By source type · ${sourceUnit.unit}`} accent={BLUE} testId="section-source-breakdown">
-          {hasEnergy ? <EnergySourceBreakdown totals={Object.fromEntries(SOURCE_KEYS.map((k) => [k, totals[k] || 0]))} unit={sourceUnit} /> : <EmptyChart message="No source breakdown data" />}
+        <SectionCard title="Monthly Energy Consumption Trend" subtitle={`Total, Renewable & Non-Renewable · ${monthlyUnit.unit}`} accent={AMBER} testId="section-energy-trend" className="lg:col-span-2">
+          {hasEnergy
+            ? <MonthlyTrendChart data={monthlyTrend} series={trendSeries} dateRange={dateRange} yLabel={monthlyUnit.unit} height={340} testId="energy-trend-chart" />
+            : <EmptyChart message="No monthly energy data" />}
         </SectionCard>
 
+        <SectionCard title="Energy source breakdown" subtitle="By source type" accent={BLUE} testId="section-source-breakdown">
+          {hasEnergy ? <EnergySourceBreakdown totals={Object.fromEntries(SOURCE_KEYS.map((k) => [k, totals[k] || 0]))} /> : <EmptyChart message="No source breakdown data" />}
+        </SectionCard>
+      </div>
+
+      {/* ── Monthly split + donut ── */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <SectionCard title="Renewable vs Non-Renewable" subtitle={`Monthly comparison · ${monthlyUnit.unit}`} accent={GREEN} testId="section-renew-vs-nonrenew">
           {hasEnergy ? <MonthlyBars rows={monthlyBars} unit={monthlyUnit.unit} /> : <EmptyChart message="No monthly data" />}
         </SectionCard>
