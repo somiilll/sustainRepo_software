@@ -75,9 +75,14 @@ export function BoardDiversityCard({ board }) {
       </div>
       <ul className="flex-1 space-y-3">
         {parts.map((p) => (
-          <li key={p.name} data-testid={`board-${p.name.toLowerCase()}`}>
-            <span className="flex items-center gap-1.5 text-xs text-stone-600"><span className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: p.color }} />{p.name}</span>
-            <span className="mt-0.5 block text-sm tabular-nums"><b className="text-stone-900">{p.value}</b><span className="ml-1.5 text-xs text-stone-400">{formatNumber(pct(p.value, total), 1)}%</span></span>
+          <li key={p.name} className="group relative cursor-default" data-testid={`board-${p.name.toLowerCase()}`}>
+            <span className="flex items-center gap-1.5 text-sm text-stone-700">
+              <span className="h-2.5 w-2.5 shrink-0 rounded-sm" style={{ backgroundColor: p.color }} />
+              {p.name} : <b className="tabular-nums text-stone-900">{formatNumber(pct(p.value, total), 1)}%</b>
+            </span>
+            <span className="pointer-events-none absolute left-0 top-full z-10 mt-1 whitespace-nowrap rounded-md bg-stone-900 px-2 py-1 text-xs text-white opacity-0 shadow transition-opacity group-hover:opacity-100" data-testid={`board-${p.name.toLowerCase()}-count`}>
+              {p.value} {p.value === 1 ? 'member' : 'members'}
+            </span>
           </li>
         ))}
       </ul>
