@@ -8,12 +8,12 @@ import { WASTE_COLORS } from '../waste/wasteColors';
 
 export const ENV_COLORS = { ghg: SCOPE_COLORS.scope1, energy: '#D2783C', water: WATER_COLORS.withdrawn, waste: WASTE_COLORS.generated, renewable: '#489672' };
 
-function Card({ icon: Icon, color, label, title, value, unit, children, testId }) {
+function Card({ icon: Icon, color, tint, label, title, value, unit, children, testId }) {
   return (
     <div className="relative overflow-hidden rounded-2xl border border-stone-200/70 bg-white p-5 shadow-sm" data-testid={testId}>
       <div className="absolute inset-x-0 top-0 h-[2px]" style={{ background: `linear-gradient(90deg, ${color}00, ${color}, ${color}00)` }} />
       <div className="flex items-center gap-2.5">
-        <span className="flex h-8 w-8 items-center justify-center rounded-lg" style={{ backgroundColor: `${color}1a`, color }}><Icon className="h-4 w-4" /></span>
+        <span className="flex h-8 w-8 items-center justify-center rounded-lg" style={{ backgroundColor: tint || `${color}1a`, color }}><Icon className="h-4 w-4" /></span>
         <span className="text-[11px] font-semibold uppercase tracking-wider" style={{ color }}>{label}</span>
       </div>
       <p className="mt-4 text-xs text-stone-500">{title}</p>
@@ -39,7 +39,7 @@ export default function SummaryCards({ summary }) {
   const scopes = [['S1', emissions.s1, SCOPE_COLORS.scope1], ['S2', emissions.s2, SCOPE_COLORS.scope2], ['S3', emissions.s3, SCOPE_COLORS.scope3]];
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4" data-testid="env-kpi-row">
-      <Card icon={Cloud} color={ENV_COLORS.ghg} label="Greenhouse gas" title="Total emissions" value={formatNumber(emissions.total)} unit="tCO₂e" testId="env-card-ghg">
+      <Card icon={Cloud} color={ENV_COLORS.ghg} tint="#F6E8F1" label="Greenhouse gas" title="Total emissions" value={formatNumber(emissions.total)} unit="tCO₂e" testId="env-card-ghg">
         <div className="flex items-baseline justify-between"><span className="text-xs text-stone-500">Net emissions</span><span className="tabular-nums"><b className="text-lg text-stone-900">{formatNumber(emissions.total)}</b><span className="ml-1 text-xs text-stone-400">tCO₂e</span></span></div>
         <div className="mt-2 flex h-1.5 gap-[2px] overflow-hidden rounded-full">{scopes.map(([k, v, c]) => <div key={k} style={{ width: `${emissions.total > 0 ? (v / emissions.total) * 100 : 0}%`, backgroundColor: c }} />)}</div>
         <div className="mt-1.5 flex justify-between text-[10px] text-stone-400">{scopes.map(([k, v]) => <span key={k}>{k} · {formatNumber(emissions.total > 0 ? (v / emissions.total) * 100 : 0, 0)}%</span>)}</div>

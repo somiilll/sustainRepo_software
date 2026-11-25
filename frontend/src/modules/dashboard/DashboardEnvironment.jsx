@@ -19,7 +19,7 @@ import SummaryCards, { ENV_COLORS } from './components/environment/SummaryCards'
 import SectionHeader from './components/environment/SectionHeader';
 import ProgressRow from './components/environment/ProgressRow';
 import GhgCards from './components/environment/GhgCards';
-import { summarizeEnvironment } from './components/environment/environmentSummary';
+import { summarizeEnvironment, sentenceCase } from './components/environment/environmentSummary';
 import { sourceColor, WATER_COLORS } from './components/water/waterColors';
 import { WASTE_COLORS } from './components/waste/wasteColors';
 import { DashboardExportButton } from './pdf-export';
@@ -37,11 +37,11 @@ function WaterBalance({ water }) {
   if (!(water.withdrawn > 0)) return <EmptyChart message="No water data recorded" />;
   const unit = pickVolumeUnit(water.withdrawn);
   return (
-    <div className="space-y-6" data-testid="env-water-balance">
+    <div className="flex flex-1 flex-col justify-between gap-[18px]" data-testid="env-water-balance">
       {rows.map((r) => {
         const share = (water[r.key] / water.withdrawn) * 100;
         return <ProgressRow key={r.key} color={r.color} label={r.label} value={formatNumber(inUnit(water[r.key], unit))} unit={unit.unit}
-          pct={share} caption={`${formatNumber(share, r.key === 'withdrawn' ? 0 : 1)}% of withdrawal`} testId={`env-water-${r.key}`} />;
+          pct={share} caption={`${formatNumber(share, r.key === 'withdrawn' ? 0 : 2)}% of withdrawal`} testId={`env-water-${r.key}`} />;
       })}
     </div>
   );
@@ -52,28 +52,45 @@ function WaterSources({ sources }) {
   const max = Math.max(...sources.map((s) => s.value), 0) || 1;
   const unit = pickVolumeUnit(max);
   return (
-    <div className="space-y-6" data-testid="env-water-sources">
+    <div className="flex flex-1 flex-col justify-between gap-[18px]" data-testid="env-water-sources">
       {sources.map((s, i) => {
-        return <ProgressRow key={s.name} color={sourceColor(s.name, i)} label={s.name} value={formatNumber(inUnit(s.value, unit))} unit={unit.unit}
-          pct={(s.value / max) * 100} caption={`${formatNumber((s.value / total) * 100, 1)}% of listed sources`} />;
+        return <ProgressRow key={s.name} color={sourceColor(s.name, i)} label={sentenceCase(s.name)} value={formatNumber(inUnit(s.value, unit))} unit={unit.unit}
+          pct={(s.value / max) * 100} caption={`${formatNumber((s.value / total) * 100, 2)}% of listed sources`} />;
       })}
     </div>
   );
 }
 
-function WasteBreakdown({ stream, testId }) {
-  const rows = [
-    { key: 'generated', label: 'Generated', color: WASTE_COLORS.generated },
-    { key: 'recovered', label: 'Recovered', color: WASTE_COLORS.recovered },
-    { key: 'disposed', label: 'Disposed', color: WASTE_COLORS.disposed },
-  ];
-  const max = Math.max(...rows.map((r) => stream[r.key] || 0), 0) || 1;
+function WasteByType({ hazardous, nonHazardous }) {
+  const rows = ['generated', 'recovered', 'disposed'].map((key) => ({
+    key, label: sentenceCase(key), haz: hazardous?.[key] || 0, nonHaz: nonHazardous?.[key] || 0,
+  }));
+  const max = Math.max(...rows.map((r) => r.haz + r.nonHaz), 0) || 1;
   const unit = pickMassUnit(max);
+  const types = [['Hazardous', WASTE_COLORS.hazardous], ['Non-hazardous', WASTE_COLORS.nonHazardous]];
   return (
-    <div className="space-y-5 pt-4" data-testid={testId}>
-      {rows.map((r) => {
-        return <ProgressRow key={r.key} color={r.color} label={r.label} value={formatNumber(inUnit(stream[r.key] || 0, unit))} unit={unit.unit} pct={((stream[r.key] || 0) / max) * 100} />;
-      })}
+    <div className="flex flex-1 flex-col" data-testid="env-waste-by-type">
+      <div className="flex gap-4 text-xs text-stone-600">
+        {types.map(([name, color]) => <span key={name} className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: color }} />{name}</span>)}
+      </div>
+      <div className="mt-4 flex flex-1 flex-col justify-between gap-[18px]">
+        {rows.map((r) => {
+          const total = r.haz + r.nonHaz;
+          return (
+            <div key={r.key} data-testid={`env-waste-type-${r.key}`}>
+              <div className="flex items-center justify-between text-sm">
+                <span className="text-stone-700">{r.label}</span>
+                <span className="tabular-nums"><b className="text-stone-900">{formatNumber(inUnit(total, unit))}</b><span className="ml-1 text-xs text-stone-400">{unit.unit}</span></span>
+              </div>
+              <div className="mt-2 flex h-2 gap-[2px] overflow-hidden rounded-full bg-stone-100" style={{ width: `${Math.max((total / max) * 100, total > 0 ? 2 : 0)}%` }}>
+                <div style={{ width: `${total > 0 ? (r.haz / total) * 100 : 0}%`, backgroundColor: WASTE_COLORS.hazardous }} />
+                <div style={{ width: `${total > 0 ? (r.nonHaz / total) * 100 : 0}%`, backgroundColor: WASTE_COLORS.nonHazardous }} />
+              </div>
+              <p className="mt-1.5 text-[11px] text-stone-400">Hazardous {formatNumber(inUnit(r.haz, unit))} · Non-hazardous {formatNumber(inUnit(r.nonHaz, unit))} {unit.unit}</p>
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }
@@ -96,11 +113,11 @@ export default function DashboardEnvironment({ data }) {
 
   const renewableTrend = useMemo(() => energy.map((e) => {
     const total = (e.renewable || 0) + (e.nonRenewable || 0);
-    return { period: e.period, pct: total > 0 ? ((e.renewable || 0) / total) * 100 : 0 };
+    return { period: e.period, pct: total > 0 ? ((e.renewable || 0) / total) * 100 : 0, __hasData: total > 0 };
   }), [energy]);
   const intensityTrend = useMemo(() => {
     let cumulative = 0;
-    return energy.map((e, i) => { cumulative += (e.renewable || 0) + (e.nonRenewable || 0); return { period: e.period, intensity: cumulative / (i + 1) }; });
+    return energy.map((e, i) => { cumulative += (e.renewable || 0) + (e.nonRenewable || 0); return { period: e.period, intensity: cumulative / (i + 1), __hasData: cumulative > 0 }; });
   }, [energy]);
   const waterUnit = pickVolumeUnit(Math.max(0, ...water.flatMap((w) => [w.withdrawn, w.consumed, w.discharged].map((v) => v || 0))));
   const waterTrend = useMemo(() => water.map((w) => ({
@@ -192,7 +209,7 @@ export default function DashboardEnvironment({ data }) {
 
       <SummaryCards summary={summary} />
 
-      <SectionHeader icon={Cloud} color={SCOPE_COLORS.scope1} title="Greenhouse gas emissions" testId="env-section-ghg"
+      <SectionHeader icon={Cloud} color={SCOPE_COLORS.scope1} tint="#F6E8F1" title="Greenhouse gas emissions" testId="env-section-ghg"
         subtitle={`${formatNumber(emissions.total)} tCO₂e across Scope 1, 2 and 3`} to="/ghg/analysis" linkLabel="GHG dashboard" />
       <GhgCards detail={envDetail} />
 
@@ -204,7 +221,7 @@ export default function DashboardEnvironment({ data }) {
             ? <StackedMonthlyBars data={energy} series={series.energy} dateRange={dateRange} unit="MWh" height={240} compact testId="env-energy-chart" />
             : <EmptyChart message="No energy data recorded yet" />}
         </SectionCard>
-        <SectionCard title="Renewable energy %" subtitle="Monthly renewable share" accent={ENV_COLORS.renewable} testId="section-renewable-pct">
+        <SectionCard title="Renewable energy %" subtitle="Monthly renewable share · %" accent={ENV_COLORS.renewable} testId="section-renewable-pct">
           {hasValues(renewableTrend, ['pct'])
             ? <MonthlyTrendChart data={renewableTrend} series={series.renewable} dateRange={dateRange} yLabel="%" decimals={1} legendTop height={240} compact testId="env-renewable-chart" />
             : <EmptyChart message="No renewable energy data" />}
@@ -219,10 +236,10 @@ export default function DashboardEnvironment({ data }) {
       <SectionHeader icon={Droplets} color={ENV_COLORS.water} title="Water" testId="env-section-water"
         subtitle={`${formatNumber(inUnit(waterTotals.withdrawn, waterHeadline))} ${waterHeadline.unit} withdrawn · ${formatNumber(waterTotals.recycledPct)}% recycled`} to="/environment/water/analysis" linkLabel="Water dashboard" />
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <SectionCard title="Water balance" subtitle="Withdrawal → consumption → discharge → recycle" accent={WATER_COLORS.withdrawn} testId="section-water-balance">
+        <SectionCard title="Water balance" subtitle="Withdrawal → consumption → discharge → recycle" accent={WATER_COLORS.withdrawn} testId="section-water-balance" className="h-full" contentClassName="flex h-full flex-col">
           <WaterBalance water={waterTotals} />
         </SectionCard>
-        <SectionCard title="Water withdrawal sources" subtitle="Breakdown by source type" accent={sourceColor('ground water')} testId="section-water-sources">
+        <SectionCard title="Water withdrawal sources" subtitle="Breakdown by source type" accent={sourceColor('ground water')} testId="section-water-sources" className="h-full" contentClassName="flex h-full flex-col">
           {(envDetail?.water_sources || []).length > 0 ? <WaterSources sources={envDetail.water_sources} /> : <EmptyChart message="No water source data recorded" />}
         </SectionCard>
         <SectionCard title="Water trends" subtitle={`Monthly withdrawal, consumption and discharge · ${waterUnit.unit}`} accent={WATER_COLORS.discharged} testId="section-water-trends">
@@ -235,16 +252,15 @@ export default function DashboardEnvironment({ data }) {
       <SectionHeader icon={Trash2} color={ENV_COLORS.waste} title="Waste" testId="env-section-waste"
         subtitle={`${formatNumber(inUnit(wasteTotals.generated, wasteHeadline))} ${wasteHeadline.unit} generated · ${formatNumber(wasteTotals.recoveredPct)}% recovered`} to="/environment/waste/analysis" linkLabel="Waste dashboard" />
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <SectionCard title="Waste overview" subtitle={`Generated vs recovered vs disposed · ${wasteUnit.unit}`} accent={ENV_COLORS.waste} testId="section-waste-overview">
+        <SectionCard title="Waste overview" subtitle={`Generated vs recovered vs disposed · ${wasteUnit.unit}`} accent={ENV_COLORS.waste} testId="section-waste-overview" className="h-full lg:col-span-2">
           {hasValues(wasteTrend, ['generated', 'recovered', 'disposed'])
-            ? <StackedMonthlyBars data={wasteTrend} series={series.waste} dateRange={dateRange} unit={wasteUnit.unit} grouped height={240} compact testId="env-waste-chart" />
+            ? <StackedMonthlyBars data={wasteTrend} series={series.waste} dateRange={dateRange} unit={wasteUnit.unit} grouped height={300} testId="env-waste-chart" />
             : <EmptyChart message="No waste data recorded yet" />}
         </SectionCard>
-        <SectionCard title="Hazardous waste" subtitle="Generated / recovered / disposed" accent={WASTE_COLORS.hazardous} testId="section-hazardous-waste">
-          {(envDetail?.hazardous_waste?.generated || 0) > 0 ? <WasteBreakdown stream={envDetail.hazardous_waste} testId="env-hazardous" /> : <EmptyChart message="No hazardous waste data" />}
-        </SectionCard>
-        <SectionCard title="Non-hazardous waste" subtitle="Generated / recovered / disposed" accent={WASTE_COLORS.nonHazardous} testId="section-nonhaz-waste">
-          {(envDetail?.non_hazardous_waste?.generated || 0) > 0 ? <WasteBreakdown stream={envDetail.non_hazardous_waste} testId="env-nonhazardous" /> : <EmptyChart message="No non-hazardous waste data" />}
+        <SectionCard title="Hazardous vs non-hazardous" subtitle="Generated / recovered / disposed by waste type" accent={WASTE_COLORS.hazardous} testId="section-hazardous-waste" className="h-full" contentClassName="flex h-full flex-col">
+          {(envDetail?.hazardous_waste?.generated || 0) + (envDetail?.non_hazardous_waste?.generated || 0) > 0
+            ? <WasteByType hazardous={envDetail.hazardous_waste} nonHazardous={envDetail.non_hazardous_waste} />
+            : <EmptyChart message="No waste type data" />}
         </SectionCard>
       </div>
     </div>

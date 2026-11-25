@@ -1,3 +1,4 @@
+export const sentenceCase = (text) => (text ? text.charAt(0).toUpperCase() + text.slice(1).toLowerCase() : text);
 const sum = (rows, key) => rows.reduce((total, row) => total + (row[key] || 0), 0);
 const share = (part, whole) => (whole > 0 ? Math.min((part / whole) * 100, 100) : 0);
 

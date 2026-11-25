@@ -33,9 +33,9 @@ export function buildRows(data, dateRange, series) {
     const label = showYear ? `${MONTH_NAMES[m.month]} '${String(m.year).slice(2)}` : MONTH_NAMES[m.month];
     const upcoming = m.key > currentKey;
     const entry = byPeriod.get(m.key);
-    const hasData = series.some((x) => Number(entry?.[x.key] || 0) > 0);
+    const hasData = entry?.__hasData ?? series.some((x) => Number(entry?.[x.key] || 0) > 0);
     const row = { label, key: m.key, upcoming, noData: !upcoming && !hasData };
-    series.forEach((s) => { row[s.key] = upcoming ? null : Number(entry?.[s.key] || 0); });
+    series.forEach((s) => { row[s.key] = upcoming || !hasData ? null : Number(entry?.[s.key] || 0); });
     return row;
   });
 }
@@ -107,7 +107,7 @@ export default function MonthlyTrendChart({ data = [], series = [], dateRange, y
               label={{ value: 'No data', position: 'top', fill: '#A16207', fontSize: compact ? 7 : 11 }} />
           ))}
           <XAxis dataKey="key" height={30} tickLine={false} axisLine={false} interval={0} tick={{ fontSize: compact ? 8 : 11, fill: '#57534E' }} tickFormatter={(key) => rowByKey.get(key)?.label} />
-          <YAxis stroke="#A8A29E" fontSize={compact ? 9 : 11} width={compact ? 44 : 64} tickLine={false} axisLine={false} label={{ value: yLabel, angle: -90, position: 'insideLeft', offset: 8, style: { textAnchor: 'middle', fill: '#78716C', fontSize: 10, fontWeight: 600 } }} tickFormatter={(v) => formatNumber(v, decimals > 2 ? 2 : 0)} />
+          <YAxis stroke="#A8A29E" fontSize={compact ? 9 : 11} width={compact ? 44 : 64} tickLine={false} axisLine={false} label={compact ? undefined : { value: yLabel, angle: -90, position: 'insideLeft', offset: 8, style: { textAnchor: 'middle', fill: '#78716C', fontSize: 10, fontWeight: 600 } }} tickFormatter={(v) => formatNumber(v, decimals > 2 ? 2 : 0)} />
           <Tooltip content={<TrendTooltip rows={rows} decimals={decimals} />} />
           {series.map((s) => (
             <Area key={s.key} type="monotone" dataKey={s.key} name={s.name} stroke={s.color} strokeWidth={2.2} strokeDasharray={s.dashed ? '5 4' : undefined}
