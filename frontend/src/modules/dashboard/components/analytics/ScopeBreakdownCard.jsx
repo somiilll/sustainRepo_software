@@ -67,8 +67,11 @@ export const ScopeBreakdownCard = ({
                   nameKey="label"
                   innerRadius={50} 
                   outerRadius={73} 
-                  paddingAngle={0} 
-                  stroke="none"
+                  startAngle={90}
+                  endAngle={-270}
+                  paddingAngle={0}
+                  stroke="#fff"
+                  strokeWidth={3}
                 >
                   {data.map((item) => (
                     <Cell key={item.key} fill={item.color} />
