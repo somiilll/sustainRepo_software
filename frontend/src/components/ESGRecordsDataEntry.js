@@ -1541,7 +1541,7 @@ export default function ESGRecordsDataEntry({
           <Card className="min-h-[88px] rounded-lg border-stone-200 bg-white p-4 shadow-sm" data-testid="metrics-submitted-card">
             <div className="flex h-full items-center gap-4">
               <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-blue-50 text-blue-600" data-testid="metrics-submitted-icon"><Send className="h-5 w-5" /></span>
-              <div><div className="text-2xl font-bold leading-none text-blue-600">{stats.submitted || 0}</div><div className="mt-1.5 text-xs font-medium text-stone-500">Submitted</div></div>
+              <div><div className="text-2xl font-bold leading-none text-blue-600">{stats.pending_approval || 0}</div><div className="mt-1.5 text-xs font-medium text-stone-500">Awaiting Approval</div></div>
             </div>
           </Card>
           <Card className="min-h-[88px] rounded-lg border-stone-200 bg-white p-4 shadow-sm" data-testid="metrics-approved-card">

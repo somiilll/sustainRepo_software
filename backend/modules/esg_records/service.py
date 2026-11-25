@@ -1780,17 +1780,35 @@ class ESGRecordsService:
                 "default": {"$convert": {"input": "$reporting_period.month", "to": "int", "onError": 1, "onNull": 1}},
             }
         }
-        period_key_expression = {
-            "$add": [
-                {"$multiply": [{"$convert": {"input": "$reporting_period.year", "to": "int", "onError": 0, "onNull": 0}}, 100]},
-                month_number,
-            ]
-        }
+        rp = "$reporting_period"
+        year_n = {"$convert": {"input": f"{rp}.year", "to": "int", "onError": 0, "onNull": 0}}
+        quarter_n = {"$convert": {"input": {"$substrCP": [{"$ifNull": [f"{rp}.quarter", "Q1"]}, 1, 1]}, "to": "int", "onError": 1, "onNull": 1}}
+        fiscal_offset = {"$cond": [{"$or": [
+            {"$eq": [f"{rp}.year_type", "calendar"]},
+            {"$and": [{"$eq": [{"$ifNull": [f"{rp}.year_type", None]}, None]}, {"$eq": [{"$ifNull": [f"{rp}.financial_year", None]}, None]}]},
+        ]}, 0, 3]}
+        dated = {"$and": [{"$eq": [{"$type": f"{rp}.date"}, "string"]}, {"$in": [f"{rp}.reporting_type", ["daily", "weekly"]]}]}
+        period_start_index = {"$switch": {"branches": [
+            {"case": {"$eq": [f"{rp}.reporting_type", "quarterly"]}, "then": {"$add": [{"$multiply": [year_n, 12]}, {"$cond": [{"$eq": [f"{rp}.year_type", "calendar"]}, 0, 3]}, {"$multiply": [{"$subtract": [quarter_n, 1]}, 3]}]}},
+            {"case": {"$eq": [f"{rp}.reporting_type", "yearly"]}, "then": {"$add": [{"$multiply": [year_n, 12]}, fiscal_offset]}},
+            {"case": dated, "then": {"$add": [
+                {"$multiply": [{"$convert": {"input": {"$substrCP": [f"{rp}.date", 0, 4]}, "to": "int", "onError": 0, "onNull": 0}}, 12]},
+                {"$subtract": [{"$convert": {"input": {"$substrCP": [f"{rp}.date", 5, 2]}, "to": "int", "onError": 1, "onNull": 1}}, 1]}]}},
+        ], "default": {"$add": [{"$multiply": [year_n, 12]}, month_number, -1]}}}
+        period_span = {"$switch": {"branches": [
+            {"case": {"$eq": [f"{rp}.reporting_type", "quarterly"]}, "then": 2},
+            {"case": {"$eq": [f"{rp}.reporting_type", "yearly"]}, "then": 11},
+        ], "default": 0}}
+        period_end_index = {"$add": [period_start_index, period_span]}
+
+        def month_index(period: str) -> int:
+            return period_key(period) // 100 * 12 + period_key(period) % 100 - 1
+
         period_conditions = []
         if filters.period_start:
-            period_conditions.append({"$gte": [period_key_expression, period_key(filters.period_start)]})
+            period_conditions.append({"$gte": [period_end_index, month_index(filters.period_start)]})
         if filters.period_end:
-            period_conditions.append({"$lte": [period_key_expression, period_key(filters.period_end)]})
+            period_conditions.append({"$lte": [period_start_index, month_index(filters.period_end)]})
         if filters.period_start and filters.period_end and period_key(filters.period_start) > period_key(filters.period_end):
             raise ValueError("Start Period cannot be after End Period")
         if period_conditions:
