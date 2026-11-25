@@ -54,10 +54,6 @@ async def get_social_detail(
     total_employees = 0
     total_male = 0
     total_female = 0
-    permanent_employees = 0
-    temporary_employees = 0
-    contract_employees = 0
-    workers = 0
     minority = 0
     vulnerable = 0
     total_board = 0
@@ -68,7 +64,6 @@ async def get_social_detail(
     total_trainings = 0
     total_incidents = 0
     loss_time_injuries = 0
-    total_hours_worked = 0
     total_fatalities = 0
     return_to_work = 0
     new_hires = 0
@@ -76,8 +71,6 @@ async def get_social_detail(
     posh_complaints = 0
     customer_complaints = 0
     external_complaints = 0
-    sensitive_data_complaints = 0
-    pending_status_complaints = 0
 
     # Training breakdowns
     training_by_attendee: Dict[str, int] = {}
@@ -138,10 +131,6 @@ async def get_social_detail(
             temp = int(fv.get("no_of_temporary_employees") or 0)
             contract = int(fv.get("no_of_contract_employees") or 0)
             wrk = int(fv.get("no_of_workers") or 0)
-            permanent_employees += perm
-            temporary_employees += temp
-            contract_employees += contract
-            workers += wrk
 
             minority += int(fv.get("no_of_employees_minority") or 0)
             vulnerable += int(fv.get("no_of_employees_vulnerable_groups") or 0)
@@ -213,8 +202,6 @@ async def get_social_detail(
             posh_complaints += pc
             customer_complaints += cc
             external_complaints += ec
-            sensitive_data_complaints += sc
-            pending_status_complaints += pending_complaints
 
             complaint_categories["Internal"] += ic
             complaint_categories["External"] += ec
@@ -239,11 +226,9 @@ async def get_social_detail(
             incidents = int(fv.get("all_incidents") or fv.get("total_no_of_incidents") or fv.get("total_incidents") or 0)
             lti = int(fv.get("all_lost_time") or fv.get("no_of_loss_time_injuries") or fv.get("loss_time_injuries") or 0)
             fatalities = int(fv.get("all_fatalities") or fv.get("no_of_fatality") or fv.get("no_of_fatalities") or 0)
-            hw = float(fv.get("all_hours") or fv.get("total_hours_worked") or 0)
             total_incidents += incidents
             loss_time_injuries += lti
             total_fatalities += fatalities
-            total_hours_worked += hw
 
             safety_entries.append((rec.get("reporting_period") or {}, incidents))
 

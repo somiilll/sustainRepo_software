@@ -122,29 +122,3 @@ export default function PremiumKpiCard({
     </Card>
   );
 }
-
-/**
- * IntensityToggle — Toggle between revenue and production intensity
- */
-export function IntensityToggle({ mode, setMode }) {
-  return (
-    <div className="inline-flex items-center bg-stone-100 rounded-lg p-0.5 text-xs" data-testid="intensity-toggle">
-      <button
-        onClick={() => setMode('revenue')}
-        className={`px-3 py-1.5 rounded-md font-medium transition-all ${
-          mode === 'revenue' ? 'bg-white text-stone-900 shadow-sm' : 'text-stone-500 hover:text-stone-700'
-        }`}
-      >
-        By Revenue
-      </button>
-      <button
-        onClick={() => setMode('production')}
-        className={`px-3 py-1.5 rounded-md font-medium transition-all ${
-          mode === 'production' ? 'bg-white text-stone-900 shadow-sm' : 'text-stone-500 hover:text-stone-700'
-        }`}
-      >
-        By Production
-      </button>
-    </div>
-  );
-}

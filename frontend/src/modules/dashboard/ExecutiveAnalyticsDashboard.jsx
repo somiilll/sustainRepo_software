@@ -1,5 +1,4 @@
-import React, { useEffect, useState } from 'react';
-import axios from 'axios';
+import React, { useMemo, useState } from 'react';
 import { format } from 'date-fns';
 import {
   Activity, CreditCard, Droplets, Leaf, RefreshCw,
@@ -12,10 +11,10 @@ import { AnalyticsChartCard } from './components/analytics/AnalyticsChartCard';
 import { ScopeBreakdownCard } from './components/analytics/ScopeBreakdownCard';
 import { useIntensityData } from './hooks/useIntensityData';
 import { useDashboardApi } from './hooks/useDashboardApi';
+import { summarizeEnvironment } from './components/environment/environmentSummary';
 import { ExportPDFButton } from './pdf-export';
 import { SCOPE_COLORS } from './scopeColors';
 
-const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 const MONTH = 'monthly';
 
 // ---------------------------------------------------------------------------
@@ -93,56 +92,49 @@ export default function ExecutiveAnalyticsDashboard({ data }) {
     filteredData, isLive, getCurrentFinancialYear,
   } = data;
 
-  const [analytics, setAnalytics] = useState(null);
-  const [summary, setSummary] = useState(null);
-  const [metrics, setMetrics] = useState(null);
-  const [analyticsLoading, setAnalyticsLoading] = useState(true);
   const [granularity, setGranularity] = useState(MONTH);
   const [activeScopes, setActiveScopes] = useState([]);
   const { productionQty, productionUnit } = useIntensityData(dateRange, selectedFacilities);
+
+  // --------------- Shared dashboard data (same hooks as the Environment / Social dashboards) ---------------
+
+  const { data: analytics, loading: analyticsLoading } = useDashboardApi('esg-analytics', dateRange, selectedFacilities, getAuthHeader);
+  const { data: envDetail } = useDashboardApi('environment-detail', dateRange, selectedFacilities, getAuthHeader);
   const { data: socialDetail } = useDashboardApi('social-detail', dateRange, selectedFacilities, getAuthHeader);
+  const { data: governanceSummary } = useDashboardApi('esg-summary', dateRange, selectedFacilities, getAuthHeader);
+
+  const env = useMemo(() => summarizeEnvironment(analytics, envDetail), [analytics, envDetail]);
   const workforce = socialDetail?.workforce;
+  const apDays = governanceSummary?.kpis?.ap_days?.value;
 
-  // --------------- Data fetching ---------------
-
-  useEffect(() => {
-    if (!dateRange.from || !dateRange.to) return;
-    const load = async () => {
-      setAnalyticsLoading(true);
-      const params = {
-        start_date: format(dateRange.from, 'yyyy-MM'),
-        end_date: format(dateRange.to, 'yyyy-MM'),
-        facility_ids: selectedFacilities.length ? selectedFacilities.join(',') : undefined,
-      };
-      const [analyticsRes, metricsRes, summaryRes] = await Promise.all([
-        axios.get(`${API}/dashboard/esg-analytics`, { headers: getAuthHeader(), params }).catch(() => ({ data: null })),
-        axios.get(`${API}/esg-records/dashboard-metrics`, { headers: getAuthHeader(), params }).catch(() => ({ data: null })),
-        axios.get(`${API}/dashboard/esg-summary`, { headers: getAuthHeader() }).catch(() => ({ data: null })),
-      ]);
-      setAnalytics(analyticsRes.data);
-      setMetrics(metricsRes.data);
-      setSummary(summaryRes.data);
-      setAnalyticsLoading(false);
-    };
-    load();
-  }, [dateRange, selectedFacilities, getAuthHeader]);
+  const metrics = useMemo(() => ({
+    emissions: { ghg_emissions: { total_scope1: env.emissions.s1, total_scope2: env.emissions.s2, total_scope3: env.emissions.s3, total: env.emissions.total } },
+    energy: { total: env.energy.total, renewable_pct: env.energy.renewablePct },
+    water: env.water,
+    waste: env.waste,
+  }), [env]);
+  const summary = useMemo(() => ({
+    kpis: {
+      total_employees: { value: workforce?.total_employees },
+      diversity_pct: { value: workforce?.female_pct },
+      turnover_pct: { value: workforce?.turnover_rate },
+      ltifr: { value: workforce?.ltifr },
+      ap_days: { value: apDays },
+    },
+  }), [workforce, apDays]);
 
   // --------------- Derived KPI values ---------------
 
-  const totals = filteredData?.totals || {};
-  const emissionData = metrics?.emissions?.ghg_emissions || {};
-  const scope12 = (emissionData.total_scope1 || 0) + (emissionData.total_scope2 || 0);
-  const totalEmissions = emissionData.total ?? totals.total ?? 0;
-  const totalEnergy = metrics?.energy?.total || 0;
-  const energyIntensity = productionQty ? totalEnergy / productionQty : null;
+  const scope12 = env.emissions.s1 + env.emissions.s2;
+  const totalEmissions = env.emissions.total;
+  const energyIntensity = productionQty ? env.energy.total / productionQty : null;
   const ghgIntensity = productionQty ? scope12 / productionQty : null;
 
-
   const scopeTotals = {
-    scope1: totals.scope1 || emissionData.total_scope1 || 0,
-    scope2: totals.scope2 || emissionData.total_scope2 || 0,
-    scope3: totals.scope3 || emissionData.total_scope3 || 0,
-    biogenic: totals.biogenic || emissionData.total_biogenic || 0,
+    scope1: env.emissions.s1,
+    scope2: env.emissions.s2,
+    scope3: env.emissions.s3,
+    biogenic: filteredData?.totals?.biogenic || 0,
   };
 
   // --------------- Chart data series ---------------
@@ -152,7 +144,6 @@ export default function ExecutiveAnalyticsDashboard({ data }) {
     workforce: [], safety: [], finance: [], breaches: [],
     governance: {},
   };
-  console.log("analyticsData", analyticsData)
   const emissionRows = aggregateSeries(analyticsData.emissions, granularity, ['scope1', 'scope2', 'scope3'])
     .map((row) => ({
       ...row,
@@ -198,9 +189,6 @@ export default function ExecutiveAnalyticsDashboard({ data }) {
     );
   }
 
-  console.log("waterRows", waterRows)
-  console.log("metrics", metrics)
-  console.log("wasteRows", wasteRows)
 
   return (
     <div className="w-full max-w-full min-w-0 space-y-6 overflow-x-visible pb-10" data-testid="executive-esg-dashboard">
@@ -241,9 +229,9 @@ export default function ExecutiveAnalyticsDashboard({ data }) {
         <PremiumKpiCard title="Total Emissions" value={totalEmissions} unit="tCO₂e" icon={Leaf} accentColor="#15803D" loading={analyticsLoading} />
         <PremiumKpiCard title="GHG Intensity (Production)" value={ghgIntensity} unit={`tCO₂e/${productionUnit || 'unit produced'}`} icon={Leaf} accentColor="#0F766E" loading={analyticsLoading} />
         <PremiumKpiCard title="Energy Intensity (Production)" value={energyIntensity} unit={`MWh/${productionUnit || 'unit produced'}`} icon={Zap} accentColor="#F59E0B" loading={analyticsLoading} />
-        <PremiumKpiCard title="Renewable Energy" value={metrics?.energy?.renewable_pct} unit="%" icon={Zap} accentColor="#84CC16" loading={analyticsLoading} />
-        <PremiumKpiCard title="Water Recycled" value={metrics?.water?.recycled} unit="KL" icon={Droplets} accentColor="#0284C7" loading={analyticsLoading} />
-        <PremiumKpiCard title="Waste Recovery" value={metrics?.waste?.recovered} unit="MT" icon={Trash2} accentColor="#57534E" loading={analyticsLoading} />
+        <PremiumKpiCard title="Renewable Energy" value={env.energy.renewablePct} unit="%" icon={Zap} accentColor="#84CC16" loading={analyticsLoading} />
+        <PremiumKpiCard title="Water Recycled" value={env.water.recycled} unit="KL" icon={Droplets} accentColor="#0284C7" loading={analyticsLoading} />
+        <PremiumKpiCard title="Waste Recovery" value={env.waste.recovered} unit="MT" icon={Trash2} accentColor="#57534E" loading={analyticsLoading} />
         <PremiumKpiCard
           isCount title="Employees" value={workforce?.total_employees}
           secondaryLabel="Female" secondaryValue={workforce?.female_pct}
@@ -251,7 +239,7 @@ export default function ExecutiveAnalyticsDashboard({ data }) {
           unit="" icon={Users} accentColor="#7C3AED"
         />
         <PremiumKpiCard title="LTIFR" value={workforce?.ltifr} unit="" icon={Activity} accentColor="#DC2626" />
-        <PremiumKpiCard title="Accounts Payable Days" value={summary?.kpis?.ap_days?.value} unit="days" icon={CreditCard} accentColor="#4F46E5" />
+        <PremiumKpiCard title="Accounts Payable Days" value={apDays} unit="days" icon={CreditCard} accentColor="#4F46E5" />
         <PremiumKpiCard title="Employee Turnover" value={workforce?.turnover_rate} unit="%" icon={Repeat} accentColor="#F97316" />
       </div>
 

@@ -13,14 +13,6 @@ MONTH_NAMES = [
 ]
 
 
-# ---------------------------------------------------------------------------
-# Metric behaviour: snapshot (carry-forward), flow (single month), ratio
-# ---------------------------------------------------------------------------
-BEHAVIOR_SNAPSHOT = "snapshot"
-BEHAVIOR_FLOW = "flow"
-BEHAVIOR_RATIO = "ratio"
-
-
 def get_spread_months(record: dict, available: set) -> List[str]:
     """Return every month a record's period covers that exists in *available*.
 
