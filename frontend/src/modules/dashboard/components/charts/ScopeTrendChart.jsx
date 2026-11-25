@@ -105,7 +105,7 @@ export default function ScopeTrendChart({ data = [], hasScope3 = false, dateRang
               label={{ value: 'No data', position: 'top', fill: '#A16207', fontSize: 11 }} />
           ))}
           <XAxis dataKey="key" height={30} tickLine={false} axisLine={false} interval={0} tick={{ fontSize: 11, fill: '#57534E' }} tickFormatter={(key) => rowByKey.get(key)?.label} />
-          <YAxis stroke="#A8A29E" fontSize={11} tickLine={false} axisLine={false} tickFormatter={(v) => Math.round(v).toLocaleString('en-US')} />
+          <YAxis stroke="#A8A29E" fontSize={11} width={64} tickLine={false} axisLine={false} label={{ value: 'tCO₂e', angle: -90, position: 'insideLeft', offset: 8, style: { textAnchor: 'middle', fill: '#78716C', fontSize: 10, fontWeight: 600 } }} tickFormatter={(v) => Math.round(v).toLocaleString('en-US')} />
           <Tooltip content={<TrendTooltip rows={rows} />} />
           {series.map((s) => (
             <Area key={s.key} type="monotone" dataKey={s.key} name={s.name} stroke={s.color} strokeWidth={2.2}

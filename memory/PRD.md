@@ -1177,3 +1177,8 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 
 
 > **Standing instruction:** Whenever the user states ANY rule about how the software should work (any module or topic: access, approvals, overwrite, statuses, calculations, layout, colours, naming, workflow, etc.), record it in `/app/memory/SOFTWARE_RULES.md` in the same turn.
+
+## Update 2026-11-25 (GHG dashboard polish)
+- Emissions by Scope donut restyled (thicker ring, white gaps, larger TOTAL/tCO2e centre).
+- Facility-wise Emissions: fills box height, eased bar animation on resize, tCO2e y-axis label. Emissions trend: tCO2e y-axis label.
+- Not browser-verified after the last edit (user asked not to test): donut look, resize smoothness, greyed upcoming labels.
