@@ -58,10 +58,20 @@ function TrendTooltip({ active, payload, label, rows, decimals }) {
   );
 }
 
-export default function MonthlyTrendChart({ data = [], series = [], dateRange, yLabel, decimals = 2, height = 280, testId = 'monthly-trend-chart', emptyMessage = 'No trend data' }) {
+export default function MonthlyTrendChart({ data = [], series = [], dateRange, yLabel, decimals = 2, height = 280, testId = 'monthly-trend-chart', emptyMessage = 'No trend data', legendTop = false, compact = false }) {
   const rows = useMemo(() => buildRows(data || [], dateRange, series), [data, dateRange, series]);
   const firstUpcoming = rows.find((r) => r.upcoming);
   const rowByKey = new Map(rows.map((r) => [r.key, r]));
+
+  const legend = (
+      <div className={`flex gap-4 text-[11px] ${legendTop ? 'mb-2' : 'mt-1 justify-center'}`} data-testid={`${testId}-legend`}>
+        {series.map((s) => (
+          <span key={s.key} className="flex items-center gap-1.5" style={{ color: s.color }}>
+            <span className="h-2 w-2 rounded-full" style={{ background: s.color }} />{s.name}
+          </span>
+        ))}
+      </div>
+  );
 
   if (!rows.length) {
     return (
@@ -73,6 +83,7 @@ export default function MonthlyTrendChart({ data = [], series = [], dateRange, y
 
   return (
     <div data-testid={testId}>
+      {legendTop && legend}
       {firstUpcoming && (
         <style>{`[data-testid="${testId}"] .recharts-xAxis-tick-labels .recharts-cartesian-axis-tick-label:nth-child(n+${rows.indexOf(firstUpcoming) + 1}) text { fill: #D6D3D1 !important; }`}</style>
       )}
@@ -93,10 +104,10 @@ export default function MonthlyTrendChart({ data = [], series = [], dateRange, y
           )}
           {rows.filter((r) => r.noData).map((r) => (
             <ReferenceLine key={r.key} x={r.key} stroke="#D6B656" strokeDasharray="3 3"
-              label={{ value: 'No data', position: 'top', fill: '#A16207', fontSize: 11 }} />
+              label={{ value: 'No data', position: 'top', fill: '#A16207', fontSize: compact ? 7 : 11 }} />
           ))}
-          <XAxis dataKey="key" height={30} tickLine={false} axisLine={false} interval={0} tick={{ fontSize: 11, fill: '#57534E' }} tickFormatter={(key) => rowByKey.get(key)?.label} />
-          <YAxis stroke="#A8A29E" fontSize={11} width={64} tickLine={false} axisLine={false} label={{ value: yLabel, angle: -90, position: 'insideLeft', offset: 8, style: { textAnchor: 'middle', fill: '#78716C', fontSize: 10, fontWeight: 600 } }} tickFormatter={(v) => formatNumber(v, decimals > 2 ? 2 : 0)} />
+          <XAxis dataKey="key" height={30} tickLine={false} axisLine={false} interval={0} tick={{ fontSize: compact ? 8 : 11, fill: '#57534E' }} tickFormatter={(key) => rowByKey.get(key)?.label} />
+          <YAxis stroke="#A8A29E" fontSize={compact ? 9 : 11} width={compact ? 44 : 64} tickLine={false} axisLine={false} label={{ value: yLabel, angle: -90, position: 'insideLeft', offset: 8, style: { textAnchor: 'middle', fill: '#78716C', fontSize: 10, fontWeight: 600 } }} tickFormatter={(v) => formatNumber(v, decimals > 2 ? 2 : 0)} />
           <Tooltip content={<TrendTooltip rows={rows} decimals={decimals} />} />
           {series.map((s) => (
             <Area key={s.key} type="monotone" dataKey={s.key} name={s.name} stroke={s.color} strokeWidth={2.2} strokeDasharray={s.dashed ? '5 4' : undefined}
@@ -106,13 +117,7 @@ export default function MonthlyTrendChart({ data = [], series = [], dateRange, y
           ))}
         </AreaChart>
       </ResponsiveContainer>
-      <div className="mt-1 flex justify-center gap-4 text-[11px]" data-testid={`${testId}-legend`}>
-        {series.map((s) => (
-          <span key={s.key} className="flex items-center gap-1.5" style={{ color: s.color }}>
-            <span className="h-2 w-2 rounded-full" style={{ background: s.color }} />{s.name}
-          </span>
-        ))}
-      </div>
+      {!legendTop && legend}
     </div>
   );
 }

@@ -1206,3 +1206,9 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 - Water row 4 replaced by Discharge Treatment (donut + untreated alert) and Treatment by Destination; backend `environment-detail` now returns `water_discharge_treatment` (per destination) and `water_discharge_treatment_overall`.
 - Recycled subcategory accepts legacy "Recycle" and new "Recycled" across analytics, water service, MIS, AI.
 - Not run through testing_agent (user asked not to).
+
+## Update — Environment overview redesign (Nov 2026)
+- `DashboardEnvironment.jsx` rewritten to the user's reference layout: 4 summary cards, then GHG / Energy / Water / Waste sections with links to each dashboard.
+- Data now via shared `useDashboardApi` (environment-detail + esg-analytics); totals in `components/environment/environmentSummary.js`.
+- New components in `components/environment/` (SummaryCards, SectionHeader, ProgressRow, GhgCards). `StackedMonthlyBars` gained `grouped`/`compact`; `MonthlyTrendChart` gained `legendTop`/`compact`.
+- PDF export section testIds preserved. Not run through testing_agent (user asked not to).

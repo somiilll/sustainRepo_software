@@ -1,0 +1,22 @@
+const sum = (rows, key) => rows.reduce((total, row) => total + (row[key] || 0), 0);
+const share = (part, whole) => (whole > 0 ? Math.min((part / whole) * 100, 100) : 0);
+
+/** Period totals for the Environment overview, derived from the esg-analytics response. */
+export function summarizeEnvironment(analytics) {
+  const emissions = analytics?.emissions || [];
+  const energy = analytics?.energy || [];
+  const water = analytics?.water || [];
+  const waste = analytics?.waste || [];
+  const [s1, s2, s3] = ['scope1', 'scope2', 'scope3'].map((key) => sum(emissions, key));
+  const energyTotal = sum(energy, 'renewable') + sum(energy, 'nonRenewable');
+  const withdrawn = sum(water, 'withdrawn');
+  const recycled = sum(water, 'recycled');
+  const generated = sum(waste, 'generated');
+  const recovered = sum(waste, 'recovered');
+  return {
+    emissions: { s1, s2, s3, total: s1 + s2 + s3 },
+    energy: { total: energyTotal, renewable: sum(energy, 'renewable'), renewablePct: share(sum(energy, 'renewable'), energyTotal) },
+    water: { withdrawn, consumed: sum(water, 'consumed'), discharged: sum(water, 'discharged'), recycled, recycledPct: share(recycled, withdrawn) },
+    waste: { generated, recovered, disposed: sum(waste, 'disposed'), recoveredPct: share(recovered, generated) },
+  };
+}

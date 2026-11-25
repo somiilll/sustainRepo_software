@@ -34,7 +34,7 @@ function TrendTooltip({ active, payload, label, rows, unit }) {
 }
 
 /** Stacked monthly bars with legend (top or below), monthly totals, "No data" and "Upcoming" markers. */
-export default function StackedMonthlyBars({ data, series, dateRange, unit, height = 300, testId = 'stacked-monthly-bars', summary = null, legendBelow = false }) {
+export default function StackedMonthlyBars({ data, series, dateRange, unit, height = 300, testId = 'stacked-monthly-bars', summary = null, legendBelow = false, grouped = false, compact = false }) {
   const rows = useMemo(() => buildRows(data, dateRange, series).map((r) => ({ ...r, __total: r.upcoming ? null : totalOf(r, series), __zero: r.upcoming ? null : 0 })), [data, dateRange, series]);
   const axis = useMemo(() => niceAxis(Math.max(0, ...rows.map((r) => r.__total || 0))), [rows]);
   const firstUpcoming = rows.find((r) => r.upcoming);
@@ -60,16 +60,16 @@ export default function StackedMonthlyBars({ data, series, dateRange, unit, heig
               label={{ value: 'Upcoming', position: 'insideTop', fill: '#A8A29E', fontSize: 11 }} />
           )}
           {rows.filter((r) => r.noData).map((r) => (
-            <ReferenceLine key={r.key} x={r.key} stroke="#D6B656" strokeDasharray="3 3" label={{ value: 'No data', position: 'top', fill: '#A16207', fontSize: 10 }} />
+            <ReferenceLine key={r.key} x={r.key} stroke="#D6B656" strokeDasharray="3 3" label={{ value: 'No data', position: 'top', fill: '#A16207', fontSize: compact ? 7 : 10 }} />
           ))}
-          <XAxis dataKey="key" tickLine={false} axisLine={false} interval={0} tick={{ fontSize: 11, fill: '#57534E' }} tickFormatter={(k) => rowByKey.get(k)?.label} />
-          <YAxis tickLine={false} axisLine={false} width={44} tick={{ fontSize: 11, fill: '#A8A29E' }} domain={[0, axis.ticks[axis.ticks.length - 1]]} ticks={axis.ticks} tickFormatter={(v) => formatNumber(v, axis.decimals)}
+          <XAxis dataKey="key" tickLine={false} axisLine={false} interval={0} tick={{ fontSize: compact ? 8 : 11, fill: '#57534E' }} tickFormatter={(k) => rowByKey.get(k)?.label} />
+          <YAxis tickLine={false} axisLine={false} width={compact ? 40 : 44} tick={{ fontSize: compact ? 9 : 11, fill: '#A8A29E' }} domain={[0, axis.ticks[axis.ticks.length - 1]]} ticks={axis.ticks} tickFormatter={(v) => formatNumber(v, axis.decimals)}
             label={{ value: unit, angle: -90, position: 'insideLeft', offset: 8, style: { textAnchor: 'middle', fill: '#78716C', fontSize: 10, fontWeight: 600 } }} />
           <Tooltip cursor={{ fill: 'rgba(0,0,0,0.03)' }} content={<TrendTooltip rows={rows} unit={unit} />} />
-          {series.map((s) => <Bar key={s.key} dataKey={s.key} name={s.name} stackId="src" fill={s.color} maxBarSize={36} />)}
-          <Bar dataKey="__zero" stackId="src" fill="transparent" isAnimationActive={false} legendType="none">
+          {series.map((s) => <Bar key={s.key} dataKey={s.key} name={s.name} stackId={grouped ? undefined : 'src'} fill={s.color} maxBarSize={36} />)}
+          {!grouped && !compact && (<Bar dataKey="__zero" stackId="src" fill="transparent" isAnimationActive={false} legendType="none">
             <LabelList dataKey="__total" position="top" fontSize={10} fontWeight={600} fill="#44403C" formatter={(v) => (v > 0 ? formatNumber(v) : '')} />
-          </Bar>
+          </Bar>)}
         </BarChart>
       </ResponsiveContainer>
       {legendBelow && legend}
