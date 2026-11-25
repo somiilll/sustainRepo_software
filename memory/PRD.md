@@ -1212,3 +1212,10 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 - Data now via shared `useDashboardApi` (environment-detail + esg-analytics); totals in `components/environment/environmentSummary.js`.
 - New components in `components/environment/` (SummaryCards, SectionHeader, ProgressRow, GhgCards). `StackedMonthlyBars` gained `grouped`/`compact`; `MonthlyTrendChart` gained `legendTop`/`compact`.
 - PDF export section testIds preserved. Not run through testing_agent (user asked not to).
+
+## Update — Social dashboard data fixes + Internal Complaints validation (Nov 2026)
+- Return to Work now sums returned employees from "Employees Parental Leave" (was reading non-existent turnover fields).
+- Training by attendee reads `training_recipient_type`; quarterly records get period keys like `2026-Q1`.
+- Complaint status: Closed = total - pending (POSH is a subset, no longer added).
+- Internal Complaints: added rules pending <= total, pending rows sum to pending total, per-row pending <= filed, POSH <= sexual harassment, upheld <= POSH, conflict directors+KMPs <= conflict.
+- Not run through testing_agent (user asked not to); verified via API calls and direct validator runs.

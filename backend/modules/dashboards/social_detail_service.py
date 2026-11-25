@@ -5,7 +5,7 @@ from modules.dashboards.social_data import (
     BOARD_DIVERSITY, COMPLAINT_SUBCATEGORIES, EMPLOYEE_DIVERSITY, EMPLOYEE_TURNOVER, HEALTH_SAFETY,
     TRAINING_SUBCATEGORIES, fetch_social_records, subcategory_in,
 )
-from modules.dashboards.workforce_formulas import workforce_rates
+from modules.dashboards.workforce_formulas import PARENTAL_LEAVE_SUBCATEGORY, RETURNED_KEYS, workforce_rates
 from modules.esg_records.services.dashboard.date_utils import build_date_filter
 
 
@@ -71,6 +71,8 @@ async def get_social_detail(
         if isinstance(rp, dict):
             y = rp.get("year")
             m = rp.get("month")
+            if y and rp.get("quarter") and not m:
+                return f"{y}-{rp['quarter']}"
             fy = rp.get("financial_year")
             if y and m:
                 return f"{y}-{str(m).zfill(2)}"
@@ -130,7 +132,7 @@ async def get_social_detail(
             count = int(fv.get("no_of_trainings_done") or 0)
             total_trainings += count
 
-            attendee = fv.get("training_attendes_type") or "General"
+            attendee = fv.get("training_recipient_type") or fv.get("training_attendes_type") or "General"
             training_by_attendee[attendee] = training_by_attendee.get(attendee, 0) + count
 
             if period != "unknown":
@@ -141,15 +143,17 @@ async def get_social_detail(
             nh = int(fv.get("new_hires") or fv.get("no_of_new_hires") or 0)
             to = int(fv.get("turnover") or fv.get("employee_turnover") or 0)
             rr = float(fv.get("retention_rate") or fv.get("employee_retention_rate") or 0)
-            rtw = int(fv.get("return_to_work") or fv.get("return_to_work_rate") or 0)
             new_hires += nh
-            return_to_work += rtw
 
             if period not in employee_movement:
                 employee_movement[period] = {"new_hires": 0, "turnover": 0, "retention": 0}
             employee_movement[period]["new_hires"] += nh
             employee_movement[period]["turnover"] += to
             employee_movement[period]["retention"] = rr
+
+        # --- Return to work (parental leave) ---
+        if subcategory_in(sub, PARENTAL_LEAVE_SUBCATEGORY):
+            return_to_work += sum(int(fv.get(key) or 0) for key in RETURNED_KEYS)
 
         # --- Complaints ---
         if subcategory_in(sub, *COMPLAINT_SUBCATEGORIES):
@@ -172,7 +176,7 @@ async def get_social_detail(
             complaint_categories["Customer"] += cc
             complaint_categories["Sensitive Data"] += sc
             # Complaint status tracking
-            total_for_record = ic + pc + cc + ec + sc
+            total_for_record = ic + cc + ec + sc
             if pending_complaints > 0:
                 complaint_status["Pending"] += pending_complaints
                 complaint_status["Closed"] += max(0, total_for_record - pending_complaints)

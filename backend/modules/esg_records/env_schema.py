@@ -230,15 +230,19 @@ SPECS[INTERNAL] = [
     _cnt("total_no_of_complaints_recieved", "Internal Complaints total", "Internal Complaints", brsr="A-25",
          kpi="Internal Complaints (Total)", old="SOC_NO_OF_COMPLAINTS", sum_of=[item[2] for item in _INTERNAL_GRID_ROWS if item[0] not in {"conflict_directors", "conflict_kmps", "posh", "posh_upheld"}]),
     _cnt("no_of_pending_complaints", "Internal Complaints pending resolution at year end", "Internal Complaints", brsr="A-25",
-         kpi="Internal Complaints - Pending (Total)"),
+         kpi="Internal Complaints - Pending (Total)", le="total_no_of_complaints_recieved",
+         sum_of=[f"internal_pending_{item[0]}" for item in _INTERNAL_GRID_ROWS if item[0] not in {"conflict_directors", "conflict_kmps", "posh", "posh_upheld"}]),
 ]
+_INTERNAL_FILED_LE = {"posh": _I + "sexual_harassment", "posh_upheld": "no_of_posh_complaints"}
 for _row, _label, _filed, _brsr, _gri in _INTERNAL_GRID_ROWS:
     _level = 1 if _row in {"conflict_directors", "conflict_kmps", "posh"} else 2 if _row == "posh_upheld" else 0
     _parent = "no_of_complaints_regarding_conflict_of_interest" if _row in {"conflict_directors", "conflict_kmps"} else "no_of_posh_complaints" if _row == "posh_upheld" else "no_of_complaints_regarding_sexual_harassment" if _row == "posh" else None
     SPECS[INTERNAL].append(_cnt(_filed, _label, "Internal Complaints", _level, _parent, brsr=_brsr, gri=_gri if _row == "discrimination" else None,
-                                kpi=f"Internal Complaints - {_label.replace('of which: ', '')}"))
+                                kpi=f"Internal Complaints - {_label.replace('of which: ', '')}",
+                                le=_INTERNAL_FILED_LE.get(_row),
+                                sum_le=["conflict_of_interest_directors", "conflict_of_interest_kmps"] if _row == "conflict" else None))
     SPECS[INTERNAL].append(_cnt(f"internal_pending_{_row}", _label, "Internal Complaints", _level, _parent, brsr=_brsr,
-                                kpi=f"Internal Complaints Pending - {_label.replace('of which: ', '')}"))
+                                kpi=f"Internal Complaints Pending - {_label.replace('of which: ', '')}", le=_filed))
 SPECS[INTERNAL] += [
     _cnt("disciplinary_action_bod", "BoD", "Disciplinary action taken for the charges of bribery / corruption", gri="205-3", kpi="Disciplinary Action - BoD", show_with_legacy_ui=True),
     _cnt("disciplinary_action_kmps", "KMPs", "Disciplinary action taken for the charges of bribery / corruption", gri="205-3", kpi="Disciplinary Action - KMPs", show_with_legacy_ui=True),
