@@ -50,32 +50,37 @@ def build_date_filter(start_date: str, end_date: str) -> List[Dict]:
             "reporting_period.date": {"$gte": range_start, "$lt": range_end},
         })
 
-        # --- 3. Quarterly: year + quarter where quarter overlaps range ---
-        for year in range(start_year, end_year + 1):
+        # --- 3. Quarterly: overlap with range. Financial quarters (default) start in April of `year`;
+        # records saved as calendar quarters (year_type == "calendar") follow Jan-Dec. ---
+        range_first = start_year * 12 + start_month
+        range_last = end_year * 12 + end_month
+        for year in range(start_year - 1, end_year + 1):
             for q in range(1, 5):
-                q_start = (q - 1) * 3 + 1   # Q1→1, Q2→4, Q3→7, Q4→10
-                q_end = q * 3               # Q1→3, Q2→6, Q3→9, Q4→12
-                if year == start_year and q_end < start_month:
-                    continue
-                if year == end_year and q_start > end_month:
-                    continue
-                conditions.append({
-                    "reporting_period.year": year,
-                    "reporting_period.quarter": f"Q{q}",
-                })
+                cal_first = year * 12 + (q - 1) * 3 + 1
+                fin_first = year * 12 + 4 + (q - 1) * 3
+                quarter = {"reporting_period.year": year, "reporting_period.quarter": f"Q{q}"}
+                if cal_first <= range_last and cal_first + 2 >= range_first:
+                    conditions.append({**quarter, "reporting_period.year_type": "calendar"})
+                if fin_first <= range_last and fin_first + 2 >= range_first:
+                    conditions.append({**quarter, "reporting_period.year_type": {"$ne": "calendar"}})
 
         # --- 4. Yearly — Financial Year ---
         # "FY 2025-2026" or "FY 2025-26" covers Apr 2025 – Mar 2026.
+        yearly_only = {"$nin": ["daily", "weekly", "monthly", "quarterly"]}
         for year in range(start_year - 1, end_year + 1):
+            if year * 12 + 4 > range_last or year * 12 + 15 < range_first:
+                continue
             fy_full = f"FY {year}-{year + 1}"
             fy_short = f"FY {year}-{str(year + 1)[-2:]}"
             conditions.append({
+                "reporting_period.reporting_type": yearly_only,
                 "reporting_period.financial_year": {"$in": [fy_full, fy_short]},
             })
 
         # --- 5. Yearly — Calendar Year or plain year ---
         for year in range(start_year, end_year + 1):
             conditions.append({
+                "reporting_period.reporting_type": yearly_only,
                 "reporting_period.calendar_year": f"CY {year}",
             })
             # Yearly records that only have year (no financial_year/calendar_year)

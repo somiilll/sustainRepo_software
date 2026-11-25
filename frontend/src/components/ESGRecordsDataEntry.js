@@ -688,6 +688,12 @@ export default function ESGRecordsDataEntry({
       } else if (formData.reporting_type === 'quarterly') {
         reportingPeriod.year = formData.reporting_year;
         reportingPeriod.quarter = formData.reporting_quarter;
+        reportingPeriod.year_type = reportingYearType === 'calendar_year' ? 'calendar' : 'financial';
+        if (reportingPeriod.year_type === 'financial') {
+          reportingPeriod.financial_year = `FY ${formData.reporting_year}-${formData.reporting_year + 1}`;
+        } else {
+          reportingPeriod.calendar_year = `CY ${formData.reporting_year}`;
+        }
       } else if (formData.reporting_type === 'yearly') {
         reportingPeriod.year = formData.reporting_year;
         reportingPeriod.year_type = reportingYearType === 'calendar_year' ? 'calendar' : 'financial';
@@ -1024,6 +1030,12 @@ export default function ESGRecordsDataEntry({
       } else if (editData.reporting_type === 'quarterly') {
         reportingPeriod.year = editData.reporting_year;
         reportingPeriod.quarter = editData.reporting_quarter;
+        reportingPeriod.year_type = yearlyType;
+        if (yearlyType === 'financial') {
+          reportingPeriod.financial_year = `FY ${editData.reporting_year}-${editData.reporting_year + 1}`;
+        } else {
+          reportingPeriod.calendar_year = `CY ${editData.reporting_year}`;
+        }
       } else if (editData.reporting_type === 'yearly') {
         reportingPeriod.year = editData.reporting_year;
         reportingPeriod.year_type = yearlyType;
