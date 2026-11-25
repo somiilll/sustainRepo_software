@@ -11,6 +11,7 @@ import PremiumKpiCard from './components/kpi/PremiumKpiCard';
 import { AnalyticsChartCard } from './components/analytics/AnalyticsChartCard';
 import { ScopeBreakdownCard } from './components/analytics/ScopeBreakdownCard';
 import { useIntensityData } from './hooks/useIntensityData';
+import { useDashboardApi } from './hooks/useDashboardApi';
 import { ExportPDFButton } from './pdf-export';
 import { SCOPE_COLORS } from './scopeColors';
 
@@ -99,6 +100,8 @@ export default function ExecutiveAnalyticsDashboard({ data }) {
   const [granularity, setGranularity] = useState(MONTH);
   const [activeScopes, setActiveScopes] = useState([]);
   const { productionQty, productionUnit } = useIntensityData(dateRange, selectedFacilities);
+  const { data: socialDetail } = useDashboardApi('social-detail', dateRange, selectedFacilities, getAuthHeader);
+  const workforce = socialDetail?.workforce;
 
   // --------------- Data fetching ---------------
 
@@ -242,14 +245,14 @@ export default function ExecutiveAnalyticsDashboard({ data }) {
         <PremiumKpiCard title="Water Recycled" value={metrics?.water?.recycled} unit="KL" icon={Droplets} accentColor="#0284C7" loading={analyticsLoading} />
         <PremiumKpiCard title="Waste Recovery" value={metrics?.waste?.recovered} unit="MT" icon={Trash2} accentColor="#57534E" loading={analyticsLoading} />
         <PremiumKpiCard
-          isCount title="Employees" value={summary?.kpis?.total_employees?.value}
-          secondaryLabel="Female" secondaryValue={summary?.kpis?.diversity_pct?.value}
+          isCount title="Employees" value={workforce?.total_employees}
+          secondaryLabel="Female" secondaryValue={workforce?.female_pct}
           secondaryUnit="%" secondaryTestId="kpi-employees-female-workforce"
           unit="" icon={Users} accentColor="#7C3AED"
         />
-        <PremiumKpiCard title="LTIFR" value={summary?.kpis?.ltifr?.value} unit="" icon={Activity} accentColor="#DC2626" />
+        <PremiumKpiCard title="LTIFR" value={workforce?.ltifr} unit="" icon={Activity} accentColor="#DC2626" />
         <PremiumKpiCard title="Accounts Payable Days" value={summary?.kpis?.ap_days?.value} unit="days" icon={CreditCard} accentColor="#4F46E5" />
-        <PremiumKpiCard title="Employee Turnover" value={summary?.kpis?.turnover_pct?.value} unit="%" icon={Repeat} accentColor="#F97316" />
+        <PremiumKpiCard title="Employee Turnover" value={workforce?.turnover_rate} unit="%" icon={Repeat} accentColor="#F97316" />
       </div>
 
       {/* ── Row 2: GHG Emissions + Scope Breakdown ── */}

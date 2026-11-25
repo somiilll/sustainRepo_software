@@ -8,10 +8,10 @@
  * Row 5: Complaint Status (Stacked Bar) + Filed Against (Horizontal Bar) + Categories (Grouped Bar)
  * Row 6: Health & Safety Incident Trend (Line)
  */
-import React, { useState, useEffect } from 'react';
-import axios from 'axios';
+import React from 'react';
 import { format } from 'date-fns';
 import { useAuth } from '../../contexts/AuthContext';
+import { useDashboardApi } from './hooks/useDashboardApi';
 import {
   BarChart,
   Bar,
@@ -49,7 +49,6 @@ import {
 } from 'lucide-react';
 import { formatNumber } from './services/numberFormat';
 
-const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
 /* ── colours ───────────────────────────────── */
 const PURPLE = { 500: '#8b5cf6', 400: '#a78bfa', 300: '#c4b5fd', 200: '#ddd6fe' };
@@ -191,24 +190,9 @@ export default function DashboardSocial({ data }) {
     isLive,
   } = data;
 
-  const [detail, setDetail] = useState(null);
-  const [detailLoading, setDetailLoading] = useState(true);
+  const { data: detail, loading: detailLoading } = useDashboardApi('social-detail', dateRange, selectedFacilities, getAuthHeader);
 
-  useEffect(() => {
-    if (!dateRange.from || !dateRange.to) return;
-    const start = format(dateRange.from, 'yyyy-MM');
-    const end = format(dateRange.to, 'yyyy-MM');
-    const facParam = selectedFacilities.length > 0 ? `&facility_ids=${selectedFacilities.join(',')}` : '';
-    const headers = getAuthHeader();
-
-    setDetailLoading(true);
-    axios.get(`${API}/dashboard/social-detail?start_date=${start}&end_date=${end}${facParam}`, { headers })
-      .then(r => setDetail(r.data))
-      .catch(() => setDetail(null))
-      .finally(() => setDetailLoading(false));
-  }, [dateRange, selectedFacilities, getAuthHeader]);
-
-  const kpis = detail?.kpis || {};
+  const kpis = { ...(detail?.kpis || {}), ...(detail?.workforce ? { ltifr: detail.workforce.ltifr, turnover_rate: detail.workforce.turnover_rate, retention_rate: detail.workforce.retention_rate, return_to_work: detail.workforce.return_to_work_rate } : {}) };
   const diversity = detail?.diversity || { male: 0, female: 0, minority: 0, vulnerable: 0 };
   const boardDiv = detail?.board_diversity || {};
   const workforceComp = detail?.workforce_composition || [];

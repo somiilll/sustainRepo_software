@@ -3,10 +3,10 @@ from typing import Dict, List, Optional
 
 from modules.dashboards.social_data import (
     BOARD_DIVERSITY, COMPLAINT_SUBCATEGORIES, EMPLOYEE_DIVERSITY, EMPLOYEE_TURNOVER, HEALTH_SAFETY,
-    TRAINING_SUBCATEGORIES, fetch_social_records, subcategory_in,
+    TRAINING_SUBCATEGORIES, fetch_employee_diversity_totals, fetch_social_records, subcategory_in,
 )
 from modules.dashboards.trend_buckets import build_trend
-from modules.dashboards.workforce_formulas import PARENTAL_LEAVE_SUBCATEGORY, RETURNED_KEYS, TOOK_LEAVE_KEYS, return_to_work_rate, workforce_rates
+from modules.dashboards.workforce_formulas import PARENTAL_LEAVE_SUBCATEGORY, RETURNED_KEYS, TOOK_LEAVE_KEYS, workforce_kpis
 from modules.esg_records.services.dashboard.date_utils import build_date_filter
 
 
@@ -47,7 +47,8 @@ async def get_social_detail(
 ) -> dict:
     """Aggregate social_records for the Social Dashboard."""
 
-    records = await fetch_social_records(db, org_id, facility_ids, period_conditions=build_date_filter(start_date, end_date))
+    period_conditions = build_date_filter(start_date, end_date)
+    records = await fetch_social_records(db, org_id, facility_ids, period_conditions=period_conditions)
 
     # --- KPI accumulators ---
     total_employees = 0
@@ -259,19 +260,20 @@ async def get_social_detail(
             key=lambda x: x["value"], reverse=True,
         )
 
-    rates = workforce_rates(records)
+    workforce = workforce_kpis(records, await fetch_employee_diversity_totals(db, org_id, period_conditions, facility_ids))
 
     return {
+        "workforce": workforce,
         "kpis": {
             "total_employees": total_employees,
             "total_male": total_male,
             "total_female": total_female,
             "total_trainings": total_trainings,
             "total_board": total_board,
-            "return_to_work": return_to_work_rate(return_to_work, took_leave) or 0,
+            "return_to_work": workforce["return_to_work_rate"] or 0,
             "return_to_work_count": return_to_work,
-            "retention_rate": rates["retention_rate"] or 0,
-            "turnover_rate": rates["turnover_rate"] or 0,
+            "retention_rate": workforce["retention_rate"] or 0,
+            "turnover_rate": workforce["turnover_rate"] or 0,
             "internal_complaints": internal_complaints,
             "posh_complaints": posh_complaints,
             "customer_complaints": customer_complaints,
@@ -279,7 +281,7 @@ async def get_social_detail(
             "total_incidents": total_incidents,
             "loss_time_injuries": loss_time_injuries,
             "total_fatalities": total_fatalities,
-            "ltifr": rates["ltifr"] or 0,
+            "ltifr": workforce["ltifr"] or 0,
             "new_hires": new_hires,
         },
         "diversity": {

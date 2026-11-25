@@ -17,7 +17,7 @@ import re
 from modules.dashboards.contracts import DashboardStats
 from modules.dashboards.record_queries import APPROVED_RECORD_FILTER
 from modules.dashboards.social_data import fetch_employee_diversity_totals, fetch_social_records
-from modules.dashboards.workforce_formulas import turnover_inputs, workforce_rates
+from modules.dashboards.workforce_formulas import turnover_inputs, workforce_kpis
 from modules.dashboards.environment_data import fetch_production_quantities, fetch_sinks
 from modules.dashboards.ghg_data import fetch_emission_records, UNSPECIFIED_FUEL_LABEL
 from modules.emissions.contracts import EmissionRecordResponse
@@ -1288,19 +1288,16 @@ async def get_esg_summary(
 
     ghg_intensity = round((s1_curr + s2_curr) / prod_val, 4) if prod_val else None
 
-    # Social KPIs
-    workforce = await fetch_employee_diversity_totals(db, org_id, period_conditions)
-    total_employees = workforce["employees"] or None
+    # Social KPIs (shared with the Social dashboard)
+    social_rows = await fetch_social_records(db, org_id, period_conditions=period_conditions)
+    diversity_totals = await fetch_employee_diversity_totals(db, org_id, period_conditions)
+    workforce = workforce_kpis(social_rows, diversity_totals)
+    total_employees = workforce["total_employees"] or None
     female_employees = workforce["female"]
     male_employees = workforce["male"]
-    gendered_total = female_employees + male_employees
-    diversity_pct = round(female_employees / gendered_total * 100, 2) if gendered_total and female_employees else None
-
-    # Employee Turnover
-    social_rows = await fetch_social_records(db, org_id, period_conditions=period_conditions)
-    rates = workforce_rates(social_rows)
+    diversity_pct = workforce["female_pct"] if female_employees else None
     turnover_counts = turnover_inputs(social_rows)
-    turnover_pct = round(rates["turnover_rate"], 2) if rates["turnover_rate"] else None
+    turnover_pct = workforce["turnover_rate"] or None
 
     # Age breakdown
     emp_under30 = await get_social_value("no_of_employees_under_30")
@@ -1336,7 +1333,7 @@ async def get_esg_summary(
     ap_days = round((accounts_payable * 365) / cogs, 1) if accounts_payable and cogs else None
 
     # LTIFR = Lost Time Injuries × 1,000,000 / Total Hours Worked
-    ltifr = round(rates["ltifr"], 2) if rates["ltifr"] else None
+    ltifr = workforce["ltifr"] or None
 
     # Safety incidents count
     safety_count = await db.governance_records.count_documents({

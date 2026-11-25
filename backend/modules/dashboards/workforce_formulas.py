@@ -76,3 +76,25 @@ def workforce_rates(records: Iterable[Dict[str, Any]]) -> Dict[str, Optional[flo
         "ltifr": ltifr(sum_first(records, *INJURIES_KEYS), sum_first(records, *HOURS_KEYS)),
         "retention_rate": retention_rate(sum_fields(parental_leave, *RETAINED_KEYS), sum_fields(parental_leave, *RETURNED_KEYS)),
     }
+
+
+def _round2(value: Optional[float]) -> Optional[float]:
+    return round(value, 2) if value is not None else None
+
+
+def workforce_kpis(records: Iterable[Dict[str, Any]], diversity: Dict[str, int]) -> Dict[str, Any]:
+    """Single source for every workforce KPI shown on the Social and Executive dashboards (rates rounded to 2 dp)."""
+    records = list(records)
+    rates = workforce_rates(records)
+    leave = _in_subcategory(records, PARENTAL_LEAVE_SUBCATEGORY)
+    gendered = diversity["male"] + diversity["female"]
+    return {
+        "total_employees": diversity["employees"],
+        "male": diversity["male"],
+        "female": diversity["female"],
+        "female_pct": _round2(diversity["female"] / gendered * 100) if gendered else None,
+        "turnover_rate": _round2(rates["turnover_rate"]),
+        "retention_rate": _round2(rates["retention_rate"]),
+        "ltifr": _round2(rates["ltifr"]),
+        "return_to_work_rate": _round2(return_to_work_rate(sum_fields(leave, *RETURNED_KEYS), sum_fields(leave, *TOOK_LEAVE_KEYS))),
+    }
