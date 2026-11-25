@@ -25,7 +25,7 @@ function axisMonths(dateRange, data) {
   return data.map((d) => ({ key: d.period, year: Number(d.period.slice(0, 4)), month: Number(d.period.slice(5, 7)) - 1 }));
 }
 
-function buildRows(data, dateRange, series) {
+export function buildRows(data, dateRange, series) {
   const byPeriod = new Map(data.map((d) => [d.period, d]));
   const currentKey = monthKey(new Date());
   return axisMonths(dateRange, data).map((m, i) => {
