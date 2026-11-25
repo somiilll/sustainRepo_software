@@ -6,7 +6,7 @@ from modules.dashboards.governance_data import fetch_governance_records
 from modules.dashboards.social_data import HEALTH_SAFETY, fetch_social_records, subcategory_in
 from modules.dashboards.ap_days import ap_days, days_in_month
 from modules.dashboards.trend_buckets import months_covered
-from modules.dashboards.workforce_formulas import ltifr, turnover_rate
+from modules.dashboards.workforce_formulas import HOURS_KEYS, INJURIES_KEYS, ltifr, sum_first, turnover_rate
 
 
 MONTH_NAMES = [
@@ -300,6 +300,7 @@ async def get_esg_analytics(db, org_id: str, start_date: str, end_date: str, fac
     incidents_rows = blank_months(months, ["dataBreaches", "healthSafety", "violations"])
     governance_totals = {"dataBreaches": 0.0, "openRisks": 0.0, "compliancePct": None}
 
+    ltifr_inputs = {m: [0.0, 0.0] for m in months}
     emission_buckets = set(emission_rows.keys())
     for record in emissions:
         distribution = emission_month_distribution(record, emission_buckets)
@@ -371,20 +372,21 @@ async def get_esg_analytics(db, org_id: str, start_date: str, end_date: str, fac
                 workforce_rows[m]["turnover"] = turnover
 
         # flow: injuries
-        injuries = number(values.get("no_of_loss_time_injuries"))
-        hours = number(values.get("total_hours_worked"))
-        total_incidents = number(values.get("total_no_of_incidents") or values.get("total_incidents"))
+        injuries = sum_first([record], *INJURIES_KEYS)
+        hours = sum_first([record], *HOURS_KEYS)
+        total_incidents = number(values.get("all_incidents") or values.get("total_no_of_incidents") or values.get("total_incidents"))
         if injuries and flow_m:
             workforce_rows[flow_m]["lostTimeInjuries"] += injuries
-        # Feed H&S incidents into the incidents trend
         if flow_m and (total_incidents or injuries):
             incidents_rows[flow_m]["healthSafety"] += total_incidents or injuries
 
-        # ratio: ltifr — carry forward
-        ltifr_value = ltifr(injuries, hours)
-        if injuries and ltifr_value:
-            for m in spread:
-                workforce_rows[m]["ltifr"] = ltifr_value
+        # ratio: ltifr — injuries and hours are shared over the months, the rate is taken per month afterwards
+        for m in spread:
+            ltifr_inputs[m][0] += injuries / len(spread)
+            ltifr_inputs[m][1] += hours / len(spread)
+
+    for m, (injury_total, hour_total) in ltifr_inputs.items():
+        workforce_rows[m]["ltifr"] = ltifr(injury_total, hour_total) or 0.0
 
     for record in governance:
         values = record.get("field_values") or {}
@@ -402,8 +404,8 @@ async def get_esg_analytics(db, org_id: str, start_date: str, end_date: str, fac
             safety_rows[flow_m]["nearMisses"] += near_misses
             if subcategory_in(subcategory, HEALTH_SAFETY):
                 incidents_rows[flow_m]["healthSafety"] += fatalities + injuries_gov + near_misses
-            if "violation" in subcategory:
-                incidents_rows[flow_m]["violations"] += number(values.get("no_of_incidents") or values.get("number_of_incidents") or values.get("count") or values.get("quantity") or 1)
+            if subcategory_in(subcategory, "Non-compliance"):
+                incidents_rows[flow_m]["violations"] += number(values.get("no_of_cases") or values.get("no_of_incidents_of_violations"))
 
         # ratio: apDays — carry forward
         payable, cogs = number(values.get("accounts_payable")), number(values.get("cost_of_goods_services_procured"))
