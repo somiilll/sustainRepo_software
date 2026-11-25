@@ -205,7 +205,9 @@ async def get_social_detail(
             cc = int(fv.get("total_no_of_complaints") or 0)
             ec = int(fv.get("no_of_complaints") or 0)
             sc = int(fv.get("no_of_complaints_involving_sensitive_customer_data") or 0)
-            pending_complaints = int(fv.get("no_of_pending_complaints") or 0)
+            consumer_pending = int(fv.get("total_consumer_complaints_pending_resolution") or 0) or sum(
+                int(value or 0) for key, value in fv.items() if key.startswith("pending_resolution_"))
+            pending_complaints = int(fv.get("no_of_pending_complaints") or 0) + consumer_pending
             internal_complaints += ic
             posh_complaints += pc
             customer_complaints += cc

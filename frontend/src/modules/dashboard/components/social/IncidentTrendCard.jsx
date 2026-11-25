@@ -23,7 +23,6 @@ export default function IncidentTrendCard({ kpis, trend, dateRange }) {
         <Tile value={formatNumber(kpis.total_fatalities || 0, 0)} label="Fatalities" color="#D2544E" testId="hs-fatalities" />
         <Tile value={formatNumber(kpis.ltifr || 0, 1)} label="LTIFR · per 1M hours" color="#B5502D" testId="hs-ltifr" />
       </div>
-      <p className="mt-3 text-[11px] leading-relaxed text-stone-500">LTIFR = lost-time injuries × 1,000,000 ÷ hours worked.</p>
       <div className="mt-3">
         {rows.length > 0
           ? <MonthlyTrendChart data={rows} series={[{ key: 'value', name: 'Incidents', color: LINE }]} dateRange={dateRange} decimals={0} pointLabels height={260} testId="safety-trend-chart" />

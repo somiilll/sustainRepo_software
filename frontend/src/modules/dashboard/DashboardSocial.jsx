@@ -30,6 +30,7 @@ import {
 
 import StickyFilterBar from './components/filters/StickyFilterBar';
 import SectionCard from './components/layout/SectionCard';
+import { ComplaintStatusDonut, TrainingAttendeeDonut, BoardDiversityCard } from './components/social/SocialDonuts';
 import IncidentTrendCard from './components/social/IncidentTrendCard';
 import { InternalComplaintTypes, CustomerComplaintTypes } from './components/social/ComplaintTypes';
 import PremiumKpiCard from './components/kpi/PremiumKpiCard';
@@ -167,9 +168,9 @@ function WaffleChart({ total, fatal }) {
           );
         })}
       </div>
-      <div className="flex justify-center gap-4 mt-2.5 text-[10px] text-stone-500">
-        <span className="flex items-center gap-1"><User className="w-3 h-3 text-red-500 fill-red-500" /> Fatal</span>
-        <span className="flex items-center gap-1"><User className="w-3 h-3 text-sky-300 fill-sky-300" /> Non-Fatal</span>
+      <div className="mt-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[11px] text-stone-500" data-testid="waffle-legend">
+        <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-red-500" /> Fatal</span>
+        <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-sky-300" /> Non-fatal · each icon ≈ {formatNumber(total / GRID, 2)} incidents</span>
       </div>
     </div>
   );
@@ -310,25 +311,16 @@ export default function DashboardSocial({ data }) {
 
       {/* ── ROW 3: DIVERSITY + BOARD + H&S WAFFLE ── */}
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
-        <SectionCard title="Employee Diversity" subtitle="Gender distribution" accent={TEAL[500]} testId="section-employee-diversity">
+        <SectionCard title="Employee Diversity" subtitle="Gender distribution" accent={TEAL[500]} testId="section-employee-diversity" className="h-full">
           <EmployeeDiversityBar male={diversity.male} female={diversity.female} total={kpis.total_employees || (diversity.male + diversity.female)} />
         </SectionCard>
 
-        <SectionCard title="Board Diversity" subtitle="Board composition" accent={PURPLE[500]} testId="section-board-diversity">
-          {(boardDiv.male || boardDiv.female) ? (
-            <HBarSection data={[
-              { name: 'Male', value: boardDiv.male || 0 },
-              { name: 'Female', value: boardDiv.female || 0 },
-              { name: 'Minority', value: boardDiv.minority || 0 },
-              { name: 'Vulnerable', value: boardDiv.vulnerable || 0 },
-            ].filter(d => d.value > 0)} colors={[BLUE[500], '#ec4899', TEAL[500], ORANGE[500]]} />
-          ) : (
-            <EmptyChart message="No board data" />
-          )}
+        <SectionCard title="Board Diversity" subtitle="Board composition" accent={PURPLE[500]} testId="section-board-diversity" className="h-full">
+          {(boardDiv.male || boardDiv.female) ? <BoardDiversityCard board={boardDiv} /> : <EmptyChart message="No board data" />}
         </SectionCard>
 
-        <div className="lg:col-span-2">
-          <SectionCard title="Health & Safety — Fatality Impact" subtitle="Incidents causing fatality vs total incidents" accent={RED[500]} testId="section-hs-waffle">
+        <div className="lg:col-span-2 h-full">
+          <SectionCard title="Health & Safety — Fatality Impact" subtitle="Incidents causing fatality vs total incidents" accent={RED[500]} testId="section-hs-waffle" className="h-full">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
               <div className="flex flex-col items-center justify-center">
                 <p className="text-3xl font-bold text-stone-900">{kpis.total_incidents || 0}</p>
@@ -348,20 +340,8 @@ export default function DashboardSocial({ data }) {
 
       {/* ── ROW 4: TRAINING ──────────────────────── */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <SectionCard title="Training by Attendee Type" subtitle="Breakdown by participant category" accent={BLUE[500]} testId="section-training-attendee">
-          {trainingByAtt.length > 0 ? (
-            <ResponsiveContainer width="100%" height={220}>
-              <PieChart>
-                <Pie data={trainingByAtt} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={80} innerRadius={40} paddingAngle={2} strokeWidth={2} stroke="#fff">
-                  {trainingByAtt.map((_, i) => <Cell key={i} fill={[BLUE[500], ORANGE[500], BLUE[300], PURPLE[500], PURPLE[400], TEAL[500]][i % 6]} />)}
-                </Pie>
-                <Tooltip content={<ChartTooltip />} />
-                <Legend wrapperStyle={{ fontSize: 11 }} />
-              </PieChart>
-            </ResponsiveContainer>
-          ) : (
-            <EmptyChart message="No training data recorded" />
-          )}
+        <SectionCard title="Training by Attendee Type" subtitle={`Participant category · ${kpis.total_trainings || 0} trainings`} accent={BLUE[500]} testId="section-training-attendee">
+          {trainingByAtt.length > 0 ? <TrainingAttendeeDonut types={trainingByAtt} /> : <EmptyChart message="No training data recorded" />}
         </SectionCard>
 
         <SectionCard title="Training Trend" subtitle="Number of trainings over time" accent={BLUE[400]} testId="section-training-trend">
@@ -383,20 +363,8 @@ export default function DashboardSocial({ data }) {
 
       {/* ── ROW 5: COMPLAINTS ────────────────────── */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <SectionCard title="Complaint Status" subtitle="Open, closed & pending" accent={ORANGE[500]} testId="section-complaint-status">
-          {complaintStatus.length > 0 ? (
-            <ResponsiveContainer width="100%" height={220}>
-              <PieChart>
-                <Pie data={complaintStatus} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={80} innerRadius={40} paddingAngle={2} strokeWidth={2} stroke="#fff">
-                  {complaintStatus.map((_, i) => <Cell key={i} fill={COMPLAINT_COLORS[i % COMPLAINT_COLORS.length]} />)}
-                </Pie>
-                <Tooltip content={<ChartTooltip />} />
-                <Legend wrapperStyle={{ fontSize: 11 }} />
-              </PieChart>
-            </ResponsiveContainer>
-          ) : (
-            <EmptyChart message="No complaint data" />
-          )}
+        <SectionCard title="Complaint Status" subtitle="Filed vs resolution pending" accent={ORANGE[500]} testId="section-complaint-status">
+          {complaintStatus.length > 0 ? <ComplaintStatusDonut status={complaintStatus} /> : <EmptyChart message="No complaint data" />}
         </SectionCard>
 
         <SectionCard title="Internal complaint types" subtitle={`${kpis.internal_complaints || 0} internal complaints by type`} accent={ORANGE[500]} testId="section-internal-complaint-types">

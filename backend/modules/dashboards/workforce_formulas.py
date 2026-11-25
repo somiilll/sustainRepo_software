@@ -9,8 +9,8 @@ PARENTAL_LEAVE_SUBCATEGORY = "Employees Parental Leave"
 LEFT_KEY = "employees_who_left_during_the_reporting_period"
 START_KEY = "employees_at_the_start_of_the_year"
 END_KEY = "employees_at_the_end_of_the_year"
-INJURIES_KEY = "no_of_loss_time_injuries"
-HOURS_KEY = "total_hours_worked"
+INJURIES_KEYS = ("all_lost_time", "no_of_loss_time_injuries")
+HOURS_KEYS = ("all_hours", "total_hours_worked")
 RETAINED_KEYS = ("female_employees_retained_after_12_months", "male_employees_retained_after_12_months")
 TOOK_LEAVE_KEYS = ("no_of_female_employee_took_leave", "no_of_male_employee_took_leave")
 RETURNED_KEYS = ("female_employees_who_returned_to_work", "male_employees_who_returned_to_work")
@@ -25,6 +25,15 @@ def _number(value: Any) -> float:
 
 def sum_fields(records: Iterable[Dict[str, Any]], *keys: str) -> float:
     return sum(_number((record.get("field_values") or {}).get(key)) for record in records for key in keys)
+
+
+def sum_first(records: Iterable[Dict[str, Any]], *keys: str) -> float:
+    """Per record, the first non-empty key (new form fields first, older fields as fallback)."""
+    total = 0.0
+    for record in records:
+        values = record.get("field_values") or {}
+        total += next((_number(values.get(key)) for key in keys if _number(values.get(key))), 0.0)
+    return total
 
 
 def turnover_rate(left: float, start: float, end: float) -> Optional[float]:
@@ -64,6 +73,6 @@ def workforce_rates(records: Iterable[Dict[str, Any]]) -> Dict[str, Optional[flo
     parental_leave = _in_subcategory(records, PARENTAL_LEAVE_SUBCATEGORY)
     return {
         "turnover_rate": turnover_rate(inputs["left"], inputs["start"], inputs["end"]),
-        "ltifr": ltifr(sum_fields(records, INJURIES_KEY), sum_fields(records, HOURS_KEY)),
+        "ltifr": ltifr(sum_first(records, *INJURIES_KEYS), sum_first(records, *HOURS_KEYS)),
         "retention_rate": retention_rate(sum_fields(parental_leave, *RETAINED_KEYS), sum_fields(parental_leave, *RETURNED_KEYS)),
     }
