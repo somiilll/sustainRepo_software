@@ -367,11 +367,11 @@ export default function DashboardSocial({ data }) {
           {complaintStatus.length > 0 ? <ComplaintStatusDonut status={complaintStatus} /> : <EmptyChart message="No complaint data" />}
         </SectionCard>
 
-        <SectionCard title="Internal complaint types" subtitle={`${kpis.internal_complaints || 0} internal complaints by type`} accent={ORANGE[500]} testId="section-internal-complaint-types">
+        <SectionCard title="Internal complaint types" subtitle={`${kpis.internal_complaints || 0} internal complaints by type`} accent={ORANGE[500]} testId="section-internal-complaint-types" className="h-full" contentClassName="flex h-full flex-col">
           {internalTypes.length > 0 ? <InternalComplaintTypes types={internalTypes} /> : <EmptyChart message="No internal complaint data" />}
         </SectionCard>
 
-        <SectionCard title="Customer complaint types" subtitle={`${kpis.customer_complaints || 0} customer complaints by type`} accent={RED[500]} testId="section-customer-complaint-types">
+        <SectionCard title="Customer complaint types" subtitle={`${kpis.customer_complaints || 0} customer complaints by type`} accent={RED[500]} testId="section-customer-complaint-types" className="h-full" contentClassName="flex h-full flex-col">
           {customerTypes.length > 0 ? <CustomerComplaintTypes types={customerTypes} /> : <EmptyChart message="No customer complaint data" />}
         </SectionCard>
       </div>

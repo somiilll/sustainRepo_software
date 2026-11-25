@@ -10,11 +10,15 @@ export function InternalComplaintTypes({ types }) {
   const total = types.reduce((s, t) => s + t.value, 0);
   const max = Math.max(...types.map((t) => t.value), 0) || 1;
   return (
-    <div className="flex h-[230px] items-end gap-3 pt-2" data-testid="internal-complaint-types">
+    <div className="flex min-h-[260px] flex-1 items-stretch gap-3 pt-2" data-testid="internal-complaint-types">
       {types.map((t, i) => (
-        <div key={t.name} className="flex h-full flex-1 flex-col justify-end text-center" data-testid={`internal-type-${i}`}>
-          <span className="mb-1 text-xs font-bold tabular-nums text-stone-800">{t.value}</span>
-          <div className="mx-auto w-full max-w-[44px] rounded-t-md transition-all duration-700" style={{ height: `${Math.max((t.value / max) * 150, 6)}px`, backgroundColor: BAR_SHADES[i % BAR_SHADES.length] }} />
+        <div key={t.name} className="flex flex-1 flex-col text-center" data-testid={`internal-type-${i}`}>
+          <div className="relative flex-1">
+            <div className="absolute inset-x-0 bottom-0 mx-auto flex w-full max-w-[44px] flex-col items-center transition-all duration-700" style={{ height: `${Math.max((t.value / max) * 92, 4)}%` }}>
+              <span className="mb-1 text-xs font-bold tabular-nums text-stone-800">{t.value}</span>
+              <div className="w-full flex-1 rounded-t-md" style={{ backgroundColor: BAR_SHADES[i % BAR_SHADES.length] }} />
+            </div>
+          </div>
           <span className="mt-2 min-h-[28px] text-[11px] leading-tight text-stone-600">{t.name}</span>
           <span className="text-[10px] text-stone-400">{formatNumber(share(t.value, total), 0)}%</span>
         </div>
@@ -27,7 +31,7 @@ export function InternalComplaintTypes({ types }) {
 export function CustomerComplaintTypes({ types }) {
   const max = Math.max(...types.map((t) => t.value), 0) || 1;
   return (
-    <ul className="flex h-[230px] flex-col justify-between py-1" data-testid="customer-complaint-types">
+    <ul className="flex min-h-[260px] flex-1 flex-col justify-between py-1" data-testid="customer-complaint-types">
       {types.map((t, i) => (
         <li key={t.name} className="grid grid-cols-[minmax(0,9rem)_1fr_2rem] items-center gap-3 text-xs" data-testid={`customer-type-${i}`}>
           <span className="text-stone-600">{t.name}</span>

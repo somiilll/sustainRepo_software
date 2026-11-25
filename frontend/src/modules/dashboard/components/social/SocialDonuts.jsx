@@ -64,14 +64,23 @@ export function TrainingAttendeeDonut({ types }) {
 
 const GENDER = [['male', 'Male', '#4558D6'], ['female', 'Female', '#EC4899']];
 
-/** Board split by gender as a donut with a legend. */
+/** Board split by gender: donut on the left, compact legend on the right. */
 export function BoardDiversityCard({ board }) {
   const parts = GENDER.map(([key, name, color]) => ({ name, value: board[key] || 0, color }));
   const total = parts.reduce((t, p) => t + p.value, 0);
   return (
-    <div data-testid="board-diversity">
-      <Donut parts={parts} centerLabel="Board members" centerValue={formatNumber(total, 0)} height={190} testId="board-diversity-chart" />
-      <ul className="mt-2 divide-y divide-stone-100">{parts.map((p) => <LegendRow key={p.name} part={p} total={total} testId={`board-${p.name.toLowerCase()}`} />)}</ul>
+    <div className="flex items-center gap-3" data-testid="board-diversity">
+      <div className="w-[48%] shrink-0">
+        <Donut parts={parts} centerLabel="Board" centerValue={formatNumber(total, 0)} height={150} testId="board-diversity-chart" />
+      </div>
+      <ul className="flex-1 space-y-3">
+        {parts.map((p) => (
+          <li key={p.name} data-testid={`board-${p.name.toLowerCase()}`}>
+            <span className="flex items-center gap-1.5 text-xs text-stone-600"><span className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: p.color }} />{p.name}</span>
+            <span className="mt-0.5 block text-sm tabular-nums"><b className="text-stone-900">{p.value}</b><span className="ml-1.5 text-xs text-stone-400">{formatNumber(pct(p.value, total), 1)}%</span></span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
