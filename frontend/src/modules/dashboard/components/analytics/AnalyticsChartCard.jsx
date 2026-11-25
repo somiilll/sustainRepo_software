@@ -73,7 +73,10 @@ export const AnalyticsChartCard = ({
 
   const empty = lastIdx < 0;
   const useSingle = singleValue && !loading && (points < 2 || distinct < 2);
-  const shaded = lastIdx >= 0 && lastIdx < rows.length - 1 ? [rows[lastIdx + 1].period, rows[rows.length - 1].period] : null;
+  const now = new Date();
+  const currentKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  const firstUpcoming = rows.find((r) => isMonthKey(r.period) && r.period > currentKey);
+  const shaded = firstUpcoming ? [firstUpcoming.period, rows[rows.length - 1].period] : null;
 
   const labelOf = useMemo(() => new Map(rows.map((r) => [r.period, r.label])), [rows]);
 
@@ -112,7 +115,7 @@ export const AnalyticsChartCard = ({
           </linearGradient>
         </defs>
         <CartesianGrid vertical={false} stroke={GRID} />
-        {shaded && <ReferenceArea yAxisId="left" x1={shaded[0]} x2={shaded[1]} fill="#F6F5F2" fillOpacity={1} ifOverflow="extendDomain" />}
+        {shaded && <ReferenceArea yAxisId="left" x1={shaded[0]} x2={shaded[1]} fill="#F6F5F2" fillOpacity={1} ifOverflow="extendDomain" label={{ value: 'Upcoming', position: 'insideTop', fill: '#A8A29E', fontSize: 11 }} />}
         <XAxis dataKey="period" tickLine={false} axisLine={false} tick={{ fill: '#78716C', fontSize: 11 }} tickFormatter={(p) => labelOf.get(p) ?? p} interval={0} height={30} />
         <YAxis yAxisId="left" tickLine={false} axisLine={false} tick={{ fill: MUTED, fontSize: 11 }} tickFormatter={compact} width={usesRight ? 44 : 48} />
         {usesRight && <YAxis yAxisId="right" orientation="right" tickLine={false} axisLine={false} tick={{ fill: rightSeries?.color || MUTED, fontSize: 11 }} tickFormatter={compact} width={48} />}
@@ -128,13 +131,13 @@ export const AnalyticsChartCard = ({
       <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 className="text-[15px] font-semibold text-stone-900">{title}</h3>
-          <p className="mt-1 text-xs text-stone-500">{subtitle}</p>
+          {subtitle && <p className="mt-1 text-xs text-stone-500">{subtitle}</p>}
         </div>
         {headerAction}
       </div>
       <div className="min-h-[280px] min-w-0 flex-1">{body}</div>
       {!useSingle && series.length > 0 && (
-        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-stone-600" data-testid={`${testId}-legend`}>
+        <div className="mt-3 flex flex-wrap items-center justify-center gap-x-5 gap-y-1 text-xs text-stone-600" data-testid={`${testId}-legend`}>
           {series.map((s) => <span key={s.key} className="flex items-center gap-1.5"><Swatch item={s} kind={kind} />{s.label}</span>)}
         </div>
       )}

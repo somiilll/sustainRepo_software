@@ -297,6 +297,8 @@ async def calculate_kpi_contribution(
         elif operation == "ratio_scaled":
             num, den = (ordered + [None, None])[:2]
             result = (num / den * float(composite.get("scale") or 1)) if num is not None and den else None
+            if result is not None and str(kpi.get("metric_code") or "").startswith("BRSR_P3_E11_LTIFR"):
+                result = round(result, 2)
         else:
             result = sum(values)
         return result, source_records

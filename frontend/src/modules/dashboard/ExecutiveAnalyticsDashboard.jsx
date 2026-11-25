@@ -294,7 +294,7 @@ export default function ExecutiveAnalyticsDashboard({ data }) {
       {/* ── Row 3: Energy ── */}
       <div className="grid min-w-0 grid-cols-1 gap-6 xl:grid-cols-2">
         <AnalyticsChartCard title="Energy mix" subtitle="Renewable and non-renewable consumption · MWh" data={energyRows} series={ENERGY_SERIES} chartType="bar" stacked accent={ENV_COLORS.energy} unit="MWh" testId="energy-mix-chart" loading={analyticsLoading} />
-        <AnalyticsChartCard title="Renewable % & energy intensity" subtitle={`Renewable share (left axis) vs MWh per ${productionUnit || 'unit'} (right axis, approx.)`} data={renewableIntensityRows} series={[{ key: 'renewablePct', label: 'Renewable %', color: ENV_COLORS.renewable, unit: '%' }, { key: 'energyIntensity', label: 'Energy intensity', color: ENV_COLORS.energy, yAxisId: 'right', dashed: true, nullZero: true, unit: `MWh/${productionUnit || 'unit'}` }]} chartType="line" areaFirst accent={ENV_COLORS.renewable} testId="renewable-intensity-trend" loading={analyticsLoading} />
+        <AnalyticsChartCard title="Renewable % & energy intensity"  data={renewableIntensityRows} series={[{ key: 'renewablePct', label: 'Renewable %', color: ENV_COLORS.renewable, unit: '%' }, { key: 'energyIntensity', label: 'Energy intensity', color: ENV_COLORS.energy, yAxisId: 'right', dashed: true, nullZero: true, unit: `MWh/${productionUnit || 'unit'}` }]} chartType="line" areaFirst accent={ENV_COLORS.renewable} testId="renewable-intensity-trend" loading={analyticsLoading} />
       </div>
 
       {/* ── Row 4: Water & Waste ── */}

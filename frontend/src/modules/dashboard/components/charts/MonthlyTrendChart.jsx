@@ -83,7 +83,7 @@ export default function MonthlyTrendChart({ data = [], series = [], dateRange, y
     React.createElement('text', { x: cx, y: cy - (withDot ? 26 : 20), textAnchor: 'middle', fontSize: 10, fontWeight: 700, fill: '#fff' }, text));
 
   const legend = (
-      <div className={`flex gap-4 text-[11px] ${legendTop ? 'mb-2' : 'mt-1 justify-center'}`} data-testid={`${testId}-legend`}>
+      <div className={`flex flex-wrap justify-center gap-4 text-[11px] ${legendTop ? 'mb-2' : 'mt-1'}`} data-testid={`${testId}-legend`}>
         {series.map((s) => (
           <span key={s.key} className="flex items-center gap-1.5" style={{ color: s.color }}>
             {legendLine

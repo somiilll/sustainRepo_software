@@ -40,8 +40,8 @@ export default function StackedMonthlyBars({ data, series, dateRange, unit, heig
   const firstUpcoming = rows.find((r) => r.upcoming);
   const rowByKey = new Map(rows.map((r) => [r.key, r]));
   const legend = (
-      <div className={`${legendBelow ? 'mt-2' : 'mb-2'} flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-stone-600`}>
-        <div className="flex flex-wrap gap-x-4 gap-y-1" data-testid={`${testId}-legend`}>
+      <div className={`${legendBelow ? 'mt-2' : 'mb-2'} flex flex-wrap items-center justify-center gap-x-6 gap-y-1 text-xs text-stone-600`}>
+        <div className="flex flex-wrap justify-center gap-x-4 gap-y-1" data-testid={`${testId}-legend`}>
           {series.map((s) => (
             <span key={s.key} className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: s.color }} />{s.name}</span>
           ))}
