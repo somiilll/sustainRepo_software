@@ -245,8 +245,10 @@ export default function DashboardEnergy({ data }) {
             : <EmptyChart message="No monthly energy data" />}
         </SectionCard>
 
-        <SectionCard title="Energy source breakdown" subtitle="By source type" accent={BLUE} testId="section-source-breakdown">
-          {hasEnergy ? <EnergySourceBreakdown totals={Object.fromEntries(SOURCE_KEYS.map((k) => [k, totals[k] || 0]))} /> : <EmptyChart message="No source breakdown data" />}
+        <SectionCard title="Renewable vs Non-Renewable share" subtitle={`Selected period · ${sourceUnit.unit}`} accent={GREEN} testId="section-renewable-donut">
+          {hasEnergy
+            ? <RenewableDonut renewable={totals.renewable} nonRenewable={Math.max(totals.total - totals.renewable, 0)} unit={sourceUnit} />
+            : <EmptyChart message="No energy data" />}
         </SectionCard>
       </div>
 
@@ -256,10 +258,8 @@ export default function DashboardEnergy({ data }) {
           {hasEnergy ? <MonthlyBars rows={monthlyBars} unit={monthlyUnit.unit} /> : <EmptyChart message="No monthly data" />}
         </SectionCard>
 
-        <SectionCard title="Renewable vs Non-Renewable share" subtitle={`Selected period · ${sourceUnit.unit}`} accent={GREEN} testId="section-renewable-donut">
-          {hasEnergy
-            ? <RenewableDonut renewable={totals.renewable} nonRenewable={Math.max(totals.total - totals.renewable, 0)} unit={sourceUnit} />
-            : <EmptyChart message="No energy data" />}
+        <SectionCard title="Energy source breakdown" subtitle="By source type" accent={BLUE} testId="section-source-breakdown">
+          {hasEnergy ? <EnergySourceBreakdown totals={Object.fromEntries(SOURCE_KEYS.map((k) => [k, totals[k] || 0]))} /> : <EmptyChart message="No source breakdown data" />}
         </SectionCard>
       </div>
 
