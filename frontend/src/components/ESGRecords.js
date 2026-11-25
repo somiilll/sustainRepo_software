@@ -287,7 +287,7 @@ export default function ESGRecords({ section, framework = 'BRSR' }) {
         }
         return `${monthDisplay} ${period.year}`;
       case 'quarterly':
-        return `${period.quarter} ${period.year}`;
+        return `${period.quarter} ${period.financial_year || period.calendar_year || period.year}`;
       case 'yearly':
         return period.financial_year || period.calendar_year || period.year;
       default:

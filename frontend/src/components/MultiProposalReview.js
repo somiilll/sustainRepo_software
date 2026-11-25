@@ -165,10 +165,10 @@ export default function MultiProposalReview({
       const [year, month] = reportingPeriod.split('-');
       return MONTHS[Number(month) - 1] ? `${MONTHS[Number(month) - 1]} ${year}` : reportingPeriod;
     }
-    const { year, month, quarter, reporting_type } = reportingPeriod;
+    const { year, month, quarter, reporting_type, financial_year, calendar_year } = reportingPeriod;
     
     if (reporting_type === 'quarterly' && quarter) {
-      return `Q${quarter} ${year}`;
+      return `${/^Q/.test(quarter) ? quarter : `Q${quarter}`} ${financial_year || calendar_year || year}`;
     } else if (month) {
       const monthName = MONTHS[Number(month) - 1] || month;
       return `${monthName} ${year}`;
