@@ -52,7 +52,7 @@ function SingleValue({ single }) {
 
 export const AnalyticsChartCard = ({
   className = "", headerAction, title, subtitle, data = [], series = [], chartType = "area", stacked = false,
-  accent = "#1A4D2E", unit = "", testId, loading = false, showTotals = false, areaFirst = false, singleValue = null,
+  accent = "#1A4D2E", unit = "", yLabel = "", yLabelRight = "", testId, loading = false, showTotals = false, areaFirst = false, singleValue = null,
 }) => {
   const kind = chartType === 'bar' ? 'bar' : 'line';
   const usesRight = series.some((s) => s.yAxisId === 'right');
@@ -117,8 +117,10 @@ export const AnalyticsChartCard = ({
         <CartesianGrid vertical={false} stroke={GRID} />
         {shaded && <ReferenceArea yAxisId="left" x1={shaded[0]} x2={shaded[1]} fill="#F6F5F2" fillOpacity={1} ifOverflow="extendDomain" label={{ value: 'Upcoming', position: 'insideTop', fill: '#A8A29E', fontSize: 11 }} />}
         <XAxis dataKey="period" tickLine={false} axisLine={false} tick={{ fill: '#78716C', fontSize: 11 }} tickFormatter={(p) => labelOf.get(p) ?? p} interval={0} height={30} />
-        <YAxis yAxisId="left" tickLine={false} axisLine={false} tick={{ fill: MUTED, fontSize: 11 }} tickFormatter={compact} width={usesRight ? 44 : 48} />
-        {usesRight && <YAxis yAxisId="right" orientation="right" tickLine={false} axisLine={false} tick={{ fill: rightSeries?.color || MUTED, fontSize: 11 }} tickFormatter={compact} width={48} />}
+        <YAxis yAxisId="left" tickLine={false} axisLine={false} tick={{ fill: MUTED, fontSize: 11 }} tickFormatter={compact} width={yLabel ? 64 : 48}
+          label={yLabel ? { value: yLabel, angle: -90, position: 'insideLeft', offset: 2, style: { textAnchor: 'middle', fill: '#78716C', fontSize: 10, fontWeight: 600 } } : undefined} />
+        {usesRight && <YAxis yAxisId="right" orientation="right" tickLine={false} axisLine={false} tick={{ fill: rightSeries?.color || MUTED, fontSize: 11 }} tickFormatter={compact} width={yLabelRight ? 64 : 48}
+          label={yLabelRight ? { value: yLabelRight, angle: 90, position: 'insideRight', offset: 2, style: { textAnchor: 'middle', fill: rightSeries?.color || '#78716C', fontSize: 10, fontWeight: 600 } } : undefined} />}
         <Tooltip content={<ChartTooltip unit={unit} series={series} />} cursor={{ fill: 'rgba(120,113,108,0.06)' }} />
         {renderSeries()}
       </ComposedChart>
