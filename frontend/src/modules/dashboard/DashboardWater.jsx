@@ -12,7 +12,7 @@ import KpiCard from './components/kpi/KpiCard';
 import MonthlyTrendChart from './components/charts/MonthlyTrendChart';
 import WaterSourceDonut from './components/water/WaterSourceDonut';
 import WaterFlowOverview from './components/water/WaterFlowOverview';
-import WaterSourceTrendChart from './components/water/WaterSourceTrendChart';
+import StackedMonthlyBars from './components/charts/StackedMonthlyBars';
 import DischargeDestinations from './components/water/DischargeDestinations';
 import { sourceColor, WATER_COLORS } from './components/water/waterColors';
 import DischargeTreatmentDonut from './components/water/DischargeTreatmentDonut';
@@ -189,7 +189,7 @@ export default function DashboardWater({ data }) {
 
         <SectionCard title="Withdrawal Source Trend" subtitle="Monthly withdrawal by source" accent={sourceColor('seawater / desalinated')} testId="section-water-source-trend">
           {sourceTrend.length > 0 && sourceNames.length > 0 ? (
-            <WaterSourceTrendChart data={sourceTrend} series={sourceTrendSeries} dateRange={dateRange} unit={sourceTrendUnit.unit} height={300} />
+            <StackedMonthlyBars data={sourceTrend} series={sourceTrendSeries} dateRange={dateRange} unit={sourceTrendUnit.unit} height={300} testId="water-source-trend-chart" />
           ) : <EmptyChart message="No monthly source breakdown" />}
         </SectionCard>
       </div>
