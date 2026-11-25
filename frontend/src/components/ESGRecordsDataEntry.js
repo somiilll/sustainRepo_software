@@ -1730,7 +1730,7 @@ export default function ESGRecordsDataEntry({
                 if (reportingPeriod.reporting_type === 'yearly') {
                   periodLabel = reportingPeriod.financial_year || reportingPeriod.calendar_year || `FY ${reportingYear}-${reportingYear + 1}`;
                 } else if (reportingPeriod.reporting_type === 'quarterly') {
-                  periodLabel = `${reportingPeriod.quarter || ''} ${reportingYear || ''}`.trim();
+                  periodLabel = `${reportingPeriod.quarter || ''} ${reportingPeriod.financial_year || reportingPeriod.calendar_year || reportingYear || ''}`.trim();
                 } else if (reportingPeriod.reporting_type === 'monthly' || reportingPeriod.reporting_type === 'daily') {
                   // Simple format: "June 2026" or "Feb 2027"
                   const monthDisplay = reportingMonth 

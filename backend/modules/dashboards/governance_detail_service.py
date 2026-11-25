@@ -1,7 +1,7 @@
 """Governance detail service — accounts payable days, data breaches, compliance violations, corruption."""
 from typing import Any, Dict, List, Optional, Tuple
 
-from modules.dashboards.ap_days import ap_days_trend
+from modules.dashboards.ap_days import ap_days_total, ap_days_trend
 from modules.dashboards.governance_data import fetch_governance_records
 from modules.dashboards.social_data import subcategory_in
 from modules.dashboards.trend_buckets import build_trend
@@ -44,7 +44,7 @@ async def get_governance_detail(
 
     return {
         "kpis": {
-            "ap_days": ap_trend[-1]["value"] if ap_trend else 0.0,
+            "ap_days": ap_days_total(records, start_date, end_date) or 0.0,
             "data_breaches": total(breach_trend),
             "violations": total(violation_trend),
             "corruption_cases": total(corruption_trend),

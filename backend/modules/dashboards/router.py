@@ -17,7 +17,7 @@ import re
 from modules.dashboards.contracts import DashboardStats
 from modules.dashboards.record_queries import APPROVED_RECORD_FILTER
 from modules.dashboards.social_data import fetch_employee_diversity_totals, fetch_social_records
-from modules.dashboards.ap_days import ap_days_trend
+from modules.dashboards.ap_days import ap_days_total
 from modules.dashboards.governance_data import fetch_governance_records
 from modules.dashboards.workforce_formulas import turnover_inputs, workforce_kpis
 from modules.dashboards.environment_data import fetch_production_quantities, fetch_sinks
@@ -1330,8 +1330,7 @@ async def get_esg_summary(
         return None
 
     data_breaches = await get_governance_value("no_of_incidents_of_data_breach")
-    ap_trend = ap_days_trend(await fetch_governance_records(db, org_id, None, period_conditions), fy_start, fy_end)
-    ap_days = ap_trend[-1]["value"] if ap_trend else None
+    ap_days = ap_days_total(await fetch_governance_records(db, org_id, None, period_conditions), fy_start, fy_end)
 
     # LTIFR = Lost Time Injuries × 1,000,000 / Total Hours Worked
     ltifr = workforce["ltifr"] or None

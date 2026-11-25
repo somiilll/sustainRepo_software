@@ -34,7 +34,7 @@ def _period_label(period: object) -> str:
             month = calendar.month_name[int(month)]
         return f"{month} {year}"
     if period.get("quarter") and year:
-        return f"{period['quarter']} {year}"
+        return f"{period['quarter']} {period.get('financial_year') or period.get('calendar_year') or year}"
     return str(period.get("financial_year") or period.get("calendar_year") or year or "Unavailable")
 
 

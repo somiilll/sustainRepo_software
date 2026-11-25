@@ -56,3 +56,24 @@ def ap_days_trend(records: Iterable[Dict[str, Any]], start_date: str, end_date: 
         if value is not None:
             trend.append({"period": label, "key": key, "value": round(value, 2)})
     return trend
+
+
+def ap_days_total(records: Iterable[Dict[str, Any]], start_date: str, end_date: str) -> Optional[float]:
+    """Period KPI: (sum of AP balances) / (sum of COGS) x days in the months the records cover."""
+    first, last = int(start_date[:4]) * 12 + int(start_date[5:7]), int(end_date[:4]) * 12 + int(end_date[5:7])
+    payable_total = cogs_total = 0.0
+    covered_months = set()
+    for rec in records:
+        if not subcategory_in(rec.get("subcategory"), SUBCATEGORY):
+            continue
+        values = rec.get("field_values") or {}
+        months = months_covered(rec.get("reporting_period") or {})
+        in_range = [(y, m) for y, m in months if first <= y * 12 + m <= last]
+        payable, cogs = _number(values.get("accounts_payable")), _number(values.get("cost_of_goods_services_procured"))
+        if not in_range or not payable or not cogs:
+            continue
+        payable_total += payable
+        cogs_total += cogs * len(in_range) / len(months)
+        covered_months.update(in_range)
+    value = ap_days(payable_total, cogs_total, sum(days_in_month(y, m) for y, m in covered_months))
+    return round(value, 2) if value is not None else None

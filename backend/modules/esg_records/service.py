@@ -686,7 +686,7 @@ class ESGRecordsService:
                         if month and year:
                             return f"{month} {year}"
                         elif quarter and year:
-                            return f"{quarter} {year}"
+                            return f"{quarter} {rp.get('financial_year') or rp.get('calendar_year') or year}"
                         elif year:
                             return str(year)
                     return str(rp)
