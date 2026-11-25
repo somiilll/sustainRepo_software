@@ -196,13 +196,13 @@ export default function DashboardWaste({ data }) {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <SectionCard title="Hazardous vs Non-Hazardous Trend" subtitle={`Monthly generation comparison · ${generationUnit.unit}`} accent={WASTE_COLORS.hazardous} testId="section-haz-nhaz-trend">
           {hasData(generationTrend)
-            ? <StackedMonthlyBars data={generationTrend} series={series.generation} dateRange={dateRange} unit={generationUnit.unit} height={300} testId="waste-generation-chart" summary={typeTotals(generationTrend, 'hazardous', 'nonHazardous', generationUnit.unit)} />
+            ? <StackedMonthlyBars data={generationTrend} series={series.generation} dateRange={dateRange} unit={generationUnit.unit} legendBelow height={300} testId="waste-generation-chart" summary={typeTotals(generationTrend, 'hazardous', 'nonHazardous', generationUnit.unit)} />
             : <EmptyChart message="No monthly hazardous/non-hazardous data" />}
         </SectionCard>
 
         <SectionCard title="Waste Recovery Trend" subtitle={`Monthly recovered by waste type · ${recoveryUnit.unit}`} accent={GREEN[500]} testId="section-recovery-trend">
           {hasData(recoveryTrend)
-            ? <StackedMonthlyBars data={recoveryTrend} series={series.recovery} dateRange={dateRange} unit={recoveryUnit.unit} height={300} testId="waste-recovery-chart" summary={typeTotals(recoveryTrend, 'hazRecovered', 'nhazRecovered', recoveryUnit.unit)} />
+            ? <StackedMonthlyBars data={recoveryTrend} series={series.recovery} dateRange={dateRange} unit={recoveryUnit.unit} legendBelow height={300} testId="waste-recovery-chart" summary={typeTotals(recoveryTrend, 'hazRecovered', 'nhazRecovered', recoveryUnit.unit)} />
             : <EmptyChart message="No recovery trend data" />}
         </SectionCard>
       </div>
@@ -211,7 +211,7 @@ export default function DashboardWaste({ data }) {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <SectionCard title="Waste Disposal Trend" subtitle={`Monthly disposed by waste type · ${disposalUnit.unit}`} accent={ORANGE[500]} testId="section-disposal-trend">
           {hasData(disposalTrend)
-            ? <StackedMonthlyBars data={disposalTrend} series={series.disposal} dateRange={dateRange} unit={disposalUnit.unit} height={300} testId="waste-disposal-chart" summary={typeTotals(disposalTrend, 'hazDisposed', 'nhazDisposed', disposalUnit.unit)} />
+            ? <StackedMonthlyBars data={disposalTrend} series={series.disposal} dateRange={dateRange} unit={disposalUnit.unit} legendBelow height={300} testId="waste-disposal-chart" summary={typeTotals(disposalTrend, 'hazDisposed', 'nhazDisposed', disposalUnit.unit)} />
             : <EmptyChart message="No disposal trend data" />}
         </SectionCard>
 
