@@ -82,14 +82,14 @@ export default function GhgCards({ detail }) {
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
       <SectionCard title="Direct & indirect emissions" subtitle="Scope 1 and Scope 2 composition · tCO₂e" accent={SCOPE_COLORS.scope1} testId="section-scope-1-2">
-        <div className="space-y-6">
+        <div className="flex flex-col gap-6">
           <ScopeStack scopes={stack} total={total} />
           {s1 > 0 && <ScopeBlock color={SCOPE_COLORS.scope1} shades={SHADES.scope1} title="Scope 1" subtitle="Direct emissions" items={scope1} grandTotal={total} testId="ghg-scope1-block" />}
           {s2 > 0 && <ScopeBlock color={SCOPE_COLORS.scope2} shades={SHADES.scope2} title="Scope 2" subtitle="Indirect grid energy" items={scope2} grandTotal={total} testId="ghg-scope2-block" />}
         </div>
       </SectionCard>
       <SectionCard title="Value chain emissions" subtitle="Scope 3 composition · tCO₂e" accent={SCOPE_COLORS.scope3} testId="section-scope-3">
-        <div className="space-y-6">
+        <div className="flex flex-col gap-6">
           {upstream.length > 0 && <ScopeBlock color={SCOPE_COLORS.scope3} shades={SHADES.scope3} title="Scope 3" subtitle="Upstream" items={upstream} grandTotal={total} testId="ghg-scope3-upstream" />}
           {downstream.length > 0 && <ScopeBlock color={SCOPE_COLORS.scope3} shades={SHADES.scope3} title="Scope 3" subtitle="Downstream" items={downstream} grandTotal={total} testId="ghg-scope3-downstream" />}
           {s3 === 0 && <p className="py-6 text-center text-xs text-stone-400">No Scope 3 emissions recorded</p>}

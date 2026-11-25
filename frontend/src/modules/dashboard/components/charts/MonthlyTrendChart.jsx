@@ -3,7 +3,7 @@
  * Months with no data show a dashed "No data" marker; months still to come are shaded "Upcoming".
  */
 import React, { useMemo } from 'react';
-import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ReferenceLine, ReferenceArea } from 'recharts';
+import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ReferenceLine, ReferenceArea, ReferenceDot } from 'recharts';
 import { formatNumber } from '../../services/numberFormat';
 
 const MAX_AXIS_MONTHS = 36;
@@ -58,16 +58,32 @@ function TrendTooltip({ active, payload, label, rows, decimals }) {
   );
 }
 
-export default function MonthlyTrendChart({ data = [], series = [], dateRange, yLabel, decimals = 2, height = 280, testId = 'monthly-trend-chart', emptyMessage = 'No trend data', legendTop = false, compact = false }) {
+export default function MonthlyTrendChart({ data = [], series = [], dateRange, yLabel, decimals = 2, height = 280, testId = 'monthly-trend-chart', emptyMessage = 'No trend data', legendTop = false, compact = false, peakUnit = null }) {
   const rows = useMemo(() => buildRows(data || [], dateRange, series), [data, dateRange, series]);
   const firstUpcoming = rows.find((r) => r.upcoming);
   const rowByKey = new Map(rows.map((r) => [r.key, r]));
+
+  const noDataRuns = new Map();
+  if (compact) {
+    rows.forEach((r, i) => {
+      if (!r.noData || rows[i - 1]?.noData) return;
+      let end = i;
+      while (rows[end + 1]?.noData) end += 1;
+      noDataRuns.set(r.key, end > i ? `No data ${r.label}–${rows[end].label}` : 'No data');
+    });
+  }
+  const peakRow = peakUnit && series[0]
+    ? rows.reduce((best, r) => ((r[series[0].key] ?? -1) > (best?.[series[0].key] ?? -1) ? r : best), null) : null;
+  const peakValue = peakRow ? peakRow[series[0].key] : null;
+  const peakLabel = peakValue > 0 ? `${formatNumber(peakValue)} ${peakUnit}` : null;
 
   const legend = (
       <div className={`flex gap-4 text-[11px] ${legendTop ? 'mb-2' : 'mt-1 justify-center'}`} data-testid={`${testId}-legend`}>
         {series.map((s) => (
           <span key={s.key} className="flex items-center gap-1.5" style={{ color: s.color }}>
-            <span className="h-2 w-2 rounded-full" style={{ background: s.color }} />{s.name}
+            {legendTop
+              ? <span className="w-4 border-t-2" style={{ borderColor: s.color, borderStyle: s.dashed ? 'dashed' : 'solid' }} />
+              : <span className="h-2 w-2 rounded-full" style={{ background: s.color }} />}{s.name}
           </span>
         ))}
       </div>
@@ -104,10 +120,15 @@ export default function MonthlyTrendChart({ data = [], series = [], dateRange, y
           )}
           {rows.filter((r) => r.noData).map((r) => (
             <ReferenceLine key={r.key} x={r.key} stroke="#D6B656" strokeDasharray="3 3"
-              label={{ value: 'No data', position: 'top', fill: '#A16207', fontSize: compact ? 7 : 11 }} />
+              label={compact && !noDataRuns.has(r.key) ? undefined : { value: noDataRuns.get(r.key) || 'No data', position: 'top', fill: '#A16207', fontSize: compact ? 8 : 11 }} />
           ))}
           <XAxis dataKey="key" height={30} tickLine={false} axisLine={false} interval={0} tick={{ fontSize: compact ? 8 : 11, fill: '#57534E' }} tickFormatter={(key) => rowByKey.get(key)?.label} />
           <YAxis stroke="#A8A29E" fontSize={compact ? 9 : 11} width={compact ? 44 : 64} tickLine={false} axisLine={false} label={compact ? undefined : { value: yLabel, angle: -90, position: 'insideLeft', offset: 8, style: { textAnchor: 'middle', fill: '#78716C', fontSize: 10, fontWeight: 600 } }} tickFormatter={(v) => formatNumber(v, decimals > 2 ? 2 : 0)} />
+          {peakLabel && (
+            <ReferenceDot x={peakRow.key} y={peakValue} r={0} ifOverflow="visible" shape={({ cx, cy }) => React.createElement('g', null,
+              React.createElement('rect', { x: cx - (peakLabel.length * 3.2 + 8), y: cy - 34, width: peakLabel.length * 6.4 + 16, height: 20, rx: 10, fill: '#1C1917' }),
+              React.createElement('text', { x: cx, y: cy - 20, textAnchor: 'middle', fontSize: 10, fontWeight: 700, fill: '#fff' }, peakLabel))} />
+          )}
           <Tooltip content={<TrendTooltip rows={rows} decimals={decimals} />} />
           {series.map((s) => (
             <Area key={s.key} type="monotone" dataKey={s.key} name={s.name} stroke={s.color} strokeWidth={2.2} strokeDasharray={s.dashed ? '5 4' : undefined}

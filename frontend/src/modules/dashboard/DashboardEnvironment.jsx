@@ -17,7 +17,8 @@ import MonthlyTrendChart from './components/charts/MonthlyTrendChart';
 import StackedMonthlyBars from './components/charts/StackedMonthlyBars';
 import SummaryCards, { ENV_COLORS } from './components/environment/SummaryCards';
 import SectionHeader from './components/environment/SectionHeader';
-import ProgressRow from './components/environment/ProgressRow';
+import WaterSankey from './components/environment/WaterSankey';
+import WaterSourcesDonut from './components/environment/WaterSourcesDonut';
 import GhgCards from './components/environment/GhgCards';
 import { summarizeEnvironment, sentenceCase } from './components/environment/environmentSummary';
 import { sourceColor, WATER_COLORS } from './components/water/waterColors';
@@ -26,40 +27,6 @@ import { DashboardExportButton } from './pdf-export';
 
 const EmptyChart = ({ message }) => <div className="flex h-48 items-center justify-center text-xs text-stone-400">{message}</div>;
 const hasValues = (rows, keys) => rows.some((r) => keys.some((k) => (r[k] || 0) > 0));
-
-function WaterBalance({ water }) {
-  const rows = [
-    { key: 'withdrawn', label: 'Withdrawal', color: WATER_COLORS.withdrawn },
-    { key: 'consumed', label: 'Consumption', color: WATER_COLORS.consumed },
-    { key: 'discharged', label: 'Discharge', color: WATER_COLORS.discharged },
-    { key: 'recycled', label: 'Recycled', color: WATER_COLORS.recycled },
-  ];
-  if (!(water.withdrawn > 0)) return <EmptyChart message="No water data recorded" />;
-  const unit = pickVolumeUnit(water.withdrawn);
-  return (
-    <div className="flex flex-1 flex-col justify-between gap-[18px]" data-testid="env-water-balance">
-      {rows.map((r) => {
-        const share = (water[r.key] / water.withdrawn) * 100;
-        return <ProgressRow key={r.key} color={r.color} label={r.label} value={formatNumber(inUnit(water[r.key], unit))} unit={unit.unit}
-          pct={share} caption={`${formatNumber(share, r.key === 'withdrawn' ? 0 : 2)}% of withdrawal`} testId={`env-water-${r.key}`} />;
-      })}
-    </div>
-  );
-}
-
-function WaterSources({ sources }) {
-  const total = sources.reduce((s, x) => s + x.value, 0);
-  const max = Math.max(...sources.map((s) => s.value), 0) || 1;
-  const unit = pickVolumeUnit(max);
-  return (
-    <div className="flex flex-1 flex-col justify-between gap-[18px]" data-testid="env-water-sources">
-      {sources.map((s, i) => {
-        return <ProgressRow key={s.name} color={sourceColor(s.name, i)} label={sentenceCase(s.name)} value={formatNumber(inUnit(s.value, unit))} unit={unit.unit}
-          pct={(s.value / max) * 100} caption={`${formatNumber((s.value / total) * 100, 2)}% of listed sources`} />;
-      })}
-    </div>
-  );
-}
 
 function WasteByType({ hazardous, nonHazardous }) {
   const rows = ['generated', 'recovered', 'disposed'].map((key) => ({
@@ -236,15 +203,17 @@ export default function DashboardEnvironment({ data }) {
       <SectionHeader icon={Droplets} color={ENV_COLORS.water} title="Water" testId="env-section-water"
         subtitle={`${formatNumber(inUnit(waterTotals.withdrawn, waterHeadline))} ${waterHeadline.unit} withdrawn · ${formatNumber(waterTotals.recycledPct)}% recycled`} to="/environment/water/analysis" linkLabel="Water dashboard" />
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <SectionCard title="Water balance" subtitle="Withdrawal → consumption → discharge → recycle" accent={WATER_COLORS.withdrawn} testId="section-water-balance" className="h-full" contentClassName="flex h-full flex-col">
-          <WaterBalance water={waterTotals} />
+        <SectionCard title="Water balance" subtitle={`Withdrawal → consumption → discharge → recycle · ${waterHeadline.unit}`} accent={WATER_COLORS.withdrawn} testId="section-water-balance" className="h-full" contentClassName="flex h-full flex-col">
+          {waterTotals.withdrawn > 0
+            ? <div className="flex flex-1 items-center"><WaterSankey withdrawn={waterTotals.withdrawn} consumed={waterTotals.consumed} discharged={waterTotals.discharged} recycled={waterTotals.recycled} /></div>
+            : <EmptyChart message="No water data recorded" />}
         </SectionCard>
-        <SectionCard title="Water withdrawal sources" subtitle="Breakdown by source type" accent={sourceColor('ground water')} testId="section-water-sources" className="h-full" contentClassName="flex h-full flex-col">
-          {(envDetail?.water_sources || []).length > 0 ? <WaterSources sources={envDetail.water_sources} /> : <EmptyChart message="No water source data recorded" />}
+        <SectionCard title="Water withdrawal sources" subtitle={`Breakdown by source type · ${waterHeadline.unit}`} accent={sourceColor('ground water')} testId="section-water-sources" className="h-full" contentClassName="flex h-full flex-col">
+          {(envDetail?.water_sources || []).length > 0 ? <WaterSourcesDonut sources={envDetail.water_sources} /> : <EmptyChart message="No water source data recorded" />}
         </SectionCard>
         <SectionCard title="Water trends" subtitle={`Monthly withdrawal, consumption and discharge · ${waterUnit.unit}`} accent={WATER_COLORS.discharged} testId="section-water-trends">
           {hasValues(waterTrend, ['withdrawn', 'consumed', 'discharged'])
-            ? <MonthlyTrendChart data={waterTrend} series={series.water} dateRange={dateRange} yLabel={waterUnit.unit} legendTop height={240} compact testId="env-water-chart" />
+            ? <MonthlyTrendChart data={waterTrend} series={series.water} dateRange={dateRange} yLabel={waterUnit.unit} peakUnit={waterUnit.unit} compact legendTop height={240} compact testId="env-water-chart" />
             : <EmptyChart message="No water trend data" />}
         </SectionCard>
       </div>
