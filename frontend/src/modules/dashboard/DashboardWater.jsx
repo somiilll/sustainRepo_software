@@ -5,15 +5,6 @@
 import React, { useMemo } from 'react';
 import { format } from 'date-fns';
 import { useAuth } from '../../contexts/AuthContext';
-import {
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  Tooltip,
-  ResponsiveContainer,
-  CartesianGrid,
-} from 'recharts';
 
 import StickyFilterBar from './components/filters/StickyFilterBar';
 import SectionCard from './components/layout/SectionCard';
@@ -23,7 +14,9 @@ import WaterSourceDonut from './components/water/WaterSourceDonut';
 import WaterFlowOverview from './components/water/WaterFlowOverview';
 import WaterSourceTrendChart from './components/water/WaterSourceTrendChart';
 import DischargeDestinations from './components/water/DischargeDestinations';
-import { SOURCE_COLORS } from './components/water/waterColors';
+import { sourceColor, WATER_COLORS } from './components/water/waterColors';
+import DischargeTreatmentDonut from './components/water/DischargeTreatmentDonut';
+import TreatmentByDestination from './components/water/TreatmentByDestination';
 import { DashboardExportButton } from './pdf-export';
 import {
   Droplets,
@@ -32,92 +25,12 @@ import {
   Recycle,
   RefreshCw,
 } from 'lucide-react';
-import { formatNumber } from './services/numberFormat';
 import { pickVolumeUnit, inUnit } from './services/unitScale';
 import { previousRange, pctChange } from './services/previousPeriod';
 import { useDashboardApi } from './hooks/useDashboardApi';
 
-/* ── colours ───────────────────────────────── */
-const WATER    = { 500: '#0ea5e9', 400: '#38bdf8', 300: '#7dd3fc' };
-const BLUE     = { 500: '#3b82f6', 400: '#60a5fa' };
-const INDIGO   = { 500: '#6366f1', 400: '#818cf8' };
-const ORANGE   = { 500: '#f97316', 400: '#fb923c' };
-const GREEN    = { 500: '#059669', 400: '#34d399' };
-const TEAL     = { 500: '#14b8a6', 400: '#2dd4bf' };
-
-
-/* ── shared tooltip ────────────────────────── */
-const ChartTooltip = ({ active, payload, label }) => {
-  if (!active || !payload?.length) return null;
-  return (
-    <div className="rounded-lg border border-stone-200 bg-white/95 backdrop-blur-md p-2.5 shadow-xl text-xs min-w-[140px]">
-      {label && <p className="font-semibold text-stone-700 mb-1">{label}</p>}
-      {payload.map((p, i) => (
-        <div key={i} className="flex items-center justify-between gap-4">
-          <span className="flex items-center gap-1.5">
-            <span className="h-2 w-2 rounded-full" style={{ backgroundColor: p.color || p.fill }} />
-            {p.name}
-          </span>
-          <span className="font-semibold text-stone-900">
-            {formatNumber(Number(p.value))}
-          </span>
-        </div>
-      ))}
-    </div>
-  );
-};
-
 function EmptyChart({ message = 'No data available' }) {
   return <div className="flex items-center justify-center h-48 text-xs text-stone-400">{message}</div>;
-}
-
-function shortMonth(period) {
-  if (!period) return '';
-  const parts = period.split('-');
-  if (parts.length >= 2) {
-    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    return months[parseInt(parts[1], 10) - 1] || period;
-  }
-  return period;
-}
-
-/* ── Recycling Gauge ───────────────────────── */
-function RecyclingGauge({ percentage, target = 50 }) {
-  const clampedPct = Math.min(Math.max(percentage || 0, 0), 100);
-  const clampedTarget = Math.min(Math.max(target, 0), 100);
-  const statusColor = clampedPct >= clampedTarget ? '#059669' : clampedPct >= clampedTarget * 0.8 ? '#f59e0b' : '#ef4444';
-  const statusLabel = clampedPct >= clampedTarget ? 'On Track' : clampedPct >= clampedTarget * 0.8 ? 'Near Target' : 'Needs Improvement';
-  const deg = (clampedPct / 100) * 360;
-
-  return (
-    <div className="flex flex-col items-center gap-4 py-4" data-testid="recycling-gauge">
-      <div className="relative w-40 h-40">
-        {/* Background circle */}
-        <div className="absolute inset-0 rounded-full border-[14px] border-stone-100" />
-        {/* Progress arc via conic gradient */}
-        <div
-          className="absolute inset-0 rounded-full transition-all duration-1000"
-          style={{
-            background: `conic-gradient(${statusColor} ${deg}deg, transparent ${deg}deg)`,
-            mask: 'radial-gradient(farthest-side, transparent calc(100% - 14px), #000 calc(100% - 14px))',
-            WebkitMask: 'radial-gradient(farthest-side, transparent calc(100% - 14px), #000 calc(100% - 14px))',
-          }}
-        />
-        {/* Center text */}
-        <div className="absolute inset-0 flex flex-col items-center justify-center">
-          <span className="text-3xl font-bold tabular-nums" style={{ color: statusColor }}>
-            {formatNumber(clampedPct)}
-          </span>
-          <span className="text-[11px] text-stone-500 -mt-0.5">% Recycled</span>
-        </div>
-      </div>
-      <div className="flex items-center gap-2">
-        <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: statusColor }} />
-        <span className="text-xs font-semibold" style={{ color: statusColor }}>{statusLabel}</span>
-        <span className="text-[10px] text-stone-400 ml-1">Target: {clampedTarget}%</span>
-      </div>
-    </div>
-  );
 }
 
 function sumWater(water) {
@@ -161,15 +74,16 @@ export default function DashboardWater({ data }) {
     recycled: inUnit(w.recycled, monthlyUnit),
   })), [water, monthlyUnit]);
   const trendSeries = useMemo(() => [
-    { key: 'withdrawn', name: 'Withdrawn', color: WATER[500] },
-    { key: 'consumed', name: 'Consumed', color: INDIGO[500] },
-    { key: 'discharged', name: 'Discharged', color: ORANGE[500], dashed: true },
-    { key: 'recycled', name: 'Recycled', color: GREEN[500] },
+    { key: 'withdrawn', name: 'Withdrawn', color: WATER_COLORS.withdrawn },
+    { key: 'consumed', name: 'Consumed', color: WATER_COLORS.consumed },
+    { key: 'discharged', name: 'Discharged', color: WATER_COLORS.discharged, dashed: true },
+    { key: 'recycled', name: 'Recycled', color: WATER_COLORS.recycled },
   ], []);
-  const recycledBars = useMemo(() => monthlyTrend.map((m) => ({ label: shortMonth(m.period), recycled: m.recycled })), [monthlyTrend]);
 
   const rawSources = envDetail?.water_sources || [];
   const rawDischarge = envDetail?.water_discharge_sources || [];
+  const treatmentByDest = envDetail?.water_discharge_treatment || [];
+  const treatmentOverall = envDetail?.water_discharge_treatment_overall || { treated: 0, untreated: 0 };
   const rawMonthlySources = envDetail?.water_monthly_sources || [];
   const sourceNames = useMemo(() => {
     const keys = new Set();
@@ -181,7 +95,7 @@ export default function DashboardWater({ data }) {
     period: d.period,
     ...Object.fromEntries(sourceNames.map((k) => [k, inUnit(d[k], sourceTrendUnit)])),
   })), [rawMonthlySources, sourceNames, sourceTrendUnit]);
-  const sourceTrendSeries = useMemo(() => sourceNames.map((name, i) => ({ key: name, name, color: SOURCE_COLORS[i % SOURCE_COLORS.length] })), [sourceNames]);
+  const sourceTrendSeries = useMemo(() => sourceNames.map((name, i) => ({ key: name, name, color: sourceColor(name, i) })), [sourceNames]);
 
   const dateRangeLabel = dateRange.from && dateRange.to
     ? `${format(dateRange.from, 'MMM yyyy')} – ${format(dateRange.to, 'MMM yyyy')}`
@@ -242,9 +156,9 @@ export default function DashboardWater({ data }) {
       {/* ── KPI Row ────────────────────────── */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4" data-testid="water-kpi-row">
         {[
-          { key: 'withdrawn', title: 'Total Water Withdrawal', icon: ArrowDownToLine, color: '#0ea5e9' },
-          { key: 'consumed', title: 'Total Water Consumed', icon: Droplets, color: '#6366f1' },
-          { key: 'discharged', title: 'Total Water Discharged', icon: ArrowUpFromLine, color: '#f97316' },
+          { key: 'withdrawn', title: 'Total Water Withdrawal', icon: ArrowDownToLine, color: WATER_COLORS.withdrawn },
+          { key: 'consumed', title: 'Total Water Consumed', icon: Droplets, color: WATER_COLORS.consumed },
+          { key: 'discharged', title: 'Total Water Discharged', icon: ArrowUpFromLine, color: WATER_COLORS.discharged },
         ].map((card) => {
           const unit = pickVolumeUnit(totals[card.key]);
           return (
@@ -255,11 +169,11 @@ export default function DashboardWater({ data }) {
         })}
         <KpiCard title="Water Recycled %" value={totals.recycledPct} unit="%" invertedColor
           deltaPct={pctChange(totals.recycledPct, previousTotals.recycledPct)} comparisonLabel={previous?.label}
-          icon={Recycle} sparkColor="#059669" />
+          icon={Recycle} sparkColor={WATER_COLORS.recycled} />
       </div>
 
       {/* ── Row 1: Monthly Trend (large) ───── */}
-      <SectionCard title="Monthly Water Trend" subtitle="Withdrawal, Consumption, Discharge & Recycled" accent={WATER[500]} testId="section-water-trend">
+      <SectionCard title="Monthly Water Trend" subtitle="Withdrawal, Consumption, Discharge & Recycled" accent={WATER_COLORS.withdrawn} testId="section-water-trend">
         {monthlyTrend.some((d) => d.withdrawn > 0 || d.consumed > 0 || d.discharged > 0 || d.recycled > 0)
           ? <MonthlyTrendChart data={monthlyTrend} series={trendSeries} dateRange={dateRange} yLabel={monthlyUnit.unit} height={300} testId="water-trend-chart" />
           : <EmptyChart message="No monthly water data recorded" />}
@@ -267,13 +181,13 @@ export default function DashboardWater({ data }) {
 
       {/* ── Row 2: Source Donut + Source Trend ── */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <SectionCard title="Water Withdrawal by Source" subtitle="Volume by source type" accent={BLUE[500]} testId="section-water-sources">
+        <SectionCard title="Water Withdrawal by Source" subtitle="Volume by source type" accent={sourceColor('ground water')} testId="section-water-sources">
           {rawSources.length > 0
             ? <WaterSourceDonut sources={rawSources} />
             : <EmptyChart message="No water source data recorded" />}
         </SectionCard>
 
-        <SectionCard title="Withdrawal Source Trend" subtitle="Monthly withdrawal by source" accent={TEAL[500]} testId="section-water-source-trend">
+        <SectionCard title="Withdrawal Source Trend" subtitle="Monthly withdrawal by source" accent={sourceColor('seawater / desalinated')} testId="section-water-source-trend">
           {sourceTrend.length > 0 && sourceNames.length > 0 ? (
             <WaterSourceTrendChart data={sourceTrend} series={sourceTrendSeries} dateRange={dateRange} unit={sourceTrendUnit.unit} height={300} />
           ) : <EmptyChart message="No monthly source breakdown" />}
@@ -282,7 +196,7 @@ export default function DashboardWater({ data }) {
 
       {/* ── Row 3: Water Flow + Discharge Destinations ── */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <SectionCard title="Water Flow Overview" subtitle="Withdrawal → Consumption → Discharge → Recycle" accent={WATER[400]} testId="section-water-flow">
+        <SectionCard title="Water Flow Overview" subtitle="Withdrawal → Consumption → Discharge → Recycle" accent={WATER_COLORS.withdrawn} testId="section-water-flow">
           <WaterFlowOverview
             withdrawn={totals.withdrawn}
             consumed={totals.consumed}
@@ -291,31 +205,25 @@ export default function DashboardWater({ data }) {
           />
         </SectionCard>
 
-        <SectionCard title="Discharge Destinations" subtitle="Where water is discharged" accent={ORANGE[500]} testId="section-discharge-dest">
+        <SectionCard title="Discharge Destinations" subtitle="Where water is discharged" accent={WATER_COLORS.discharged} testId="section-discharge-dest">
           {rawDischarge.length > 0
             ? <DischargeDestinations destinations={rawDischarge} />
             : <EmptyChart message="No discharge destination data" />}
         </SectionCard>
       </div>
 
-      {/* ── Row 4: Recycling Gauge + Treated vs Untreated ── */}
+      {/* ── Row 4: Discharge treatment ── */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <SectionCard title="Water Recycling Performance" subtitle="Recycled vs Target" accent={GREEN[500]} testId="section-recycling-gauge">
-          <RecyclingGauge percentage={totals.recycledPct} target={50} />
+        <SectionCard title="Discharge Treatment" subtitle="Treated vs not treated" accent={WATER_COLORS.treated} testId="section-discharge-treatment" contentClassName="flex h-full flex-col">
+          {treatmentOverall.treated + treatmentOverall.untreated > 0
+            ? <DischargeTreatmentDonut treated={treatmentOverall.treated} untreated={treatmentOverall.untreated} byDestination={treatmentByDest} />
+            : <EmptyChart message="No discharge treatment data" />}
         </SectionCard>
 
-        <SectionCard title="Monthly Recycled Volume" subtitle={`Water recycled each month (${monthlyUnit.unit})`} accent={GREEN[400]} testId="section-monthly-recycled">
-          {recycledBars.some(d => d.recycled > 0) ? (
-            <ResponsiveContainer width="100%" height={260}>
-              <BarChart data={recycledBars} barGap={2}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#f5f5f4" vertical={false} />
-                <XAxis dataKey="label" tick={{ fontSize: 9, fill: '#78716c' }} axisLine={false} tickLine={false} />
-                <YAxis tick={{ fontSize: 10, fill: '#78716c' }} axisLine={false} tickLine={false} width={64} label={{ value: monthlyUnit.unit, angle: -90, position: 'insideLeft', offset: 8, style: { textAnchor: 'middle', fill: '#78716C', fontSize: 10, fontWeight: 600 } }} />
-                <Tooltip content={<ChartTooltip />} />
-                <Bar dataKey="recycled" name={`Recycled (${monthlyUnit.unit})`} fill={GREEN[500]} radius={[4, 4, 0, 0]} barSize={24} />
-              </BarChart>
-            </ResponsiveContainer>
-          ) : <EmptyChart message="No recycling data recorded" />}
+        <SectionCard title="Treatment by Destination" subtitle="Treated vs not treated per discharge destination" accent={WATER_COLORS.untreated} testId="section-treatment-by-destination">
+          {treatmentByDest.length > 0
+            ? <TreatmentByDestination destinations={treatmentByDest} />
+            : <EmptyChart message="No per-destination treatment data" />}
         </SectionCard>
       </div>
     </div>

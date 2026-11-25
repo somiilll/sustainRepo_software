@@ -27,12 +27,12 @@ import { useDashboardApi } from './hooks/useDashboardApi';
 
 const GJ_PER_MWH = 3.6;
 
-const AMBER = '#f59e0b';
-const GREEN = '#059669';
-const BLUE = '#3b82f6';
-const RED = '#f87171';
-const PURPLE = '#8b5cf6';
-const TEAL = '#14b8a6';
+const TOTAL = '#3F3A36';
+const RENEWABLE = '#489672';
+const REVENUE = '#9A4A1E';
+const NON_RENEWABLE = '#D2783C';
+const FACILITY = '#7E5A18';
+const PRODUCTION = '#E4B448';
 
 const SOURCE_KEYS = ENERGY_SOURCES.map((s) => s.key);
 
@@ -53,8 +53,8 @@ function MonthlyBars({ rows, unit }) {
           label={{ value: unit, angle: -90, position: 'insideLeft', offset: 8, style: { textAnchor: 'middle', fill: '#78716C', fontSize: 10, fontWeight: 600 } }} />
         <Tooltip formatter={(v) => `${formatNumber(Number(v))} ${unit}`} />
         <Legend wrapperStyle={{ fontSize: 11 }} />
-        <Bar dataKey="renewable" name="Renewable" stackId="a" fill={GREEN} barSize={24} />
-        <Bar dataKey="non_renewable" name="Non-Renewable" stackId="a" fill={RED} radius={[4, 4, 0, 0]} barSize={24} />
+        <Bar dataKey="renewable" name="Renewable" stackId="a" fill={RENEWABLE} barSize={24} />
+        <Bar dataKey="non_renewable" name="Non-Renewable" stackId="a" fill={NON_RENEWABLE} radius={[4, 4, 0, 0]} barSize={24} />
       </BarChart>
     </ResponsiveContainer>
   );
@@ -103,9 +103,9 @@ export default function DashboardEnergy({ data }) {
   })), [monthly, monthlyUnit]);
   const monthlyBars = useMemo(() => monthlyTrend.map((m) => ({ ...m, label: format(new Date(`${m.period}-01`), 'MMM') })), [monthlyTrend]);
   const trendSeries = useMemo(() => [
-    { key: 'total', name: 'Total Energy', color: AMBER },
-    { key: 'renewable', name: 'Renewable', color: GREEN },
-    { key: 'non_renewable', name: 'Non-Renewable', color: RED, dashed: true },
+    { key: 'total', name: 'Total Energy', color: TOTAL },
+    { key: 'renewable', name: 'Renewable', color: RENEWABLE },
+    { key: 'non_renewable', name: 'Non-Renewable', color: NON_RENEWABLE, dashed: true },
   ], []);
 
   const intensityMonths = useMemo(() => {
@@ -125,8 +125,8 @@ export default function DashboardEnergy({ data }) {
     intensity_production: inUnit(m.production, trendProductionScale),
   })), [intensityMonths, trendRevenueScale, trendProductionScale]);
   const intensitySeries = useMemo(() => [
-    { key: 'intensity_revenue', name: `Revenue Intensity (${trendRevenueScale.unit}/${currency})`, color: BLUE },
-    { key: 'intensity_production', name: `Production Intensity (${trendProductionScale.unit}/${productionUnit || 'unit'})`, color: TEAL, dashed: true },
+    { key: 'intensity_revenue', name: `Revenue Intensity (${trendRevenueScale.unit}/${currency})`, color: REVENUE },
+    { key: 'intensity_production', name: `Production Intensity (${trendProductionScale.unit}/${productionUnit || 'unit'})`, color: PRODUCTION, dashed: true },
   ], [currency, productionUnit, trendRevenueScale, trendProductionScale]);
 
   const sourceUnit = pickJouleUnit(totals.total);
@@ -191,27 +191,27 @@ export default function DashboardEnergy({ data }) {
       {/* ── KPI Row ────────────────────────── */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4" data-testid="energy-kpi-row">
         <KpiCard title="Total Energy Consumed" value={hasEnergy ? inUnit(totals.total, totalUnit) : null} unit={totalUnit.unit}
-          deltaPct={pctChange(totals.total, previousTotals.total)} comparisonLabel={comparison} icon={Zap} sparkColor={AMBER} />
+          deltaPct={pctChange(totals.total, previousTotals.total)} comparisonLabel={comparison} icon={Zap} sparkColor={TOTAL} />
         <KpiCard title="Energy Intensity (Revenue)" value={revenueIntensity != null ? inUnit(revenueIntensity, revenueUnitScale) : null} unit={`${revenueUnitScale.unit}/${currency}`}
           deltaPct={pctChange(revenueIntensity, previousRevenueIntensity)} comparisonLabel={comparison}
-          icon={TrendingUp} sparkColor={BLUE} emptyLabel="Revenue unavailable" />
+          icon={TrendingUp} sparkColor={REVENUE} emptyLabel="Revenue unavailable" />
         <KpiCard title="Energy Intensity (Production)" value={productionIntensity != null ? inUnit(productionIntensity, productionUnitScale) : null}
           unit={`${productionUnitScale.unit}/${productionUnit || 'unit produced'}`}
           deltaPct={pctChange(productionIntensity, previousProductionIntensity)} comparisonLabel={comparison}
-          icon={Factory} sparkColor={PURPLE} emptyLabel="Production data unavailable" />
+          icon={Factory} sparkColor={FACILITY} emptyLabel="Production data unavailable" />
         <KpiCard title="Renewable Energy %" value={renewablePct} unit="%" invertedColor
-          deltaPct={pctChange(renewablePct, previousRenewablePct)} comparisonLabel={comparison} icon={Leaf} sparkColor={GREEN} />
+          deltaPct={pctChange(renewablePct, previousRenewablePct)} comparisonLabel={comparison} icon={Leaf} sparkColor={RENEWABLE} />
       </div>
 
       {/* ── Monthly trend + source breakdown ── */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <SectionCard title="Monthly Energy Consumption Trend" accent={AMBER} testId="section-energy-trend" className="lg:col-span-2">
+        <SectionCard title="Monthly Energy Consumption Trend" accent={TOTAL} testId="section-energy-trend" className="lg:col-span-2">
           {hasEnergy
             ? <MonthlyTrendChart data={monthlyTrend} series={trendSeries} dateRange={dateRange} yLabel={monthlyUnit.unit} height={340} testId="energy-trend-chart" />
             : <EmptyChart message="No monthly energy data" />}
         </SectionCard>
 
-        <SectionCard title="Renewable vs Non-Renewable share" accent={GREEN} testId="section-renewable-donut" contentClassName="flex h-full flex-col">
+        <SectionCard title="Renewable vs Non-Renewable share" accent={RENEWABLE} testId="section-renewable-donut" contentClassName="flex h-full flex-col">
           {hasEnergy
             ? <RenewableDonut renewable={totals.renewable} nonRenewable={Math.max(totals.total - totals.renewable, 0)} unit={sourceUnit} />
             : <EmptyChart message="No energy data" />}
@@ -220,22 +220,22 @@ export default function DashboardEnergy({ data }) {
 
       {/* ── Monthly split + donut ── */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <SectionCard title="Renewable vs Non-Renewable" accent={GREEN} testId="section-renew-vs-nonrenew">
+        <SectionCard title="Renewable vs Non-Renewable" accent={RENEWABLE} testId="section-renew-vs-nonrenew">
           {hasEnergy ? <MonthlyBars rows={monthlyBars} unit={monthlyUnit.unit} /> : <EmptyChart message="No monthly data" />}
         </SectionCard>
 
-        <SectionCard title="Energy source breakdown" accent={BLUE} testId="section-source-breakdown">
+        <SectionCard title="Energy source breakdown" accent={REVENUE} testId="section-source-breakdown">
           {hasEnergy ? <EnergySourceBreakdown totals={Object.fromEntries(SOURCE_KEYS.map((k) => [k, totals[k] || 0]))} /> : <EmptyChart message="No source breakdown data" />}
         </SectionCard>
       </div>
 
       {/* ── Facility sources + Intensity trend ── */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <SectionCard title="Facility-wise Energy Consumption" accent={PURPLE} testId="section-facility-consumption">
+        <SectionCard title="Facility-wise Energy Consumption" accent={FACILITY} testId="section-facility-consumption">
           {facilityRows.length > 0 ? <FacilityEnergyChart rows={facilityRows} unit={facilityUnit} /> : <EmptyChart message="No facility data" />}
         </SectionCard>
 
-        <SectionCard title="Energy Intensity Trend" accent={TEAL} testId="section-intensity-trend">
+        <SectionCard title="Energy Intensity Trend" accent={PRODUCTION} testId="section-intensity-trend">
           {(turnover || productionQty)
             ? <MonthlyTrendChart data={intensityTrend} series={intensitySeries} dateRange={dateRange} decimals={4}
               height={300} testId="energy-intensity-chart" />

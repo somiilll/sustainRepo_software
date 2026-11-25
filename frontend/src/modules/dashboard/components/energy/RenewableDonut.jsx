@@ -2,8 +2,8 @@ import React from 'react';
 import { ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
 import { formatNumber } from '../../services/numberFormat';
 
-const RENEWABLE = '#4C9A78';
-const NON_RENEWABLE = '#E27D60';
+const RENEWABLE = '#489672';
+const NON_RENEWABLE = '#D2783C';
 
 /** `renewable` and `nonRenewable` are joules; values are shown in the given {unit, divisor}. */
 export default function RenewableDonut({ renewable, nonRenewable, unit }) {

@@ -30,9 +30,9 @@ export default function EnergySourceBreakdown({ totals }) {
   const electricity = (totals.renewable_electricity || 0) + (totals.grid_electricity || 0);
   const thermal = (totals.heating || 0) + (totals.cooling || 0) + (totals.steam || 0);
   const cards = [
-    { id: 'electricity', icon: Zap, tint: '#4DA6E0', title: 'Electricity', value: electricity },
-    { id: 'fuel', icon: Flame, tint: '#8B3A62', title: 'Fuel', value: totals.fuel || 0 },
-    ...(thermal > 0 ? [{ id: 'thermal', icon: Thermometer, tint: '#F59E0B', title: 'Heating, Cooling & Steam', value: thermal }] : []),
+    { id: 'electricity', icon: Zap, tint: '#7E5A18', title: 'Electricity', value: electricity },
+    { id: 'fuel', icon: Flame, tint: '#7E3036', title: 'Fuel', value: totals.fuel || 0 },
+    ...(thermal > 0 ? [{ id: 'thermal', icon: Thermometer, tint: '#D8668A', title: 'Heating, Cooling & Steam', value: thermal }] : []),
   ];
 
   return (

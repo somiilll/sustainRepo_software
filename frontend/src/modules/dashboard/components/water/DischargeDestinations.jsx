@@ -2,7 +2,7 @@ import React, { useMemo } from 'react';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Cell, LabelList } from 'recharts';
 import { formatNumber } from '../../services/numberFormat';
 import { pickVolumeUnit, inUnit } from '../../services/unitScale';
-import { SOURCE_COLORS } from './waterColors';
+import { sourceColor } from './waterColors';
 
 function Tip({ active, payload, unit }) {
   if (!active || !payload?.length) return null;
@@ -22,7 +22,7 @@ const X_AXIS_H = 28;
 export default function DischargeDestinations({ destinations, height = 280 }) {
   const unit = pickVolumeUnit(Math.max(0, ...destinations.map((d) => d.value)));
   const data = useMemo(() => destinations.map((d) => ({ name: d.name, value: inUnit(d.value, unit) })), [destinations, unit]);
-  const colors = data.map((_, i) => SOURCE_COLORS[i % SOURCE_COLORS.length]);
+  const colors = data.map((d, i) => sourceColor(d.name, i));
   return (
     <div className="flex" style={{ height }} data-testid="discharge-destinations">
       <ul className="flex w-[140px] shrink-0 flex-col" style={{ height: height - X_AXIS_H }}>

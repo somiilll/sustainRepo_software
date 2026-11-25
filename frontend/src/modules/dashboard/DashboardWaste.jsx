@@ -20,11 +20,11 @@ import { previousRange, pctChange } from './services/previousPeriod';
 import { useDashboardApi } from './hooks/useDashboardApi';
 
 /* ── colours ───────────────────────────────── */
-const STONE  = { 500: '#78716c', 400: '#a8a29e' };
-const GREEN  = { 500: '#059669', 400: '#34d399' };
-const RED    = { 500: '#ef4444', 400: '#f87171' };
-const AMBER  = { 500: '#f59e0b', 400: '#fbbf24' };
-const ORANGE = { 500: '#f97316' };
+const STONE  = { 500: '#664E3C', 400: '#8A7664' };
+const GREEN  = { 500: '#489672', 400: '#6CAE90' };
+const RED    = { 500: '#96245A', 400: '#C66636' };
+const AMBER  = { 500: '#D2A248', 400: '#DEB466' };
+const ORANGE = { 500: '#C66636' };
 
 function EmptyChart({ message = 'No data available' }) {
   return <div className="flex items-center justify-center h-48 text-xs text-stone-400">{message}</div>;
@@ -40,7 +40,7 @@ function WasteFlowCard({ hazardous, nonHazardous }) {
   const bars = [
     { label: 'Waste Generated', value: totalG, color: STONE[500], pct: 100 },
     { label: 'Recovered', value: totalR, color: GREEN[500], pct: (totalR / totalG) * 100 },
-    { label: 'Disposed', value: totalD, color: RED[400], pct: (totalD / totalG) * 100 },
+    { label: 'Disposed', value: totalD, color: ORANGE[500], pct: (totalD / totalG) * 100 },
   ];
 
   return (
@@ -124,19 +124,19 @@ export default function DashboardWaste({ data }) {
     trend: [
       { key: 'generated', name: 'Generated', color: STONE[500] },
       { key: 'recovered', name: 'Recovered', color: GREEN[500] },
-      { key: 'disposed', name: 'Disposed', color: RED[500], dashed: true },
+      { key: 'disposed', name: 'Disposed', color: ORANGE[500], dashed: true },
     ],
     generation: [
       { key: 'hazardous', name: 'Hazardous', color: RED[500] },
       { key: 'nonHazardous', name: 'Non-Hazardous', color: AMBER[500] },
     ],
     recovery: [
-      { key: 'hazRecovered', name: 'Hazardous Recovered', color: RED[400] },
-      { key: 'nhazRecovered', name: 'Non-Haz Recovered', color: GREEN[500] },
+      { key: 'hazRecovered', name: 'Hazardous Recovered', color: RED[500] },
+      { key: 'nhazRecovered', name: 'Non-Haz Recovered', color: AMBER[500] },
     ],
     disposal: [
       { key: 'hazDisposed', name: 'Hazardous Disposed', color: RED[500] },
-      { key: 'nhazDisposed', name: 'Non-Haz Disposed', color: ORANGE[500] },
+      { key: 'nhazDisposed', name: 'Non-Haz Disposed', color: AMBER[500] },
     ],
   };
   const hasData = (rows) => rows.some((r) => Object.keys(r).some((k) => k !== 'period' && r[k] > 0));
@@ -201,9 +201,9 @@ export default function DashboardWaste({ data }) {
       {/* ── KPI Row ────────────────────────── */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4" data-testid="waste-kpi-row">
         {[
-          { key: 'generated', title: 'Total Generated', icon: Trash2, color: '#78716c' },
-          { key: 'recovered', title: 'Total Recovered', icon: Recycle, color: '#059669' },
-          { key: 'disposed', title: 'Total Disposed', icon: FlameKindling, color: '#ef4444' },
+          { key: 'generated', title: 'Total Generated', icon: Trash2, color: STONE[500] },
+          { key: 'recovered', title: 'Total Recovered', icon: Recycle, color: GREEN[500] },
+          { key: 'disposed', title: 'Total Disposed', icon: FlameKindling, color: ORANGE[500] },
         ].map((card) => {
           const unit = pickMassUnit(totals[card.key]);
           return (
@@ -214,7 +214,7 @@ export default function DashboardWaste({ data }) {
         })}
         <KpiCard title="Recovery Rate" value={totals.recoveryRate} unit="%" invertedColor
           deltaPct={pctChange(totals.recoveryRate, previousTotals.recoveryRate)} comparisonLabel={previous?.label}
-          icon={Recycle} sparkColor="#059669" />
+          icon={Recycle} sparkColor={GREEN[500]} />
       </div>
 
       {/* ── Row 1: Monthly Trend (large) ───── */}
@@ -241,7 +241,7 @@ export default function DashboardWaste({ data }) {
 
       {/* ── Row 3: Disposal Trend + Waste Flow ── */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <SectionCard title="Waste Disposal Trend" subtitle="Monthly disposed by waste type" accent={RED[500]} testId="section-disposal-trend">
+        <SectionCard title="Waste Disposal Trend" subtitle="Monthly disposed by waste type" accent={ORANGE[500]} testId="section-disposal-trend">
           {hasData(disposalTrend)
             ? <MonthlyTrendChart data={disposalTrend} series={series.disposal} dateRange={dateRange} yLabel={disposalUnit.unit} height={260} testId="waste-disposal-chart" />
             : <EmptyChart message="No disposal trend data" />}

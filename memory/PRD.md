@@ -1200,3 +1200,9 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 - Removed unused imports/colours from `DashboardWater.jsx`; Waste dashboard audited (no unused imports).
 - Not yet visually verified in browser (no test credentials available); full regression testing still pending.
 - Orphan candidate: `components/analytics/GovernanceSummaryCard.jsx` (unreferenced).
+
+## Update — Palette + Water treatment charts (Nov 2026)
+- Energy/Waste/Water dashboards recoloured to the user's reference palette (Water: #243CA8/#54B4D8/#665AC6/#B484F0, treated #48A2C0, untreated #D2544E; Energy: renewable #489672, non-renewable #D2783C; Waste: hazardous #96245A, non-haz #D2A248, generated #664E3C, disposed #C66636).
+- Water row 4 replaced by Discharge Treatment (donut + untreated alert) and Treatment by Destination; backend `environment-detail` now returns `water_discharge_treatment` (per destination) and `water_discharge_treatment_overall`.
+- Recycled subcategory accepts legacy "Recycle" and new "Recycled" across analytics, water service, MIS, AI.
+- Not run through testing_agent (user asked not to).

@@ -1,9 +1,9 @@
 export const ENERGY_SOURCES = [
-  { key: 'renewable_electricity', name: 'Renewable electricity', color: '#4C9A78' },
-  { key: 'grid_electricity', name: 'Grid electricity', color: '#4DA6E0' },
-  { key: 'fuel', name: 'Fuel', color: '#8B3A62' },
-  { key: 'heating', name: 'Heating', color: '#F59E0B' },
-  { key: 'cooling', name: 'Cooling', color: '#06B6D4' },
+  { key: 'renewable_electricity', name: 'Renewable electricity', color: '#489672' },
+  { key: 'grid_electricity', name: 'Grid electricity', color: '#E4B448' },
+  { key: 'fuel', name: 'Fuel', color: '#7E3036' },
+  { key: 'heating', name: 'Heating', color: '#D8668A' },
+  { key: 'cooling', name: 'Cooling', color: '#54B4D8' },
   { key: 'steam', name: 'Steam', color: '#94A3B8' },
 ];
 

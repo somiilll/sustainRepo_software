@@ -2,6 +2,7 @@ import React from 'react';
 import { ArrowDownToLine, Droplets, ArrowUpFromLine, Recycle } from 'lucide-react';
 import { formatNumber } from '../../services/numberFormat';
 import { pickVolumeUnit, inUnit } from '../../services/unitScale';
+import { WATER_COLORS } from './waterColors';
 
 const pct = (value, total) => (total > 0 ? (value / total) * 100 : 0);
 
@@ -31,10 +32,10 @@ function FlowRow({ icon: Icon, color, label, value, share, testId }) {
 export default function WaterFlowOverview({ withdrawn, consumed, discharged, recycled }) {
   if (!(withdrawn > 0)) return <div className="flex h-48 items-center justify-center text-xs text-stone-400">No water flow data</div>;
   const rows = [
-    { id: 'withdrawn', icon: ArrowDownToLine, color: '#0EA5E9', label: 'Withdrawn', value: withdrawn },
-    { id: 'consumed', icon: Droplets, color: '#4F46E5', label: 'Consumed', value: consumed },
-    { id: 'discharged', icon: ArrowUpFromLine, color: '#F97316', label: 'Discharged', value: discharged },
-    { id: 'recycled', icon: Recycle, color: '#059669', label: 'Total Water recycled', value: recycled },
+    { id: 'withdrawn', icon: ArrowDownToLine, color: WATER_COLORS.withdrawn, label: 'Withdrawn', value: withdrawn },
+    { id: 'consumed', icon: Droplets, color: WATER_COLORS.consumed, label: 'Consumed', value: consumed },
+    { id: 'discharged', icon: ArrowUpFromLine, color: WATER_COLORS.discharged, label: 'Discharged', value: discharged },
+    { id: 'recycled', icon: Recycle, color: WATER_COLORS.recycled, label: 'Total Water recycled', value: recycled },
   ];
   return (
     <div className="space-y-3" data-testid="water-flow">

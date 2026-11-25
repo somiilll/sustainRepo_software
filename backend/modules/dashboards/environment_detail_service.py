@@ -178,6 +178,7 @@ async def get_environment_detail(
         "water_discharged_to_seawater_desalinated_water": "Seawater / Desalinated",
         "water_sent_for_use_to_other_organization": "Sent to Other Org",
     }
+    TREATMENT_DESTS = {"ground": "Ground Water", "surface": "Surface Water", "third_party": "Third-Party Water", "seawater": "Seawater / Desalinated"}
     CONSUMPTION_KEYS = {
         "water_consumption_through_ground_water": "Ground Water",
         "water_consumption_through_surface_water": "Surface Water",
@@ -187,6 +188,8 @@ async def get_environment_detail(
 
     water_sources: Dict[str, float] = {}
     water_discharge_sources: Dict[str, float] = {}
+    treatment_by_dest: Dict[str, Dict[str, float]] = {}
+    treatment_overall = {"treated": 0.0, "untreated": 0.0}
     water_consumption_sources: Dict[str, float] = {}
     water_monthly_sources: Dict[str, Dict[str, float]] = {}  # period -> {source_name -> value}
 
@@ -206,6 +209,23 @@ async def get_environment_detail(
                         water_monthly_sources.setdefault(period_key, {})
                         water_monthly_sources[period_key][label] = water_monthly_sources[period_key].get(label, 0) + val
         elif sub == "discharge":
+            def _kl(key):
+                return to_kilolitres(fv.get(key), fv.get(f"{key}_unit") or fv.get("unit"))
+
+            def _treated(prefix_with, levels):
+                return _kl(prefix_with) or sum(_kl(level) for level in levels)
+
+            for code, dest_label in TREATMENT_DESTS.items():
+                untreated = _kl(f"discharge_{code}_no_treatment")
+                treated = _treated(f"discharge_{code}_with_treatment", [f"discharge_{code}_{lv}" for lv in ("primary", "secondary", "tertiary")])
+                if treated > 0 or untreated > 0:
+                    bucket = treatment_by_dest.setdefault(dest_label, {"treated": 0.0, "untreated": 0.0})
+                    bucket["treated"] += treated
+                    bucket["untreated"] += untreated
+            treatment_overall["untreated"] += _kl("water_discharged_with_no_treatment_done")
+            treatment_overall["treated"] += _treated("quantity_discharged_with_treatment_done", [
+                "water_discharged_with_primary_level_treatment_done", "water_discharged_with_secondary_level_treatment_done",
+                "water_discharged_with_tertiary_level_treatment_done"])
             for key, label in DISCHARGE_KEYS.items():
                 val = to_kilolitres(fv.get(key), fv.get("unit"))
                 if val > 0:
@@ -232,6 +252,10 @@ async def get_environment_detail(
 
     water_sources_list = _sorted_sources(water_sources)
     water_discharge_list = _sorted_sources(water_discharge_sources)
+    water_discharge_treatment = sorted(
+        [{"name": k, "treated": round(v["treated"], 2), "untreated": round(v["untreated"], 2)} for k, v in treatment_by_dest.items()],
+        key=lambda x: x["treated"] + x["untreated"], reverse=True,
+    )
     water_consumption_list = _sorted_sources(water_consumption_sources)
 
     # Build sorted monthly source trend
@@ -336,6 +360,8 @@ async def get_environment_detail(
         "hotspots": hotspots,
         "water_sources": water_sources_list,
         "water_discharge_sources": water_discharge_list,
+        "water_discharge_treatment": water_discharge_treatment,
+        "water_discharge_treatment_overall": {k: round(v, 4) for k, v in treatment_overall.items()},
         "water_consumption_sources": water_consumption_list,
         "water_monthly_sources": water_monthly_sources_list,
         "hazardous_waste": hazardous_waste,
