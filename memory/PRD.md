@@ -1194,3 +1194,9 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 - Water & Waste: KpiCard with % change vs previous period, auto-scaled units (services/unitScale.js), trend charts on shared MonthlyTrendChart (No data / Upcoming).
 - Shared: hooks/useDashboardApi.js, services/previousPeriod.js. Deleted dead components/brsr/* (15 files).
 - Not browser-verified after these edits.
+
+## Update — Water dashboard redesign (Nov 2026)
+- Water dashboard: replaced withdrawal donut, discharge bars, and flow overview with `components/water/{WaterSourceDonut,DischargeDestinations,WaterFlowOverview}.jsx`; each figure auto-scales L/KL/ML/GL; flow overview shows "Total Water recycled" as share of withdrawal.
+- Removed unused imports/colours from `DashboardWater.jsx`; Waste dashboard audited (no unused imports).
+- Not yet visually verified in browser (no test credentials available); full regression testing still pending.
+- Orphan candidate: `components/analytics/GovernanceSummaryCard.jsx` (unreferenced).

@@ -1,0 +1,1 @@
+export const SOURCE_COLORS = ['#2C6A9F', '#62B8F0', '#4F46E5', '#7B2D5F', '#14B8A6', '#F59E0B', '#8B5CF6', '#F43F5E'];
