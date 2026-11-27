@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { format } from 'date-fns';
 import {
   Activity, CreditCard, Droplets, Leaf, RefreshCw,
-  Repeat, Trash2, Users, Zap,
+  Repeat, ShieldAlert, Trash2, Users, Zap,
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import StickyFilterBar from './components/filters/StickyFilterBar';
@@ -226,7 +226,7 @@ export default function ExecutiveAnalyticsDashboard({ data }) {
         <PremiumKpiCard className="xl:col-span-2" title="Energy Intensity (Production)" value={energyIntensityJoules == null ? null : inUnit(energyIntensityJoules, energyIntensityUnit)} unit={`${energyIntensityUnit.unit}/${productionUnit || 'unit produced'}`} icon={Zap} accentColor="#F59E0B" loading={analyticsLoading} />
         <PremiumKpiCard className="xl:col-span-2" title="Renewable Energy" value={env.energy.renewablePct} unit="%" icon={Zap} accentColor="#84CC16" loading={analyticsLoading} />
         <PremiumKpiCard className="xl:col-span-2" title="Water Recycled" value={inUnit(env.water.recycled, recycledUnit)} unit={recycledUnit.unit} icon={Droplets} accentColor="#0284C7" loading={analyticsLoading} />
-        <PremiumKpiCard className="xl:col-span-2" title="Waste Recovery" value={inUnit(env.waste.recovered, recoveredUnit)} unit={recoveredUnit.unit} icon={Trash2} accentColor="#57534E" loading={analyticsLoading} />
+        <PremiumKpiCard className="xl:col-span-2" title="Waste Recovered" value={inUnit(env.waste.recovered, recoveredUnit)} unit={recoveredUnit.unit} icon={Trash2} accentColor="#57534E" loading={analyticsLoading} />
         <PremiumKpiCard
           className="xl:col-span-2" isCount title="Employees" value={workforce?.total_employees}
           secondaryLabel="Female" secondaryValue={workforce?.female_pct}
@@ -234,10 +234,11 @@ export default function ExecutiveAnalyticsDashboard({ data }) {
           unit="" icon={Users} accentColor="#7C3AED"
         />
       </div>
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3" data-testid="workforce-governance-kpi-row">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4" data-testid="workforce-governance-kpi-row">
         <PremiumKpiCard title="LTIFR" value={workforce?.ltifr} unit="" icon={Activity} accentColor="#DC2626" />
         <PremiumKpiCard title="Accounts Payable Days" value={apDays} unit="days" icon={CreditCard} accentColor="#4F46E5" />
         <PremiumKpiCard title="Employee Turnover" value={workforce?.turnover_rate} unit="%" icon={Repeat} accentColor="#F97316" />
+        <PremiumKpiCard isCount title="Consumer Complaints" value={socialDetail?.kpis?.customer_complaints} unit="" icon={ShieldAlert} accentColor="#DC2626" />
       </div>
 
       {/* ── Row 2: GHG Emissions + Scope Breakdown ── */}
