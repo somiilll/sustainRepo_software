@@ -1,160 +1,145 @@
 {
-  "target_page": "/app/frontend/src/pages/Profile.js",
-  "app_type": "saas_app",
-  "app_name": "SustainRepo",
-  "design_archetype": "Organic Earthy ESG SaaS (Archetype 1 + Swiss Clarity)",
-  "existing_style_context": {
-    "background_surfaces": "White / Stone-50 neutral cards (rounded-2xl, border-stone-200, shadow-sm)",
-    "primary_brand_color": "Emerald-700 (#047857) / Emerald-800 / Emerald-50 soft accents",
-    "cta_buttons": "Slate-900 dark buttons with slate-800 hover",
-    "typography": "Manrope-like heading font with tight tracking, uppercase tiny label micro-typography",
-    "sibling_parity": "Account Settings uses a 2-column layout (3/5 and 2/5 grid), soft-square icon headers (h-12 w-12 rounded-xl bg-emerald-50 text-emerald-700), uppercase tracking-wider text-xs font-semibold labels, and status badge pills."
+  "project_title": "Enterprise ESG & BRSR Reporting Analytics Platform — Modern Premium SaaS Design System Recommendations",
+  "document_type": "Executive UI/UX Architectural & Visual Review",
+  "review_mode": "ADVISORY_RECOMMENDATIONS_ONLY_NO_CODE_CHANGES",
+  "target_persona": "Indian Enterprise Sustainability Directors, ESG Heads, Chief Sustainability Officers, Auditors & Board Reviewers",
+  "design_principles": {
+    "principle_1": "Audit-First Precision: Data in ESG is legally and financially binding under SEBI BRSR Core. Visual design must inspire audit confidence through transparent lineage, tabular numerics, explicit boundary labels, and zero ambiguous decoration.",
+    "principle_2": "Tactile Modernity over Flat SaaS: Move beyond generic Vercel/Stripe clones into an authoritative 'Modern Swiss Enterprise' aesthetic pairing crisp micro-borders, deep forest and mineral jewel tones, subtle tactile surfaces, and generous asymmetric negative space.",
+    "principle_3": "Progressive Disclosure: High-level KPI velocity for executive scanning transitioning seamlessly to click-to-trace calculation audit trees, emission factor lineage, and facility-level diagnostics without page context switches.",
+    "principle_4": "Dual-Theme Cohesion: Seamlessly switchable Light (Warm Mineral Stone) and Dark (Deep Obsidian Carbon) modes engineered with APCA-compliant contrast ratios."
   },
-  "typography": {
-    "headings": {
-      "family": "Manrope, system-ui, -apple-system, sans-serif",
-      "h1_title": "text-2xl sm:text-3xl font-bold tracking-tight text-stone-900",
-      "h2_card_title": "text-lg font-semibold tracking-tight text-stone-900",
-      "h3_subtitle": "text-sm text-stone-500 font-normal"
-    },
-    "labels": {
-      "section_overlabel": "text-xs font-semibold uppercase tracking-wider text-stone-500",
-      "emerald_accent_label": "text-xs font-semibold uppercase tracking-wider text-emerald-800 dark:text-emerald-400",
-      "field_label": "text-xs font-semibold uppercase tracking-wider text-stone-500 mb-1.5 block"
-    },
-    "body": {
-      "primary_text": "text-sm font-medium text-stone-900",
-      "muted_text": "text-sm text-stone-500 leading-relaxed",
-      "subtext": "text-xs text-stone-500"
-    }
-  },
-  "colors": {
-    "brand_primary": "emerald-700 (#047857)",
-    "brand_primary_hover": "emerald-800 (#065f46)",
-    "brand_soft_bg": "emerald-50 (#ecfdf5)",
-    "brand_border": "emerald-200 (#a7f3d0)",
-    "neutral_bg": "bg-stone-50/60",
-    "card_bg": "bg-white",
-    "card_border": "border-stone-200",
-    "text_primary": "text-stone-900",
-    "text_muted": "text-stone-500",
-    "dark_button_bg": "bg-slate-900",
-    "dark_button_hover": "hover:bg-slate-800",
-    "banner_gradient": "from-emerald-950 via-emerald-900 to-teal-950"
-  },
-  "visual_enhancers": {
-    "cover_banner": {
-      "container": "relative overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm mb-6",
-      "banner_surface": "h-36 sm:h-44 lg:h-48 w-full bg-gradient-to-r from-emerald-950 via-emerald-900 to-teal-900 relative",
-      "banner_mesh_overlay": "absolute inset-0 opacity-20 bg-[radial-gradient(#34d399_1px,transparent_1px)] [background-size:16px_16px]",
-      "banner_glow": "absolute -top-12 -right-12 h-64 w-64 rounded-full bg-emerald-500/10 blur-3xl"
-    },
-    "overlapping_avatar": {
-      "avatar_wrapper": "relative -mt-14 sm:-mt-16 px-6 sm:px-8 pb-6 flex flex-col sm:flex-row items-center sm:items-end justify-between gap-5 sm:gap-6 border-b border-stone-100 text-center sm:text-left",
-      "avatar_circle": "relative flex h-24 w-24 sm:h-28 sm:w-28 shrink-0 items-center justify-center rounded-full border-4 border-white bg-gradient-to-br from-emerald-600 to-teal-700 text-2xl sm:text-3xl font-bold text-white shadow-md ring-1 ring-stone-900/5",
-      "role_badge_pill": "inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-emerald-800"
-    },
-    "soft_square_icon_headers": {
-      "container": "flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-100/80 shadow-xs"
-    }
-  },
-  "layout_and_sections": {
-    "section_1_header_banner": {
-      "description": "Premium cover banner with soft dark emerald gradient and radial dot texture, featuring overlapping circular initials avatar, full name, role badge, organization name, and Member Since date tag.",
-      "components": [
-        "Gradient Cover Background with mesh overlay",
-        "Overlapping Circular Initials Avatar with white ring & emerald backdrop",
-        "Full Name Title",
-        "Role Badge Pill (Admin / User / Super Admin)",
-        "Organization Name indicator with Building icon",
-        "Member Since Date indicator with Calendar icon"
-      ]
-    },
-    "section_2_personal_details": {
-      "description": "Two-column grid layout matching Account Settings design parity (lg:grid-cols-5). Left col (span-3) holds Personal Information fields; Right col (span-2) holds Organization & Security summary card.",
-      "components": [
-        {
-          "field": "Full Name",
-          "mode": "Inline Editable",
-          "view_state": "Displays name with inline Edit Pencil button",
-          "edit_state": "Input field with Save (check) and Cancel (X) buttons"
-        },
-        {
-          "field": "Email Address",
-          "mode": "Read-Only",
-          "view_state": "Displays user email inside a light stone field with Lock icon & 'Primary Email' read-only pill badge"
-        },
-        {
-          "field": "Recovery Email",
-          "mode": "Editable",
-          "view_state": "Allows secondary email for password reset notifications with inline edit pencil, save, and cancel actions"
-        },
-        {
-          "field": "Recovery Mobile",
-          "mode": "Editable",
-          "view_state": "Allows phone number for account recovery with inline edit pencil, save, and cancel actions"
-        },
-        {
-          "field": "Role & Permissions",
-          "mode": "Read-Only",
-          "view_state": "Displays user role with permission capability tag"
-        }
-      ]
-    }
-  },
-  "mobile_390px_behavior": {
-    "avatar_size": "Shrinks from 28x28 (112px) to 22x22 (88px) on mobile viewports",
-    "avatar_overlap": "Adjusts margin-top from -mt-16 to -mt-12 to maintain proportional cover overlap",
-    "text_alignment": "Centered on mobile screens (<640px) and left-aligned on sm: screens",
-    "grid_layout": "Stacks from 5-column desktop layout to single column grid-cols-1",
-    "editable_fields": "Action buttons stack or wrap neatly without clipping or overflow"
-  },
-  "data_testid_suggestions": {
-    "page_container": "profile-page",
-    "cover_banner": "profile-cover-banner",
-    "avatar_circle": "profile-avatar-circle",
-    "user_full_name": "profile-user-name",
-    "user_role_badge": "profile-role-badge",
-    "org_name": "profile-organization-name",
-    "member_since": "profile-member-since-date",
-    "edit_name_button": "profile-edit-name-btn",
-    "name_input": "profile-name-input",
-    "save_name_button": "profile-save-name-btn",
-    "cancel_name_button": "profile-cancel-name-btn",
-    "email_field": "profile-email-readonly",
-    "edit_recovery_email_button": "profile-edit-recovery-email-btn",
-    "recovery_email_input": "profile-recovery-email-input",
-    "save_recovery_email_button": "profile-save-recovery-email-btn",
-    "cancel_recovery_email_button": "profile-cancel-recovery-email-btn",
-    "edit_recovery_mobile_button": "profile-edit-recovery-mobile-btn",
-    "recovery_mobile_input": "profile-recovery-mobile-input",
-    "save_recovery_mobile_button": "profile-save-recovery-mobile-btn",
-    "cancel_recovery_mobile_button": "profile-cancel-recovery-mobile-btn",
-    "manage_security_link": "profile-manage-security-link"
-  },
-  "image_urls": [
+  "prioritized_recommendations": [
     {
-      "category": "sustainability_nature_banner",
-      "url": "https://images.unsplash.com/photo-1488330890490-c291ecf62571?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NTYxOTJ8MHwxfHNlYXJjaHszfHxzdXN0YWluYWJpbGl0eSUyMG5hdHVyZSUyMGVtZXJhbGQlMjBiYWNrZ3JvdW5kfGVufDB8fHx8MTc5NDQ4MjQxOHww&ixlib=rb-4.1.0&q=85",
-      "description": "Green pine foliage background for subtle cover banner texture option"
+      "priority": "P0 - Immediate Visual Impact",
+      "category": "Design System Tokens & Surface Elevation",
+      "issue_analysis": "The current cards rely on a basic 'stone-200 border + 3px static gradient accent strip' on top. This looks templated and creates visual clutter when 10+ KPI cards are tiled together.",
+      "concrete_recommendation": "Adopt a 'Tactile Layered Elevation' system. Replace the flat colored top-strip with an integrated card architecture: 1px subtle inner border ('border-stone-200/80' light, 'border-white/[0.08]' dark), subtle inner-top highlight (1px inset box shadow 'rgba(255,255,255,0.8)' in light mode), and contextual micro-badges instead of full-width stripes.",
+      "token_specifications": {
+        "light_surface_base": "#FBFBF9 (Warm Off-white Canvas)",
+        "light_card_bg": "#FFFFFF",
+        "light_border_subtle": "rgba(28, 25, 23, 0.08)",
+        "light_shadow_ambient": "0 1px 3px 0 rgba(28, 25, 23, 0.04), 0 6px 16px -4px rgba(28, 25, 23, 0.06)",
+        "dark_surface_base": "#0C0F0E (Deep Obsidian Carbon)",
+        "dark_card_bg": "#141916 (Tinted Forest Obsidian)",
+        "dark_border_subtle": "rgba(255, 255, 255, 0.08)",
+        "dark_shadow_ambient": "0 1px 2px 0 rgba(0, 0, 0, 0.3), 0 8px 24px -6px rgba(0, 0, 0, 0.45)"
+      }
+    },
+    {
+      "priority": "P0 - Immediate Visual Impact",
+      "category": "Typography Hierarchy & Tabular Numerics",
+      "issue_analysis": "Dashboard numbers and headings currently mix font weights without strict proportional rules, causing visual fatigue across dense 10-KPI grids.",
+      "concrete_recommendation": "Enforce a distinct 3-tier font stack: 'Cabinet Grotesk' or 'Outfit' for Display/Hero headings, 'Inter' for crisp body copy and micro-labels, and 'JetBrains Mono' for all quantitative values, dates, and unit measures with 'font-variant-numeric: tabular-nums'.",
+      "token_specifications": {
+        "display_heading_font": "'Cabinet Grotesk', 'Outfit', sans-serif (tracking-tight, font-bold, text-3xl to text-4xl max for dashboards)",
+        "body_font": "'Inter', -apple-system, sans-serif (text-xs to text-sm, text-stone-600)",
+        "metric_value_font": "'JetBrains Mono', 'IBM Plex Mono', monospace (tabular-nums font-semibold tracking-tight text-2xl lg:text-3xl)",
+        "section_overline": "uppercase tracking-[0.18em] text-[10px] font-bold text-stone-400"
+      }
+    },
+    {
+      "priority": "P0 - Core Dashboard Feature",
+      "category": "KPI Card Row Architecture (Density & Hierarchy)",
+      "issue_analysis": "The Executive dashboard renders 10 KPI cards in an unranked 2x5 or 5-column grid. All metrics (Total Emissions vs AP Days vs LTIFR) are treated with equal visual weight, diluting executive focus.",
+      "concrete_recommendation": "Restructure the top deck into a 3-Tier Bento Hierarchy: Tier 1 (Hero Anchor: Total Carbon & Net Emissions with mini sparklines, 2-column span), Tier 2 (Operational Resource Intensities: GHG Intensity, Energy Mix, Water Recycled, Waste Recovery, 1-column spans), Tier 3 (Governance & Human Capital: Employees/Female %, LTIFR, AP Days grouped into a compact micro-metric strip).",
+      "layout_formula": "Grid 12-cols: Hero Card (col-span-4), Operational Intensity Cards (2 x col-span-4 or 4 x col-span-2), Workforce & Governance Strip (col-span-12 or docked sidebar widget)"
+    },
+    {
+      "priority": "P1 - Data Visualization & Charts",
+      "category": "Recharts Modernization & Semantic Palette",
+      "issue_analysis": "Default Recharts tooltips and harsh neon fills look outdated. Tooltips lack financial/audit metadata (variance percentage, reporting methodology, baseline comparisons).",
+      "concrete_recommendation": "Deploy a bespoke Recharts Theme: Custom Frosted Glass Tooltips ('backdrop-blur-md bg-stone-900/90 text-white rounded-xl shadow-2xl p-3 border border-stone-800'), subtle dot markers (radius 3 with 2px card-color ring on hover), soft rounded bar tops ('radius={[6, 6, 0, 0]}'), and subtle gradient fills with 15% opacity drop for area charts.",
+      "color_tokens": {
+        "scope1": "#702459 (Deep Mulberry Plum - authoritative, distinct from warnings)",
+        "scope2": "#0284C7 (Crisp Cyan Cerulean - grid electricity)",
+        "scope3": "#4F46E5 (Deep Indigo - value chain)",
+        "biogenic": "#854D0E (Warm Amber Sepia)",
+        "renewable": "#10B981 (Emerald Mint)",
+        "non_renewable": "#EA580C (Burnt Terracotta Orange)",
+        "water_withdrawn": "#0284C7",
+        "water_consumed": "#38BDF8",
+        "water_recycled": "#059669",
+        "waste_hazardous": "#E11D48 (Crimson Red)",
+        "waste_non_hazardous": "#78716C (Warm Pebble Slate)"
+      }
+    },
+    {
+      "priority": "P1 - User Interaction & Experience",
+      "category": "Sticky Filter Bar & Action Strip Refinement",
+      "issue_analysis": "The current filter bar is functional but feels heavy with separate dropdowns, plain borders, and an abrupt accordion toggle that pushes the dashboard content down.",
+      "concrete_recommendation": "Upgrade to a 'Floating Command Bar' with Crystal Glassmorphism ('bg-white/85 dark:bg-[#111613]/85 backdrop-blur-xl border-b border-stone-200/70 shadow-sm'). Integrate quick-preset pills ('FY25-26 YTD', 'Q3 Review', 'Full Year BRSR') alongside the custom date picker. Include a direct 'Audit Trail / Restatement' indicator next to the facility selector.",
+      "interaction_details": "Quick-filter segmented pills with smooth layout transition ('framer-motion' layoutId), facility badge counter (e.g. '4 of 12 Sites Selected' popover), and one-click 'Generate SEBI BRSR Core Export' button with state feedback."
+    },
+    {
+      "priority": "P1 - Auditability & Trust",
+      "category": "Evidence & Calculation Traceability",
+      "issue_analysis": "Executive viewers cannot immediately verify where a KPI figure came from without navigating away into the raw GHG forms or settings.",
+      "concrete_recommendation": "Add a micro 'Click-to-Inspect' hover action on all primary KPI cards. Clicking the card opens a slide-over 'Metric Lineage Sheet' displaying: Calculation formula, Emission factor dataset (e.g. CEA CO2 Database v20.0 / IPCC AR6), Data source completeness (e.g. 98.4% metered, 1.6% estimated), and Auditor sign-off stamp.",
+      "ux_pattern": "Shadcn Sheet sliding from right with zero dashboard refresh, preserving current filter context."
+    },
+    {
+      "priority": "P2 - Edge States & Transitions",
+      "category": "Skeleton Loading, Empty States & Micro-interactions",
+      "issue_analysis": "Currently uses full-screen spinners ('RefreshCw animate-spin') during data fetch, creating blank screen flickers during facility or year filter switching.",
+      "concrete_recommendation": "Implement Staggered Skeleton Placeholders that mirror the exact layout geometry of charts and KPI cards ('Skeleton' component with subtle pulse). Add rich SVG/illustrated empty states for upcoming periods or single-value metrics with actionable calls to action ('Upload Utility Bill' or 'Configure Target').",
+      "micro_interaction_spec": "Number counter animation on load with ease-out cubic-bezier, smooth 150ms transitions on hover without transforms on grid children, and distinct keyboard focus rings (:focus-visible ring-2 ring-emerald-600 ring-offset-2)."
+    },
+    {
+      "priority": "P2 - Modern Enterprise Feature",
+      "category": "Native Dark Mode ('Obsidian Sustainability')",
+      "issue_analysis": "Modern enterprise dashboards viewed on executive conference monitors or late-night reporting sessions benefit from high-contrast dark modes, which also represent energy consciousness.",
+      "concrete_recommendation": "Provide an integrated Theme Toggle in the header using Tailwind's 'dark:' class variant. Utilize rich charcoal and tinted obsidian surfaces ('#0A0D0C', '#121714') with emerald and cyan kinetic accents rather than flat washed-out grays.",
+      "contrast_standard": "All text and interactive controls verified to meet APCA and WCAG AAA (contrast ratio > 7:1 for data points, > 4.5:1 for labels)."
     }
   ],
-  "instructions_to_main_agent": [
-    "Refactor /app/frontend/src/pages/Profile.js into a high-end, premium SaaS Profile page.",
-    "Ensure total visual parity with AccountSettings.js (rounded-2xl cards, border-stone-200, emerald-700 primary, slate-900 buttons, soft-square icon headers).",
-    "Implement Section 1: Cover banner with dark emerald gradient, subtle texture, overlapping circular avatar with user initials, full name, role badge pill, organization name, and Member since date.",
-    "Implement Section 2: Personal details section in a two-column layout (3/5 and 2/5 on desktop).",
-    "Provide inline editing for Full Name, Recovery Email, and Recovery Mobile with clear view/edit state transitions, validation, and Sonner toast notifications.",
-    "Keep Primary Email and Role read-only.",
-    "Do NOT include password or subscription sections on this page as they live in Account Settings.",
-    "Ensure all data-testid attributes listed in design_guidelines.json are applied to elements for automated testing.",
-    "Ensure pure JavaScript (.js) compliance."
+  "component_guidelines": {
+    "kpi_card": {
+      "component_path": "/app/frontend/src/modules/dashboard/components/kpi/PremiumKpiCard.jsx",
+      "improvements": [
+        "Eliminate top color bar; use subtle colored icon backdrop (12% opacity) and 1px border hover glow.",
+        "Display metric values in JetBrains Mono with tabular-nums.",
+        "Add micro Sparkline SVG inside the card for 12-month trajectory.",
+        "Incorporate a subtle data health indicator pill: 'Verified', 'Estimated', or 'Audited'.",
+        "Add data-testid on every interactive slot and metric value."
+      ]
+    },
+    "section_card": {
+      "component_path": "/app/frontend/src/modules/dashboard/components/layout/SectionCard.jsx",
+      "improvements": [
+        "Replace raw gradient bar with clean header structure: Title + Subtitle + Action slot (Download CSV, Expand View, View Methodology).",
+        "Add subtle rounded borders (rounded-xl / 14px) and soft ambient shadow.",
+        "Ensure direct child compatibility for grid layout to prevent stretch distortion."
+      ]
+    },
+    "filter_bar": {
+      "component_path": "/app/frontend/src/modules/dashboard/components/filters/StickyFilterBar.jsx",
+      "improvements": [
+        "Use backdrop-blur-xl bg-white/80 dark:bg-stone-900/80 sticky top-0 z-40.",
+        "Display active filter summary chips (e.g. 'FY24-25', 'All Facilities', 'Scope 1-3').",
+        "Ensure all interactive dropdowns use shadcn popover/command primitives instead of native raw HTML selects."
+      ]
+    },
+    "charts": {
+      "components": [
+        "/app/frontend/src/modules/dashboard/components/charts/ScopeTrendChart.jsx",
+        "/app/frontend/src/modules/dashboard/components/charts/EmissionsByScopeDonut.jsx",
+        "/app/frontend/src/modules/dashboard/components/charts/StackedMonthlyBars.jsx"
+      ],
+      "improvements": [
+        "Custom Tooltip with CSS glassmorphism, category color indicator dots, and formatted numeric delta vs prior period.",
+        "Animate stroke and bar grow on initial entry with ease-out timing (duration 800ms).",
+        "Interactive legend allowing clicking to mute/unmute individual series with visual feedback.",
+        "Subtle gridlines: stroke='#E5E7EB' strokeDasharray='3 3' with zero vertical grid clutter."
+      ]
+    }
+  },
+  "implementation_roadmap_for_user": [
+    "Phase 1: Token & Typography Alignment — Add font tokens ('Cabinet Grotesk' / 'Outfit' for headers, 'JetBrains Mono' for numbers) and define Tailwind color semantic variables in tailwind.config.js.",
+    "Phase 2: Card & Surface Elevation — Refactor PremiumKpiCard and SectionCard to use the refined border, shadow, and tabular typography styles.",
+    "Phase 3: Chart Polish & Tooltip System — Build a shared Recharts tooltip component with glassmorphism and apply consistent border-radii on all bar and area charts.",
+    "Phase 4: Filter Bar & Layout Bento — Introduce Quick-Preset pills to StickyFilterBar and organize the Executive Dashboard KPI row into prioritized visual tiers.",
+    "Phase 5: Dark Mode & Audit Lineage — Enable the obsidian theme toggle and add slide-over methodology drawers for enterprise transparency."
   ],
-  "UNIVERSAL GUIDELINES FOR MAIN AGENT": [
-    "Never use generic centered layouts or simplistic default inputs.",
-    "Use 2-3x generous spacing with p-6 or p-8 inside cards to avoid text boundary collision.",
-    "Do not use transparent dropdown or card backgrounds.",
-    "Always specify explicit text color on hover states.",
-    "Ensure mobile 390px responsiveness and testing attribute completeness."
-  ]
+  "testing_attributes_requirement": "All interactive buttons, selectors, filter pills, chart toggles, and metric containers must retain or include data-testid attributes conforming to role-based kebab-case (e.g. data-testid='kpi-total-emissions-value', data-testid='filter-financial-year-trigger')."
 }
