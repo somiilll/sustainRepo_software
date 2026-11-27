@@ -27,22 +27,6 @@ def analytics(headers):
     return r.json()
 
 
-def test_workforce_snapshot_employees_carry_forward(analytics):
-    workforce = analytics.get("workforce", [])
-    assert len(workforce) == 12, f"expected 12 months, got {len(workforce)}"
-    for w in workforce:
-        assert w.get("employees") == 698.0, f"period {w['period']}: employees={w.get('employees')}, expected 698"
-
-
-def test_workforce_flow_injuries_only_in_june(analytics):
-    workforce = analytics.get("workforce", [])
-    lti_map = {w["period"]: w.get("lostTimeInjuries", 0) for w in workforce}
-    assert lti_map.get("2026-06") == 80.0, f"expected 80 in 2026-06, got {lti_map.get('2026-06')}"
-    for p, v in lti_map.items():
-        if p != "2026-06":
-            assert v == 0.0, f"lostTimeInjuries should be 0 in {p}, got {v}"
-
-
 def test_water_recycled_series(analytics):
     water = analytics.get("water", [])
     wmap = {w["period"]: w for w in water}

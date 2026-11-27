@@ -2,7 +2,7 @@
 from typing import Dict, List, Optional
 
 from modules.dashboards.social_data import (
-    BOARD_DIVERSITY, COMPLAINT_SUBCATEGORIES, EMPLOYEE_DIVERSITY, EMPLOYEE_TURNOVER, HEALTH_SAFETY,
+    BOARD_DIVERSITY, COMPLAINT_SUBCATEGORIES, EMPLOYEE_DIVERSITY, HEALTH_SAFETY,
     TRAINING_SUBCATEGORIES, fetch_employee_diversity_totals, fetch_social_records, subcategory_in,
 )
 from modules.dashboards.trend_buckets import build_trend
@@ -59,14 +59,11 @@ async def get_social_detail(
     total_board = 0
     board_male = 0
     board_female = 0
-    board_minority = 0
-    board_vulnerable = 0
     total_trainings = 0
     total_incidents = 0
     loss_time_injuries = 0
     total_fatalities = 0
     return_to_work = 0
-    new_hires = 0
     internal_complaints = 0
     posh_complaints = 0
     customer_complaints = 0
@@ -139,10 +136,8 @@ async def get_social_detail(
 
         # --- Board ---
         if subcategory_in(sub, BOARD_DIVERSITY):
-            board_male += int(fv.get("no_of_male_directors") or fv.get("no_of_male") or 0)
-            board_female += int(fv.get("no_of_female_directors") or fv.get("no_of_female") or 0)
-            board_minority += int(fv.get("no_of_directors_minority") or fv.get("no_of_employees_belonging_to_minority") or 0)
-            board_vulnerable += int(fv.get("no_of_directors_vulnerable") or fv.get("no_of_employees_belonging_to_vulnerable_groups") or 0)
+            board_male += int(fv.get("no_of_male") or 0)
+            board_female += int(fv.get("no_of_female") or 0)
 
             total_board = int(board_male + board_female)
 
@@ -151,15 +146,10 @@ async def get_social_detail(
             count = int(fv.get("no_of_trainings_done") or 0)
             total_trainings += count
 
-            attendee = fv.get("training_recipient_type") or fv.get("training_attendes_type") or "General"
+            attendee = fv.get("training_recipient_type") or "General"
             training_by_attendee[attendee] = training_by_attendee.get(attendee, 0) + count
 
             training_entries.append((rec.get("reporting_period") or {}, count))
-
-        # --- Employee Movement ---
-        if subcategory_in(sub, EMPLOYEE_TURNOVER):
-            nh = int(fv.get("new_hires") or fv.get("no_of_new_hires") or 0)
-            new_hires += nh
 
         # --- Return to work (parental leave) ---
         if subcategory_in(sub, PARENTAL_LEAVE_SUBCATEGORY):
@@ -199,9 +189,9 @@ async def get_social_detail(
 
         # --- Health & Safety ---
         if subcategory_in(sub, HEALTH_SAFETY):
-            incidents = int(fv.get("all_incidents") or fv.get("total_no_of_incidents") or fv.get("total_incidents") or 0)
-            lti = int(fv.get("all_lost_time") or fv.get("no_of_loss_time_injuries") or fv.get("loss_time_injuries") or 0)
-            fatalities = int(fv.get("all_fatalities") or fv.get("no_of_fatality") or fv.get("no_of_fatalities") or 0)
+            incidents = int(fv.get("all_incidents") or 0)
+            lti = int(fv.get("all_lost_time") or 0)
+            fatalities = int(fv.get("all_fatalities") or 0)
             total_incidents += incidents
             loss_time_injuries += lti
             total_fatalities += fatalities
@@ -240,7 +230,6 @@ async def get_social_detail(
             "loss_time_injuries": loss_time_injuries,
             "total_fatalities": total_fatalities,
             "ltifr": workforce["ltifr"] or 0,
-            "new_hires": new_hires,
         },
         "diversity": {
             "male": total_male,
@@ -251,8 +240,6 @@ async def get_social_detail(
         "board_diversity": {
             "male": board_male,
             "female": board_female,
-            "minority": board_minority,
-            "vulnerable": board_vulnerable,
         },
         "workforce_composition": _sorted_series(workforce_composition),
         "training_by_attendee": _sorted_breakdown(training_by_attendee),

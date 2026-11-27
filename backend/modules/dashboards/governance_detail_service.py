@@ -38,7 +38,7 @@ async def get_governance_detail(
     trend = lambda sub, *keys: build_trend(_count_trend(records, sub, *keys), start_date, end_date)  # noqa: E731
     ap_trend = ap_days_trend(records, start_date, end_date)
     breach_trend = trend(DATA_BREACH, "no_of_incidents_of_data_breach")
-    violation_trend = trend(NON_COMPLIANCE, "no_of_cases", "no_of_incidents_of_violations")
+    violation_trend = trend(NON_COMPLIANCE, "no_of_cases")
     corruption_trend = trend(CORRUPTION, "no_of_confirmed_corruption_incidents")
     total = lambda rows: round(sum(row["value"] for row in rows), 2)  # noqa: E731
 

@@ -1053,7 +1053,7 @@ async def get_supplier_hotspots(
         elif outputs and "co2e" in outputs:
             co2e = outputs["co2e"].get("value", 0) or 0
         else:
-            co2e = emission.get("co2e_emissions") or emission.get("total_emissions") or 0
+            co2e = emission.get("total_emissions") or 0
         
         total_scope3 += co2e
         

@@ -4,9 +4,9 @@ from typing import Dict, Iterable, List, Optional
 from modules.dashboards.environment_data import energy_mwh_split, fetch_environment_emissions, fetch_environment_records
 from modules.dashboards.governance_data import fetch_governance_records
 from modules.dashboards.social_data import HEALTH_SAFETY, fetch_social_records, subcategory_in
-from modules.dashboards.ap_days import ap_days, days_in_month
+from modules.dashboards.ap_days import SUBCATEGORY as AP_DAYS_SUBCATEGORY, ap_days, days_in_month
 from modules.dashboards.trend_buckets import months_covered
-from modules.dashboards.workforce_formulas import HOURS_KEYS, INJURIES_KEYS, ltifr, sum_first, turnover_rate
+from modules.dashboards.workforce_formulas import ltifr
 
 
 MONTH_NAMES = [
@@ -293,12 +293,9 @@ async def get_esg_analytics(db, org_id: str, start_date: str, end_date: str, fac
     energy_rows = blank_months(months, ["renewable", "nonRenewable"])
     water_rows = blank_months(months, ["withdrawn", "consumed", "discharged", "recycled"])
     waste_rows = blank_months(months, ["generated", "recovered", "disposed"])
-    workforce_rows = blank_months(months, ["employees", "turnover", "ltifr", "lostTimeInjuries"])
-    safety_rows = blank_months(months, ["fatalities", "lostTimeInjuries", "nearMisses"])
-    finance_rows = blank_months(months, ["apDays", "aging0to30", "aging31to60", "aging61to90", "agingOver90", "cashConversion"])
-    breach_rows = blank_months(months, ["breaches", "confidentiality", "integrity", "availability", "privacy"])
+    workforce_rows = blank_months(months, ["ltifr"])
+    finance_rows = blank_months(months, ["apDays"])
     incidents_rows = blank_months(months, ["dataBreaches", "healthSafety", "violations"])
-    governance_totals = {"dataBreaches": 0.0, "openRisks": 0.0, "compliancePct": None}
 
     ltifr_inputs = {m: [0.0, 0.0] for m in months}
     emission_buckets = set(emission_rows.keys())
@@ -307,7 +304,7 @@ async def get_esg_analytics(db, org_id: str, start_date: str, end_date: str, fac
         if not distribution:
             continue
         scope = (record.get("scope") or "").lower()
-        value = number(record.get("total_emissions") or record.get("co2e_emissions"))
+        value = number(record.get("total_emissions"))
         for month_key, fraction in distribution:
             if scope in emission_rows[month_key]:
                 emission_rows[month_key][scope] += value * fraction
@@ -354,33 +351,15 @@ async def get_esg_analytics(db, org_id: str, start_date: str, end_date: str, fac
     months_set = set(months)
 
     for record in social:
+        if not subcategory_in(record.get("subcategory"), HEALTH_SAFETY):
+            continue
         values = record.get("field_values") or {}
         spread = get_spread_months(record, months_set)
         flow_m = get_flow_month(record, months_set)
-
-        # snapshot: employees — carry forward across period
-        employees = number(values.get("no_of_employees") or values.get("count"))
-        if employees:
-            for m in spread:
-                workforce_rows[m]["employees"] += employees
-
-        # ratio: turnover — carry forward
-        start_v, end_v, left = number(values.get("employees_at_the_start_of_the_year")), number(values.get("employees_at_the_end_of_the_year")), number(values.get("employees_who_left_during_the_reporting_period"))
-        turnover = turnover_rate(left, start_v, end_v)
-        if left and turnover:
-            for m in spread:
-                workforce_rows[m]["turnover"] = turnover
-
-        # flow: injuries
-        injuries = sum_first([record], *INJURIES_KEYS)
-        hours = sum_first([record], *HOURS_KEYS)
-        total_incidents = number(values.get("all_incidents") or values.get("total_no_of_incidents") or values.get("total_incidents"))
-        if injuries and flow_m:
-            workforce_rows[flow_m]["lostTimeInjuries"] += injuries
-        if flow_m and (total_incidents or injuries):
-            incidents_rows[flow_m]["healthSafety"] += total_incidents or injuries
-
-        # ratio: ltifr — injuries and hours are shared over the months, the rate is taken per month afterwards
+        injuries, hours = number(values.get("all_lost_time")), number(values.get("all_hours"))
+        incidents = number(values.get("all_incidents"))
+        if flow_m and incidents:
+            incidents_rows[flow_m]["healthSafety"] += incidents
         for m in spread:
             ltifr_inputs[m][0] += injuries / len(spread)
             ltifr_inputs[m][1] += hours / len(spread)
@@ -390,62 +369,21 @@ async def get_esg_analytics(db, org_id: str, start_date: str, end_date: str, fac
 
     for record in governance:
         values = record.get("field_values") or {}
-        subcategory = (record.get("subcategory") or "").lower()
-        spread = get_spread_months(record, months_set)
+        subcategory = record.get("subcategory")
         flow_m = get_flow_month(record, months_set)
-
-        # flow: safety incidents
-        if flow_m:
-            fatalities = number(values.get("fatalities") or values.get("no_of_fatalities"))
-            injuries_gov = number(values.get("lost_time_injuries") or values.get("no_of_loss_time_injuries"))
-            near_misses = number(values.get("near_misses") or values.get("no_of_near_misses"))
-            safety_rows[flow_m]["fatalities"] += fatalities
-            safety_rows[flow_m]["lostTimeInjuries"] += injuries_gov
-            safety_rows[flow_m]["nearMisses"] += near_misses
-            if subcategory_in(subcategory, HEALTH_SAFETY):
-                incidents_rows[flow_m]["healthSafety"] += fatalities + injuries_gov + near_misses
-            if subcategory_in(subcategory, "Non-compliance"):
-                incidents_rows[flow_m]["violations"] += number(values.get("no_of_cases") or values.get("no_of_incidents_of_violations"))
-
-        # ratio: apDays — carry forward
-        payable, cogs = number(values.get("accounts_payable")), number(values.get("cost_of_goods_services_procured"))
-        if payable and cogs:
-            covered = len(months_covered(record.get("reporting_period") or {})) or len(spread)
-            for m in spread:
-                finance_rows[m]["apDays"] = ap_days(payable, cogs / covered, days_in_month(int(m[:4]), int(m[5:7])))
-
-        # snapshot: aging buckets — carry forward
-        a0 = number(values.get("payment_aging_0_30") or values.get("aging_0_30"))
-        a1 = number(values.get("payment_aging_31_60") or values.get("aging_31_60"))
-        a2 = number(values.get("payment_aging_61_90") or values.get("aging_61_90"))
-        a3 = number(values.get("payment_aging_over_90") or values.get("aging_over_90"))
-        cc = number(values.get("cash_conversion_cycle"))
-        if any((a0, a1, a2, a3, cc)):
-            for m in spread:
-                finance_rows[m]["aging0to30"] += a0
-                finance_rows[m]["aging31to60"] += a1
-                finance_rows[m]["aging61to90"] += a2
-                finance_rows[m]["agingOver90"] += a3
-                finance_rows[m]["cashConversion"] += cc
-
-        # flow: breaches
-        breaches = number(values.get("no_of_incidents_of_data_breach") or values.get("data_breaches"))
-        if breaches and flow_m:
-            breach_rows[flow_m]["breaches"] += breaches
-            incidents_rows[flow_m]["dataBreaches"] += breaches
-            category = str(values.get("incident_category") or values.get("breach_category") or "").lower()
-            if category in breach_rows[flow_m]:
-                breach_rows[flow_m][category] += breaches or 1
-
-        # governance totals (always counted regardless of period)
-        governance_totals["dataBreaches"] += number(values.get("no_of_incidents_of_data_breach") or values.get("data_breaches"))
-        # snapshot: openRisks — use spread
-        open_risks = number(values.get("open_risks"))
-        if open_risks:
-            governance_totals["openRisks"] += open_risks
-        compliance = values.get("compliance_pct")
-        if compliance is not None:
-            governance_totals["compliancePct"] = number(compliance)
+        if subcategory_in(subcategory, "Non-compliance"):
+            if flow_m:
+                incidents_rows[flow_m]["violations"] += number(values.get("no_of_cases"))
+        elif subcategory_in(subcategory, "Data Breach"):
+            if flow_m:
+                incidents_rows[flow_m]["dataBreaches"] += number(values.get("no_of_incidents_of_data_breach"))
+        elif subcategory_in(subcategory, AP_DAYS_SUBCATEGORY):
+            payable, cogs = number(values.get("accounts_payable")), number(values.get("cost_of_goods_services_procured"))
+            spread = get_spread_months(record, months_set)
+            if payable and cogs:
+                covered = len(months_covered(record.get("reporting_period") or {})) or len(spread)
+                for m in spread:
+                    finance_rows[m]["apDays"] = ap_days(payable, cogs / covered, days_in_month(int(m[:4]), int(m[5:7]))) or 0.0
 
     emissions_current = []
     for key in months:
@@ -454,7 +392,7 @@ async def get_esg_analytics(db, org_id: str, start_date: str, end_date: str, fac
         previous = emission_rows.get(previous_key, {})
         emissions_current.append({**row, "previousTotal": sum(previous.get(scope, 0) for scope in ("scope1", "scope2", "scope3"))})
 
-    for rows in (energy_rows, water_rows, waste_rows, workforce_rows, safety_rows, finance_rows, breach_rows, incidents_rows):
+    for rows in (energy_rows, water_rows, waste_rows, workforce_rows, finance_rows, incidents_rows):
         for row in rows.values():
             for key, value in row.items():
                 if key != "period":
@@ -466,9 +404,6 @@ async def get_esg_analytics(db, org_id: str, start_date: str, end_date: str, fac
         "water": list(water_rows.values()),
         "waste": list(waste_rows.values()),
         "workforce": list(workforce_rows.values()),
-        "safety": list(safety_rows.values()),
         "finance": list(finance_rows.values()),
-        "breaches": list(breach_rows.values()),
         "incidents": list(incidents_rows.values()),
-        "governance": governance_totals,
     }

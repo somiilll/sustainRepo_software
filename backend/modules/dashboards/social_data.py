@@ -11,7 +11,7 @@ COMPLAINT_SUBCATEGORIES = ("Internal Complaints", "Consumer Complaints", "Compla
 HEALTH_SAFETY = "Health & Safety Incidents"
 
 _DETAIL_PROJECTION = {"_id": 0, "category": 1, "subcategory": 1, "field_values": 1, "reporting_period": 1}
-_ANALYTICS_PROJECTION = {"_id": 0, "field_values": 1, "reporting_period": 1, "created_at": 1}
+_ANALYTICS_PROJECTION = {"_id": 0, "subcategory": 1, "field_values": 1, "reporting_period": 1, "created_at": 1}
 
 
 async def fetch_social_records(

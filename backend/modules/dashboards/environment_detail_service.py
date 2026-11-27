@@ -121,7 +121,7 @@ async def get_environment_detail(
         scope = (rec.get("scope") or "").lower()
         cat = rec.get("category") or ""
         sub = rec.get("sub_category") or ""
-        val = float(rec.get("total_emissions") or rec.get("co2e_emissions") or 0)
+        val = float(rec.get("total_emissions") or 0)
         if val <= 0:
             continue
 
@@ -274,56 +274,22 @@ async def get_environment_detail(
     non_hazardous_waste = {"generated": 0.0, "recovered": 0.0, "disposed": 0.0}
     waste_monthly: Dict[str, Dict[str, float]] = {}  # period -> metrics
 
-    WASTE_FIELD_MAP = {
-        "hazardous_waste_generated": ("hazardous", "generated"),
-        "non_hazardous_waste_generated": ("non_hazardous", "generated"),
-        "hazardous_waste_disposed": ("hazardous", "disposed"),
-        "non_hazardous_waste_disposed": ("non_hazardous", "disposed"),
-        "hazardous_waste_recovered": ("hazardous", "recovered"),
-        "non_hazardous_waste_recovered": ("non_hazardous", "recovered"),
-    }
+    WASTE_METRIC_BY_SUBCATEGORY = {"generated": "generated", "recovered / diverted from disposal": "recovered", "disposal": "disposed"}
 
     for wr in waste_records:
+        metric = WASTE_METRIC_BY_SUBCATEGORY.get((wr.get("subcategory") or "").strip().lower())
+        if metric is None:
+            continue
         fv = wr.get("field_values") or {}
         period_key = record_month(wr)
-        found_mapped = False
-        haz_g = haz_r = haz_d = nhaz_g = nhaz_r = nhaz_d = 0.0
-
-        for field_key, (waste_type, metric) in WASTE_FIELD_MAP.items():
-            val = to_metric_tonnes(fv.get(field_key), fv.get("unit"))
-            if val > 0:
-                target = hazardous_waste if waste_type == "hazardous" else non_hazardous_waste
-                target[metric] += val
-                found_mapped = True
-                if waste_type == "hazardous":
-                    if metric == "generated": haz_g += val
-                    elif metric == "recovered": haz_r += val
-                    elif metric == "disposed": haz_d += val
-                else:
-                    if metric == "generated": nhaz_g += val
-                    elif metric == "recovered": nhaz_r += val
-                    elif metric == "disposed": nhaz_d += val
-
-        # Fallback: if no mapped keys found, try subcategory + quantity
-        if not found_mapped:
-            sub = (wr.get("subcategory") or "").lower()
-            qty = to_metric_tonnes(fv.get("quantity"), fv.get("unit"))
-            if qty > 0:
-                waste_type = str(fv.get("waste_type") or "").lower()
-                is_haz = "hazardous" in waste_type and "non" not in waste_type
-                target = hazardous_waste if is_haz else non_hazardous_waste
-                if "generated" in sub:
-                    target["generated"] += qty
-                    if is_haz: haz_g += qty
-                    else: nhaz_g += qty
-                elif "recovered" in sub or "diverted" in sub:
-                    target["recovered"] += qty
-                    if is_haz: haz_r += qty
-                    else: nhaz_r += qty
-                elif "disposal" in sub or "disposed" in sub:
-                    target["disposed"] += qty
-                    if is_haz: haz_d += qty
-                    else: nhaz_d += qty
+        haz = to_metric_tonnes(fv.get(f"hazardous_waste_{metric}"), fv.get("unit"))
+        nhaz = to_metric_tonnes(fv.get(f"non_hazardous_waste_{metric}"), fv.get("unit"))
+        if not haz and not nhaz:
+            nhaz = to_metric_tonnes(fv.get("quantity"), fv.get("unit"))
+        hazardous_waste[metric] += haz
+        non_hazardous_waste[metric] += nhaz
+        haz_g, haz_r, haz_d = (haz if metric == m else 0.0 for m in ("generated", "recovered", "disposed"))
+        nhaz_g, nhaz_r, nhaz_d = (nhaz if metric == m else 0.0 for m in ("generated", "recovered", "disposed"))
 
         # Accumulate monthly data
         if period_key and (haz_g + haz_r + haz_d + nhaz_g + nhaz_r + nhaz_d) > 0:
