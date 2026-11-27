@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import { TOOLTIP_LIGHT } from './chartTheme';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ReferenceLine, ReferenceArea, LabelList } from 'recharts';
 import { buildRows } from './MonthlyTrendChart';
 import { formatNumber } from '../../services/numberFormat';
@@ -19,7 +20,7 @@ function TrendTooltip({ active, payload, label, rows, unit }) {
   const row = rows.find((r) => r.key === label);
   if (!active || !row || row.upcoming) return null;
   return (
-    <div className="min-w-[170px] rounded-lg border border-stone-200 bg-white p-3 shadow-lg" data-testid="stacked-bars-tooltip">
+    <div className={`min-w-[170px] ${TOOLTIP_LIGHT}`} data-testid="stacked-bars-tooltip">
       <p className="text-xs font-semibold text-stone-800">{row.label}{row.noData ? ' · No data' : ''}</p>
       <div className="mt-2 space-y-1">
         {[...payload].filter((p) => !String(p.dataKey).startsWith('__')).reverse().map((p) => (

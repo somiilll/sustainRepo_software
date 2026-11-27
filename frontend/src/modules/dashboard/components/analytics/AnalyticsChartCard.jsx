@@ -3,6 +3,7 @@ import {
   Area, Bar, CartesianGrid, ComposedChart, LabelList, Line, ReferenceArea, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from "recharts";
 import { formatNumber } from '../../services/numberFormat';
+import { ACTIVE_DOT, AREA_FILL_OPACITY, BAR_RADIUS_TOP, DOT, TOOLTIP_DARK } from '../charts/chartTheme';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const GRID = '#EEEDEA';
@@ -21,7 +22,7 @@ function ChartTooltip({ active, payload, label, unit, series }) {
   const rows = payload.filter((p) => !String(p.dataKey).startsWith('__') && p.value != null);
   if (!rows.length) return null;
   return (
-    <div className="rounded-lg bg-stone-900 px-3 py-2 text-xs text-white shadow-lg" data-testid="chart-tooltip">
+    <div className={TOOLTIP_DARK} data-testid="chart-tooltip">
       <p className="mb-1 font-semibold">{label}</p>
       {rows.map((p) => {
         const item = series.find((s) => s.key === p.dataKey);
@@ -85,18 +86,18 @@ export const AnalyticsChartCard = ({
     if (kind === 'bar') {
       const isLast = i === series.length - 1;
       return (
-        <Bar {...common} fill={item.color} stackId={stacked ? 'stack' : undefined} radius={stacked ? (isLast ? [5, 5, 0, 0] : 0) : [4, 4, 0, 0]} maxBarSize={stacked ? 38 : 22}>
+        <Bar {...common} fill={item.color} stackId={stacked ? 'stack' : undefined} radius={stacked ? (isLast ? BAR_RADIUS_TOP : 0) : BAR_RADIUS_TOP} maxBarSize={stacked ? 38 : 22}>
           {stacked && showTotals && isLast && (
             <LabelList dataKey="__total" position="top" formatter={(v) => (v ? Number(v).toLocaleString('en-IN', { maximumFractionDigits: 0 }) : '')} style={{ fontSize: 11, fontWeight: 600, fill: '#44403C' }} />
           )}
         </Bar>
       );
     }
-    const dot = { r: 3.5, fill: '#fff', stroke: item.color, strokeWidth: 2 };
+    const dot = DOT(item.color);
     if (areaFirst && i === 0) {
-      return <Area {...common} type="monotone" stroke={item.color} strokeWidth={2.5} fill={`url(#fill-${testId})`} dot={dot} activeDot={{ r: 5 }} connectNulls={!!item.nullZero} />;
+      return <Area {...common} type="monotone" stroke={item.color} strokeWidth={2.5} fill={`url(#fill-${testId})`} dot={dot} activeDot={ACTIVE_DOT(item.color)} connectNulls={!!item.nullZero} />;
     }
-    return <Line {...common} type="monotone" stroke={item.color} strokeWidth={2.5} strokeDasharray={item.dashed ? '5 4' : undefined} dot={dot} activeDot={{ r: 5 }} connectNulls={!!item.nullZero} />;
+    return <Line {...common} type="monotone" stroke={item.color} strokeWidth={2.5} strokeDasharray={item.dashed ? '5 4' : undefined} dot={dot} activeDot={ACTIVE_DOT(item.color)} connectNulls={!!item.nullZero} />;
   });
 
   const body = loading ? (
@@ -110,7 +111,7 @@ export const AnalyticsChartCard = ({
       <ComposedChart data={rows} margin={{ top: 22, right: usesRight ? 4 : 12, left: 0, bottom: 4 }}>
         <defs>
           <linearGradient id={`fill-${testId}`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor={series[0]?.color} stopOpacity={0.28} />
+            <stop offset="0%" stopColor={series[0]?.color} stopOpacity={AREA_FILL_OPACITY} />
             <stop offset="100%" stopColor={series[0]?.color} stopOpacity={0} />
           </linearGradient>
         </defs>
@@ -126,12 +127,11 @@ export const AnalyticsChartCard = ({
   );
 
   return (
-    <section data-testid={testId} className={`relative flex min-w-0 flex-col overflow-hidden rounded-2xl border border-stone-200/70 bg-white p-6 shadow-sm ${className}`}>
-      <div className="absolute inset-x-0 top-0 h-[3px]" style={{ background: `linear-gradient(90deg, ${accent}, ${accent}22)` }} />
+    <section data-testid={testId} className={`dash-card dash-rise relative flex min-w-0 flex-col overflow-hidden p-6 ${className}`}>
       <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h3 className="text-[15px] font-semibold text-stone-900">{title}</h3>
-          {subtitle && <p className="mt-1 text-xs text-stone-500">{subtitle}</p>}
+          <h3 className="flex items-center gap-2 font-display text-[15px] font-semibold text-stone-900"><span className="h-2 w-2 rounded-full" style={{ backgroundColor: accent }} />{title}</h3>
+          {subtitle && <p className="mt-1 pl-4 text-xs text-stone-500">{subtitle}</p>}
         </div>
         {headerAction}
       </div>

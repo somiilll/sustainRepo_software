@@ -8,6 +8,21 @@ import AnimatedNumber from '../../components/shared/AnimatedNumber';
 import TrendArrow from '../../components/shared/TrendArrow';
 import { decimalsForUnit, formatNumber } from '../../services/numberFormat';
 
+function Sparkline({ data, color, tall }) {
+  const w = 240, h = tall ? 64 : 36;
+  const max = Math.max(...data), min = Math.min(...data), span = max - min || 1;
+  const pts = data.map((v, i) => [(i / (data.length - 1)) * w, h - 4 - ((v - min) / span) * (h - 8)]);
+  const line = pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
+  const id = `spark-${color.replace('#', '')}`;
+  return (
+    <svg viewBox={`0 0 ${w} ${h}`} className={`mt-4 w-full ${tall ? 'h-16' : 'h-9'}`} preserveAspectRatio="none" aria-hidden="true" data-testid="kpi-sparkline">
+      <defs><linearGradient id={id} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={color} stopOpacity="0.25" /><stop offset="100%" stopColor={color} stopOpacity="0" /></linearGradient></defs>
+      <polygon points={`0,${h} ${line} ${w},${h}`} fill={`url(#${id})`} />
+      <polyline points={line} fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+    </svg>
+  );
+}
+
 export default function PremiumKpiCard({
   title,
   value,
@@ -30,6 +45,8 @@ export default function PremiumKpiCard({
   invertedTrend = true,
   decimals,
   isCount = false,
+  hero = false,
+  className = '',
 }) {
   const displayValue = showIntensity && intensityValue != null ? intensityValue : value;
   const displayUnit = showIntensity && intensityUnit ? intensityUnit : unit;
@@ -54,11 +71,10 @@ export default function PremiumKpiCard({
         : 'bg-emerald-500';
 
   return (
-    <Card 
-      className="relative overflow-hidden p-5 bg-white border border-stone-200/60 rounded-2xl hover:shadow-lg transition-all duration-300 group"
+    <Card
+      className={`dash-card dash-rise relative overflow-hidden ${hero ? 'p-7' : 'p-5'} group ${className}`}
       data-testid={`kpi-${title.toLowerCase().replace(/\s+/g, '-')}`}
     >
-      <div className="absolute inset-x-0 top-0 h-1 opacity-100" style={{ background: accentColor }} />
       {actionSlot && (
         <div className="absolute top-3 right-3 z-10" onClick={(e) => e.stopPropagation()}>
           {actionSlot}
@@ -71,7 +87,7 @@ export default function PremiumKpiCard({
         >
           <Icon className="w-5 h-5" style={{ color: accentColor }} />
         </div>
-        <p className="text-xs font-semibold uppercase tracking-wider text-stone-500">{title}</p>
+        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-stone-500">{title}</p>
       </div>
 
       <div className="flex items-start justify-between gap-3">
@@ -80,10 +96,10 @@ export default function PremiumKpiCard({
             <div className="h-9 w-28 bg-stone-100 rounded animate-pulse" />
           ) : (
             <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-              <span className="text-3xl font-bold text-stone-900 tabular-nums tracking-tight">
+              <span className={`font-num font-semibold text-stone-900 ${hero ? 'text-5xl' : 'text-[28px] leading-9'}`}>
                 <AnimatedNumber value={displayValue || 0} decimals={displayDecimals} />
               </span>
-              <span className="text-sm text-stone-500 font-medium">{displayUnit}</span>
+              <span className="text-sm text-stone-400 font-medium">{displayUnit}</span>
             </div>
           )}
           
@@ -108,6 +124,8 @@ export default function PremiumKpiCard({
           <span className="font-semibold text-stone-700">{formatNumber(targetValue)} {unit}</span>
         </div>
       )}
+
+      {sparkData.length > 1 && <Sparkline data={sparkData} color={accentColor} tall={hero} />}
 
       {baseYearReduction != null && (
         <div className="flex items-center gap-2 text-xs mt-2">

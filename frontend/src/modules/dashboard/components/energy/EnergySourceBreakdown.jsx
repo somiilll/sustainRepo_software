@@ -9,7 +9,7 @@ const pct = (value, total) => (total > 0 ? (value / total) * 100 : 0);
 function SummaryCard({ icon: Icon, tint, title, value, share, testId }) {
   const unit = pickJouleUnit(value);
   return (
-    <div className="rounded-2xl border border-stone-200/70 bg-white p-4 shadow-sm" data-testid={testId}>
+    <div className="dash-card dash-rise p-4" data-testid={testId}>
       <div className="flex items-center gap-2">
         <span className="flex h-9 w-9 items-center justify-center rounded-lg" style={{ backgroundColor: `${tint}22`, color: tint }}><Icon className="h-4 w-4" /></span>
         <span className="text-sm font-semibold text-stone-800">{title}</span>

@@ -56,6 +56,7 @@ module.exports = {
       fontFamily: {
         sans: ['Inter', 'sans-serif'],
         heading: ['Manrope', 'sans-serif'],
+        display: ['Outfit', 'Manrope', 'sans-serif'],
         mono: ['JetBrains Mono', 'monospace']
       },
       keyframes: {

@@ -12,6 +12,7 @@ import React from 'react';
 import { format } from 'date-fns';
 import { useAuth } from '../../contexts/AuthContext';
 import { useDashboardApi } from './hooks/useDashboardApi';
+import { TOOLTIP_LIGHT } from './components/charts/chartTheme';
 import {
   XAxis,
   YAxis,
@@ -57,7 +58,7 @@ const GREEN  = { 500: '#059669', 400: '#34d399' };
 const ChartTooltip = ({ active, payload, label }) => {
   if (!active || !payload?.length) return null;
   return (
-    <div className="rounded-lg border border-stone-200 bg-white/95 backdrop-blur-md p-2.5 shadow-xl text-xs min-w-[140px]">
+    <div className={`min-w-[140px] text-xs ${TOOLTIP_LIGHT}`}>
       <p className="font-semibold text-stone-700 mb-1.5">{label}</p>
       {payload.map((p, i) => (
         <div key={i} className="flex items-center justify-between gap-4">

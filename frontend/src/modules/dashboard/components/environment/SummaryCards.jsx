@@ -10,8 +10,7 @@ export const ENV_COLORS = { ghg: SCOPE_COLORS.scope1, energy: '#D2783C', water: 
 
 function Card({ icon: Icon, color, tint, label, title, value, unit, badge, testId }) {
   return (
-    <div className="relative overflow-hidden rounded-2xl border border-stone-200/70 bg-white p-5 shadow-sm" data-testid={testId}>
-      <div className="absolute inset-x-0 top-0 h-[2px]" style={{ background: `linear-gradient(90deg, ${color}00, ${color}, ${color}00)` }} />
+    <div className="dash-card dash-rise relative overflow-hidden p-5" data-testid={testId}>
       <div className="flex items-center gap-2.5">
         <span className="flex h-8 w-8 items-center justify-center rounded-lg" style={{ backgroundColor: tint || `${color}1a`, color }}><Icon className="h-4 w-4" /></span>
         <span className="text-[11px] font-semibold uppercase tracking-wider" style={{ color }}>{label}</span>
@@ -23,7 +22,7 @@ function Card({ icon: Icon, color, tint, label, title, value, unit, badge, testI
         )}
       </div>
       <p className="mt-4 text-xs text-stone-500">{title}</p>
-      <p className="mt-1 tabular-nums"><span className="text-3xl font-bold text-stone-900">{value}</span><span className="ml-1.5 text-xs text-stone-400">{unit}</span></p>
+      <p className="mt-1 tabular-nums"><span className="font-num text-[28px] font-semibold leading-9 text-stone-900">{value}</span><span className="ml-1.5 text-xs text-stone-400">{unit}</span></p>
     </div>
   );
 }

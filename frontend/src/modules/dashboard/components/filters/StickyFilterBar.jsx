@@ -5,6 +5,7 @@
  */
 import React from 'react';
 import { ChevronDown, ChevronUp, SlidersHorizontal, Sparkles, Download } from 'lucide-react';
+import FilterPresets from './FilterPresets';
 import DashboardFilters from '../../../../pages/dashboard/components/DashboardFilters';
 import NotificationBell from '../../../../components/NotificationBell';
 import { SecureFileImage } from '../../../../components/SecureFileImage';
@@ -30,7 +31,7 @@ export default function StickyFilterBar({
 }) {
   return (
     <div
-      className="-mx-4 px-6 pt-3 pb-4 mb-4 relative z-50 bg-white border-b border-stone-200/70 shadow-[0_1px_0_0_rgba(0,0,0,0.02)] lg:-mx-5 lg:px-8"
+      className="-mx-4 px-6 pt-3 pb-4 mb-4 relative z-50 bg-white/85 backdrop-blur-xl border-b border-stone-200/70 shadow-[0_1px_0_0_rgba(0,0,0,0.02)] lg:-mx-5 lg:px-8"
       data-testid="sticky-filter-bar"
     >
       <div className="flex flex-wrap items-center gap-3 justify-between">
@@ -39,7 +40,7 @@ export default function StickyFilterBar({
             <SecureFileImage source={organizationLogo} alt={`${organizationName || 'Organization'} logo`} className="h-full w-full object-contain" testId="dashboard-header-organization-logo" fallback={<span className="flex h-full w-full items-center justify-center bg-gradient-to-br from-emerald-500 to-teal-600"><Sparkles className="w-4 h-4" aria-hidden="true" data-testid="dashboard-header-fallback-icon" /></span>} />
           </div>
           <div className="min-w-0">
-            <h1 className="text-lg font-heading font-bold text-stone-900 truncate">{title}</h1>
+            <h1 className="font-display text-lg font-semibold tracking-tight text-stone-900 truncate">{title}</h1>
             {subtitle && <p className="text-[11px] text-stone-500 truncate">{subtitle}</p>}
           </div>
           {liveBadge}
@@ -114,6 +115,7 @@ export default function StickyFilterBar({
           </button>
         </div>
       </div>
+      {filterProps?.setDateRange && <FilterPresets {...filterProps} />}
       {showFilters && (
         <div className="mt-3 animate-in fade-in slide-in-from-top-2 duration-200">
           <DashboardFilters {...filterProps} />

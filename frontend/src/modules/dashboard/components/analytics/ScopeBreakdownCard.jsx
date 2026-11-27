@@ -35,14 +35,13 @@ export const ScopeBreakdownCard = ({
 
   return (
     <section
-      className={`relative flex flex-col min-w-0 overflow-hidden rounded-2xl border border-stone-200 bg-white p-5 shadow-[0_2px_8px_rgba(0,0,0,0.04)] transition-shadow duration-200 hover:shadow-[0_8px_24px_rgba(0,0,0,0.08)] dark:border-stone-700 dark:bg-stone-900 ${className}`}
+      className={`dash-card dash-rise relative flex flex-col min-w-0 overflow-hidden p-5 dark:border-stone-700 dark:bg-stone-900 ${className}`}
       data-testid="scope-breakdown-card"
     >
-      <div className="absolute inset-x-0 top-0 h-1 bg-[#0EA5E9]" />
 
       <div className="mb-3 flex items-start justify-between">
         <div>
-          <h3 className="text-sm font-semibold text-stone-900 dark:text-stone-100">Scope Breakdown</h3>
+          <h3 className="flex items-center gap-2 font-display text-[15px] font-semibold text-stone-900"><span className="h-2 w-2 rounded-full bg-[#0EA5E9]" />Scope Breakdown</h3>
         </div>
         {onFullscreen && <button
           type="button"

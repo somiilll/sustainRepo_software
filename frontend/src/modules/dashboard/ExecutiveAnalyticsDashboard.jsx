@@ -220,19 +220,21 @@ export default function ExecutiveAnalyticsDashboard({ data }) {
       />
 
       {/* ── Row 1: Top KPI Cards ── */}
-      <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-5" data-testid="top-kpi-row">
-        <PremiumKpiCard title="Total Emissions" value={totalEmissions} unit="tCO₂e" icon={Leaf} accentColor="#15803D" loading={analyticsLoading} />
-        <PremiumKpiCard title="GHG Intensity (Production)" value={ghgIntensity} unit={`tCO₂e/${productionUnit || 'unit produced'}`} icon={Leaf} accentColor="#0F766E" loading={analyticsLoading} />
-        <PremiumKpiCard title="Energy Intensity (Production)" value={energyIntensityJoules == null ? null : inUnit(energyIntensityJoules, energyIntensityUnit)} unit={`${energyIntensityUnit.unit}/${productionUnit || 'unit produced'}`} icon={Zap} accentColor="#F59E0B" loading={analyticsLoading} />
-        <PremiumKpiCard title="Renewable Energy" value={env.energy.renewablePct} unit="%" icon={Zap} accentColor="#84CC16" loading={analyticsLoading} />
-        <PremiumKpiCard title="Water Recycled" value={inUnit(env.water.recycled, recycledUnit)} unit={recycledUnit.unit} icon={Droplets} accentColor="#0284C7" loading={analyticsLoading} />
-        <PremiumKpiCard title="Waste Recovery" value={inUnit(env.waste.recovered, recoveredUnit)} unit={recoveredUnit.unit} icon={Trash2} accentColor="#57534E" loading={analyticsLoading} />
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-8" data-testid="top-kpi-row">
+        <PremiumKpiCard hero className="md:col-span-2 xl:col-span-2 xl:row-span-2" title="Total Emissions" value={totalEmissions} unit="tCO₂e" icon={Leaf} accentColor="#15803D" loading={analyticsLoading} sparkData={emissionRows.map((r) => (r.scope1 || 0) + (r.scope2 || 0) + (r.scope3 || 0))} />
+        <PremiumKpiCard className="xl:col-span-2" title="GHG Intensity (Production)" value={ghgIntensity} unit={`tCO₂e/${productionUnit || 'unit produced'}`} icon={Leaf} accentColor="#0F766E" loading={analyticsLoading} />
+        <PremiumKpiCard className="xl:col-span-2" title="Energy Intensity (Production)" value={energyIntensityJoules == null ? null : inUnit(energyIntensityJoules, energyIntensityUnit)} unit={`${energyIntensityUnit.unit}/${productionUnit || 'unit produced'}`} icon={Zap} accentColor="#F59E0B" loading={analyticsLoading} />
+        <PremiumKpiCard className="xl:col-span-2" title="Renewable Energy" value={env.energy.renewablePct} unit="%" icon={Zap} accentColor="#84CC16" loading={analyticsLoading} />
+        <PremiumKpiCard className="xl:col-span-2" title="Water Recycled" value={inUnit(env.water.recycled, recycledUnit)} unit={recycledUnit.unit} icon={Droplets} accentColor="#0284C7" loading={analyticsLoading} />
+        <PremiumKpiCard className="xl:col-span-2" title="Waste Recovery" value={inUnit(env.waste.recovered, recoveredUnit)} unit={recoveredUnit.unit} icon={Trash2} accentColor="#57534E" loading={analyticsLoading} />
         <PremiumKpiCard
-          isCount title="Employees" value={workforce?.total_employees}
+          className="xl:col-span-2" isCount title="Employees" value={workforce?.total_employees}
           secondaryLabel="Female" secondaryValue={workforce?.female_pct}
           secondaryUnit="%" secondaryTestId="kpi-employees-female-workforce"
           unit="" icon={Users} accentColor="#7C3AED"
         />
+      </div>
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-3" data-testid="workforce-governance-kpi-row">
         <PremiumKpiCard title="LTIFR" value={workforce?.ltifr} unit="" icon={Activity} accentColor="#DC2626" />
         <PremiumKpiCard title="Accounts Payable Days" value={apDays} unit="days" icon={CreditCard} accentColor="#4F46E5" />
         <PremiumKpiCard title="Employee Turnover" value={workforce?.turnover_rate} unit="%" icon={Repeat} accentColor="#F97316" />
