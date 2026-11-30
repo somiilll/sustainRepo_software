@@ -72,7 +72,7 @@ export default function BaseYearChart({
   );
 
   return (
-    <div className="w-full space-y-4" data-testid="base-year-comparison-chart">
+    <div className="flex w-full flex-1 flex-col justify-between gap-5" data-testid="base-year-comparison-chart">
       {chartData.map((r) => {
         const decreased = r.changePct <= 0;
         return (

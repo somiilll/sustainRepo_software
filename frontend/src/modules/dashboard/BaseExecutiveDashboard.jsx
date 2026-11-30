@@ -288,6 +288,7 @@ export default function BaseExecutiveDashboard({ data, hasScope3 }) {
               subtitle="Emissions comparison by scope"
               accent="#0F766E"
               testId="section-base-comparison"
+              contentClassName="flex h-full flex-col"
             >
               <BaseYearComparisonChart data={baseYearChart.rows} />
             </SectionCard>
