@@ -7,7 +7,7 @@ Designed to support future expansion without schema changes.
 
 from typing import Any, Dict, List, Optional
 from enum import Enum
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class TargetType(str, Enum):
@@ -29,13 +29,17 @@ class GoalType(str, Enum):
 
 class TrackingMode(str, Enum):
     """Frequency of target tracking."""
-    STATIC = "static"
+    SINGLE_YEAR = "single_year"
     DAILY = "daily"
     WEEKLY = "weekly"
     MONTHLY = "monthly"
     QUARTERLY = "quarterly"
     HALF_YEARLY = "half_yearly"
     YEARLY = "yearly"
+
+    @classmethod
+    def _missing_(cls, value):
+        return cls.SINGLE_YEAR if value == "static" else None
 
 
 class Trajectory(str, Enum):
@@ -64,20 +68,38 @@ class TargetStatus(str, Enum):
     ARCHIVED = "archived"
 
 
-class ThresholdConfig(BaseModel):
-    """Optional warning thresholds for dashboards."""
-    green: Optional[float] = None
-    amber: Optional[float] = None
-    red: Optional[float] = None
-
-
 class BaselineConfig(BaseModel):
     """Baseline reference for progress calculations."""
     period: Optional[str] = None      # e.g., "FY 2024-25"
     value: Optional[float] = None
 
+    @field_validator("value")
+    @classmethod
+    def _baseline_not_negative(cls, v):
+        if v is not None and v < 0:
+            raise ValueError("Baseline value cannot be negative")
+        return v
 
-class ESGTargetCreate(BaseModel):
+
+class NonNegativeTargets(BaseModel):
+    """Target values (single value or per-period values) can never be negative."""
+
+    @field_validator("target_value", "minimum_value", "maximum_value", check_fields=False)
+    @classmethod
+    def _target_not_negative(cls, v):
+        if v is not None and v < 0:
+            raise ValueError("Target value cannot be negative")
+        return v
+
+    @field_validator("tracking_values", check_fields=False)
+    @classmethod
+    def _tracking_not_negative(cls, v):
+        if v and any(x < 0 for x in v.values()):
+            raise ValueError("Target values cannot be negative")
+        return v
+
+
+class ESGTargetCreate(NonNegativeTargets):
     """Request body for creating an ESG target."""
     # Basic Information
     target_name: str = Field(..., min_length=1, max_length=255)
@@ -105,22 +127,17 @@ class ESGTargetCreate(BaseModel):
     minimum_value: Optional[float] = None      # For RANGE
     maximum_value: Optional[float] = None      # For RANGE
     unit: Optional[str] = None                 # Inherited from KPI, stored for display
-    percentage_direction: Optional[str] = None  # "increase" or "decrease" for percentage targets
-    percentage_amount: Optional[float] = None   # The % value (e.g., 20 for 20%)
     target_direction: Optional[str] = None      # decrease, increase, or maintain; derived from goal_type when omitted
     
     # Baseline
     baseline: Optional[BaselineConfig] = None
     
     # Tracking
-    tracking_mode: TrackingMode = TrackingMode.STATIC
+    tracking_mode: TrackingMode = TrackingMode.SINGLE_YEAR
     tracking_values: Optional[Dict[str, float]] = None  # Key = period string, Value = target
-    start_period: Optional[str] = None         # For STATIC mode
-    end_period: Optional[str] = None           # For STATIC mode
+    start_period: Optional[str] = None         # For SINGLE_YEAR mode
+    end_period: Optional[str] = None           # For SINGLE_YEAR mode
     trajectory: Trajectory = Trajectory.MANUAL
-    
-    # Thresholds
-    thresholds: Optional[ThresholdConfig] = None
     
     # Status
     status: TargetStatus = TargetStatus.DRAFT
@@ -129,7 +146,7 @@ class ESGTargetCreate(BaseModel):
     metadata: Optional[Dict[str, Any]] = None
 
 
-class ESGTargetUpdate(BaseModel):
+class ESGTargetUpdate(NonNegativeTargets):
     """Request body for updating an ESG target. All fields optional."""
     target_name: Optional[str] = None
     description: Optional[str] = None
@@ -152,8 +169,6 @@ class ESGTargetUpdate(BaseModel):
     minimum_value: Optional[float] = None
     maximum_value: Optional[float] = None
     unit: Optional[str] = None
-    percentage_direction: Optional[str] = None
-    percentage_amount: Optional[float] = None
     target_direction: Optional[str] = None
     
     baseline: Optional[BaselineConfig] = None
@@ -163,8 +178,6 @@ class ESGTargetUpdate(BaseModel):
     start_period: Optional[str] = None
     end_period: Optional[str] = None
     trajectory: Optional[Trajectory] = None
-    
-    thresholds: Optional[ThresholdConfig] = None
     
     status: Optional[TargetStatus] = None
     
@@ -202,8 +215,6 @@ class ESGTargetResponse(BaseModel):
     minimum_value: Optional[float] = None
     maximum_value: Optional[float] = None
     unit: Optional[str] = None
-    percentage_direction: Optional[str] = None
-    percentage_amount: Optional[float] = None
     target_direction: Optional[str] = None
     
     baseline: Optional[Dict[str, Any]] = None
@@ -213,8 +224,6 @@ class ESGTargetResponse(BaseModel):
     start_period: Optional[str] = None
     end_period: Optional[str] = None
     trajectory: str
-    
-    thresholds: Optional[Dict[str, Any]] = None
     
     status: str
     

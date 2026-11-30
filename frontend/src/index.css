@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@600;700;800&family=Inter:wght@400;500;600&family=JetBrains+Mono&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@600;700;800&family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;600&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -62,3 +62,33 @@ h1, h2, h3, h4, h5, h6 {
     :where(.cbam-root) .td { @apply px-4 py-3.5 text-sm text-ink border-t border-line/70 whitespace-nowrap; }
     :where(.cbam-root) .kpi-label { @apply text-[12px] font-semibold uppercase tracking-wider text-ink-soft; }
 }
+
+
+/* Dashboard design tokens */
+.font-num { font-family: 'JetBrains Mono', ui-monospace, monospace; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.dash-card {
+  background: #fff;
+  border: 1px solid rgba(28, 25, 23, 0.08);
+  border-radius: 1rem;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 1px 3px rgba(28, 25, 23, 0.04), 0 6px 16px -6px rgba(28, 25, 23, 0.07);
+  transition: box-shadow 0.25s ease, border-color 0.25s ease, transform 0.25s ease;
+}
+.dash-card:hover {
+  border-color: rgba(28, 25, 23, 0.14);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 2px 6px rgba(28, 25, 23, 0.05), 0 12px 28px -8px rgba(28, 25, 23, 0.12);
+}
+@keyframes dash-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+.dash-rise { animation: dash-rise 0.55s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.dash-rise:nth-child(2) { animation-delay: 0.05s; }
+.dash-rise:nth-child(3) { animation-delay: 0.1s; }
+.dash-rise:nth-child(4) { animation-delay: 0.15s; }
+.dash-rise:nth-child(5) { animation-delay: 0.2s; }
+.dash-rise:nth-child(6) { animation-delay: 0.25s; }
+.dash-rise:nth-child(n+7) { animation-delay: 0.3s; }
+@media (prefers-reduced-motion: reduce) { .dash-rise { animation: none; } }
+
+/* Value Chain tables: semibold dark header, tall rows, soft hover. Opt in with className="tbl-head" on <thead>. */
+.tbl-head th { font-size: 13px; font-weight: 600; color: #334155; padding-bottom: 0.75rem; border-bottom: 1px solid #e2e8f0; white-space: nowrap; }
+.tbl-head ~ tbody td { padding-top: 0.8rem; padding-bottom: 0.8rem; vertical-align: middle; }
+.tbl-head ~ tbody tr { border-color: #eef2f1; }
+.tbl-head ~ tbody tr:hover { background: #f8fafc; }

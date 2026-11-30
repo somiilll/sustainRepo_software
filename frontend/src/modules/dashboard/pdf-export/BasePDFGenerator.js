@@ -617,7 +617,7 @@ export class BasePDFGenerator {
           const buttons = chartElement.querySelectorAll('button');
           buttons.forEach(btn => { btn.style.visibility = 'visible'; });
           window.dispatchEvent(new Event('resize'));
-        } catch (e) { /* ignore */ }
+        } catch { /* ignore */ }
         this.addChartPlaceholder(title, maxHeight * 0.6);
         return false;
       }
@@ -665,7 +665,6 @@ export class BasePDFGenerator {
       x += cardWidth + 8;
     });
     
-    const totalRows = Math.ceil(kpis.length / cols);
     this.currentY = y + cardHeight + 10;
   }
 

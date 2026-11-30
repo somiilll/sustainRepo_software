@@ -1,3 +1,4 @@
+import { getActiveTimezone as orgTimezone } from '../../../utils/dateTimeUtils';
 import { getStoredAccessToken } from "../../../lib/authSession";
 
 export const CBAM_API = `${process.env.REACT_APP_BACKEND_URL}/api/cbam`;
@@ -75,7 +76,7 @@ export const fmt = {
   eur: (v, d = 0) =>
     v === null || v === undefined ? "–" : "€" + v.toLocaleString("en-GB", { minimumFractionDigits: d, maximumFractionDigits: d }),
   pct: (v, d = 1) => (v === null || v === undefined ? "–" : `${(v * 100).toFixed(d)}%`),
-  date: (s) => (s ? new Date(s).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "–"),
+  date: (s) => (s ? new Date(s).toLocaleDateString("en-GB", { timeZone: orgTimezone(), day: "2-digit", month: "short", year: "numeric" }) : "–"),
   dateTime: (s) =>
-    s ? new Date(s).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }).replace(",", "") : "–",
+    s ? new Date(s).toLocaleString("en-GB", { timeZone: orgTimezone(), day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }).replace(",", "") : "–",
 };

@@ -1,1 +1,135 @@
-<analysis>ocr.xlsxExtractedCategorisedNeeds attentionCouldn't readFailedocr.xlsxFacilityDialog.jsxExtractedCategorisedNeeds attentionCouldn't readFailedX-Forwarded-ForACCOUNT_LOCKEDfrontend/src/pages/WorkflowMyTask.jsocr.xlsxFacilityDialog.jsxnullEmissionHistoryDialog.jsx/app/backend/modules/esg_tracking//app/backend/modules/ocr_extraction//app/frontend/src/modules/ocr2/ocr_ext_log_visibility.pyemission_recordsenvironment_recordslogin_attemptsocr_ext_jobsocr_ext_queueocr_ext_usage_eventsocr_ext_credit_grantsocr_ext_classification_historyocr_ext_seen_docs/app/backend/modules/ocr_extraction/engine/extractor_core/normalise.py/app/backend/modules/ocr_extraction/engine/extractor_core/facilities.py/app/backend/modules/ocr_extraction/engine/extractor_core/llm.py/app/frontend/src/modules/ocr2/FacilityDialog.jsx/app/backend/modules/auth/router.py/app/backend/shared/security.pyocr_extraction/engine/extractor_core/normalise.pyFacilityDialog.jsxPOST /api/ocr-extraction/records/{section}POST /api/auth/loginextraction-handoff.zipocr.xlsxExtractedCategorisedNeeds attentionCouldn't readFailed.env/app/memory/test_credentials.mdnormalise.pyfacilities.pyFacilityDialog.jsxfacilityllm.py429 Too Many Requests429 Insufficient QuotaExtractedCategorisedNeeds attentionCouldn't readFailed</analysis>
+<analysis>**original_problem_statement:** The user wanted to continue the overarching ESG Platform overhaul, focusing specifically on aligning dashboard formulas (LTIFR, Turnover, Retention Rate) with the KPI engine, enforcing strict negative/percentage data entry validations, polishing GHG and Energy dashboard visuals (including changing Energy units to Joules and auto-scaling), deleting unused code, and lastly adding a new Water KPI field for Total Water recycled.
+
+**User's preferred language:** English (INSTRUCT NEXT AGENT: Respond in English only)
+
+**what currently exists?** 
+A React/FastAPI/MongoDB ESG platform handling GHG dashboards, BRSR/GRI reporting, and Target tracking. The application now uses centralized shared data fetchers for dashboards. Targets and ESG inputs have strict validations (no negative numbers, percentages capped at 100). The GHG dashboard has a polished area trend chart, and the Energy dashboard has been completely refactored to display all data in Joules (auto-scaled) with a detailed breakdown of Fuel, Grid Electricity, Heating, Renewable Electricity, etc. 
+
+**Last working item:**
+    - Last item agent was working: Adding a new Water KPI (Total Water recycled with units in Litres, KiloLitres, MegaLitres) under the Recycled subcategory. The agent updated  and ran the catalog bundle sync script to push the new category and KPI to the database.
+    - Status: USER VERIFICATION PENDING
+    - Agent Testing Done: N
+    - Which testing method agent to use?: Both (Frontend screenshot to verify it appears in UI, Backend curl to verify DB fetch)
+    - User Testing Done: N
+
+**All Pending/In progress Issue list:**
+  - Issue 1: Unused code removal for Waste and Water Dashboards
+     - Attempted fixes: Agent deleted unused GHG and Energy components. User requested to do the same for Waste and Water (beautify waste and water dashboard also), but the agent pivoted to adding the Water KPI before finishing this.
+     - Next debug checklist: Check  and  and their child components in . Identify imports or components that are orphaned or commented out and delete them.
+     - Why fix this issue and what will be achieved with the fix? Keeps the codebase clean, modular, and reduces build warnings.
+     - Status: IN PROGRESS
+     - Is recurring issue? N
+     - Should Test frontend/backend/both after fix? Frontend (Screenshot / Compilation check)
+     - Blocked on other issue: None
+
+  - Issue 2: Massive regression risk due to skipped testing
+     - Attempted fixes: User repeatedly ordered dont test. No testing agent has been run across massive Dashboard and Target component overhauls. 
+     - Next debug checklist: Run testing agent across , , Target forms, and dashboard React components.
+     - Why fix this issue and what will be achieved with the fix? Ensures the app isn't broken silently in edge cases (e.g., specific facility filtering, missing data states).
+     - Status: TESTING PENDING
+     - Is recurring issue? Y (User frequently overrides testing)
+     - Should Test frontend/backend/both after fix? Both (testing_agent)
+     - Blocked on other issue: None
+
+**In progress Task List:**
+  - Task 1: Clean up Waste and Water dashboard codebase
+     - Where to resume: Audit  for orphaned Waste and Water chart components (e.g., , , etc. identified in the grep logs).
+     - What will be achieved with this? Complete the user's explicit request to beautify the codebase.
+     - Status: IN PROGRESS
+     - Should Test frontend/backend/both after fix? Frontend compilation
+     - Blocked on something: None
+
+**Upcoming and Future Tasks:**
+  - P1: Verify UI rendering for the newly added Total Water recycled KPI.
+  - P1: Staging and production data migration: Backfill missing  values in , , and  (Carried over from the previous session's ).
+  - P2: Investigate why Energy list Last Updated timestamp appears to change on every list page load.
+  - P2: Evaluate legacy GHG records for strict  eligibility (missing fields in old records).
+
+**Completed work in this session:**
+- Align Social/Executive dashboard Turnover and Retention Rates to match KPI logic (period aggregation).
+- Block negative numbers and restrict percentage inputs (0-100) across SBTi targets, voluntary targets, and ESG metrics (, ).
+- Remove Target % Change for non-share KPIs; enforce Percentage target type *only* for predefined share KPIs.
+- Fix Employee Diversity dashboard metrics to precisely match subcategories instead of broad substring matching (preventing Board/KMP totals from skewing employee counts).
+- GHG Dashboard UI polish: Customized area trend charts, restored smooth resizing on Facility chart, removed unused code.
+- Energy Dashboard overhaul: Converted all Energy displays to Joules (auto-scaled J/kJ/MJ/GJ/TJ), updated Intensity units, added Energy Source Breakdown card, added Renewable vs Non-Renewable donut, and reordered layout based on user feedback.
+- Added Total Water recycled to  and updated catalog DB.
+
+**Earlier issues found/mentioned but not fixed:**
+  - Issue 1: Facility-wise Emissions resizing smoothness.
+    - Debug checklist: Agent restored the old native wrapper to fix the jitter. Verify in the browser if resizing the window naturally reflows the Recharts BarChart without scrolling or clipping.
+    - Why to solve this issue and what will be achieved with this? Better UX.
+    - Should Test frontend/backend/both after fix: Frontend
+    - Is recurring issue? Y
+
+**Known issue recurrence from previous fork:**
+  - Issue recurrence in previous fork: Skipping automated tests. The user heavily relies on manual visual checks and forces the agent to skip the . 
+  - Recurrence count: 5+ times this session.
+  - Status: IN PROGRESS (Needs regression testing)
+
+**Code Architecture:**
+- Frontend: React components structured modularly under . Uses  for data visualization.
+- Backend: FastAPI. Dashboard endpoints fetch via shared services ().
+- KPI Engine: Calculates share targets and formulas based on predefined JSON schemas and mappings.
+
+**Key Technical Concepts:**
+- React (Frontend), FastAPI (Backend), MongoDB (Database).
+- Shared Data Layer: ESG dashboards (Environment, Social, Governance) now fetch from centralized, unified backend functions to ensure consistency with the KPI engine.
+- Recharts customization: Custom tooltips, ticks, and gradients.
+
+**key DB schema:**
+  - : Stores configurations for data collection fields.
+  - : Stores metadata, formulas, and target logic for KPIs.
+
+**changes in tech stack:**
+  - None.
+
+**All files of reference:**
+  -  (New centralized formula logic for Social KPIs).
+  - ,  (Added negative number & % blocks).
+  -  (Redesigned GHG area chart).
+  -  (Massive layout and Joules conversion overhaul).
+  -  (Added heating/cooling breakdown logic).
+  -  (Added Recycled water schemas).
+
+**Areas that need refactoring:**
+  -  has orphaned files related to Waste and Water that are no longer referenced in the main dashboards.
+
+**key api endpoints:**
+  - 
+  - 
+  - 
+
+**Critical Info for New Agent:**
+  - **Testing overridden:** The user has repeatedly said dont test and paused the agent to prevent automated checks. When making safe/small changes, respect the user's flow, but remember the app has accumulated massive untested changes. 
+  - **Energy Units:** Energy metrics are fetched natively in MWh/GJ but must be mapped and converted to Joules (J) dynamically on the frontend. The agent implemented an auto-scaler helper in the frontend.
+  - **Shared Dashboard Logic:** Ensure you reuse  or the  helpers when altering KPIs to maintain alignment between Target tracking and Executive dashboards.
+
+**documents and test reports created in this job:**
+  - None created. (Testing agent was skipped).
+
+**Last 10 User Messages and any pending HUMAN messages:**
+ 1.  (Completed)
+ 2. [Uploaded image]  (Completed)
+ 3.  (Partially Completed - Energy code removed, Waste/Water pending)
+ 4.  (Answer to ask_human multiple choice selection)
+ 5.  (Agent skipped testing)
+ 6.  (Agent implemented backend schema changes).
+
+**Project Health Check:**
+  - Broken: Potentially Waste/Water dashboards if orphaned imports were accidentally left. High risk of regression bugs due to bypassed .
+  - Mocked: None
+
+**3rd Party Integrations:**
+  - None heavily utilized in this specific session slice.
+
+**Testing status:**
+  - Testing agent used after significant changes: NO (User forcefully stopped it).
+  - Troubleshoot agent used after agent stuck in loop: NO
+  - Test files created: None
+  - Known regressions: Potential UI/rendering issues in dashboards due to un-tested Recharts component wrappers.
+
+**Credentials to test flow:**
+  - Refer to  (e.g., ).
+
+**What agent forgot to execute:**
+  - The agent did not finish deleting unused components for the Waste and Water dashboards as requested by the user, because the user injected a new request to add the Water KPI.</analysis>

@@ -74,19 +74,19 @@ export default function Governance() {
           <TableBody>
             <TableRow>
               <TableCell className="font-medium">Total Board of Directors</TableCell>
-              <TableCell><Input type="number" className="w-32" value={bodKmpData.bod_total || ''} onChange={(e) => updateField('bod_total', e.target.value)} /></TableCell>
+              <TableCell><Input type="number" min={0} className="w-32" value={bodKmpData.bod_total || ''} onChange={(e) => updateField('bod_total', e.target.value)} /></TableCell>
             </TableRow>
             <TableRow>
               <TableCell className="font-medium">Female Board of Directors</TableCell>
-              <TableCell><Input type="number" className="w-32" value={bodKmpData.bod_female || ''} onChange={(e) => updateField('bod_female', e.target.value)} /></TableCell>
+              <TableCell><Input type="number" min={0} className="w-32" value={bodKmpData.bod_female || ''} onChange={(e) => updateField('bod_female', e.target.value)} /></TableCell>
             </TableRow>
             <TableRow>
               <TableCell className="font-medium">Median Remuneration/Salary/Wages - Male Directors (INR)</TableCell>
-              <TableCell><Input type="number" className="w-32" value={bodKmpData.bod_median_male || ''} onChange={(e) => updateField('bod_median_male', e.target.value)} /></TableCell>
+              <TableCell><Input type="number" min={0} className="w-32" value={bodKmpData.bod_median_male || ''} onChange={(e) => updateField('bod_median_male', e.target.value)} /></TableCell>
             </TableRow>
             <TableRow>
               <TableCell className="font-medium">Median Remuneration/Salary/Wages - Female Directors (INR)</TableCell>
-              <TableCell><Input type="number" className="w-32" value={bodKmpData.bod_median_female || ''} onChange={(e) => updateField('bod_median_female', e.target.value)} /></TableCell>
+              <TableCell><Input type="number" min={0} className="w-32" value={bodKmpData.bod_median_female || ''} onChange={(e) => updateField('bod_median_female', e.target.value)} /></TableCell>
             </TableRow>
           </TableBody>
         </Table>
@@ -105,19 +105,19 @@ export default function Governance() {
           <TableBody>
             <TableRow>
               <TableCell className="font-medium">Total Key Management Personnel</TableCell>
-              <TableCell><Input type="number" className="w-32" value={bodKmpData.kmp_total || ''} onChange={(e) => updateField('kmp_total', e.target.value)} /></TableCell>
+              <TableCell><Input type="number" min={0} className="w-32" value={bodKmpData.kmp_total || ''} onChange={(e) => updateField('kmp_total', e.target.value)} /></TableCell>
             </TableRow>
             <TableRow>
               <TableCell className="font-medium">Female Key Management Personnel</TableCell>
-              <TableCell><Input type="number" className="w-32" value={bodKmpData.kmp_female || ''} onChange={(e) => updateField('kmp_female', e.target.value)} /></TableCell>
+              <TableCell><Input type="number" min={0} className="w-32" value={bodKmpData.kmp_female || ''} onChange={(e) => updateField('kmp_female', e.target.value)} /></TableCell>
             </TableRow>
             <TableRow>
               <TableCell className="font-medium">Median Remuneration/Salary/Wages - Male KMP (INR)</TableCell>
-              <TableCell><Input type="number" className="w-32" value={bodKmpData.kmp_median_male || ''} onChange={(e) => updateField('kmp_median_male', e.target.value)} /></TableCell>
+              <TableCell><Input type="number" min={0} className="w-32" value={bodKmpData.kmp_median_male || ''} onChange={(e) => updateField('kmp_median_male', e.target.value)} /></TableCell>
             </TableRow>
             <TableRow>
               <TableCell className="font-medium">Median Remuneration/Salary/Wages - Female KMP (INR)</TableCell>
-              <TableCell><Input type="number" className="w-32" value={bodKmpData.kmp_median_female || ''} onChange={(e) => updateField('kmp_median_female', e.target.value)} /></TableCell>
+              <TableCell><Input type="number" min={0} className="w-32" value={bodKmpData.kmp_median_female || ''} onChange={(e) => updateField('kmp_median_female', e.target.value)} /></TableCell>
             </TableRow>
           </TableBody>
         </Table>

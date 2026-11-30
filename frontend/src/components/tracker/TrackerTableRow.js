@@ -3,6 +3,7 @@
  * Renders a single category/subcategory row with assignees and actions
  */
 
+import { getActiveTimezone as orgTimezone } from '../../utils/dateTimeUtils';
 import React, { useState } from 'react';
 import axios from 'axios';
 import { useAuth } from '../../contexts/AuthContext';
@@ -25,14 +26,14 @@ import { getAssignmentInfo, getCategoryStatus } from './utils';
 const API = process.env.REACT_APP_BACKEND_URL;
 
 const PERIOD_STATUS_COLORS = {
-  completed: 'bg-green-500',
+  completed: 'bg-blue-500',
   skipped: 'bg-stone-400',
-  in_progress: 'bg-blue-400',
+  in_progress: 'bg-amber-400',
   overdue: 'bg-red-500',
   pending: 'bg-stone-200',
-  backfill_pending: 'bg-amber-300',
-  pending_approval: 'bg-amber-400',
-  rejected: 'bg-orange-400',
+  backfill_pending: 'bg-orange-300',
+  pending_approval: 'bg-purple-400',
+  rejected: 'bg-red-400',
 };
 
 export default function TrackerTableRow({
@@ -162,10 +163,12 @@ export default function TrackerTableRow({
         {lastUpdated ? (
           <span className="text-xs text-text-muted">
             {new Date(lastUpdated).toLocaleDateString('en-IN', { 
+              timeZone: orgTimezone(),
               day: '2-digit', 
               month: 'short', 
               year: 'numeric' 
             })}, {new Date(lastUpdated).toLocaleTimeString('en-IN', {
+              timeZone: orgTimezone(),
               hour: 'numeric',
               minute: '2-digit',
               hour12: true
@@ -241,10 +244,10 @@ export default function TrackerTableRow({
               ))}
             </div>
             <div className="flex gap-3 text-[10px] text-text-muted">
-              <span className="flex items-center gap-1"><span className="w-2 h-2 rounded bg-green-500 inline-block" /> Filled</span>
+              <span className="flex items-center gap-1"><span className="w-2 h-2 rounded bg-blue-500 inline-block" /> Filled</span>
               <span className="flex items-center gap-1"><span className="w-2 h-2 rounded bg-red-500 inline-block" /> Overdue</span>
               <span className="flex items-center gap-1"><span className="w-2 h-2 rounded bg-stone-200 inline-block" /> Pending</span>
-              <span className="flex items-center gap-1"><span className="w-2 h-2 rounded bg-amber-300 inline-block" /> Backfill</span>
+              <span className="flex items-center gap-1"><span className="w-2 h-2 rounded bg-orange-300 inline-block" /> Backfill</span>
             </div>
           </div>
         </TableCell>

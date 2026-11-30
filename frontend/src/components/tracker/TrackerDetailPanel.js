@@ -2,6 +2,7 @@
  * Tracker expanded panel: Periods / Assignment and approvers / Activity.
  * Data: GET /api/esg-records/tracker-detail (period status is the synced task status).
  */
+import { getActiveTimezone as orgTimezone } from '../../utils/dateTimeUtils';
 import React, { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import axios from 'axios';
@@ -12,8 +13,8 @@ import { useAuth } from '../../contexts/AuthContext';
 const API = process.env.REACT_APP_BACKEND_URL;
 
 const STATUS = {
-  completed: { label: 'Completed', dot: 'bg-emerald-500', pill: 'bg-emerald-50 text-emerald-700 border-emerald-200', card: 'border-stone-200' },
-  pending_approval: { label: 'Awaiting approval', dot: 'bg-blue-500', pill: 'bg-blue-50 text-blue-700 border-blue-200', card: 'border-blue-400 ring-1 ring-blue-200' },
+  completed: { label: 'Completed', dot: 'bg-blue-500', pill: 'bg-blue-50 text-blue-700 border-blue-200', card: 'border-stone-200' },
+  pending_approval: { label: 'Awaiting approval', dot: 'bg-purple-500', pill: 'bg-purple-50 text-purple-700 border-purple-200', card: 'border-purple-400 ring-1 ring-purple-200' },
   pending: { label: 'Pending', dot: 'bg-stone-400', pill: 'bg-stone-100 text-stone-600 border-stone-200', card: 'border-stone-200' },
   overdue: { label: 'Overdue', dot: 'bg-red-500', pill: 'bg-red-50 text-red-700 border-red-200', card: 'border-red-300' },
   rejected: { label: 'Sent back', dot: 'bg-red-500', pill: 'bg-red-50 text-red-700 border-red-200', card: 'border-red-300' },
@@ -23,11 +24,11 @@ export const fmt = (iso, withTime = false) => {
   if (!iso) return '';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '';
-  const date = d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  const date = d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: orgTimezone() });
   if (!withTime) return date;
-  const ist = { timeZone: 'Asia/Kolkata' };
-  const istDate = d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', ...ist });
-  return `${istDate}, ${d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true, ...ist })} IST`;
+  const zone = { timeZone: orgTimezone() };
+  const zoneDate = d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', ...zone });
+  return `${zoneDate}, ${d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true, ...zone })}`;
 };
 
 const range = (a, b) => {
@@ -64,8 +65,8 @@ function PeriodCard({ period, section }) {
         <h4 className="font-heading text-lg font-semibold text-stone-900">{period.label}</h4>
         <span className="flex flex-wrap justify-end gap-1">
           {period.in_progress && (
-            <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-[11px] font-medium text-blue-700" data-testid={`period-in-progress-${period.period_key}`}>
-              <span className="h-1.5 w-1.5 rounded-full bg-blue-500" />In progress
+            <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-medium text-amber-700" data-testid={`period-in-progress-${period.period_key}`}>
+              <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />In progress
             </span>
           )}
           <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${cfg.pill}`} data-testid={`period-status-${period.period_key}`}>

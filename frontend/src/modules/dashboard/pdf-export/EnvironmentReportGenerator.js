@@ -3,7 +3,7 @@
  * Generates comprehensive Environment performance report covering emissions, energy, water, and waste
  */
 
-import { BasePDFGenerator, COLORS, PAGE, BENCHMARKS } from './BasePDFGenerator';
+import { BasePDFGenerator, COLORS, BENCHMARKS } from './BasePDFGenerator';
 
 export class EnvironmentReportGenerator extends BasePDFGenerator {
   constructor(options = {}) {

@@ -5,12 +5,13 @@
  * - For Metrics (ESG): Category, Subcategory, Facility, Period, Due, Status, Approval
  */
 
+import { getActiveTimezone as orgTimezone } from '../../utils/dateTimeUtils';
 import React from 'react';
 import { Card } from '../ui/card';
 import { Badge } from '../ui/badge';
 import { ClipboardList } from 'lucide-react';
 import { OperationalStatusBadge, ApprovalStatusBadge } from './StatusBadge';
-import { formatDueDate, categorizeTask } from './utils';
+import { formatDueDate, categorizeTask, formatTaskDueLabel } from './utils';
 import { TASK_TYPE } from './constants';
 
 /**
@@ -276,14 +277,7 @@ function TaskLedgerRow({ task, isQuestionsOnly, isMetricsOnly }) {
             dueInfo.isOverdue ? 'text-red-600 font-medium' : 
             dueInfo.isUrgent ? 'text-orange-600' : 'text-text-primary'
           }`}>
-            {task.due_at 
-              ? new Date(task.due_at).toLocaleString('en-US', { 
-                  month: 'short', 
-                  day: 'numeric',
-                  hour: 'numeric',
-                  minute: '2-digit'
-                }) 
-              : '-'}
+            {formatTaskDueLabel(task, orgTimezone())}
           </span>
           {dueInfo.isOverdue && (
             <Badge className="ml-1 bg-red-100 text-red-700 text-xs px-1.5 py-0">
@@ -362,14 +356,7 @@ function TaskLedgerRow({ task, isQuestionsOnly, isMetricsOnly }) {
           dueInfo.isOverdue ? 'text-red-600 font-medium' : 
           dueInfo.isUrgent ? 'text-orange-600' : 'text-text-primary'
         }`}>
-          {task.due_at 
-            ? new Date(task.due_at).toLocaleString('en-US', { 
-                month: 'short', 
-                day: 'numeric',
-                hour: 'numeric',
-                minute: '2-digit'
-              }) 
-            : '-'}
+          {formatTaskDueLabel(task, orgTimezone())}
         </span>
         {dueInfo.isOverdue && (
           <Badge className="ml-1 bg-red-100 text-red-700 text-xs px-1.5 py-0">

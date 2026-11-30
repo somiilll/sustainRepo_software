@@ -227,3 +227,16 @@ export const canUserApprove = (task) => {
   const role = task.user_role || 'editor';
   return role === 'approver';
 };
+
+/**
+ * Due label for a task row: timed due_at (metrics) or the date-only due_date (BRSR/GRI questions).
+ */
+export const formatTaskDueLabel = (task, timeZone) => {
+  if (task.due_at) {
+    return new Date(task.due_at).toLocaleString('en-US', { timeZone, month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  }
+  if (!task.due_date) return '-';
+  const raw = String(task.due_date);
+  const date = new Date(/(Z|[+-]\d{2}:?\d{2})$/.test(raw) ? raw : `${raw}Z`);
+  return Number.isNaN(date.getTime()) ? '-' : date.toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' });
+};

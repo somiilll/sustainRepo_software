@@ -21,6 +21,15 @@ async def ensure_indexes(db: AsyncIOMotorDatabase):
             ([("organization_id", 1)], {}),
         ],
 
+        # Evidence duplicate lookup (org + content hash + category scope)
+        "uploaded_files": [
+            ([("organization_id", 1), ("sha256_hash", 1), ("evidence_scope", 1)], {}),
+        ],
+        "report_evidence": [
+            ([("organization_id", 1), ("framework", 1), ("question_key", 1)], {}),
+            ([("organization_id", 1), ("file_id", 1)], {}),
+        ],
+
         # Organizations
         "organizations": [
             ([("id", 1)], {"unique": True}),
@@ -89,12 +98,18 @@ async def ensure_indexes(db: AsyncIOMotorDatabase):
         "environment_records": [
             ([("organization_id", 1), ("category", 1), ("subcategory", 1)], {}),
             ([("org_id", 1), ("category", 1)], {}),
+            ([("org_id", 1), ("facility_id", 1)], {}),
         ],
         "social_records": [
             ([("organization_id", 1), ("category", 1)], {}),
+            ([("org_id", 1), ("facility_id", 1)], {}),
         ],
         "governance_records": [
             ([("organization_id", 1), ("category", 1)], {}),
+            ([("org_id", 1), ("facility_id", 1)], {}),
+        ],
+        "sinks": [
+            ([("organization_id", 1), ("facility_id", 1)], {}),
         ],
 
         # Base Year Emissions
@@ -212,6 +227,9 @@ async def ensure_indexes(db: AsyncIOMotorDatabase):
         ],
         "bulk_upload_errors": [
             ([("job_id", 1)], {}),
+        ],
+        "kpi_source_decisions": [
+            ([("organization_id", 1), ("framework", 1), ("reporting_period", 1), ("question_key", 1)], {"unique": True}),
         ],
     }
 

@@ -29,13 +29,6 @@ const getCurrentFinancialYear = () => {
   return { from: new Date(`${year}-04-01`), to: new Date(`${year + 1}-03-01`) };
 };
 
-const getPreviousFinancialYear = () => {
-  const now = new Date();
-  const currentFYStart = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;
-  const prevFYStart = currentFYStart - 1;
-  return { from: new Date(`${prevFYStart}-04-01`), to: new Date(`${prevFYStart + 1}-03-01`) };
-};
-
 export function useDashboardData() {
   const { getAuthHeader, token } = useAuth();
   const [stats, setStats] = useState(null);

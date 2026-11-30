@@ -1,17 +1,16 @@
 /**
  * KpiCard — premium card with title, animated value, trend % vs previous period.
- *
- * Variant `gauge` swaps the sparkline for a speedometer (used by Reduction Target).
  */
 import React from 'react';
 import { TrendingUp, TrendingDown, Minus, ArrowUpRight, ArrowDownRight } from 'lucide-react';
 import AnimatedNumber from '../shared/AnimatedNumber';
+import { decimalsForUnit, formatNumber } from '../../services/numberFormat';
 
 export default function KpiCard({
   title,
   value,
   unit = 'tCO₂e',
-  decimals = 2,
+  decimals,
   deltaPct = null,           // % change vs previous period
   invertedColor = false,     // for "Total Sinks" — positive delta is GOOD (green up arrow ok)
   sparkData = [],
@@ -39,15 +38,10 @@ export default function KpiCard({
 
   return (
     <div
-      className="relative overflow-hidden rounded-2xl border border-stone-200/70 bg-white/60 backdrop-blur-xl shadow-sm hover:shadow-md transition-all duration-300 p-4 group"
+      className="dash-card dash-rise relative overflow-hidden p-4 group"
       data-testid={`kpi-card-${title.toLowerCase().replace(/\s+/g, '-')}`}
       aria-label={ariaLabel || title}
     >
-      {/* gradient stripe */}
-      <div
-        className="absolute inset-x-0 top-0 h-[3px] opacity-80"
-        style={{ background: `linear-gradient(90deg, ${sparkColor}40 0%, ${sparkColor} 50%, ${sparkColor}40 100%)` }}
-      />
       <div className="mb-3 flex items-start justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
           {Icon && <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg" style={{ backgroundColor: `${sparkColor}15` }}><Icon className="h-4 w-4" style={{ color: sparkColor }} aria-hidden="true" /></div>}
@@ -60,15 +54,15 @@ export default function KpiCard({
           {rightSlot}
         </div>
       )}
-      <div className="mt-4 flex items-baseline gap-1.5">
+      <div className="mt-4 flex flex-wrap items-baseline gap-x-1.5">
         <div className="min-w-0">
-          <div className="text-3xl font-bold text-stone-900 tracking-tight tabular-nums" data-testid={`kpi-value-${title.toLowerCase().replace(/\s+/g, '-')}`}>
+          <div className="font-num text-[28px] font-semibold leading-9 text-stone-900" data-testid={`kpi-value-${title.toLowerCase().replace(/\s+/g, '-')}`}>
             {loading ? (
               <span className="inline-block h-8 w-24 bg-stone-200 rounded animate-pulse" />
             ) : value == null || !Number.isFinite(Number(value)) ? (
               <span className="text-base font-medium text-stone-400">{emptyLabel}</span>
             ) : (
-              <AnimatedNumber value={value} decimals={decimals} />
+              <AnimatedNumber value={value} decimals={decimals ?? decimalsForUnit(unit)} />
             )}
           </div>
         </div>
@@ -77,7 +71,7 @@ export default function KpiCard({
       {deltaPct != null && (
         <div className={`mt-1.5 flex items-center gap-1 whitespace-nowrap text-[9px] font-medium ${trendColor}`} data-testid={`kpi-comparison-delta-${title.toLowerCase().replace(/\s+/g, '-')}`}>
           <TrendIcon className="h-3 w-3 shrink-0" />
-          <span>{Math.abs(deltaPct).toFixed(1)}%</span>
+          <span>{formatNumber(Math.abs(deltaPct))}%</span>
           <span className="font-normal text-stone-400">{comparisonLabel ? `vs ${comparisonLabel.replace(/^Compared with\s*/i, '')}` : 'vs previous period'}</span>
         </div>
       )}

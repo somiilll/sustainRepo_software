@@ -6,6 +6,7 @@ Business logic for config-driven ESG questionnaire system.
 
 import re
 import uuid
+from modules.evidence.snapshot import report_evidence_snapshot
 from modules.approval_workflow.approver_chain import DIRECT, entry_level, normalize_chain
 from datetime import datetime, timezone
 from typing import Optional, Dict, Any, List
@@ -20,6 +21,9 @@ from modules.esg_questionnaire.contracts import (
     ESGResponseCreate,
     NGRBC_PRINCIPLES,
 )
+
+
+from modules.esg_questionnaire.conditional_fields import prune_inactive_dependents
 
 
 class ESGQuestionnaireService:
@@ -813,6 +817,7 @@ class ESGQuestionnaireService:
                 {
                     "$set": {
                         "value": value,
+                        "submitted_value": value,
                         "updated_at": now,
                         "entity_type": entity_type,  # Update entity_type in case it was missing
                         "framework": framework,
@@ -832,6 +837,7 @@ class ESGQuestionnaireService:
                 "submitted_by_user_email": user_email,
                 "submitted_at": now,
                 "value": value,
+                "submitted_value": value,
                 "previous_value": previous_value,
                 "status": "pending_approval",
                 "entity_type": entity_type,
@@ -868,6 +874,7 @@ class ESGQuestionnaireService:
         current_approvers = list(set(current_approvers))
         
         approval_request_id = str(uuid.uuid4())
+        evidence_files = await report_evidence_snapshot(org_id, framework, question_key, reporting_period)
         approval_request = {
             "id": approval_request_id,
             "organization_id": org_id,
@@ -882,6 +889,7 @@ class ESGQuestionnaireService:
                 "previous_value": previous_value,
                 "question_key": question_key,
                 "reporting_year": reporting_period,
+                "evidence_files": evidence_files,
             },
             "status": "pending",
             "submitted_by": user_id,
@@ -898,59 +906,30 @@ class ESGQuestionnaireService:
             "updated_at": now.isoformat(),
         }
         
-        # Upsert to prevent duplicates
-        upsert_result = await db.approval_requests.update_one(
-            {
-                "organization_id": org_id,
-                "entity_type": "esg_response",
-                "entity_id": question_key,
-                "status": "pending",
-            },
-            {
-                "$set": {
-                    "entity_snapshot": approval_request["entity_snapshot"],
-                    "submitted_by": user_id,
-                    "submitted_by_name": user_name,
-                    "submitted_by_email": user_email,
-                    "submitted_at": now.isoformat(),
-                    "framework": framework,
-                    "current_approvers": current_approvers,
-                    "current_level": start_level,
-                    "total_levels": total_levels,
-                    "steps_completed": steps_completed,
-                    "updated_at": now.isoformat(),
-                    "_submission_id": submission_id,
-                },
-                "$setOnInsert": {
-                    "id": approval_request_id,
-                    "organization_id": org_id,
-                    "workflow_id": approval_request["workflow_id"],
-                    "workflow_name": approval_request["workflow_name"],
-                    "entity_type": "esg_response",
-                    "entity_id": question_key,
-                    "entity_subtype": approval_request["entity_subtype"],
-                    "request_type": approval_request["request_type"],
-                    "status": "pending",
-                    "section": approval_request["section"],
-                    "created_at": now.isoformat(),
-                },
-            },
-            upsert=True
-        )
-        
-        # Get the actual approval_request_id (may be existing doc's id if not inserted)
-        if not upsert_result.upserted_id:
-            existing_ar = await db.approval_requests.find_one(
-                {
-                    "organization_id": org_id,
-                    "entity_type": "esg_response",
-                    "entity_id": question_key,
-                    "status": "pending",
-                },
-                {"_id": 0, "id": 1}
-            )
-            if existing_ar:
-                approval_request_id = existing_ar["id"]
+        # One pending proposal per user per question and period; another user's proposal stays separate
+        own_pending = {
+            "organization_id": org_id, "entity_type": "esg_response", "entity_id": question_key,
+            "status": "pending", "submitted_by": user_id, "entity_snapshot.reporting_year": reporting_period,
+        }
+        existing_ar = await db.approval_requests.find_one(own_pending, {"_id": 0, "id": 1})
+        changing = {
+            "entity_snapshot": approval_request["entity_snapshot"],
+            "submitted_by": user_id, "submitted_by_name": user_name, "submitted_by_email": user_email,
+            "submitted_at": now.isoformat(), "framework": framework, "current_approvers": current_approvers,
+            "current_level": start_level, "total_levels": total_levels, "steps_completed": steps_completed,
+            "updated_at": now.isoformat(), "_submission_id": submission_id,
+        }
+        if existing_ar:
+            approval_request_id = existing_ar["id"]
+            await db.approval_requests.update_one({"id": approval_request_id}, {"$set": changing})
+        else:
+            await db.approval_requests.insert_one({
+                **changing, "id": approval_request_id, "organization_id": org_id,
+                "workflow_id": approval_request["workflow_id"], "workflow_name": approval_request["workflow_name"],
+                "entity_type": "esg_response", "entity_id": question_key, "entity_subtype": approval_request["entity_subtype"],
+                "request_type": approval_request["request_type"], "status": "pending",
+                "section": approval_request["section"], "created_at": now.isoformat(),
+            })
         
         # Update submission with the linked approval_request_id
         await db[self.SUBMISSIONS_COLLECTION].update_one(
@@ -1065,16 +1044,14 @@ class ESGQuestionnaireService:
                    any(s["question_key"].startswith(qk + "_") for qk in section_question_keys)
             ]
         
-        # Non-admin approvers only see submissions waiting on them at their current level
-        if approver_user_id:
-            mine = await db.approval_requests.find(
-                {"organization_id": org_id, "entity_type": "esg_response", "status": {"$in": ["pending", "in_review"]},
-                 "current_approvers": approver_user_id},
-                {"_id": 0, "id": 1, "entity_id": 1},
-            ).to_list(1000)
-            my_request_ids = {r["id"] for r in mine}
-            my_keys = {r["entity_id"] for r in mine}
-            submissions = [s for s in submissions if s.get("approval_request_id") in my_request_ids or s["question_key"] in my_keys]
+        # Proposals that have an approval request are listed from the requests; keep only older request-less submissions
+        open_requests = {r["id"] async for r in db.approval_requests.find(
+            {"organization_id": org_id, "entity_type": "esg_response", "status": {"$in": ["pending", "in_review"]}}, {"_id": 0, "id": 1})}
+        submissions = [s for s in submissions if s.get("approval_request_id") not in open_requests]
+        for sub in submissions:
+            for field in ("submitted_at", "created_at", "updated_at"):
+                if isinstance(sub.get(field), datetime) and sub[field].tzinfo is None:
+                    sub[field] = sub[field].replace(tzinfo=timezone.utc)
         
         # Group by question_key for easier display
         grouped = {}
@@ -1291,6 +1268,9 @@ class ESGQuestionnaireService:
                 upsert=True
             )
         
+        from modules.esg_questionnaire.multi_year import propagate_earlier_years
+        await propagate_earlier_years(org_id, question_key, reporting_period, final_value)
+        
         # Mark this submission as approved
         await db[self.SUBMISSIONS_COLLECTION].update_one(
             {"id": submission_id},
@@ -1463,6 +1443,12 @@ class ESGQuestionnaireService:
         return submission
 
 
+    @staticmethod
+    def _approved_response(previous_response: Optional[Dict[str, Any]]) -> bool:
+        """True when the stored answer is an approved/saved one that edits must not overwrite until approval."""
+        return bool(previous_response) and previous_response.get("status") == "completed" \
+            and previous_response.get("approval_status") != "pending_approval" and previous_response.get("value") is not None
+
     async def _save_to_unified_collection(
         self,
         org_id: str,
@@ -1561,6 +1547,8 @@ class ESGQuestionnaireService:
         
         # If value is empty, set status to "pending" regardless of requested status
         value_is_empty = value is None or (isinstance(value, str) and value.strip() == "")
+        if not value_is_empty:
+            value = prune_inactive_dependents(await self.get_question_config(question_key), value)
         if value_is_empty:
             status = "pending"
         
@@ -1575,7 +1563,7 @@ class ESGQuestionnaireService:
                 "question_key": question_key,
                 "reporting_year": reporting_period,
             },
-            {"_id": 0, "value": 1, "status": 1, "approval_status": 1, "updated_by": 1, "updated_by_name": 1}
+            {"_id": 0, "value": 1, "status": 1, "approval_status": 1, "updated_by": 1, "updated_by_name": 1, "last_approved_value": 1}
         )
         if previous_response:
             previous_value = previous_response.get("value")
@@ -1597,34 +1585,30 @@ class ESGQuestionnaireService:
             direct_framework = "GRI"  # Default fallback
         
         # Check workflow logic (only for actual "completed" status, not drafts or empty)
+        bypasses_approval = False
         if status == "completed" and not value_is_empty:
             use_direct_save = await self._should_use_direct_save(
                 org_id, question_key, reporting_period
             )
             
             # Admin and the final approver bypass approval (direct save)
-            if is_admin or (not use_direct_save and await self._approver_position(
-                    org_id, question_key, reporting_period, changed_by_user_id) == DIRECT):
-                use_direct_save = True
+            bypasses_approval = is_admin or (not use_direct_save and await self._approver_position(
+                    org_id, question_key, reporting_period, changed_by_user_id) == DIRECT)
+            use_direct_save = use_direct_save or bypasses_approval
             
             if not use_direct_save:
                 # APPROVAL WORKFLOW - Save to unified collection with pending_approval status
                 # Then create submission for approval queue
                 
-                # First, save to organization_esg_responses with pending_approval status
-                await self._save_to_unified_collection(
-                    org_id=org_id,
-                    question_key=question_key,
-                    value=value,
-                    reporting_period=reporting_period,
-                    framework=direct_framework,
-                    section=direct_section,
-                    status="pending_approval",
-                    approval_status="pending_approval",
-                    changed_by_user_id=changed_by_user_id,
-                    changed_by_user_name=changed_by_user_name,
-                    now_iso=now_iso,
-                )
+                # Edits of an approved answer stay a proposal and leave the stored answer and its status untouched
+                proposal_base = previous_value if self._approved_response(previous_response) else None
+                if proposal_base is None:
+                    await self._save_to_unified_collection(
+                        org_id=org_id, question_key=question_key, value=value, reporting_period=reporting_period,
+                        framework=direct_framework, section=direct_section, status="pending_approval",
+                        approval_status="pending_approval", changed_by_user_id=changed_by_user_id,
+                        changed_by_user_name=changed_by_user_name, now_iso=now_iso,
+                    )
                 
                 # Then create submission for approver queue
                 submission_result = await self._create_submission_for_approval(
@@ -1635,7 +1619,7 @@ class ESGQuestionnaireService:
                     user_id=changed_by_user_id,
                     user_name=changed_by_user_name,
                     user_email=changed_by_user_email,
-                    previous_value=previous_value,
+                    previous_value=proposal_base,
                 )
                 
                 # Clear the user's draft when they submit for approval
@@ -1662,7 +1646,7 @@ class ESGQuestionnaireService:
         # Determine final status and approval_status
         final_status = status
         final_approval_status = None
-        if value_changed and status == "completed" and not is_admin:
+        if value_changed and status == "completed" and not bypasses_approval:
             final_approval_status = "pending_approval"
             # Notify approvers that a previously-approved answer was re-edited
             try:
@@ -1697,9 +1681,12 @@ class ESGQuestionnaireService:
             changed_by_user_id=changed_by_user_id,
             changed_by_user_name=changed_by_user_name,
             now_iso=now_iso,
-            previous_approved_value=previous_approved_value if value_changed else None,
+            previous_approved_value=previous_approved_value if final_approval_status == "pending_approval" else None,
         )
         result_acknowledged = True
+        if final_status == "completed" and not value_is_empty:
+            from modules.esg_questionnaire.multi_year import propagate_earlier_years
+            await propagate_earlier_years(org_id, question_key, reporting_period, value, direct_section)
         
         # If this was a successful "completed" (not draft), clear other users' drafts AND own draft
         drafts_cleared = 0
@@ -1712,8 +1699,8 @@ class ESGQuestionnaireService:
                 org_id, question_key, reporting_period, changed_by_user_id
             )
         
-        # Admin direct-save: cancel pending approval requests and update V2 assignment
-        if is_admin and status == "completed" and not value_is_empty:
+        # Admin / final-approver direct save: cancel pending approval requests and update V2 assignment
+        if bypasses_approval and status == "completed" and not value_is_empty:
             try:
                 # 1. Cancel any pending approval_request for this exact question_key
                 await db.approval_requests.update_many(
@@ -1727,7 +1714,7 @@ class ESGQuestionnaireService:
                     {
                         "$set": {
                             "status": "cancelled",
-                            "resolution_comment": "Superseded by admin direct save",
+                            "resolution_comment": "Superseded by a direct save by an admin or final approver",
                             "resolved_at": now_iso,
                             "resolved_by": changed_by_user_id,
                             "updated_at": now_iso,
@@ -1779,8 +1766,10 @@ class ESGQuestionnaireService:
             except Exception as e:
                 print(f"Warning: Admin post-save cleanup for {question_key}: {e}")
         
-        # Log to audit trail for version history (only if value is not empty)
-        if result_acknowledged and not value_is_empty:
+        unchanged = not is_new and previous_value == value and previous_status == status
+        
+        # Log to audit trail for version history (only if the answer actually changed)
+        if result_acknowledged and not value_is_empty and not unchanged:
             # Determine the action type
             if is_new:
                 action = "created"
@@ -2374,7 +2363,16 @@ class ESGQuestionnaireService:
         current_responses = {}
         previous_responses = {}
         
-        def _extract_responses(docs):
+        own_pending = {}
+        if viewer_id:
+            async for sub in db[self.SUBMISSIONS_COLLECTION].find(
+                {"organization_id": org_id, "reporting_period": reporting_year,
+                 "submitted_by_user_id": viewer_id, "status": "pending_approval"},
+                {"_id": 0, "question_key": 1, "value": 1},
+            ):
+                own_pending[sub["question_key"]] = sub["value"]
+        
+        def _extract_responses(docs, proposals=None):
             responses = {}
             for doc in docs:
                 q_key = doc.get("question_key")
@@ -2386,6 +2384,8 @@ class ESGQuestionnaireService:
                     if (viewer_id and doc.get("approval_status") == "pending_approval"
                             and doc.get("last_approved_value") is not None and doc.get("submitted_by") != viewer_id):
                         shown = doc["last_approved_value"]
+                    if proposals and q_key in proposals:
+                        shown = proposals[q_key]  # the viewer's own proposal, not yet approved
                     if shown is not None:
                         responses[q_key] = shown
                     
@@ -2403,7 +2403,10 @@ class ESGQuestionnaireService:
                             responses[rkey] = rval
             return responses
         
-        current_responses = _extract_responses(current_docs)
+        current_responses = _extract_responses(current_docs, own_pending)
+        if section == "section_a" and framework.upper() == "BRSR":
+            from modules.esg_questionnaire.multi_year import fill_earlier_years
+            await fill_earlier_years(org_id, framework, reporting_year, current_responses)
         previous_responses = _extract_responses(previous_docs)
         
         if not current_responses and not previous_responses:
@@ -2703,6 +2706,7 @@ class ESGQuestionnaireService:
         - Stores last_approved_value for rejection revert (same as Section B/C)
         """
         for question_key, new_value in responses.items():
+            new_value = prune_inactive_dependents(await self.get_question_config(question_key), new_value)
             # Get existing response for this question (flat format)
             existing = await self._responses.find_one({
                 "org_id": org_id,
@@ -2726,9 +2730,9 @@ class ESGQuestionnaireService:
             use_direct_save = await self._should_use_direct_save(org_id, question_key, reporting_year)
             
             # Admin and the final approver bypass approval (direct save)
-            if is_admin or (not use_direct_save and await self._approver_position(
-                    org_id, question_key, reporting_year, changed_by_user_id) == DIRECT):
-                use_direct_save = True
+            bypasses_approval = is_admin or (not use_direct_save and await self._approver_position(
+                    org_id, question_key, reporting_year, changed_by_user_id) == DIRECT)
+            use_direct_save = use_direct_save or bypasses_approval
             
             # Determine final approval_status
             final_approval_status = None  # Default: no approval required
@@ -2742,7 +2746,7 @@ class ESGQuestionnaireService:
                 if was_approved and value_changed:
                     # Re-editing an approved answer should go back to pending
                     # But only if there's an approval workflow (not admin override)
-                    if not is_admin:
+                    if not bypasses_approval:
                         has_approver = await self._has_approver_assigned(org_id, question_key, reporting_year)
                         if has_approver:
                             final_approval_status = "pending_approval"
@@ -3462,9 +3466,11 @@ class ESGQuestionnaireService:
         framework: str,
         section: str,
         reporting_year: str,
+        viewer_id: Optional[str] = None,
     ) -> Dict[str, Any]:
         """
         Get approval status and version history for all questions in a section.
+        The viewer's own pending proposals show as awaiting approval; everyone else sees the stored (approved) status.
         
         Returns:
             {
@@ -3568,6 +3574,14 @@ class ESGQuestionnaireService:
                             "rejected_by": sub_data.get("rejected_by"),
                             "rejection_reason": sub_data.get("rejection_reason"),
                         }
+        
+        if viewer_id:
+            async for proposal in db[self.SUBMISSIONS_COLLECTION].find(
+                {"organization_id": org_id, "reporting_period": reporting_year,
+                 "submitted_by_user_id": viewer_id, "status": "pending_approval", "question_key": {"$in": section_question_keys}},
+                {"_id": 0, "question_key": 1},
+            ):
+                statuses.setdefault(proposal["question_key"], {"status": "completed"})["approval_status"] = "pending_approval"
         
         # Get version history from question_audit_log (this is where versions are stored)
         versions = {}

@@ -1,9 +1,10 @@
 """Environment detail service — scope breakdowns, hotspots, water sources, waste types."""
 from typing import Dict, List, Optional
 from modules.esg_records.services.dashboard.waste_utils import to_metric_tonnes
-from modules.esg_records.services.dashboard.date_utils import build_date_filter
+from modules.dashboards.environment_data import (
+    fetch_environment_emissions, fetch_resource_records,
+)
 from modules.esg_records.services.dashboard.unit_utils import to_kilolitres
-from shared.utils.emission_records import eligible_ghg_record_filter
 
 
 # Standard GHG Protocol category mapping
@@ -101,33 +102,7 @@ async def get_environment_detail(
 ) -> dict:
     """Aggregate emission_records and environment_records for detailed env dashboard."""
 
-    # Build facility filter
-    if facility_ids:
-        fac_filter = facility_ids
-    else:
-        facilities = await db.facilities.find(
-            {"organization_id": org_id}, {"_id": 0, "id": 1}
-        ).to_list(1000)
-        fac_filter = [f["id"] for f in facilities]
-
-    # --- Emission records aggregation ---
-    min_year = int(start_date[:4])
-    max_year = int(end_date[:4])
-    emissions_query = {
-        "facility_id": {"$in": fac_filter},
-        "$or": [
-            {"reporting_period": {"$gte": start_date, "$lte": end_date}},
-            {"reporting_period": {"$in": [str(y) for y in range(min_year, max_year + 1)]}},
-            {"reporting_period": {"$regex": f"^FY ({min_year - 1}|{'|'.join(str(y) for y in range(min_year, max_year + 1))})-"}},
-            {"reporting_period": {"$regex": f"^CY ({min_year}|{'|'.join(str(y) for y in range(min_year + 1, max_year + 1))})$"}},
-            {"reporting_period": {"$regex": f"^({'|'.join(str(y) for y in range(min_year, max_year + 1))})-?Q[1-4]"}},
-        ],
-    }
-    emissions_query.update(eligible_ghg_record_filter())
-    records = await db.emission_records.find(
-        emissions_query,
-        {"_id": 0, "scope": 1, "category": 1, "sub_category": 1, "total_emissions": 1, "co2e_emissions": 1},
-    ).to_list(10000)
+    records = await fetch_environment_emissions(db, org_id, start_date, end_date, facility_ids)
 
     # Scope breakdowns
     scope1_breakdown: Dict[str, float] = {
@@ -146,7 +121,7 @@ async def get_environment_detail(
         scope = (rec.get("scope") or "").lower()
         cat = rec.get("category") or ""
         sub = rec.get("sub_category") or ""
-        val = float(rec.get("total_emissions") or rec.get("co2e_emissions") or 0)
+        val = float(rec.get("total_emissions") or 0)
         if val <= 0:
             continue
 
@@ -187,25 +162,7 @@ async def get_environment_detail(
         )
 
     # --- Water source breakdown from environment_records ---
-    org_query = {
-        "org_id": org_id,
-        "is_current": {"$ne": False},
-        "status": {"$ne": "draft"},
-        "approval_status": {"$in": ["approved", "not_required", None]},
-    }
-    if facility_ids:
-        org_query["facility_id"] = {"$in": facility_ids}
-
-    resource_period_filter = build_date_filter(start_date, end_date)
-
-    def resource_query(category: str) -> dict:
-        base = {**org_query, "category": category}
-        return {"$and": [base, {"$or": resource_period_filter}]} if resource_period_filter else base
-
-    water_records = await db.environment_records.find(
-        resource_query("Water"),
-        {"_id": 0, "subcategory": 1, "field_values": 1, "reporting_period": 1},
-    ).to_list(5000)
+    water_records = await fetch_resource_records(db, org_id, "Water", start_date, end_date, facility_ids)
 
     # Source key mappings
     WITHDRAWAL_KEYS = {
@@ -221,6 +178,7 @@ async def get_environment_detail(
         "water_discharged_to_seawater_desalinated_water": "Seawater / Desalinated",
         "water_sent_for_use_to_other_organization": "Sent to Other Org",
     }
+    TREATMENT_DESTS = {"ground": "Ground Water", "surface": "Surface Water", "third_party": "Third-Party Water", "seawater": "Seawater / Desalinated"}
     CONSUMPTION_KEYS = {
         "water_consumption_through_ground_water": "Ground Water",
         "water_consumption_through_surface_water": "Surface Water",
@@ -230,6 +188,8 @@ async def get_environment_detail(
 
     water_sources: Dict[str, float] = {}
     water_discharge_sources: Dict[str, float] = {}
+    treatment_by_dest: Dict[str, Dict[str, float]] = {}
+    treatment_overall = {"treated": 0.0, "untreated": 0.0}
     water_consumption_sources: Dict[str, float] = {}
     water_monthly_sources: Dict[str, Dict[str, float]] = {}  # period -> {source_name -> value}
 
@@ -249,6 +209,23 @@ async def get_environment_detail(
                         water_monthly_sources.setdefault(period_key, {})
                         water_monthly_sources[period_key][label] = water_monthly_sources[period_key].get(label, 0) + val
         elif sub == "discharge":
+            def _kl(key):
+                return to_kilolitres(fv.get(key), fv.get(f"{key}_unit") or fv.get("unit"))
+
+            def _treated(prefix_with, levels):
+                return _kl(prefix_with) or sum(_kl(level) for level in levels)
+
+            for code, dest_label in TREATMENT_DESTS.items():
+                untreated = _kl(f"discharge_{code}_no_treatment")
+                treated = _treated(f"discharge_{code}_with_treatment", [f"discharge_{code}_{lv}" for lv in ("primary", "secondary", "tertiary")])
+                if treated > 0 or untreated > 0:
+                    bucket = treatment_by_dest.setdefault(dest_label, {"treated": 0.0, "untreated": 0.0})
+                    bucket["treated"] += treated
+                    bucket["untreated"] += untreated
+            treatment_overall["untreated"] += _kl("water_discharged_with_no_treatment_done")
+            treatment_overall["treated"] += _treated("quantity_discharged_with_treatment_done", [
+                "water_discharged_with_primary_level_treatment_done", "water_discharged_with_secondary_level_treatment_done",
+                "water_discharged_with_tertiary_level_treatment_done"])
             for key, label in DISCHARGE_KEYS.items():
                 val = to_kilolitres(fv.get(key), fv.get("unit"))
                 if val > 0:
@@ -275,6 +252,10 @@ async def get_environment_detail(
 
     water_sources_list = _sorted_sources(water_sources)
     water_discharge_list = _sorted_sources(water_discharge_sources)
+    water_discharge_treatment = sorted(
+        [{"name": k, "treated": round(v["treated"], 2), "untreated": round(v["untreated"], 2)} for k, v in treatment_by_dest.items()],
+        key=lambda x: x["treated"] + x["untreated"], reverse=True,
+    )
     water_consumption_list = _sorted_sources(water_consumption_sources)
 
     # Build sorted monthly source trend
@@ -287,65 +268,28 @@ async def get_environment_detail(
         water_monthly_sources_list.append(entry)
 
     # --- Waste type breakdown ---
-    waste_records = await db.environment_records.find(
-        resource_query("Waste"),
-        {"_id": 0, "subcategory": 1, "field_values": 1, "reporting_period": 1},
-    ).to_list(5000)
+    waste_records = await fetch_resource_records(db, org_id, "Waste", start_date, end_date, facility_ids)
 
     hazardous_waste = {"generated": 0.0, "recovered": 0.0, "disposed": 0.0}
     non_hazardous_waste = {"generated": 0.0, "recovered": 0.0, "disposed": 0.0}
     waste_monthly: Dict[str, Dict[str, float]] = {}  # period -> metrics
 
-    WASTE_FIELD_MAP = {
-        "hazardous_waste_generated": ("hazardous", "generated"),
-        "non_hazardous_waste_generated": ("non_hazardous", "generated"),
-        "hazardous_waste_disposed": ("hazardous", "disposed"),
-        "non_hazardous_waste_disposed": ("non_hazardous", "disposed"),
-        "hazardous_waste_recovered": ("hazardous", "recovered"),
-        "non_hazardous_waste_recovered": ("non_hazardous", "recovered"),
-    }
+    WASTE_METRIC_BY_SUBCATEGORY = {"generated": "generated", "recovered / diverted from disposal": "recovered", "disposal": "disposed"}
 
     for wr in waste_records:
+        metric = WASTE_METRIC_BY_SUBCATEGORY.get((wr.get("subcategory") or "").strip().lower())
+        if metric is None:
+            continue
         fv = wr.get("field_values") or {}
         period_key = record_month(wr)
-        found_mapped = False
-        haz_g = haz_r = haz_d = nhaz_g = nhaz_r = nhaz_d = 0.0
-
-        for field_key, (waste_type, metric) in WASTE_FIELD_MAP.items():
-            val = to_metric_tonnes(fv.get(field_key), fv.get("unit"))
-            if val > 0:
-                target = hazardous_waste if waste_type == "hazardous" else non_hazardous_waste
-                target[metric] += val
-                found_mapped = True
-                if waste_type == "hazardous":
-                    if metric == "generated": haz_g += val
-                    elif metric == "recovered": haz_r += val
-                    elif metric == "disposed": haz_d += val
-                else:
-                    if metric == "generated": nhaz_g += val
-                    elif metric == "recovered": nhaz_r += val
-                    elif metric == "disposed": nhaz_d += val
-
-        # Fallback: if no mapped keys found, try subcategory + quantity
-        if not found_mapped:
-            sub = (wr.get("subcategory") or "").lower()
-            qty = to_metric_tonnes(fv.get("quantity"), fv.get("unit"))
-            if qty > 0:
-                waste_type = str(fv.get("waste_type") or "").lower()
-                is_haz = "hazardous" in waste_type and "non" not in waste_type
-                target = hazardous_waste if is_haz else non_hazardous_waste
-                if "generated" in sub:
-                    target["generated"] += qty
-                    if is_haz: haz_g += qty
-                    else: nhaz_g += qty
-                elif "recovered" in sub or "diverted" in sub:
-                    target["recovered"] += qty
-                    if is_haz: haz_r += qty
-                    else: nhaz_r += qty
-                elif "disposal" in sub or "disposed" in sub:
-                    target["disposed"] += qty
-                    if is_haz: haz_d += qty
-                    else: nhaz_d += qty
+        haz = to_metric_tonnes(fv.get(f"hazardous_waste_{metric}"), fv.get("unit"))
+        nhaz = to_metric_tonnes(fv.get(f"non_hazardous_waste_{metric}"), fv.get("unit"))
+        if not haz and not nhaz:
+            nhaz = to_metric_tonnes(fv.get("quantity"), fv.get("unit"))
+        hazardous_waste[metric] += haz
+        non_hazardous_waste[metric] += nhaz
+        haz_g, haz_r, haz_d = (haz if metric == m else 0.0 for m in ("generated", "recovered", "disposed"))
+        nhaz_g, nhaz_r, nhaz_d = (nhaz if metric == m else 0.0 for m in ("generated", "recovered", "disposed"))
 
         # Accumulate monthly data
         if period_key and (haz_g + haz_r + haz_d + nhaz_g + nhaz_r + nhaz_d) > 0:
@@ -374,75 +318,6 @@ async def get_environment_detail(
             "nhaz_disposed": round(m["nhaz_disposed"], 2),
         })
 
-    # --- Energy source breakdown & facility energy from GHG integration ---
-    energy_source_breakdown = []
-    facility_energy = []
-    try:
-        from modules.esg_records.ghg_integration import get_ghg_integration_service
-        ghg_svc = get_ghg_integration_service(db)
-        energy_records = await ghg_svc.get_energy_from_ghg(
-            org_id=org_id,
-            facility_ids=facility_ids,
-            start_date=start_date,
-            end_date=end_date,
-        )
-
-        source_map: Dict[str, float] = {}
-        fac_map: Dict[str, Dict] = {}
-
-        # Resolve facility names for labelling
-        fac_name_cache: Dict[str, str] = {}
-
-        for rec in energy_records:
-            fv = rec.get("field_values") or {}
-            energy_val = float(fv.get("total_energy") or 0)
-            energy_unit = fv.get("energy_unit", "MWh")
-            if energy_unit == "TJ":
-                energy_val *= 277.778  # TJ → MWh
-
-            subcat = rec.get("subcategory") or ""
-            if "Electricity" in subcat:
-                source_name = "Electricity"
-            elif "Fuel" in subcat:
-                source_name = "Fuel"
-            elif "Heating" in subcat:
-                source_name = "Heating & Steam"
-            else:
-                source_name = "Other"
-
-            source_map[source_name] = source_map.get(source_name, 0) + energy_val
-
-            fac_id = rec.get("facility_id") or ""
-            fac_name = rec.get("facility_name") or fac_id
-            is_renewable = rec.get("sub_subcategory", "") == "Renewable"
-
-            if fac_id:
-                fac_name_cache[fac_id] = fac_name
-                if fac_id not in fac_map:
-                    fac_map[fac_id] = {"name": fac_name, "total": 0.0, "renewable": 0.0}
-                fac_map[fac_id]["total"] += energy_val
-                if is_renewable:
-                    fac_map[fac_id]["renewable"] += energy_val
-
-        energy_source_breakdown = sorted(
-            [{"name": k, "value": round(v, 2)} for k, v in source_map.items() if v > 0],
-            key=lambda x: -x["value"],
-        )
-        facility_energy = sorted(
-            [
-                {
-                    "name": v["name"],
-                    "total": round(v["total"], 2),
-                    "renewable_pct": round(v["renewable"] / v["total"] * 100, 1) if v["total"] > 0 else 0,
-                }
-                for v in fac_map.values()
-                if v["total"] > 0
-            ],
-            key=lambda x: -x["total"],
-        )
-    except Exception:
-        pass
-
     return {
         "scope1_breakdown": fmt_breakdown(scope1_breakdown),
         "scope2_breakdown": fmt_breakdown(scope2_breakdown),
@@ -451,11 +326,11 @@ async def get_environment_detail(
         "hotspots": hotspots,
         "water_sources": water_sources_list,
         "water_discharge_sources": water_discharge_list,
+        "water_discharge_treatment": water_discharge_treatment,
+        "water_discharge_treatment_overall": {k: round(v, 4) for k, v in treatment_overall.items()},
         "water_consumption_sources": water_consumption_list,
         "water_monthly_sources": water_monthly_sources_list,
         "hazardous_waste": hazardous_waste,
         "non_hazardous_waste": non_hazardous_waste,
         "waste_monthly": waste_monthly_list,
-        "energy_source_breakdown": energy_source_breakdown,
-        "facility_energy": facility_energy,
     }

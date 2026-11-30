@@ -1,3 +1,4 @@
+import { formatDateTime as orgFormatDateTime } from '../../../utils/dateTimeUtils';
 import React from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../../../components/ui/dialog';
 import { Card } from '../../../components/ui/card';
@@ -504,7 +505,7 @@ export default function EmissionHistoryDialog({
                       <div className="space-y-2">
                         <p className="text-sm text-text-primary flex items-center gap-2">
                           <CalendarIcon className="w-4 h-4 text-text-muted" />
-                          {new Date(history.changed_at).toLocaleString()}
+                          {orgFormatDateTime(history.changed_at)}
                         </p>
                         <p className="text-sm text-text-secondary flex items-center gap-2">
                           <User className="w-4 h-4 text-text-muted" />
@@ -521,7 +522,7 @@ export default function EmissionHistoryDialog({
                             {history.requested_by && (
                               <p className="text-xs text-text-muted mt-1 ml-6">
                                 Requested by <strong>{history.requested_by_name || history.requested_by_email || 'User'}</strong>
-                                {history.requested_at && <> at {new Date(history.requested_at).toLocaleString()}</>}
+                                {history.requested_at && <> at {orgFormatDateTime(history.requested_at)}</>}
                               </p>
                             )}
                             {history.changes?.rejection_reason && (
@@ -538,7 +539,7 @@ export default function EmissionHistoryDialog({
                                 <strong>{history.approved_by_name || history.approved_by_email || 'Admin'}</strong>
                                 {history.approved_at && (
                                   <span className="text-text-muted ml-1">
-                                    on {new Date(history.approved_at).toLocaleString()}
+                                    on {orgFormatDateTime(history.approved_at)}
                                   </span>
                                 )}
                               </span>
@@ -548,7 +549,7 @@ export default function EmissionHistoryDialog({
                                 (requested by{' '}
                                 <strong>{history.requested_by_name || history.requested_by_email || 'User'}</strong>
                                 {history.requested_at && (
-                                  <> at {new Date(history.requested_at).toLocaleString()}</>
+                                  <> at {orgFormatDateTime(history.requested_at)}</>
                                 )}
                                 )
                               </p>

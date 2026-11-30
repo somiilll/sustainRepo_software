@@ -38,6 +38,7 @@ from modules.auth.contracts import (
     UserResponse,
     TokenResponse,
 )
+from modules.auth.sessions import create_session, revoke_session, rotate_refresh
 from modules.auth.dependencies import (
     ensure_supplier_relationship_active,
     get_current_user,
@@ -144,8 +145,9 @@ async def signup(request: Request, user_data: UserCreate, response: Response):
 
     await db.users.insert_one(user_dict)
 
-    access_token = create_access_token(data={"sub": user_dict["id"]})
-    refresh_token = create_refresh_token(data={"sub": user_dict["id"]})
+    sid, jti = await create_session(user_dict["id"])
+    access_token = create_access_token(data={"sub": user_dict["id"], "sid": sid})
+    refresh_token = create_refresh_token(data={"sub": user_dict["id"], "sid": sid, "jti": jti})
     user_response = UserResponse(**{k: v for k, v in user_dict.items() if k != "password_hash"})
     _set_refresh_cookie(response, refresh_token)
 
@@ -198,8 +200,9 @@ async def login(request: Request, credentials: UserLogin, response: Response):
     await ensure_supplier_relationship_active(user, organization)
     await mark_supplier_invitation_accepted_on_login(user, organization)
 
-    access_token = create_access_token(data={"sub": user["id"]})
-    refresh_token = create_refresh_token(data={"sub": user["id"]})
+    sid, jti = await create_session(user["id"])
+    access_token = create_access_token(data={"sub": user["id"], "sid": sid})
+    refresh_token = create_refresh_token(data={"sub": user["id"], "sid": sid, "jti": jti})
     user_response = UserResponse(**{k: v for k, v in user.items() if k != "password_hash"})
     await db.login_attempts.delete_one({"identifier": identifier})
     _set_refresh_cookie(response, refresh_token)
@@ -329,6 +332,12 @@ async def refresh_token(request: Request, response: Response):
         raise HTTPException(status_code=401, detail="Invalid token type")
 
     user_id = payload.get("sub")
+    sid = payload.get("sid")
+    try:
+        next_jti = await rotate_refresh(sid, user_id, payload.get("jti"))
+    except HTTPException:
+        _clear_refresh_cookie(response)
+        raise
     user = await db.users.find_one({"id": user_id}, {"_id": 0})
     if not user:
         raise HTTPException(status_code=401, detail="User not found")
@@ -336,8 +345,8 @@ async def refresh_token(request: Request, response: Response):
         raise HTTPException(status_code=401, detail="User account is no longer active")
     await ensure_supplier_relationship_active(user)
 
-    new_access = create_access_token(data={"sub": user_id})
-    new_refresh = create_refresh_token(data={"sub": user_id})
+    new_access = create_access_token(data={"sub": user_id, "sid": sid})
+    new_refresh = create_refresh_token(data={"sub": user_id, "sid": sid, "jti": next_jti})
     user_response = UserResponse(**{k: v for k, v in user.items() if k != "password_hash"})
     _set_refresh_cookie(response, new_refresh)
 
@@ -345,6 +354,19 @@ async def refresh_token(request: Request, response: Response):
 
 
 @router.post("/auth/logout", status_code=204)
-async def logout(response: Response):
-    """Clear the browser's HttpOnly refresh cookie for manual and inactivity logout."""
+async def logout(request: Request, response: Response):
+    """Revoke the server-side session and clear the refresh cookie (manual and inactivity logout)."""
+    import jwt as _jwt
+    cookie = request.cookies.get(REFRESH_COOKIE_NAME)
+    if cookie:
+        try:
+            await revoke_session(_jwt.decode(cookie, options={"verify_signature": False, "verify_exp": False}).get("sid"))
+        except _jwt.InvalidTokenError:
+            pass
     _clear_refresh_cookie(response)
+
+
+@router.post("/auth/activity", status_code=204)
+async def record_activity(current_user: dict = Depends(get_current_user)):
+    """Heartbeat from the browser while the user is actively using the app (session touch happens in get_current_user)."""
+    return None

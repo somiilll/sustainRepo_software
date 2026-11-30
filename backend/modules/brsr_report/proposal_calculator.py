@@ -4,6 +4,7 @@ import json
 import re
 from typing import Any, Dict, List, Optional, Tuple
 
+from modules.dashboards.record_queries import with_approved_records
 from modules.kpi_engine.aggregators import Aggregator
 from modules.kpi_engine.filters import FilterBuilder
 from modules.kpi_engine.ghg_adapter import calculate_ghg_kpi
@@ -26,6 +27,9 @@ MONTH_VALUES = {
     11: [11, "11", "Nov", "November"],
     12: [12, "12", "Dec", "December"],
 }
+
+
+PERIOD_TOTAL_FORMULA_KPIS = {"SOC_EMPLOYEE_TURNOVER_RATE_TOTAL", "SOC_EMPLOYEE_PARENTAL_LEAVE_RETENTION_RATE_TOTAL"}
 
 
 def build_reporting_period_filter(reporting_period: str) -> Dict[str, Any]:
@@ -206,14 +210,13 @@ async def _load_kpi_records(kpi: Dict[str, Any], org_id: str, reporting_period: 
     query: Dict[str, Any] = {
         "$or": [{"org_id": org_id}, {"organization_id": org_id}],
         "is_current": True,
-        "status": {"$ne": "draft"},
     }
     query.update(FilterBuilder.build_category_filter(
         kpi.get("category_name"), kpi.get("subcategory"), kpi.get("sub_subcategory")
     ))
     query.update(FilterBuilder.build_filters(kpi.get("filters") or []))
     period_filter = build_reporting_period_filter(reporting_period)
-    query = {"$and": [query, period_filter]}
+    query = with_approved_records({"$and": [query, period_filter]})
     return await collection.find(query, {
         "_id": 0,
         "id": 1,
@@ -253,7 +256,7 @@ async def calculate_kpi_contribution(
     source_type = kpi.get("source_type")
     if source_type == "constant":
         value = ((kpi.get("source_config") or {}).get("constant") or {}).get("value")
-        return (float(value), [{"id": f"constant:{kpi_id}", "field_values": {"value": value}}]) if value is not None else (None, [])
+        return (float(value), [{"id": f"constant:{kpi_id}", "field_values": {"value": value}}]) if value else (None, [])
 
     if source_type in {"base_year", "org_profile"}:
         config = (kpi.get("source_config") or {}).get(source_type) or {}
@@ -294,6 +297,8 @@ async def calculate_kpi_contribution(
         elif operation == "ratio_scaled":
             num, den = (ordered + [None, None])[:2]
             result = (num / den * float(composite.get("scale") or 1)) if num is not None and den else None
+            if result is not None and str(kpi.get("metric_code") or "").startswith("BRSR_P3_E11_LTIFR"):
+                result = round(result, 2)
         else:
             result = sum(values)
         return result, source_records
@@ -308,9 +313,11 @@ async def calculate_kpi_contribution(
         input_fields = ((kpi.get("source_config") or {}).get("calculated") or {}).get("input_fields") or []
         if not formula or not input_fields:
             return None, records
-        per_entry = mapping_rule == "average_of_entry_formula" or (
-            (kpi.get("metadata") or {}).get("calculation_scope") == "per_record_then_period_aggregate"
-            and mapping_rule not in {"ratio_of_period_totals", "formula"}
+        per_entry = kpi.get("metric_code") not in PERIOD_TOTAL_FORMULA_KPIS and (
+            mapping_rule == "average_of_entry_formula" or (
+                (kpi.get("metadata") or {}).get("calculation_scope") == "per_record_then_period_aggregate"
+                and mapping_rule not in {"ratio_of_period_totals", "formula"}
+            )
         )
         period_aggregation = (kpi.get("metadata") or {}).get("period_aggregation") or "average"
         return _formula_value(records, formula, input_fields, per_entry, period_aggregation), records
@@ -328,6 +335,8 @@ async def calculate_kpi_contribution(
         kpi.get("value_field") or None,
         aggregation_target_unit,
     )
+    if result.get("valid_record_count") == 0:
+        return None, []
     return result.get("value"), records
 
 

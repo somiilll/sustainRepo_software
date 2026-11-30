@@ -1,3 +1,4 @@
+import { getActiveTimezone as orgTimezone } from '../utils/dateTimeUtils';
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { Link } from 'react-router-dom';
@@ -78,7 +79,7 @@ export default function Profile() {
 
   const name = user?.full_name || user?.email || '';
   const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '?';
-  const since = user?.created_at ? new Date(user.created_at).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }) : null;
+  const since = user?.created_at ? new Date(user.created_at).toLocaleDateString('en-US', { timeZone: orgTimezone(), year: 'numeric', month: 'long', day: 'numeric' }) : null;
 
   return (
     <div className="space-y-6" data-testid="profile-page">

@@ -7,6 +7,7 @@
  * 3. Target Definition (Type, Goal, Baseline)
  * 4. Tracking (Mode, Values, Thresholds)
  */
+import { numberGuard } from '../lib/numericGuards';
 import React, { useState, useEffect, useMemo } from 'react';
 import axios from 'axios';
 import { useAuth } from '../contexts/AuthContext';
@@ -42,13 +43,12 @@ const GOAL_TYPES = [
   { value: 'upper_limit', label: 'Upper Limit (≤)', description: 'Value should not exceed' },
   { value: 'lower_limit', label: 'Lower Limit (≥)', description: 'Value should not go below' },
   { value: 'range', label: 'Range', description: 'Value should be within range' },
-  { value: 'exact', label: 'Exact Value', description: 'Value should equal target' },
 ];
 
 const TRACKING_MODES = [
-  { value: 'static', label: 'Static', description: 'One target for a single year' },
-  { value: 'monthly', label: 'Monthly', description: 'Monthly target values' },
-  { value: 'yearly', label: 'Yearly', description: 'Target values for multiple years' },
+  { value: 'single_year', label: 'Single Year Target', description: 'One target for a single year' },
+  { value: 'monthly', label: 'Monthly Target', description: 'Monthly target values' },
+  { value: 'yearly', label: 'Year-by-year Target', description: 'Target values for multiple years' },
 ];
 
 // Generate future years only (up to 2060 for long-term targets like Net Zero)
@@ -120,14 +120,11 @@ export default function ESGTargetForm({ section, initialData, onSubmit, onCancel
       minimum_value: '',
       maximum_value: '',
       baseline: { period: '', value: '' },
-      percentage_direction: 'decrease',
-      percentage_amount: '',
-      tracking_mode: 'static',
+      tracking_mode: 'single_year',
       tracking_values: {},
       target_year: '',
       start_period: '',
       end_period: '',
-      thresholds: { green: '', amber: '', red: '' },
     };
     
     if (!initialData) return base;
@@ -138,7 +135,6 @@ export default function ESGTargetForm({ section, initialData, onSubmit, onCancel
       // Map reporting_period to target_year for backward compatibility
       target_year: initialData.target_year || initialData.reporting_period || '',
       baseline: initialData.baseline || { period: '', value: '' },
-      thresholds: initialData.thresholds || { green: '', amber: '', red: '' },
       tracking_values: initialData.tracking_values || {},
       facility_ids: initialData.facility_ids || [],
     };
@@ -235,6 +231,9 @@ export default function ESGTargetForm({ section, initialData, onSubmit, onCancel
     return kpiHierarchy[formData.category]?.[formData.subcategory] || [];
   }, [kpiHierarchy, formData.category, formData.subcategory]);
 
+  const shareOf = availableKPIs.find(k => k.kpi_id === formData.kpi_id)?.share_of || null;
+  const isShareTarget = formData.target_type === 'percentage' && !!shareOf;
+
   // Handle KPI selection
   const handleKPISelect = (kpiId) => {
     const kpi = availableKPIs.find(k => k.kpi_id === kpiId);
@@ -243,6 +242,7 @@ export default function ESGTargetForm({ section, initialData, onSubmit, onCancel
       updateField('kpi_name', kpi.metric_name);
       updateField('unit', kpi.unit);
       updateField('baseline_mapping_key', kpi.baseline_mapping_key || '');
+      if (!kpi.share_of && formData.target_type === 'percentage') updateField('target_type', 'absolute');
     }
   };
 
@@ -394,23 +394,28 @@ export default function ESGTargetForm({ section, initialData, onSubmit, onCancel
         if (formData.goal_type === 'range') {
           if (!formData.baseline?.value) return false;
         }
-        // Baseline is mandatory for static tracking mode
-        if (formData.tracking_mode === 'static') {
-          if (!formData.baseline?.value || !formData.baseline?.period) return false;
+        // Baseline is optional (year and value go together), but percentage targets need it
+        if (formData.tracking_mode === 'single_year') {
+          const hasValue = formData.baseline?.value !== '' && formData.baseline?.value != null;
+          const hasYear = !!formData.baseline?.period;
+          if (hasValue !== hasYear) return false;
+          if (hasValue && parseFloat(formData.baseline.value) < 0) return false;
         }
         return true;
       case 3: // Tracking
-        if (formData.tracking_mode === 'static') {
-          if (formData.target_type === 'percentage') {
-            return formData.target_year && formData.percentage_amount !== '';
+        if (formData.tracking_mode === 'single_year') {
+          if (isShareTarget) {
+            const tv = parseFloat(formData.target_value);
+            return formData.target_year && formData.target_value !== '' && tv >= 0 && tv <= 100;
           }
-          return formData.target_year && formData.target_value !== '';
+          return formData.target_year && formData.target_value !== '' && parseFloat(formData.target_value) >= 0;
         }
+        const valuesOk = Object.keys(formData.tracking_values).length > 0 && Object.values(formData.tracking_values).every(v => v === '' || parseFloat(v) >= 0);
         if (formData.tracking_mode === 'yearly') {
-          return formData.start_period && formData.end_period && Object.keys(formData.tracking_values).length > 0;
+          return formData.start_period && formData.end_period && valuesOk;
         }
         // For monthly/quarterly/half_yearly, need target_year and at least one value
-        return formData.target_year && Object.keys(formData.tracking_values).length > 0;
+        return formData.target_year && valuesOk;
       default:
         return true;
     }
@@ -433,7 +438,7 @@ export default function ESGTargetForm({ section, initialData, onSubmit, onCancel
   const prepareSubmitData = (status) => {
     // Determine reporting_period based on tracking mode
     let reportingPeriod = '';
-    if (formData.tracking_mode === 'static') {
+    if (formData.tracking_mode === 'single_year') {
       reportingPeriod = formData.target_year;
     } else if (formData.tracking_mode === 'yearly') {
       reportingPeriod = `${formData.start_period} - ${formData.end_period}`;
@@ -441,34 +446,18 @@ export default function ESGTargetForm({ section, initialData, onSubmit, onCancel
       reportingPeriod = formData.target_year;
     }
 
-    // Compute target_value for percentage type from baseline
-    let computedTargetValue = formData.target_value ? parseFloat(formData.target_value) : null;
-    if (formData.target_type === 'percentage' && formData.baseline?.value && formData.percentage_amount) {
-      const bv = parseFloat(formData.baseline.value);
-      const pct = parseFloat(formData.percentage_amount);
-      if (!isNaN(bv) && !isNaN(pct)) {
-        computedTargetValue = formData.percentage_direction === 'increase' 
-          ? bv * (1 + pct / 100) 
-          : bv * (1 - pct / 100);
-      }
-    }
+    const computedTargetValue = formData.target_value ? parseFloat(formData.target_value) : null;
 
     return {
       ...formData,
       reporting_period: reportingPeriod,
       target_value: computedTargetValue,
-      percentage_direction: formData.target_type === 'percentage' ? formData.percentage_direction : null,
-      percentage_amount: formData.target_type === 'percentage' && formData.percentage_amount ? parseFloat(formData.percentage_amount) : null,
+      unit: isShareTarget ? '%' : formData.unit,
       minimum_value: formData.minimum_value ? parseFloat(formData.minimum_value) : null,
       maximum_value: formData.maximum_value ? parseFloat(formData.maximum_value) : null,
       baseline: formData.baseline?.value ? {
         period: formData.baseline.period,
         value: parseFloat(formData.baseline.value)
-      } : null,
-      thresholds: (formData.thresholds?.green || formData.thresholds?.amber || formData.thresholds?.red) ? {
-        green: formData.thresholds.green ? parseFloat(formData.thresholds.green) : null,
-        amber: formData.thresholds.amber ? parseFloat(formData.thresholds.amber) : null,
-        red: formData.thresholds.red ? parseFloat(formData.thresholds.red) : null,
       } : null,
       tracking_values: Object.keys(formData.tracking_values).length > 0 
         ? Object.fromEntries(Object.entries(formData.tracking_values).map(([k, v]) => [k, parseFloat(v)]))
@@ -586,14 +575,6 @@ export default function ESGTargetForm({ section, initialData, onSubmit, onCancel
                   </p>
                 </Card>
               )}
-
-              {formData.kpi_id && (
-                <Card className="p-3 bg-emerald-50 border-emerald-200">
-                  <p className="text-sm font-medium text-emerald-800">Selected KPI</p>
-                  <p className="text-sm text-emerald-700">{formData.kpi_name}</p>
-                  {formData.unit && <p className="text-xs text-emerald-600">Unit: {formData.unit}</p>}
-                </Card>
-              )}
             </div>
           </div>
         );
@@ -660,8 +641,8 @@ export default function ESGTargetForm({ section, initialData, onSubmit, onCancel
 
       case 2: // Target Definition
         const filteredTargetTypes = TARGET_TYPES.filter(t => {
-          // Hide percentage for monthly/yearly
-          if (t.value === 'percentage' && formData.tracking_mode !== 'static') return false;
+          // Percentage targets: single-year share KPIs only
+          if (t.value === 'percentage' && (formData.tracking_mode !== 'single_year' || !shareOf)) return false;
           // Intensity by revenue: org only
           if (t.value === 'intensity_revenue' && formData.scope_type !== 'organization') return false;
           return true;
@@ -680,13 +661,11 @@ export default function ESGTargetForm({ section, initialData, onSubmit, onCancel
                       updateField('tracking_values', {});
                       updateField('target_value', '');
                       // Reset target_type to absolute if switching away from static and percentage was selected
-                      if (mode.value !== 'static' && formData.target_type === 'percentage') {
+                      if (mode.value !== 'single_year' && formData.target_type === 'percentage') {
                         updateField('target_type', 'absolute');
                       }
                       // Auto-set goal_type based on tracking mode
-                      if (mode.value === 'static') {
-                        updateField('goal_type', 'exact');
-                      } else if (formData.goal_type === 'exact' || formData.goal_type === 'range') {
+                      if (formData.goal_type === 'exact' || formData.goal_type === 'range') {
                         updateField('goal_type', 'upper_limit');
                       }
                     }}
@@ -719,10 +698,7 @@ export default function ESGTargetForm({ section, initialData, onSubmit, onCancel
             <div>
               <Label className="text-sm font-medium">Goal Type *</Label>
               <div className="grid grid-cols-2 gap-3 mt-2">
-                {(formData.tracking_mode === 'static'
-                  ? GOAL_TYPES.filter(g => g.value === 'exact')
-                  : GOAL_TYPES.filter(g => g.value === 'upper_limit' || g.value === 'lower_limit')
-                ).map(goal => (
+                {GOAL_TYPES.filter(g => g.value === 'upper_limit' || g.value === 'lower_limit').map(goal => (
                   <Card 
                     key={goal.value}
                     className={`p-3 cursor-pointer border-2 transition-colors ${formData.goal_type === goal.value ? 'border-emerald-500 bg-emerald-50' : 'border-stone-200 hover:border-stone-300'}`}
@@ -744,7 +720,7 @@ export default function ESGTargetForm({ section, initialData, onSubmit, onCancel
                     <Input
                       type="number"
                       value={formData.minimum_value}
-                      onChange={(e) => updateField('minimum_value', e.target.value)}
+                      {...numberGuard((e) => updateField('minimum_value', e.target.value))}
                       placeholder="Min value"
                       className="mt-1"
                     />
@@ -754,7 +730,7 @@ export default function ESGTargetForm({ section, initialData, onSubmit, onCancel
                     <Input
                       type="number"
                       value={formData.maximum_value}
-                      onChange={(e) => updateField('maximum_value', e.target.value)}
+                      {...numberGuard((e) => updateField('maximum_value', e.target.value))}
                       placeholder="Max value"
                       className="mt-1"
                     />
@@ -763,11 +739,11 @@ export default function ESGTargetForm({ section, initialData, onSubmit, onCancel
               </div>
             )}
 
-            {formData.tracking_mode === 'static' && (
-            <div className="pt-4 border-t">
+            {formData.tracking_mode === 'single_year' && (
+            <div className="pt-4 border-t" data-testid="baseline-section">
               <div className="flex items-center gap-2 mb-1">
                 <Label className="text-sm font-medium">
-                  Baseline *
+                  {isShareTarget ? 'Baseline % (optional)' : 'Baseline (optional)'}
                 </Label>
                 {baselineFromGHG && !(formData.target_type === 'intensity_revenue' || formData.target_type === 'intensity_production') && (
                   <Badge className="bg-emerald-100 text-emerald-700 text-xs gap-1">
@@ -779,13 +755,13 @@ export default function ESGTargetForm({ section, initialData, onSubmit, onCancel
               <p className="text-xs text-text-muted mb-2">
                 {(formData.target_type === 'intensity_revenue' || formData.target_type === 'intensity_production')
                   ? 'Enter base year intensity value manually (e.g., 0.85 tCO₂e/tonne)'
-                  : formData.tracking_mode === 'static' 
-                    ? 'Required reference point for static target progress calculations'
+                  : formData.tracking_mode === 'single_year' 
+                    ? (isShareTarget ? "Optional. Enter the baseline year's % share" : 'Optional. If you add a baseline year, enter its value too; the comparison then starts from that year.')
                     : 'Reference point for progress calculations'}
               </p>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <Label className="text-xs text-text-muted">Baseline Period</Label>
+                  <Label className="text-xs text-text-muted">Baseline Year</Label>
                   <Select 
                     value={formData.baseline?.period || ''} 
                     onValueChange={(v) => {
@@ -794,7 +770,7 @@ export default function ESGTargetForm({ section, initialData, onSubmit, onCancel
                     }}
                   >
                     <SelectTrigger className="mt-1">
-                      <SelectValue placeholder="Select period" />
+                      <SelectValue placeholder="Select year" />
                     </SelectTrigger>
                     <SelectContent>
                       {generateReportingYears(orgReportingType === 'FY' ? 'financial_year' : 'calendar_year', 10).map(year => (
@@ -808,10 +784,10 @@ export default function ESGTargetForm({ section, initialData, onSubmit, onCancel
                   <Input
                     type="number"
                     value={formData.baseline?.value || ''}
-                    onChange={(e) => {
+                    {...numberGuard((e) => {
                       updateNestedField('baseline', 'value', e.target.value);
                       setBaselineFromGHG(false); // User modified, no longer from GHG
-                    }}
+                    })}
                     placeholder="Baseline value"
                     className="mt-1"
                   />
@@ -833,7 +809,7 @@ export default function ESGTargetForm({ section, initialData, onSubmit, onCancel
             </div>
 
             {/* Static Mode - Single Year + Target Value */}
-            {formData.tracking_mode === 'static' && (
+            {formData.tracking_mode === 'single_year' && (
               <div className="space-y-4">
                 <div>
                   <Label className="text-sm font-medium">Target Year *</Label>
@@ -849,67 +825,27 @@ export default function ESGTargetForm({ section, initialData, onSubmit, onCancel
                   </Select>
                 </div>
                 <div>
-                  {formData.target_type === 'percentage' ? (
-                    <>
-                      <Label className="text-sm font-medium">Target % Change *</Label>
-                      <div className="flex gap-2 mt-1">
-                        <Select value={formData.percentage_direction} onValueChange={(v) => updateField('percentage_direction', v)}>
-                          <SelectTrigger className="w-36" data-testid="percentage-direction">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="decrease">Decrease by</SelectItem>
-                            <SelectItem value="increase">Increase by</SelectItem>
-                          </SelectContent>
-                        </Select>
-                        <div className="relative flex-1">
-                          <Input
-                            type="number"
-                            value={formData.percentage_amount}
-                            onChange={(e) => updateField('percentage_amount', e.target.value)}
-                            placeholder="e.g., 20"
-                            data-testid="percentage-amount-input"
-                          />
-                          <span className="absolute right-3 top-1/2 -translate-y-1/2 text-text-muted text-sm">%</span>
-                        </div>
-                      </div>
-                      {formData.percentage_amount && formData.baseline?.value && (
-                        <p className="text-xs text-emerald-600 mt-1">
-                          Computed target: {(() => {
-                            const bv = parseFloat(formData.baseline.value);
-                            const pct = parseFloat(formData.percentage_amount);
-                            if (isNaN(bv) || isNaN(pct)) return 'N/A';
-                            const tv = formData.percentage_direction === 'increase' ? bv * (1 + pct / 100) : bv * (1 - pct / 100);
-                            return `${tv.toLocaleString()} ${formData.unit || ''}`;
-                          })()}
-                        </p>
-                      )}
-                    </>
-                  ) : (
-                    <>
-                      <Label className="text-sm font-medium">
-                        {(formData.target_type === 'intensity_revenue' || formData.target_type === 'intensity_production') 
-                          ? 'Target Intensity Value *' : 'Target Value *'}
-                      </Label>
-                      <div className="flex gap-2 mt-1">
-                        <Input
-                          type="number"
-                          value={formData.target_value}
-                          onChange={(e) => updateField('target_value', e.target.value)}
-                          placeholder={formData.target_type === 'intensity_revenue' ? 'e.g., 0.45' : formData.target_type === 'intensity_production' ? 'e.g., 0.45' : 'Enter target value'}
-                          className="flex-1"
-                          data-testid="target-value-input"
-                        />
-                        <div className="px-3 py-2 bg-stone-100 rounded-md text-sm text-text-muted flex items-center whitespace-nowrap">
-                          {formData.target_type === 'intensity_revenue' 
-                            ? `${formData.unit || 'unit'}/Mn revenue`
-                            : formData.target_type === 'intensity_production'
-                              ? `${formData.unit || 'unit'}/production unit`
-                              : formData.unit || 'unit'}
-                        </div>
-                      </div>
-                    </>
-                  )}
+                <Label className="text-sm font-medium">
+                  {isShareTarget ? 'Target % *' : (formData.target_type === 'intensity_revenue' || formData.target_type === 'intensity_production') 
+                    ? 'Target Intensity Value *' : 'Target Value *'}
+                </Label>
+                <div className="flex gap-2 mt-1">
+                  <Input
+                    type="number"
+                    value={formData.target_value}
+                    {...numberGuard((e) => updateField('target_value', e.target.value), { max: isShareTarget ? 100 : undefined })}
+                    placeholder={isShareTarget ? 'e.g., 40' : formData.target_type === 'intensity_revenue' ? 'e.g., 0.45' : formData.target_type === 'intensity_production' ? 'e.g., 0.45' : 'Enter target value'}
+                    className="flex-1"
+                    data-testid="target-value-input"
+                  />
+                  <div className="px-3 py-2 bg-stone-100 rounded-md text-sm text-text-muted flex items-center whitespace-nowrap">
+                    {isShareTarget ? '%' : formData.target_type === 'intensity_revenue' 
+                      ? `${formData.unit || 'unit'}/Mn revenue`
+                      : formData.target_type === 'intensity_production'
+                        ? `${formData.unit || 'unit'}/production unit`
+                        : formData.unit || 'unit'}
+                  </div>
+                </div>
                 </div>
               </div>
             )}
@@ -956,7 +892,7 @@ export default function ESGTargetForm({ section, initialData, onSubmit, onCancel
                           <Input
                             type="number"
                             value={formData.tracking_values?.[year] || ''}
-                            onChange={(e) => updateField('tracking_values', { ...formData.tracking_values, [year]: e.target.value })}
+                            {...numberGuard((e) => updateField('tracking_values', { ...formData.tracking_values, [year]: e.target.value }))}
                             placeholder="Value"
                             className="mt-1"
                           />
@@ -995,7 +931,7 @@ export default function ESGTargetForm({ section, initialData, onSubmit, onCancel
                           <Input
                             type="number"
                             value={formData.tracking_values?.[key] || ''}
-                            onChange={(e) => updateField('tracking_values', { ...formData.tracking_values, [key]: e.target.value })}
+                            {...numberGuard((e) => updateField('tracking_values', { ...formData.tracking_values, [key]: e.target.value }))}
                             placeholder="Value"
                             className="mt-1"
                           />
@@ -1006,43 +942,6 @@ export default function ESGTargetForm({ section, initialData, onSubmit, onCancel
                 )}
               </div>
             )}
-
-            <div className="pt-4 border-t">
-              <Label className="text-sm font-medium">Warning Thresholds (Optional)</Label>
-              <p className="text-xs text-text-muted mb-2">For dashboard indicators</p>
-              <div className="grid grid-cols-3 gap-4">
-                <div>
-                  <Label className="text-xs text-green-600">Green (On Track)</Label>
-                  <Input
-                    type="number"
-                    value={formData.thresholds?.green || ''}
-                    onChange={(e) => updateNestedField('thresholds', 'green', e.target.value)}
-                    placeholder="e.g., 90"
-                    className="mt-1"
-                  />
-                </div>
-                <div>
-                  <Label className="text-xs text-amber-600">Amber (Warning)</Label>
-                  <Input
-                    type="number"
-                    value={formData.thresholds?.amber || ''}
-                    onChange={(e) => updateNestedField('thresholds', 'amber', e.target.value)}
-                    placeholder="e.g., 75"
-                    className="mt-1"
-                  />
-                </div>
-                <div>
-                  <Label className="text-xs text-red-600">Red (At Risk)</Label>
-                  <Input
-                    type="number"
-                    value={formData.thresholds?.red || ''}
-                    onChange={(e) => updateNestedField('thresholds', 'red', e.target.value)}
-                    placeholder="e.g., 50"
-                    className="mt-1"
-                  />
-                </div>
-              </div>
-            </div>
           </div>
         );
 

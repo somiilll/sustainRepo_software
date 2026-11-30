@@ -22,6 +22,7 @@ const processList = (items = []) => items.map((p) => (typeof p === 'string' ? { 
 const evidenceItem = (file) => ({ ...file, filename: file.filename || file.original_filename, url: file.url || (file.file_id || file.id ? `/api/files/${file.file_id || file.id}` : undefined) });
 const titleCase = (value = '') => String(value).replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 const noop = () => {};
+const OPEN_FAILED_MESSAGE = 'Could not open this evidence file';
 
 const proposalToEmission = (proposal, formConfig) => {
   const snapshot = proposal.entity_snapshot || {};
@@ -39,6 +40,7 @@ const proposalToEmission = (proposal, formConfig) => {
 export default function EmissionProposalForm({ proposal, editing, onCancel, onSaved }) {
   const { getAuthHeader } = useAuth();
   const [formConfig, setFormConfig] = useState(null);
+  const [facilities, setFacilities] = useState([]);
   const [draft, setDraft] = useState(null);
   const [saving, setSaving] = useState(false);
   const snapshot = proposal.entity_snapshot || {};
@@ -62,6 +64,14 @@ export default function EmissionProposalForm({ proposal, editing, onCancel, onSa
     })();
     return () => { active = false; };
   }, [snapshot.category_id, snapshot.category, snapshot.scope, getAuthHeader]);
+
+  useEffect(() => {
+    let active = true;
+    axios.get(`${API}/api/facilities`, { headers: getAuthHeader() })
+      .then(({ data }) => { if (active) setFacilities(data || []); })
+      .catch((err) => console.error('Failed to load facilities', err));
+    return () => { active = false; };
+  }, [getAuthHeader]);
 
   const emission = useMemo(() => proposalToEmission(proposal, formConfig), [proposal, formConfig]);
   const isC7 = emission.scope === 'scope3' && /^C7\b/.test(emission.category || '') && Array.isArray(emission.employees);
@@ -95,11 +105,14 @@ export default function EmissionProposalForm({ proposal, editing, onCancel, onSa
           const fileId = file.file_id || file.id;
           return (
             <div key={fileId || idx} className="mt-2 flex items-center justify-between gap-2 rounded-md border border-stone-200 bg-stone-50 p-2">
-              <span className="min-w-0 truncate text-stone-700">{file.filename || `Evidence ${idx + 1}`}</span>
-              {fileId && (
+              <span className="min-w-0">
+                <span className="block truncate text-stone-700">{file.filename || `Evidence ${idx + 1}`}</span>
+                {file.file_removed && <span className="block text-xs text-amber-700" data-testid={`proposal-evidence-removed-${idx}`}>Evidence removed with the deleted entry</span>}
+              </span>
+              {fileId && !file.file_removed && (
                 <span className="flex shrink-0 gap-1">
-                  <Button type="button" variant="ghost" size="sm" onClick={() => openSecureFile(fileId).catch(console.error)} data-testid={`proposal-evidence-view-${idx}`}><Eye className="mr-1 h-4 w-4" />View</Button>
-                  <Button type="button" variant="ghost" size="sm" onClick={() => downloadSecureFile(fileId)} data-testid={`proposal-evidence-download-${idx}`}><Download className="mr-1 h-4 w-4" />Download</Button>
+                  <Button type="button" variant="ghost" size="sm" onClick={() => openSecureFile(fileId).catch(() => toast.error(OPEN_FAILED_MESSAGE))} data-testid={`proposal-evidence-view-${idx}`}><Eye className="mr-1 h-4 w-4" />View</Button>
+                  <Button type="button" variant="ghost" size="sm" onClick={() => Promise.resolve(downloadSecureFile(fileId)).catch(() => toast.error(OPEN_FAILED_MESSAGE))} data-testid={`proposal-evidence-download-${idx}`}><Download className="mr-1 h-4 w-4" />Download</Button>
                 </span>
               )}
             </div>
@@ -179,7 +192,7 @@ export default function EmissionProposalForm({ proposal, editing, onCancel, onSa
         draft={draft} onDraftChange={setDraft} editingEmission={emission} activitySearchTerm="" loadingScope3EF={false} loadingBiogenicCategories={false}
         isCalculatingEditEmployee={false} isEditLoading={false} editFormConfigLoading={false} dynamicInputFields={dynamicInputFields}
         effectiveCalculatedEmissions={calculated} isCalculating={false} isSaving={saving} setActivitySearchTerm={noop}
-        facilities={[{ id: draft.values.facility_id, name: emission.facility_name || 'Facility', is_active: true }]}
+        facilities={facilities.some((f) => f.id === draft.values.facility_id) ? facilities : [{ id: draft.values.facility_id, name: emission.facility_name || 'Facility', is_active: true }, ...facilities]}
         dynamicScopes={[{ code: emission.scope, name: titleCase(emission.scope) }]} hasScope3Access centralizedUnits={[]}
         fuelDatabase={[fuel]} selectedFuel={fuel} isEditC7EmployeeCommuting={isC7} editActiveMonths={c7Months} ModuleDynamicFieldsRenderer={null}
         getCategoriesForScope={[emission.category].filter(Boolean)} getFuelsForCategory={[fuel]} availableScope3Methods={[]} availableScope3ActivityTypes={[]}

@@ -3,7 +3,7 @@
  * Generates comprehensive Governance performance report
  */
 
-import { BasePDFGenerator, COLORS, PAGE, BENCHMARKS } from './BasePDFGenerator';
+import { BasePDFGenerator, COLORS, BENCHMARKS } from './BasePDFGenerator';
 
 export class GovernanceReportGenerator extends BasePDFGenerator {
   constructor(options = {}) {
@@ -29,7 +29,6 @@ export class GovernanceReportGenerator extends BasePDFGenerator {
   preCalculateData() {
     this.data = {
       apDays: this.kpis.ap_days?.value || this.governance.ap_days,
-      antiCompetitive: this.governance.anti_competitive || 0,
       dataBreaches: this.governance.data_breaches || 0,
       violations: this.governance.violations || 0,
       corruptionCases: this.governance.corruption_cases || 0,
@@ -97,7 +96,6 @@ export class GovernanceReportGenerator extends BasePDFGenerator {
     
     const kpis = [
       { label: 'AP Days', value: this.data.apDays, unit: 'days', subtitle: `Benchmark: ${BENCHMARKS.apDays.typical}`, color: apDaysStatus },
-      { label: 'Anti-Competitive Cases', value: this.data.antiCompetitive, unit: '', color: this.data.antiCompetitive > 0 ? COLORS.attention : COLORS.achievement },
       { label: 'Data Breaches', value: this.data.dataBreaches, unit: '', color: this.data.dataBreaches > 0 ? COLORS.declined : COLORS.achievement },
       { label: 'Compliance Violations', value: this.data.violations, unit: '', color: this.data.violations > 0 ? COLORS.attention : COLORS.achievement },
     ];
@@ -182,7 +180,6 @@ export class GovernanceReportGenerator extends BasePDFGenerator {
       ['Category', 'Count', 'Status'],
       ['Regulatory Violations', this.formatNumber(this.data.violations), this.data.violations > 0 ? 'Action needed' : 'Clear'],
       ['Data Breaches', this.formatNumber(this.data.dataBreaches), this.data.dataBreaches > 0 ? 'Action needed' : 'Clear'],
-      ['Anti-Competitive Cases', this.formatNumber(this.data.antiCompetitive), this.data.antiCompetitive > 0 ? 'Review' : 'Clear'],
     ];
     
     this.addFullWidthTable(tableData, COLORS.governance);
@@ -199,7 +196,6 @@ export class GovernanceReportGenerator extends BasePDFGenerator {
     
     // Match testId from DashboardGovernance.jsx SectionCard components
     await this.addChartFromRef('section-corruption', 'Corruption Cases', 70);
-    await this.addChartFromRef('section-anti-competitive', 'Anti-Competitive Cases', 60);
     
     this.addSubsectionTitle('Ethics Metrics');
     

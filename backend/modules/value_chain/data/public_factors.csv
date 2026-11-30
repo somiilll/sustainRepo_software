@@ -1,0 +1,74 @@
+category,key,name,unit,co2e,country,source,year,notes
+material,steel_primary,Steel (made from ore),kg,2.35,,Public average (worldsteel-type),2023,Indicative cradle-to-gate. Replace with own list.
+material,steel_recycled,Steel (recycled / electric furnace),kg,0.65,,Public average,2023,Indicative cradle-to-gate. Replace with own list.
+material,stainless_steel,Stainless steel,kg,4.9,,Public average,2023,Indicative cradle-to-gate. Replace with own list.
+material,cast_iron,Cast iron,kg,1.9,,Public average,2023,Indicative cradle-to-gate. Replace with own list.
+material,aluminium_primary,Aluminium (new metal),kg,16.0,,Public average (IAI-type),2023,Indicative cradle-to-gate. Replace with own list.
+material,aluminium_recycled,Aluminium (recycled),kg,0.8,,Public average,2023,Indicative cradle-to-gate. Replace with own list.
+material,copper,Copper,kg,3.8,,Public average,2023,Indicative cradle-to-gate. Replace with own list.
+material,brass,Brass,kg,3.2,,Public average,2023,Indicative cradle-to-gate. Replace with own list.
+material,zinc,Zinc,kg,3.9,,Public average,2023,Indicative cradle-to-gate. Replace with own list.
+material,pp,Plastic PP,kg,2.0,,Public average (PlasticsEurope-type),2023,Indicative cradle-to-gate. Replace with own list.
+material,pe_hd,Plastic PE-HD,kg,1.9,,Public average (PlasticsEurope-type),2023,Indicative cradle-to-gate. Replace with own list.
+material,pe_ld,Plastic PE-LD / film,kg,2.1,,Public average (PlasticsEurope-type),2023,Indicative cradle-to-gate. Replace with own list.
+material,pvc,Plastic PVC,kg,2.4,,Public average (PlasticsEurope-type),2023,Indicative cradle-to-gate. Replace with own list.
+material,pet,Plastic PET,kg,2.5,,Public average (PlasticsEurope-type),2023,Indicative cradle-to-gate. Replace with own list.
+material,abs,Plastic ABS,kg,3.5,,Public average (PlasticsEurope-type),2023,Indicative cradle-to-gate. Replace with own list.
+material,pa6,Plastic PA6 (nylon 6),kg,7.9,,Public average (PlasticsEurope-type),2023,Indicative cradle-to-gate. Replace with own list.
+material,pa66,Plastic PA66 (nylon 6.6),kg,8.2,,Public average (PlasticsEurope-type),2023,Indicative cradle-to-gate. Replace with own list.
+material,pc,Plastic polycarbonate,kg,5.6,,Public average (PlasticsEurope-type),2023,Indicative cradle-to-gate. Replace with own list.
+material,pu_foam,Polyurethane foam,kg,4.2,,Public average,2023,Indicative cradle-to-gate. Replace with own list.
+material,rubber_synthetic,Rubber (synthetic),kg,3.2,,Public average,2023,Indicative cradle-to-gate. Replace with own list.
+material,rubber_natural,Rubber (natural),kg,1.6,,Public average,2023,Indicative cradle-to-gate. Replace with own list.
+material,glass_flat,Glass (flat),kg,1.3,,Public average,2023,Indicative cradle-to-gate. Replace with own list.
+material,glass_laminated,"Glass (laminated, car window)",kg,1.6,,Public average,2023,Indicative cradle-to-gate. Replace with own list.
+material,paper_cardboard,Paper / cardboard,kg,0.9,,Public average,2023,Indicative cradle-to-gate. Replace with own list.
+material,wood,Wood,kg,0.5,,Public average (biogenic carbon not counted),2023,Indicative cradle-to-gate. Replace with own list.
+material,cement,Cement,kg,0.85,,Public average,2023,Indicative cradle-to-gate. Replace with own list.
+material,paint,Paint / coating,kg,3.6,,Public average,2023,Indicative cradle-to-gate. Replace with own list.
+transport,road,Truck (road),tkm,0.09,,Public default (GLEC-type),2023,kg CO2e per tonne-km. Indicative. Replace with own list.
+transport,rail,Train (rail),tkm,0.025,,Public default (GLEC-type),2023,kg CO2e per tonne-km. Indicative. Replace with own list.
+transport,sea,Ship (sea container),tkm,0.016,,Public default (GLEC-type),2023,kg CO2e per tonne-km. Indicative. Replace with own list.
+transport,inland_water,Barge (inland waterway),tkm,0.03,,Public default (GLEC-type),2023,kg CO2e per tonne-km. Indicative. Replace with own list.
+transport,air,Aeroplane (air freight),tkm,0.6,,Public default (GLEC-type),2023,kg CO2e per tonne-km. Indicative. Replace with own list.
+packaging,cardboard_box,Cardboard box / carton,kg,0.9,,Public average,2023,Indicative. Replace with own list.
+packaging,plastic_film,Plastic film / foil,kg,2.1,,Public average,2023,Indicative. Replace with own list.
+packaging,wood_pallet,Wooden pallet / crate,kg,0.5,,Public average,2023,Indicative. Replace with own list.
+packaging,steel_strap,Steel strap / steel crate,kg,2.35,,Public average,2023,Indicative. Replace with own list.
+packaging,foam,Foam / bubble wrap,kg,3.5,,Public average,2023,Indicative. Replace with own list.
+waste,landfill,Waste to landfill,kg,0.45,,Public average (DESNZ-type),2023,Mixed waste. Indicative. Replace with own list.
+waste,incineration,Waste incinerated,kg,0.5,,Public average (DESNZ-type),2023,Mixed waste without energy credit. Indicative. Replace with own list.
+waste,recycling,Waste recycled,kg,0.02,,Public average (DESNZ-type),2023,Collection and sorting only. Indicative. Replace with own list.
+waste,scrap_metal_recycling,Metal scrap recycled,kg,0.02,,Public average,2023,Collection and sorting only. Indicative. Replace with own list.
+waste,wastewater,Waste water treated,m3,0.4,,Public average,2023,Per cubic metre. Indicative. Replace with own list.
+electricity,grid_global,Grid electricity (world average),kWh,0.47,,Public average (IEA-type),2023,Used when no country factor exists. Replace with own list.
+electricity,grid,"Grid electricity, Austria",kWh,0.09,Austria,Public average (EEA / Ember-type, generation mix),2023,Indicative. Not in the Annex II list (EU and EEA countries). Replace with own list.
+electricity,grid,"Grid electricity, Belgium",kWh,0.14,Belgium,Public average (EEA / Ember-type, generation mix),2023,Indicative. Not in the Annex II list (EU and EEA countries). Replace with own list.
+electricity,grid,"Grid electricity, Bulgaria",kWh,0.39,Bulgaria,Public average (EEA / Ember-type, generation mix),2023,Indicative. Not in the Annex II list (EU and EEA countries). Replace with own list.
+electricity,grid,"Grid electricity, Croatia",kWh,0.16,Croatia,Public average (EEA / Ember-type, generation mix),2023,Indicative. Not in the Annex II list (EU and EEA countries). Replace with own list.
+electricity,grid,"Grid electricity, Cyprus",kWh,0.60,Cyprus,Public average (EEA / Ember-type, generation mix),2023,Indicative. Not in the Annex II list (EU and EEA countries). Replace with own list.
+electricity,grid,"Grid electricity, Czech Republic",kWh,0.40,Czech Republic,Public average (EEA / Ember-type, generation mix),2023,Indicative. Not in the Annex II list (EU and EEA countries). Replace with own list.
+electricity,grid,"Grid electricity, Denmark",kWh,0.13,Denmark,Public average (EEA / Ember-type, generation mix),2023,Indicative. Not in the Annex II list (EU and EEA countries). Replace with own list.
+electricity,grid,"Grid electricity, Estonia",kWh,0.40,Estonia,Public average (EEA / Ember-type, generation mix),2023,Indicative. Not in the Annex II list (EU and EEA countries). Replace with own list.
+electricity,grid,"Grid electricity, Finland",kWh,0.07,Finland,Public average (EEA / Ember-type, generation mix),2023,Indicative. Not in the Annex II list (EU and EEA countries). Replace with own list.
+electricity,grid,"Grid electricity, France",kWh,0.05,France,Public average (EEA / Ember-type, generation mix),2023,Indicative. Not in the Annex II list (EU and EEA countries). Replace with own list.
+electricity,grid,"Grid electricity, Germany",kWh,0.38,Germany,Public average (EEA / Ember-type, generation mix),2023,Indicative. Not in the Annex II list (EU and EEA countries). Replace with own list.
+electricity,grid,"Grid electricity, Greece",kWh,0.33,Greece,Public average (EEA / Ember-type, generation mix),2023,Indicative. Not in the Annex II list (EU and EEA countries). Replace with own list.
+electricity,grid,"Grid electricity, Hungary",kWh,0.20,Hungary,Public average (EEA / Ember-type, generation mix),2023,Indicative. Not in the Annex II list (EU and EEA countries). Replace with own list.
+electricity,grid,"Grid electricity, Ireland",kWh,0.29,Ireland,Public average (EEA / Ember-type, generation mix),2023,Indicative. Not in the Annex II list (EU and EEA countries). Replace with own list.
+electricity,grid,"Grid electricity, Italy",kWh,0.26,Italy,Public average (EEA / Ember-type, generation mix),2023,Indicative. Not in the Annex II list (EU and EEA countries). Replace with own list.
+electricity,grid,"Grid electricity, Latvia",kWh,0.12,Latvia,Public average (EEA / Ember-type, generation mix),2023,Indicative. Not in the Annex II list (EU and EEA countries). Replace with own list.
+electricity,grid,"Grid electricity, Lithuania",kWh,0.12,Lithuania,Public average (EEA / Ember-type, generation mix),2023,Indicative. Not in the Annex II list (EU and EEA countries). Replace with own list.
+electricity,grid,"Grid electricity, Luxembourg",kWh,0.09,Luxembourg,Public average (EEA / Ember-type, generation mix),2023,Indicative. Not in the Annex II list (EU and EEA countries). Replace with own list.
+electricity,grid,"Grid electricity, Malta",kWh,0.40,Malta,Public average (EEA / Ember-type, generation mix),2023,Indicative. Not in the Annex II list (EU and EEA countries). Replace with own list.
+electricity,grid,"Grid electricity, Netherlands",kWh,0.27,Netherlands,Public average (EEA / Ember-type, generation mix),2023,Indicative. Not in the Annex II list (EU and EEA countries). Replace with own list.
+electricity,grid,"Grid electricity, Poland",kWh,0.66,Poland,Public average (EEA / Ember-type, generation mix),2023,Indicative. Not in the Annex II list (EU and EEA countries). Replace with own list.
+electricity,grid,"Grid electricity, Portugal",kWh,0.14,Portugal,Public average (EEA / Ember-type, generation mix),2023,Indicative. Not in the Annex II list (EU and EEA countries). Replace with own list.
+electricity,grid,"Grid electricity, Romania",kWh,0.25,Romania,Public average (EEA / Ember-type, generation mix),2023,Indicative. Not in the Annex II list (EU and EEA countries). Replace with own list.
+electricity,grid,"Grid electricity, Slovakia",kWh,0.11,Slovakia,Public average (EEA / Ember-type, generation mix),2023,Indicative. Not in the Annex II list (EU and EEA countries). Replace with own list.
+electricity,grid,"Grid electricity, Slovenia",kWh,0.19,Slovenia,Public average (EEA / Ember-type, generation mix),2023,Indicative. Not in the Annex II list (EU and EEA countries). Replace with own list.
+electricity,grid,"Grid electricity, Spain",kWh,0.14,Spain,Public average (EEA / Ember-type, generation mix),2023,Indicative. Not in the Annex II list (EU and EEA countries). Replace with own list.
+electricity,grid,"Grid electricity, Sweden",kWh,0.03,Sweden,Public average (EEA / Ember-type, generation mix),2023,Indicative. Not in the Annex II list (EU and EEA countries). Replace with own list.
+electricity,grid,"Grid electricity, Switzerland",kWh,0.03,Switzerland,Public average (EEA / Ember-type, generation mix),2023,Indicative. Not in the Annex II list (EU and EEA countries). Replace with own list.
+electricity,grid,"Grid electricity, Norway",kWh,0.03,Norway,Public average (EEA / Ember-type, generation mix),2023,Indicative. Not in the Annex II list (EU and EEA countries). Replace with own list.
+electricity,grid,"Grid electricity, Iceland",kWh,0.00,Iceland,Public average (EEA / Ember-type, generation mix),2023,Indicative. Not in the Annex II list (EU and EEA countries). Replace with own list.

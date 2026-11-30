@@ -199,7 +199,7 @@ async def _enrich_targets_with_progress(targets_raw: List[Dict], organization_id
             "unit": t.get("unit", ""),
             "category": t.get("category", ""),
             "section": t.get("section", "environment"),
-            "tracking_mode": t.get("tracking_mode", "static"),
+            "tracking_mode": t.get("tracking_mode", "single_year"),
             "kpi_name": t.get("kpi_name", ""),
             "reporting_period": t.get("reporting_period", ""),
             "actual_value": None,
@@ -207,7 +207,7 @@ async def _enrich_targets_with_progress(targets_raw: List[Dict], organization_id
             "gap": None,
             "target_type": t.get("target_type", "absolute"),
             "goal_type": t.get("goal_type", "upper_limit"),
-            "target_direction": t.get("target_direction") or t.get("percentage_direction") or inferred_legacy_target_direction(t.get("name") or t.get("target_name", "")),
+            "target_direction": t.get("target_direction") or inferred_legacy_target_direction(t.get("name") or t.get("target_name", "")),
             "status": "No Data",
             "tracking_values": t.get("tracking_values"),
         }
@@ -234,17 +234,6 @@ async def _enrich_targets_with_progress(targets_raw: List[Dict], organization_id
                         actual_value = None
                     elif actual_value is not None:
                         actual_value = round(actual_value / denom["value"], 6)
-
-                # Percentage targets: recalculate absolute target from baseline × percentage
-                if t.get("target_type") == "percentage" and t.get("percentage_amount"):
-                    baseline = t.get("baseline") or {}
-                    bv = float(baseline.get("value", 0)) if baseline else 0
-                    pct = float(t.get("percentage_amount", 0))
-                    if bv and pct:
-                        direction = t.get("percentage_direction", "decrease")
-                        new_tv = bv * (1 + pct / 100) if direction == "increase" else bv * (1 - pct / 100)
-                        if target_value is None or abs((target_value or 0) - new_tv) > 0.01:
-                            target_value = new_tv
 
                 progress = _calculate_progress(actual_value, target_value, goal_type, t)
                 entry["actual_value"] = actual_value
@@ -316,7 +305,7 @@ async def _enrich_sbti_targets_with_progress(targets_raw: List[Dict], organizati
             "unit": target.get("unit", ""),
             "category": "SBTi",
             "section": "sbti",
-            "tracking_mode": "static",
+            "tracking_mode": "single_year",
             "kpi_name": target.get("kpi_name", ""),
             "reporting_period": target.get("target_year", ""),
             "actual_value": actual_value,
@@ -458,7 +447,7 @@ async def build_executive_mis_report(filters: Dict[str, Any], current_user: dict
 
 async def dashboard_recycled_water(organization_id: str, facility_ids: Optional[List[str]], filters: Optional[Dict[str, Any]] = None) -> float:
     """Apply the Environment dashboard's approved-record scope to Water Recycle."""
-    query: Dict[str, Any] = {"org_id": organization_id, "category": "Water", "subcategory": "Recycle", "approval_status": {"$in": ["approved", "not_required", None]}}
+    query: Dict[str, Any] = {"org_id": organization_id, "category": "Water", "subcategory": {"$in": ["Recycle", "Recycled"]}, "approval_status": {"$in": ["approved", "not_required", None]}}
     if facility_ids:
         query["facility_id"] = {"$in": facility_ids}
     if filters:

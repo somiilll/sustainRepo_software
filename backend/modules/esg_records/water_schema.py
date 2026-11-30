@@ -1,4 +1,4 @@
-"""Water (Consumption / Withdrawal / Discharge / Recycle): field keys, KPI rows and entry rules."""
+"""Water (Consumption / Withdrawal / Discharge / Recycled): field keys, KPI rows and entry rules."""
 from typing import Any, Dict, List, Optional
 
 from .env_schema import ENV_LABELS, ENV_SUM_RULES, apply_table_rules, field_default_unit
@@ -108,10 +108,10 @@ def discharge_rows() -> List[Dict[str, Any]]:
 
 
 def recycle_rows() -> List[Dict[str, Any]]:
-    return [_row("total_quantity_of_water_recycled", "Total Quantity of Water Recycled", old_code="ENV_WATER_CONSUPTION_COPY_1")]
+    return [_row("total_quantity_of_water_recycled", "Total Water recycled", old_code="ENV_WATER_CONSUPTION_COPY_1")]
 
 
-ROWS = {"Withdrawal": withdrawal_rows, "Discharge": discharge_rows, "Recycle": recycle_rows}
+ROWS = {"Withdrawal": withdrawal_rows, "Discharge": discharge_rows, "Recycled": recycle_rows}
 
 # ----------------------------------------------------------------------------
 # Entry rules (leaf -> root order)
@@ -287,7 +287,8 @@ def apply_water_rules(category: Optional[str], subcategory: Optional[str],
     def value_with_unit(value, key, target_key=None):
         target_key = target_key or key
         normalized_value = in_unit(value, key, target_key) if key != target_key else value
-        return f"{_fmt(normalized_value)} {unit_of(target_key)}"
+        unit = unit_of(target_key)
+        return f"{_fmt(normalized_value)} {unit}" if unit and unit != "Number" else _fmt(normalized_value)
 
     def entered_breakdown(keys, target_key):
         parts = [
@@ -315,7 +316,7 @@ def apply_water_rules(category: Optional[str], subcategory: Optional[str],
         elif abs(values[parent] - total) > max(TOLERANCE, abs(total) * 1e-6):
             raise ValueError(
                 f"{_label(parent)} is {value_with_unit(values[parent], parent)}, but its detailed entries total "
-                f"{_fmt(total)} {unit_of(parent)} ({entered_breakdown(entered, parent)}). "
+                f"{value_with_unit(total, parent)} ({entered_breakdown(entered, parent)}). "
                 f"Enter only {_label(parent)} and leave its details blank, or update the listed details so they total "
                 f"{value_with_unit(values[parent], parent)}."
             )

@@ -5,6 +5,7 @@ Structure:
   air_emissions: { NOx, SOx, PM, VOC, HAP, Other, total }
 """
 from typing import Optional, List, Dict, Any
+from modules.dashboards.record_queries import APPROVED_RECORD_FILTER
 from .date_utils import build_date_filter
 
 
@@ -107,8 +108,7 @@ class EmissionsMetricsService:
         """Get GHG emissions from ESG records with scope breakdown"""
         base_query = {
             "org_id": org_id,
-            "is_current": {"$ne": False},
-            "status": {"$ne": "draft"},
+            **APPROVED_RECORD_FILTER,
             "category": {"$regex": "^Emissions$", "$options": "i"},
             "subcategory": {"$regex": "^GHG Emissions$", "$options": "i"}
         }
@@ -152,8 +152,7 @@ class EmissionsMetricsService:
         """Get air emissions from ESG records by pollutant type"""
         base_query = {
             "org_id": org_id,
-            "is_current": {"$ne": False},
-            "status": {"$ne": "draft"},
+            **APPROVED_RECORD_FILTER,
             "category": {"$regex": "^Emissions$", "$options": "i"},
             "subcategory": {"$regex": "^Air Emissions$", "$options": "i"}
         }

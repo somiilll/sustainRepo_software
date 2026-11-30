@@ -52,19 +52,6 @@ const formatSavedMonths = (monthKeys) => {
   return `${monthNames.slice(0, -1).join(', ')}, and ${monthNames[monthNames.length - 1]}`;
 };
 
-const applyOcrEmissionMetadata = (payload, ocrPrefillData) => {
-  if (!ocrPrefillData) return payload;
-  const canonicalPayload = { ...payload };
-  ['naics_code', 'naics_label', 'naics_commodity', 'ef_database', 'accounting_rationale']
-    .forEach((field) => delete canonicalPayload[field]);
-  const invoiceNumber = String(ocrPrefillData.invoice_number || '').trim();
-  return {
-    ...canonicalPayload,
-    source_of_information: invoiceNumber ? `Invoice No. ${invoiceNumber}` : canonicalPayload.source_of_information,
-    record_source: 'OCR invoice upload',
-  };
-};
-
 export function useEmissionSubmit(ctx) {
   const submit = async () => {
     const {
@@ -90,8 +77,6 @@ export function useEmissionSubmit(ctx) {
       // Optional supplier context
       supplierContext = null,
       assignedReportingPeriod = null,
-      // OCR context for finalize-import
-      ocrPrefillData = null,
       // Evidence files are staged locally and only uploaded after record persistence.
       commitDraftEvidence = null,
     } = ctx;
@@ -387,11 +372,11 @@ export function useEmissionSubmit(ctx) {
           preparedTrips.push({
             tripRow,
             calculation,
-            payload: applyOcrEmissionMetadata({
+            payload: {
               ...c6Module.buildCreatePayload(data, { ...baseCtx, ...calculation }),
               ...(frequency === 'yearly' && { frequency_type: 'yearly' }),
               submission_batch_id: submissionBatchId,
-            }, ocrPrefillData),
+            },
           });
         }
 
@@ -493,7 +478,7 @@ export function useEmissionSubmit(ctx) {
         // 3. POST + UI semantics (kept here — orchestration responsibility of the page/form)
         if (c7Built.mode === 'yearly') {
           try {
-            const response = await axios.post(`${API}${c7Built.endpoint}`, applyOcrEmissionMetadata(c7Built.payload, ocrPrefillData), {
+            const response = await axios.post(`${API}${c7Built.endpoint}`, c7Built.payload, {
               headers: getAuthHeader(),
             });
             if (response.data?.id) {
@@ -539,10 +524,10 @@ export function useEmissionSubmit(ctx) {
         for (const { monthKey, monthCo2e, payload } of c7Built.payloads) {
           totalCo2e += monthCo2e;
           try {
-            const response = await axios.post(`${API}${c7Built.endpoint}`, applyOcrEmissionMetadata({
+            const response = await axios.post(`${API}${c7Built.endpoint}`, {
               ...payload,
               submission_batch_id: submissionBatchId,
-            }, ocrPrefillData), {
+            }, {
               headers: getAuthHeader(),
             });
             if (response.data?.id) {
@@ -693,14 +678,14 @@ export function useEmissionSubmit(ctx) {
               return;
             }
 
-            const yPayload = applyOcrEmissionMetadata({
+            const yPayload = {
               ...yearlyMod.buildCreatePayload(yearlyData, {
                 ...yBaseCtx,
                 ...yearlyCalculation,
               }),
               // Yearly-only marker (legacy parity)
               frequency_type: 'yearly',
-          }, ocrPrefillData);
+          };
 
             const yResp = await axios.post(apiBase, yPayload, { headers: getAuthHeader() });
             if (yResp.data?.id) {
@@ -838,13 +823,13 @@ export function useEmissionSubmit(ctx) {
             monthKey,
             data,
             calculation: rowCalculation,
-            payload: applyOcrEmissionMetadata({
+            payload: {
               ...dispatchActiveModule.buildCreatePayload(data, {
                 ...baseCtx,
                 ...rowCalculation,
               }),
               submission_batch_id: submissionBatchId,
-            }, ocrPrefillData),
+            },
           });
         }
 

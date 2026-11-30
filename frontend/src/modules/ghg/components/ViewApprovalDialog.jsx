@@ -10,6 +10,7 @@
  * - `original_snapshot` carries pre-edit values for update requests.
  * - `edit_history` carries edits made while pending.
  */
+import { formatDateTime as orgFormatDateTime } from '../../../utils/dateTimeUtils';
 import React, { useEffect, useState } from 'react';
 import { resolveEmissionQuantity } from '../emissions/shared/utils/emissionQuantity';
 import {
@@ -208,7 +209,7 @@ export default function ViewApprovalDialog({
           </div>
           <div className="flex items-center gap-2">
             <Calendar className="w-3.5 h-3.5 text-text-muted" />
-            {request.submitted_at ? new Date(request.submitted_at).toLocaleString() : '—'}
+            {request.submitted_at ? orgFormatDateTime(request.submitted_at) : '—'}
           </div>
         </div>
 
@@ -266,7 +267,7 @@ export default function ViewApprovalDialog({
                       </span>
                       <span className="text-text-muted">·</span>
                       <span className="text-text-muted">
-                        {edit.edited_at ? new Date(edit.edited_at).toLocaleString() : '—'}
+                        {edit.edited_at ? orgFormatDateTime(edit.edited_at) : '—'}
                       </span>
                     </div>
                     <span className="text-blue-700">

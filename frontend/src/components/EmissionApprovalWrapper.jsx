@@ -9,6 +9,7 @@
  * - Evidence Documents
  */
 
+import { formatDate as orgFormatDate } from '../utils/dateTimeUtils';
 import React, { useState, useEffect, useMemo } from 'react';
 import axios from 'axios';
 import { useAuth } from '../contexts/AuthContext';
@@ -283,7 +284,7 @@ export default function EmissionApprovalWrapper({ item, onClose, onApproved }) {
           </span>
           <span className="flex items-center gap-1">
             <Clock className="w-4 h-4" />
-            {item.submitted_at ? new Date(item.submitted_at).toLocaleDateString() : 'N/A'}
+            {item.submitted_at ? orgFormatDate(item.submitted_at) : 'N/A'}
           </span>
           <span className="text-stone-400">|</span>
           <span><strong>Category:</strong> {snapshot.category}</span>

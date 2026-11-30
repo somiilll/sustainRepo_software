@@ -1,6 +1,8 @@
 import { useLinkedFrameworks, LinkedFromTag } from '../modules/framework-links';
+import QuestionEvidence from './QuestionEvidence';
 import React, { useState, useEffect, useMemo } from 'react';
 import axios from 'axios';
+import { postQuestionResponse } from '../lib/kpiOverride';
 import { useAuth } from '../contexts/AuthContext';
 import { useDateFormatter } from '../hooks/useDateFormatter';
 
@@ -51,6 +53,8 @@ import {
 } from './ui/collapsible';
 import { toast } from 'sonner';
 import { QuestionVersionHistory } from './QuestionVersionHistory';
+import useKpiOverrides from '../hooks/useKpiOverrides';
+import MatchKpiButton from './kpi-source/MatchKpiButton';
 import { mergeBRSRAutofill } from '../utils/brsrAutofill';
 import { 
   Loader2, 
@@ -852,8 +856,8 @@ export function QuestionRenderer({ config, value, onChange, isEditing: isEditing
     
     const statusConfig = {
       pending_approval: { label: 'Completed, Awaiting Approval', className: 'bg-amber-100 text-amber-800' },
-      approved: { label: 'Completed, Approved', className: 'bg-green-100 text-green-800' },
-      rejected: { label: 'Completed, Rejected', className: 'bg-red-100 text-red-800' },
+      approved: { label: 'Approved', className: 'bg-green-100 text-green-800' },
+      rejected: { label: 'Rejected', className: 'bg-red-100 text-red-800' },
       draft: { label: 'Draft', className: 'bg-blue-100 text-blue-800' },
       in_progress: { label: 'In progress', className: 'bg-yellow-100 text-yellow-800' },
       completed: { label: 'Completed', className: 'bg-green-100 text-green-800' },
@@ -873,16 +877,19 @@ export function QuestionRenderer({ config, value, onChange, isEditing: isEditing
   // Version history button for header
   const renderVersionHistoryButton = () => {
     return (
-      <Button
-        variant="ghost"
-        size="sm"
-        data-testid={`question-history-btn-${config.question_key}`}
-        onClick={onOpenTimeline}
-        className="h-7 px-2 text-xs"
-        title="View history"
-      >
-        <Clock className="w-3 h-3" />
-      </Button>
+      <>
+        <QuestionEvidence framework={allResponses?.framework} questionKey={config.question_key} reportingPeriod={allResponses?.reporting_year ? String(allResponses.reporting_year) : null} canEdit={canEditQuestion} />
+        <Button
+          variant="ghost"
+          size="sm"
+          data-testid={`question-history-btn-${config.question_key}`}
+          onClick={onOpenTimeline}
+          className="h-7 px-2 text-xs"
+          title="View history"
+        >
+          <Clock className="w-3 h-3" />
+        </Button>
+      </>
     );
   };
 
@@ -3261,6 +3268,7 @@ export default function ESGQuestionnaire({
   const [internalReportingYear, setInternalReportingYear] = useState(() => getCurrentReportingYear(effectiveYearType));
   const reportingYear = externalReportingYear || internalReportingYear;
   const setReportingYear = setInternalReportingYear;
+  const { overrides: kpiOverrides, refresh: refreshKpiOverrides } = useKpiOverrides({ framework, period: reportingYear, enabled: isAdmin, getAuthHeader });
   const [configs, setConfigs] = useState([]);
   const [responses, setResponses] = useState({});
   const [summary, setSummary] = useState(null);
@@ -3360,8 +3368,7 @@ export default function ESGQuestionnaire({
   // Question-level save (saves only the specified question)
   const saveQuestion = async (questionKey, value, status = 'completed') => {
     try {
-      await axios.post(
-        `${API}/esg-questionnaire/response`,
+      await postQuestionResponse(`${API}/esg-questionnaire/response`,
         { 
           question_key: questionKey, 
           value, 
@@ -3500,6 +3507,12 @@ export default function ESGQuestionnaire({
               <div className="space-y-5">
                 {questions.map((config) => (
                   <div key={config.question_key} className="rounded-xl border border-stone-200 bg-white p-5 shadow-sm mb-5 last:mb-0">
+                  {isAdmin && kpiOverrides.has(config.question_key) && (
+                    <div className="mb-2 flex justify-end">
+                      <MatchKpiButton framework={framework} questionKey={config.question_key} label={config.question} period={reportingYear}
+                                      overrides={kpiOverrides} getAuthHeader={getAuthHeader} onResolved={() => { refreshKpiOverrides(); fetchData(); }} />
+                    </div>
+                  )}
                   <QuestionRenderer
                     config={config}
                     value={mergeBRSRAutofill(responses[config.question_key], liveKPIAutofillByQuestion[config.question_key]?.value)}

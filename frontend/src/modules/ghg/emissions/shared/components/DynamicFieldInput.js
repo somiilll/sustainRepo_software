@@ -3,6 +3,7 @@
  * Renders a single input field based on field configuration
  */
 
+import { isPercentField } from '../../../../lib/numericGuards';
 import React from 'react';
 import { Input } from '../../../../../components/ui/input';
 import { Label } from '../../../../../components/ui/label';
@@ -100,8 +101,8 @@ export const DynamicFieldInput = ({
               onChange={(e) => onChange && onChange(e.target.value)}
               disabled={disabled}
               placeholder={inputPlaceholder}
-              min={min}
-              max={max}
+              min={min ?? 0}
+              max={max ?? (isPercentField({ label, unit: fieldUnit, field_key: variable }) ? 100 : undefined)}
               step={step || 'any'}
               className={`
                 flex-1 h-10 bg-stone-50 border border-stone-200 rounded-lg px-3

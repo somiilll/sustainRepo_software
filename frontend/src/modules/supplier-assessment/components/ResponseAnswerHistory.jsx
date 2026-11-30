@@ -1,8 +1,9 @@
+import { getActiveTimezone as orgTimezone } from '../../../utils/dateTimeUtils';
 import React from 'react';
 import { CheckCircle2, CircleDot, FileText, MessageSquare, RotateCcw, X, XCircle } from 'lucide-react';
 import { Button } from '../../../components/ui/button';
 
-const dateTime = (value) => value ? new Date(value).toLocaleString(undefined, { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—';
+const dateTime = (value) => value ? new Date(value).toLocaleString(undefined, { timeZone: orgTimezone(), day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—';
 const answerText = (answer) => typeof answer === 'boolean' ? (answer ? 'Yes' : 'No') : answer === undefined || answer === null || answer === '' ? 'Not answered' : String(answer);
 
 const eventDetails = (entry) => {

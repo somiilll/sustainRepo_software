@@ -8,7 +8,7 @@ the original definitions in server.py.
 from datetime import datetime, timezone
 
 import jwt
-from fastapi import Depends, HTTPException
+from fastapi import Depends, HTTPException, Request
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 
 from shared.database.mongo import db
@@ -75,7 +75,7 @@ async def mark_supplier_invitation_accepted_on_login(user: dict, organization: d
     )
 
 
-async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(security)) -> dict:
+async def get_current_user(request: Request, credentials: HTTPAuthorizationCredentials = Depends(security)) -> dict:
     """
     Resolve and validate the bearer token, returning the user document.
 
@@ -97,6 +97,9 @@ async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(s
         raise HTTPException(status_code=401, detail="Token has expired")
     except jwt.InvalidTokenError:
         raise HTTPException(status_code=401, detail="Invalid token")
+
+    from modules.auth.sessions import verify_session
+    await verify_session(payload.get("sid"), user_id, touch=request.headers.get("X-Passive-Request") != "1")
 
     user = await db.users.find_one({"id": user_id}, {"_id": 0})
     if user is None:

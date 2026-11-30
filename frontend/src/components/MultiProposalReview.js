@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
 import { useAuth } from '../contexts/AuthContext';
 import { formatDateTime as formatDateTimeUtil } from '../utils/dateTimeUtils';
+import { useOrganization } from '../contexts/OrganizationContext';
 import { Card, CardContent, CardHeader, CardTitle } from './ui/card';
 import { Button } from './ui/button';
 import { Badge } from './ui/badge';
@@ -35,6 +36,7 @@ import EvidenceFileLink from './EvidenceFileLink';
 import { createDraftEvidence, draftEvidence, persistedEvidence, revokeDraftEvidences, toEvidencePayload, uploadDraftEvidences } from '../lib/draftEvidence';
 import CategoryFieldsForm, { hasCategoryForm } from './CategoryFieldsForm';
 import EmissionProposalForm from './EmissionProposalForm';
+import ApprovalStepsTimeline from './ApprovalStepsTimeline';
 
 const API = process.env.REACT_APP_BACKEND_URL;
 
@@ -124,9 +126,10 @@ export default function MultiProposalReview({
     cur && { ...cur, values: typeof updater === 'function' ? updater(cur.values) : updater }
   ));
 
+  const { timezone } = useOrganization();
   const formatDateTime = (dateStr) => {
     if (!dateStr) return '-';
-    return formatDateTimeUtil(dateStr);
+    return formatDateTimeUtil(dateStr, timezone);
   };
 
   // Get human-readable field label from config
@@ -158,10 +161,14 @@ export default function MultiProposalReview({
   // Format reporting period for display
   const formatReportingPeriod = (reportingPeriod) => {
     if (!reportingPeriod) return '-';
-    const { year, month, quarter, reporting_type } = reportingPeriod;
+    if (typeof reportingPeriod === 'string') {
+      const [year, month] = reportingPeriod.split('-');
+      return MONTHS[Number(month) - 1] ? `${MONTHS[Number(month) - 1]} ${year}` : reportingPeriod;
+    }
+    const { year, month, quarter, reporting_type, financial_year, calendar_year } = reportingPeriod;
     
     if (reporting_type === 'quarterly' && quarter) {
-      return `Q${quarter} ${year}`;
+      return `${/^Q/.test(quarter) ? quarter : `Q${quarter}`} ${financial_year || calendar_year || year}`;
     } else if (month) {
       const monthName = MONTHS[Number(month) - 1] || month;
       return `${monthName} ${year}`;
@@ -187,10 +194,11 @@ export default function MultiProposalReview({
       setDataLevel(proposalsRes.data.data_level || '');
       
       // Fetch KPI field config for human-readable labels
-      if (entityType !== 'emission_record' && proposalsRes.data.current_record?.category_id) {
+      const categoryId = proposalsRes.data.current_record?.category_id || historyProposal?.entity_snapshot?.category_id;
+      if (entityType !== 'emission_record' && categoryId) {
         try {
           const configRes = await axios.get(
-            `${API}/api/esg-records/categories/${section}/${proposalsRes.data.current_record.category_id}`,
+            `${API}/api/esg-records/categories/${section}/${categoryId}`,
             { headers }
           );
           setFieldConfig(configRes.data);
@@ -388,15 +396,22 @@ export default function MultiProposalReview({
     <div className="space-y-6">
       {/* Header */}
       {historyProposal ? (
-        <div className={`rounded-lg border p-4 ${historyProposal.status === 'approved' ? 'border-green-200 bg-green-50' : historyProposal.status === 'cancelled' ? 'border-stone-200 bg-stone-50' : 'border-red-200 bg-red-50'}`} data-testid="history-status-banner">
-          <p className={`font-semibold ${historyProposal.status === 'approved' ? 'text-green-800' : historyProposal.status === 'cancelled' ? 'text-stone-700' : 'text-red-800'}`}>
-            {historyProposal.status === 'approved' ? 'Approved' : historyProposal.status === 'cancelled' ? 'Cancelled' : 'Rejected'}
-            {historyProposal.resolved_by_name ? ` by ${historyProposal.resolved_by_name}` : ''}
+        <div className={`rounded-lg border p-4 ${historyProposal.status === 'approved' ? 'border-green-200 bg-green-50' : ['cancelled'].includes(historyProposal.status) ? 'border-stone-200 bg-stone-50' : ['pending', 'in_review'].includes(historyProposal.status) ? 'border-amber-200 bg-amber-50' : 'border-red-200 bg-red-50'}`} data-testid="history-status-banner">
+          {historyProposal.viewer_action?.action === 'approve' && (
+            <p className="mb-1 text-sm font-semibold text-green-800" data-testid="history-your-action">
+              You approved · {formatDateTime(historyProposal.viewer_action.timestamp)}
+            </p>
+          )}
+          <p className={`font-semibold ${historyProposal.status === 'approved' ? 'text-green-800' : historyProposal.status === 'cancelled' ? 'text-stone-700' : ['pending', 'in_review'].includes(historyProposal.status) ? 'text-amber-800' : 'text-red-800'}`}>
+            {['pending', 'in_review'].includes(historyProposal.status)
+              ? `Awaiting Level ${historyProposal.awaiting_level || ''} approval`
+              : `${historyProposal.status === 'approved' ? 'Approved' : historyProposal.status === 'cancelled' ? 'Cancelled' : 'Rejected'}${historyProposal.status === 'rejected' && historyProposal.rejected_by_name ? ` by ${historyProposal.rejected_by_name}${historyProposal.rejected_level ? ` at Level ${historyProposal.rejected_level}` : ''}` : (historyProposal.approved_by_name || historyProposal.resolved_by_name) ? ` by ${historyProposal.approved_by_name || historyProposal.resolved_by_name}` : ''}`}
           </p>
           <p className="text-sm text-stone-600">{formatDateTime(historyProposal.resolved_at || historyProposal.updated_at)}</p>
           {historyProposal.status === 'rejected' && (historyProposal.rejection_reason || historyProposal.resolution_comment) && (
             <p className="mt-2 text-sm text-red-700"><strong>Rejection reason:</strong> {historyProposal.rejection_reason || historyProposal.resolution_comment}</p>
           )}
+          <ApprovalStepsTimeline steps={historyProposal.steps_completed} formatDateTime={formatDateTime} />
         </div>
       ) : (
       <div className="flex items-center justify-between">
@@ -560,8 +575,8 @@ export default function MultiProposalReview({
                     Proposal by {proposal.submitted_by_name || `User ${idx + 1}`}
                   </CardTitle>
                   {historyProposal ? (
-                    <Badge className={historyProposal.status === 'approved' ? 'bg-green-100 text-green-800' : historyProposal.status === 'cancelled' ? 'bg-stone-100 text-stone-700' : 'bg-red-100 text-red-800'}>
-                      {historyProposal.status === 'approved' ? 'Approved' : historyProposal.status === 'cancelled' ? 'Cancelled' : 'Rejected'}
+                    <Badge className={historyProposal.status === 'approved' ? 'bg-green-100 text-green-800' : historyProposal.status === 'cancelled' ? 'bg-stone-100 text-stone-700' : ['pending', 'in_review'].includes(historyProposal.status) ? 'bg-yellow-100 text-yellow-800' : 'bg-red-100 text-red-800'}>
+                      {historyProposal.status === 'approved' ? 'Approved' : historyProposal.status === 'cancelled' ? 'Cancelled' : ['pending', 'in_review'].includes(historyProposal.status) ? 'In review' : 'Rejected'}
                     </Badge>
                   ) : proposal.request_type === 'delete' ? (
                     <Badge className="bg-red-100 text-red-800" data-testid="delete-request-badge">Delete request</Badge>

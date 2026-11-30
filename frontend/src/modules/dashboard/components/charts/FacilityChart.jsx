@@ -1,5 +1,7 @@
 import React, { useMemo, useState } from 'react';
-import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from 'recharts';
+import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, LabelList } from 'recharts';
+import { SCOPE_COLORS, SCOPE_SHADES } from '../../scopeColors';
+import { formatNumber } from '../../services/numberFormat';
 
 const SCOPE_TABS = [
   { id: 'all', label: 'All' },
@@ -8,32 +10,27 @@ const SCOPE_TABS = [
   { id: 'scope3', label: 'Scope 3' },
 ];
 
-const ALL_BARS = [
-  { key: 'total', label: 'Total', color: '#334155' },
-  { key: 'scope1', label: 'Scope 1', color: '#10B981' },
-  { key: 'scope2', label: 'Scope 2', color: '#2563EB' },
-  { key: 'scope3', label: 'Scope 3', color: '#7C3AED' },
+const SCOPE_BARS = [
+  { key: 'scope1', label: 'Scope 1', color: SCOPE_COLORS.scope1 },
+  { key: 'scope2', label: 'Scope 2', color: SCOPE_COLORS.scope2 },
+  { key: 'scope3', label: 'Scope 3', color: SCOPE_COLORS.scope3 },
 ];
 
-const CATEGORY_COLORS = ['#047857', '#D97706', '#2563EB', '#C026D3', '#4D7C0F', '#E11D48', '#0891B2', '#4338CA', '#EA580C', '#7C3AED', '#A16207', '#0369A1', '#B91C1C', '#15803D', '#6D28D9'];
+const formatEmissions = formatNumber;
 
-const formatEmissions = (value) => Number(value || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 });
-
-function FacilityTooltip({ active, payload, label, activeScope }) {
+function FacilityTooltip({ active, payload, label }) {
   if (!active || !payload?.length) return null;
-  const row = payload[0]?.payload || {};
-  const scopeName = activeScope.replace('scope', 'Scope ');
-  const total = Number(row[activeScope] || 0);
-  if (activeScope !== 'all' && total <= 0) return null;
-
+  const items = payload.filter((item) => Number(item.value || 0) > 0 && item.dataKey !== 'total');
+  const total = items.reduce((sum, item) => sum + Number(item.value || 0), 0);
   return (
     <div className="min-w-[190px] rounded-lg border border-stone-200 bg-white p-3 shadow-lg" data-testid="facility-emissions-tooltip">
       <p className="text-xs font-semibold text-stone-800">{label}</p>
-      {activeScope !== 'all' && total > 0 && <p className="mt-1 border-b border-stone-100 pb-2 text-xs font-bold text-emerald-700">Total {scopeName}: {formatEmissions(total)} tCO₂e</p>}
+      <p className="mt-1 border-b border-stone-100 pb-2 text-xs font-bold text-stone-700">Total: {formatEmissions(total)} tCO₂e</p>
       <div className="mt-2 space-y-1">
-        {payload.filter((item) => Number(item.value || 0) > 0).map((item) => (
+        {items.map((item) => (
           <div key={item.name} className="flex items-center justify-between gap-4 text-[11px] text-stone-600">
-            <span className="truncate">{item.name}</span><span className="shrink-0 font-semibold text-stone-800">{formatEmissions(item.value)}</span>
+            <span className="flex items-center gap-1.5 truncate"><span className="h-2 w-2 rounded-sm" style={{ background: item.fill }} />{item.name}</span>
+            <span className="shrink-0 font-semibold text-stone-800">{formatEmissions(item.value)}</span>
           </div>
         ))}
       </div>
@@ -41,42 +38,44 @@ function FacilityTooltip({ active, payload, label, activeScope }) {
   );
 }
 
+const totalLabel = (props) => {
+  const { x, y, width, value } = props;
+  if (!value) return null;
+  return <text x={x + width / 2} y={y - 6} textAnchor="middle" fontSize={11} fontWeight={600} fill="#44403C">{formatEmissions(value)}</text>;
+};
+
 export default function FacilityChart({ facilities = [], height = 400, className = '', showScope3 = true }) {
   const [activeScope, setActiveScope] = useState('all');
   const tabs = showScope3 ? SCOPE_TABS : SCOPE_TABS.filter((tab) => tab.id !== 'scope3');
   const isFluid = height === '100%';
 
-  const selectedScopeData = useMemo(() => {
-    if (activeScope === 'all') return { rows: facilities.slice(0, 10), categoryKeys: [] };
-
-    const categoryTotals = new Map();
-    facilities.forEach((facility) => {
-      (facility.scopeCategories?.[activeScope] || []).forEach((category) => {
-        categoryTotals.set(category.name, (categoryTotals.get(category.name) || 0) + Number(category.value || 0));
-      });
-    });
-    const rankedCategories = [...categoryTotals.entries()]
-      .sort((a, b) => b[1] - a[1])
-      .map(([name], index) => ({ name, key: `category_${index}`, color: CATEGORY_COLORS[index % CATEGORY_COLORS.length] }));
-
+  const { rows, categoryKeys } = useMemo(() => {
+    const ranked = facilities.slice(0, 10);
+    if (activeScope === 'all') {
+      return { categoryKeys: [], rows: ranked.map((f) => ({ ...f, barTotal: (f.scope1 || 0) + (f.scope2 || 0) + (showScope3 ? (f.scope3 || 0) : 0) })) };
+    }
+    const totals = new Map();
+    ranked.forEach((f) => (f.scopeCategories?.[activeScope] || []).forEach((c) => totals.set(c.name, (totals.get(c.name) || 0) + Number(c.value || 0))));
+    const keys = [...totals.entries()].sort((a, b) => b[1] - a[1]).map(([name], i) => ({ name, key: `category_${i}`, color: (SCOPE_SHADES[activeScope] || SCOPE_SHADES.scope1)[i % (SCOPE_SHADES[activeScope] || SCOPE_SHADES.scope1).length] }));
     return {
-      categoryKeys: rankedCategories,
-      rows: facilities.slice(0, 10).map((facility) => {
-        const categoryValues = facility.scopeCategories?.[activeScope] || [];
-        const valuesByName = new Map(categoryValues.map((category) => [category.name, Number(category.value || 0)]));
-        const row = { ...facility };
-        rankedCategories.forEach((category) => { row[category.key] = valuesByName.get(category.name) || 0; });
+      categoryKeys: keys,
+      rows: ranked.map((f) => {
+        const byName = new Map((f.scopeCategories?.[activeScope] || []).map((c) => [c.name, Number(c.value || 0)]));
+        const row = { ...f, barTotal: Number(f[activeScope] || 0) };
+        keys.forEach((c) => { row[c.key] = byName.get(c.name) || 0; });
         return row;
       }),
     };
-  }, [activeScope, facilities]);
+  }, [activeScope, facilities, showScope3]);
 
   if (!facilities.length) {
     return <div className="flex h-48 items-center justify-center text-sm text-stone-400" data-testid="facility-empty">No facility data</div>;
   }
 
-  const visibleAllBars = showScope3 ? ALL_BARS : ALL_BARS.filter((bar) => bar.key !== 'scope3');
-
+  const bars = activeScope === 'all'
+    ? SCOPE_BARS.filter((bar) => showScope3 || bar.key !== 'scope3').map((bar) => ({ dataKey: bar.key, name: bar.label, color: bar.color }))
+    : categoryKeys.map((c) => ({ dataKey: c.key, name: c.name, color: c.color }));
+  
   return (
     <div className={`flex min-h-0 w-full flex-col ${className}`} data-testid="facility-chart">
       <div className="mb-3 flex flex-wrap gap-1.5" role="tablist" aria-label="Facility emissions scope filter">
@@ -84,18 +83,20 @@ export default function FacilityChart({ facilities = [], height = 400, className
           <button key={tab.id} type="button" role="tab" aria-selected={activeScope === tab.id} onClick={() => setActiveScope(tab.id)} data-testid={`facility-emissions-filter-${tab.id}`} className={`rounded-md border px-2.5 py-1 text-[11px] font-semibold transition-colors ${activeScope === tab.id ? 'border-primary bg-primary text-white' : 'border-stone-200 bg-white text-stone-600 hover:border-primary/30 hover:text-primary'}`}>{tab.label}</button>
         ))}
       </div>
-      <div className={isFluid ? 'min-h-[350px] flex-1' : ''}>
-        <ResponsiveContainer width="100%" height={isFluid ? '100%' : height}>
-          <BarChart data={selectedScopeData.rows} margin={{ top: 10, right: 10, left: 0, bottom: 40 }} barGap={5}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#E7E5E4" vertical={false} />
-            <XAxis dataKey="name" stroke="#A8A29E" fontSize={10} tickLine={false} axisLine={false} angle={-30} textAnchor="end" interval={0} />
-            <YAxis stroke="#A8A29E" fontSize={11} tickLine={false} axisLine={false} label={{ value: 'tCO₂e', angle: -90, position: 'insideLeft', offset: 15, style: { textAnchor: 'middle', fill: '#78716C', fontSize: 10, fontWeight: 600 } }} />
-            <Tooltip content={<FacilityTooltip activeScope={activeScope} />} />
-            <Legend wrapperStyle={{ fontSize: 11, paddingTop: 8 }} />
-            {activeScope === 'all' ? visibleAllBars.map((bar) => <Bar key={bar.key} dataKey={bar.key} name={bar.label} fill={bar.color} radius={[4, 4, 0, 0]} />) : <>
-              {selectedScopeData.categoryKeys.map((category) => <Bar key={category.key} dataKey={category.key} name={category.name} stackId="categories" fill={category.color} radius={[2, 2, 0, 0]} />)}
-            </>}
-          </BarChart>
+      <div className={isFluid ? 'min-h-[350px] flex-1' : ''} data-testid="facility-chart-scroll">
+        <ResponsiveContainer width="100%" height={isFluid ? '100%' : Math.max(Number(height) || 340, 300)}>
+          <BarChart data={rows} margin={{ top: 24, right: 12, left: 0, bottom: 4 }} barCategoryGap="30%">
+              <CartesianGrid strokeDasharray="3 3" stroke="#E7E5E4" vertical={false} />
+              <XAxis dataKey="name" stroke="#57534E" fontSize={11} tickLine={false} axisLine={false} interval={0} />
+              <YAxis stroke="#A8A29E" fontSize={11} tickLine={false} axisLine={false} width={64} label={{ value: 'tCO₂e', angle: -90, position: 'insideLeft', offset: 8, style: { textAnchor: 'middle', fill: '#78716C', fontSize: 10, fontWeight: 600 } }} />
+              <Tooltip content={<FacilityTooltip />} cursor={{ fill: 'rgba(0,0,0,0.03)' }} />
+              <Legend wrapperStyle={{ fontSize: 11, paddingTop: 8 }} />
+              {bars.map((bar, index) => (
+                <Bar key={bar.dataKey} dataKey={bar.dataKey} name={bar.name} stackId="facility" fill={bar.color} stroke="#fff" strokeWidth={1.5} radius={index === bars.length - 1 ? [4, 4, 0, 0] : 0}>
+                  {index === bars.length - 1 && <LabelList dataKey="barTotal" content={totalLabel} />}
+                </Bar>
+              ))}
+            </BarChart>
         </ResponsiveContainer>
       </div>
     </div>

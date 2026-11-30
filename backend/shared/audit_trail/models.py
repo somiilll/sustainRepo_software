@@ -6,6 +6,7 @@ from typing import Any
 class AuditAction(str, Enum):
     KPI_SYNCED = "kpi_synced"
     FRAMEWORK_LINKED = "framework_linked"
+    ORG_PROFILE_SYNCED = "org_profile_synced"
 
 
 class ChangeKind(str, Enum):
@@ -26,6 +27,7 @@ class AuditActor:
 
 
 KPI_SYNC_ACTOR = AuditActor(name="KPI Sync (System)")
+ORG_PROFILE_ACTOR = AuditActor(name="Organization Profile (System)")
 
 
 @dataclass(frozen=True)

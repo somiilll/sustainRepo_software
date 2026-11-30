@@ -18,7 +18,7 @@
  * @param {boolean} hideReportingPeriodSelector - Hide the period selector (when managed by parent)
  */
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import axios from 'axios';
 import { useAuth } from '../contexts/AuthContext';
 import { useDateFormatter } from '../hooks/useDateFormatter';
@@ -92,10 +92,10 @@ const API = process.env.REACT_APP_BACKEND_URL;
 
 // Status colors - now uses operational status
 const STATUS_COLORS = {
-  completed: 'bg-emerald-100 text-emerald-700 border-emerald-200',
-  in_progress: 'bg-blue-100 text-blue-700 border-blue-200',
+  completed: 'bg-blue-100 text-blue-700 border-blue-200',
+  in_progress: 'bg-amber-100 text-amber-700 border-amber-200',
   pending: 'bg-stone-100 text-stone-600 border-stone-200',
-  reopened: 'bg-amber-100 text-amber-700 border-amber-200',
+  reopened: 'bg-orange-100 text-orange-700 border-orange-200',
   overdue: 'bg-red-100 text-red-700 border-red-200',
   skipped: 'bg-stone-200 text-stone-600 border-stone-300',
 };
@@ -103,7 +103,7 @@ const STATUS_COLORS = {
 // Approval status colors
 const APPROVAL_STATUS_COLORS = {
   not_required: '',
-  pending_approval: 'bg-amber-100 text-amber-700 border-amber-200',
+  pending_approval: 'bg-purple-100 text-purple-700 border-purple-200',
   approved: 'bg-green-100 text-green-700 border-green-200',
   rejected: 'bg-red-100 text-red-700 border-red-200',
 };
@@ -163,6 +163,7 @@ export default function ESGRecordsTracker({
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [refreshTick, setRefreshTick] = useState(0);
+  const loadedOnce = useRef(false);
   const [categories, setCategories] = useState([]);
   const [facilities, setFacilities] = useState([]);
   const [users, setUsers] = useState([]);
@@ -323,7 +324,7 @@ export default function ESGRecordsTracker({
     if (!reportingPeriod) return;
     
     try {
-      if (showRefresh) setRefreshing(true);
+      if (showRefresh || loadedOnce.current) setRefreshing(true);
       else setLoading(true);
 
       const params = {
@@ -388,7 +389,7 @@ export default function ESGRecordsTracker({
           const progressRes = await axios.post(
             `${API}/api/esg-assignments/progress/bulk`,
             categoryList,
-            { headers }
+            { headers, params: { reporting_period: reportingPeriod } }
           );
           setCompletionStats(progressRes.data || {});
         }
@@ -431,6 +432,7 @@ export default function ESGRecordsTracker({
         stale: 0,
       });
     } finally {
+      loadedOnce.current = true;
       setLoading(false);
       setRefreshing(false);
       setRefreshTick((tick) => tick + 1);
@@ -628,7 +630,7 @@ export default function ESGRecordsTracker({
           facilityAssignmentsMap[facilityId] = fa.user_ids;
         }
         
-        await axios.post(
+        const facilityRes = await axios.post(
           `${API}/api/esg-records/assignments`,
           {
             entity_type: 'record_category',
@@ -658,13 +660,14 @@ export default function ESGRecordsTracker({
           { headers }
         );
         
+        notifySkippedSubcategories((facilityRes.data.assignments || []).flatMap(x => x?.errors || []));
         const totalAssignments = facilityAssignments.reduce((sum, [_, fa]) => sum + (fa.user_ids?.length || 0), 0);
         toast.success(`Created ${totalAssignments} assignment(s) across ${facilityAssignments.length} facility(ies)`);
       } else {
         // Organization level - send all users in one request (new V2 API)
         const isParentCategory = !assigningItem.subcategory;
         
-        await axios.post(
+        const assignmentRes = await axios.post(
           `${API}/api/esg-records/assignments`,
           {
             entity_type: 'record_category',
@@ -695,6 +698,7 @@ export default function ESGRecordsTracker({
           { headers }
         );
         
+        notifySkippedSubcategories(assignmentRes.data.assignment?.errors || []);
         toast.success(`Assignment saved for ${assignForm.assigned_user_ids.length} user(s)`);
       }
       
@@ -716,6 +720,15 @@ export default function ESGRecordsTracker({
   };
 
   // Handle wizard submit - adapts wizard form to existing API
+  const notifySkippedSubcategories = (errors) => {
+    const skipped = errors.filter(e => e?.subcategory);
+    if (skipped.length === 0) return;
+    toast.warning(
+      `Skipped ${skipped.length} subcategor${skipped.length === 1 ? 'y' : 'ies'} that do not allow this frequency: ${skipped.map(e => e.subcategory).join(', ')}`,
+      { duration: 10000 }
+    );
+  };
+
   const handleWizardSubmit = async (wizardForm) => {
     setAssigning(true);
     try {
@@ -770,7 +783,7 @@ export default function ESGRecordsTracker({
           };
         }
         
-        await axios.post(
+        const assignmentRes = await axios.post(
           `${API}/api/esg-records/assignments`,
           {
             entity_type: 'record_category',
@@ -800,13 +813,14 @@ export default function ESGRecordsTracker({
           { headers }
         );
         
+        notifySkippedSubcategories((assignmentRes.data.assignments || []).flatMap(x => x?.errors || []));
         const totalAssignments = facilityAssignments.reduce((sum, [_, fa]) => sum + (fa.user_ids?.length || 0), 0);
         toast.success(`Created ${totalAssignments} assignment(s) across ${facilityAssignments.length} facility(ies)`);
       } else {
         // Organization level
         const isParentCategory = !assigningItem.subcategory;
         
-        await axios.post(
+        const assignmentRes = await axios.post(
           `${API}/api/esg-records/assignments`,
           {
             entity_type: 'record_category',
@@ -837,6 +851,7 @@ export default function ESGRecordsTracker({
           { headers }
         );
         
+        notifySkippedSubcategories(assignmentRes.data.assignment?.errors || []);
         toast.success(`Assignment saved for ${wizardForm.assigned_user_ids.length} user(s)`);
       }
       
@@ -1075,10 +1090,10 @@ export default function ESGRecordsTracker({
     
     const config = {
       unassigned: { class: 'bg-stone-100 text-stone-500', label: 'Unassigned' },
-      partially_assigned: { class: 'bg-amber-100 text-amber-700', label: 'Partially Assigned' },
-      assigned: { class: 'bg-blue-100 text-blue-700', label: 'Assigned' },
-      in_progress: { class: 'bg-purple-100 text-purple-700', label: 'In Progress' },
-      completed: { class: 'bg-green-100 text-green-700', label: 'Completed' },
+      partially_assigned: { class: 'bg-orange-100 text-orange-700', label: 'Partially Assigned' },
+      assigned: { class: 'bg-slate-100 text-slate-700', label: 'Assigned' },
+      in_progress: { class: 'bg-amber-100 text-amber-700', label: 'In Progress' },
+      completed: { class: 'bg-blue-100 text-blue-700', label: 'Completed' },
     };
     
     const cfg = config[status] || config.unassigned;
@@ -1189,7 +1204,35 @@ export default function ESGRecordsTracker({
       }
     });
     
-    return Object.values(hierarchy);
+    return applyTrackerFilters(Object.values(hierarchy));
+  };
+
+  const dataFiltersActive = facilityFilter !== 'all' || statusFilter !== 'all' || userFilter !== 'all';
+  const filtersActive = dataFiltersActive || categoryFilter !== 'all';
+  const clearFilters = () => {
+    setCategoryFilter('all'); setFacilityFilter('all'); setStatusFilter('all'); setUserFilter('all');
+  };
+
+  // Hide rows the active filters exclude; assignments are already narrowed server-side
+  const applyTrackerFilters = (rows) => {
+    const covered = (cat, sub, subsub) => assignments.some(a => a.category === cat
+      && (!sub || !a.subcategory || a.subcategory === sub)
+      && (!subsub || !a.sub_subcategory || a.sub_subcategory === subsub));
+    return rows
+      .filter(row => categoryFilter === 'all' || row.category === categoryFilter)
+      .map(row => {
+        if (!dataFiltersActive) return row;
+        const subcategories = {};
+        Object.entries(row.subcategories).forEach(([key, sub]) => {
+          if (!covered(row.category, key)) return;
+          subcategories[key] = {
+            ...sub,
+            sub_subcategories: sub.sub_subcategories.filter(ss => covered(row.category, key, ss.sub_subcategory)),
+          };
+        });
+        return { ...row, subcategories };
+      })
+      .filter(row => !dataFiltersActive || covered(row.category));
   };
 
   if (loading || !reportingPeriod) {
@@ -1257,7 +1300,7 @@ export default function ESGRecordsTracker({
 
           {/* Category */}
           <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-            <SelectTrigger className="w-[150px]">
+            <SelectTrigger className="w-[150px]" data-testid="tracker-filter-category">
               <SelectValue placeholder="Category" />
             </SelectTrigger>
             <SelectContent>
@@ -1270,7 +1313,7 @@ export default function ESGRecordsTracker({
 
           {/* Facility */}
           <Select value={facilityFilter} onValueChange={setFacilityFilter}>
-            <SelectTrigger className="w-[150px]">
+            <SelectTrigger className="w-[150px]" data-testid="tracker-filter-facility">
               <SelectValue placeholder="Facility" />
             </SelectTrigger>
             <SelectContent>
@@ -1283,7 +1326,7 @@ export default function ESGRecordsTracker({
 
           {/* Status */}
           <Select value={statusFilter} onValueChange={setStatusFilter}>
-            <SelectTrigger className="w-[130px]">
+            <SelectTrigger className="w-[130px]" data-testid="tracker-filter-status">
               <SelectValue placeholder="Status" />
             </SelectTrigger>
             <SelectContent>
@@ -1294,6 +1337,25 @@ export default function ESGRecordsTracker({
               <SelectItem value="overdue">Overdue</SelectItem>
             </SelectContent>
           </Select>
+
+          {/* Assigned to */}
+          <Select value={userFilter} onValueChange={setUserFilter}>
+            <SelectTrigger className="w-[170px]" data-testid="tracker-filter-user">
+              <SelectValue placeholder="Assigned to" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Users</SelectItem>
+              {users.map(u => (
+                <SelectItem key={u.id} value={u.id}>{u.full_name || u.name || u.email}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
+          {filtersActive && (
+            <Button variant="ghost" size="sm" onClick={clearFilters} data-testid="tracker-filters-clear">
+              Clear filters
+            </Button>
+          )}
 
           <Button
             variant="outline"
@@ -1414,7 +1476,7 @@ export default function ESGRecordsTracker({
                           <div className="flex items-center gap-1.5">
                             <Tooltip>
                               <TooltipTrigger asChild>
-                                <div className="px-2 py-0.5 rounded text-xs font-medium bg-amber-100 text-amber-700 border border-amber-200 cursor-help">
+                                <div className="px-2 py-0.5 rounded text-xs font-medium bg-stone-100 text-stone-600 border border-stone-200 cursor-help">
                                   {pendingTasks}
                                 </div>
                               </TooltipTrigger>
@@ -1434,7 +1496,7 @@ export default function ESGRecordsTracker({
                             </Tooltip>
                             <Tooltip>
                               <TooltipTrigger asChild>
-                                <div className="px-2 py-0.5 rounded text-xs font-medium bg-green-100 text-green-700 border border-green-200 cursor-help">
+                                <div className="px-2 py-0.5 rounded text-xs font-medium bg-blue-100 text-blue-700 border border-blue-200 cursor-help">
                                   {completedTasks}
                                 </div>
                               </TooltipTrigger>
@@ -1590,8 +1652,8 @@ export default function ESGRecordsTracker({
                         </TableCell>
                         <TableCell>
                           {subAwaiting > 0 ? (
-                            <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-blue-700" data-testid={`sub-status-${subcat.subcategory}`}>
-                              <span className="h-1.5 w-1.5 rounded-full bg-blue-500" />Awaiting approval
+                            <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-purple-200 bg-purple-50 px-2.5 py-0.5 text-xs font-medium text-purple-700" data-testid={`sub-status-${subcat.subcategory}`}>
+                              <span className="h-1.5 w-1.5 rounded-full bg-purple-500" />Awaiting approval
                             </span>
                           ) : effectiveAssignment?.status ? getStatusBadge(effectiveAssignment.status) : '-'}
                         </TableCell>

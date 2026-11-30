@@ -6,7 +6,6 @@ import { Input } from './ui/input';
 import { Label } from './ui/label';
 import { Badge } from './ui/badge';
 import { Textarea } from './ui/textarea';
-import { RadioGroup, RadioGroupItem } from './ui/radio-group';
 import {
   Collapsible,
   CollapsibleContent,
@@ -20,13 +19,6 @@ import {
   TableHeader,
   TableRow,
 } from './ui/table';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from './ui/select';
 import { toast } from 'sonner';
 import { 
   ChevronDown, 
@@ -38,19 +30,23 @@ import {
   AlertCircle,
   Loader2,
   History,
-  Save,
-  Clock
+  Save
 } from 'lucide-react';
 
 // Import yearly sections component for year-specific data (Employees, CSR, etc.)
 import BRSRYearlySections from './BRSRYearlySections';
 import { SectionEditBar, SectionHeading, SECTION_A_KEYS } from './BRSRSectionEdit';
+import BRSRGroupI from './brsr/BRSRGroupI';
+import { LinkedFromTag } from '../modules/framework-links';
+import MatchKpiButton from './kpi-source/MatchKpiButton';
+import useKpiOverrides from '../hooks/useKpiOverrides';
 import { QuestionVersionHistory } from './QuestionVersionHistory';
 import { NoAssignmentMessage } from './LockedModuleOverlay';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
 
+const GROUP_I_KEYS = SECTION_A_KEYS.I.filter((k) => k !== 'brsr_a_financial_year');
 const BASIC_FILTER_KEYS = [
   'brsr_a_cin', 'brsr_a_entity_name', 'brsr_a_year_of_incorporation', 'brsr_a_registered_address',
   'brsr_a_corporate_address', 'brsr_a_email', 'brsr_a_telephone', 'brsr_a_website', 'brsr_a_stock_exchange',
@@ -88,7 +84,6 @@ export default function BRSRDetailsSection({
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [editingSection, setEditingSection] = useState(null);
-  const [savingQuestion, setSavingQuestion] = useState(null); // Track which question is being saved
   const [isComplete, setIsComplete] = useState(false);
   const [missingFields, setMissingFields] = useState([]);
   
@@ -241,28 +236,6 @@ export default function BRSRDetailsSection({
     }
   }, [initialData]);
 
-  // Map question keys to form field names
-  const QUESTION_KEY_MAP = {
-    'brsr_a_cin': 'cin',
-    'brsr_a_entity_name': 'listed_entity_name',
-    'brsr_a_year_of_incorporation': 'year_of_incorporation',
-    'brsr_a_registered_address': 'registered_address_obj',
-    'brsr_a_corporate_address': 'corporate_address_obj',
-    'brsr_a_email': 'email',
-    'brsr_a_telephone': 'telephone',
-    'brsr_a_website': 'website',
-    'brsr_a_stock_exchange': 'stock_exchange',
-    'brsr_a_paid_up_capital': 'paid_up_capital',
-    'brsr_a_contact_person': 'brsr_contact',
-    'brsr_a_reporting_boundary': 'reporting_boundary',
-    'brsr_a_assurance_provider': 'assurance_provider',
-    'brsr_a_assurance_type': 'assurance_type',
-    'brsr_a_business_activities': 'business_activities',
-    'brsr_a_products_services': 'products_services',
-    'brsr_a_plants_offices': 'plants_offices',
-    'brsr_a_markets_served': 'markets_served_obj',
-  };
-  
   // Convert API responses to form data
   const mapResponsesToFormData = (responses) => {
     const mapped = { ...formData };
@@ -354,48 +327,6 @@ export default function BRSRDetailsSection({
     };
   };
   
-  // Convert form data to API responses format
-  const mapFormDataToResponses = () => {
-    return {
-      brsr_a_cin: formData.cin,
-      brsr_a_entity_name: formData.listed_entity_name,
-      brsr_a_year_of_incorporation: formData.year_of_incorporation,
-      brsr_a_registered_address: {
-        address: formData.registered_address,
-        city: formData.registered_city,
-        state: formData.registered_state,
-        country: formData.registered_country,
-        pincode: formData.registered_pincode,
-      },
-      brsr_a_corporate_address: {
-        address: formData.corporate_address,
-        city: formData.corporate_city,
-        state: formData.corporate_state,
-        country: formData.corporate_country,
-        pincode: formData.corporate_pincode,
-      },
-      brsr_a_email: formData.email,
-      brsr_a_telephone: formData.telephone,
-      brsr_a_website: formData.website,
-      brsr_a_stock_exchange: formData.stock_exchange,
-      brsr_a_paid_up_capital: formData.paid_up_capital,
-      brsr_a_contact_person: {
-        name: formData.brsr_contact_name,
-        telephone: formData.brsr_contact_telephone,
-        email: formData.brsr_contact_email,
-      },
-      brsr_a_reporting_boundary: formData.reporting_boundary,
-      brsr_a_assurance_provider: formData.assurance_provider,
-      brsr_a_assurance_type: formData.assurance_type,
-      brsr_a_business_activities: formData.business_activities,
-      brsr_a_products_services: formData.products_services,
-      brsr_a_plants_offices: formData.plants_offices,
-      brsr_a_markets_served: formData.markets_served,  // Only locations table
-      brsr_a_export_contribution: formData.export_contribution_percentage,  // Separate question
-      brsr_a_customer_types: formData.customer_types_brief,  // Separate question
-    };
-  };
-
   const fetchBRSRDetails = async () => {
     if (!reportingPeriod) return;
     
@@ -473,39 +404,6 @@ export default function BRSRDetailsSection({
     }
   };
 
-  // Save individual question (similar to Section B/C)
-  const saveQuestion = async (questionKey, value) => {
-    setSavingQuestion(questionKey);
-    try {
-      await axios.post(
-        `${API}/esg-questionnaire/response`,
-        { 
-          question_key: questionKey, 
-          value, 
-          reporting_period: reportingPeriod,
-          status: 'completed'
-        },
-        { headers: getAuthHeader() }
-      );
-      toast.success('Question saved');
-      
-      // Remove from dirty fields
-      setDirtyFields(prev => {
-        const newSet = new Set(prev);
-        newSet.delete(questionKey);
-        return newSet;
-      });
-      
-      // Refresh statuses
-      await fetchQuestionStatuses();
-    } catch (error) {
-      console.error('Save question error:', error);
-      toast.error(error.response?.data?.detail || 'Failed to save question');
-    } finally {
-      setSavingQuestion(null);
-    }
-  };
-
   // Render status badge for a question
   const renderQuestionStatus = (questionKey) => {
     const status = questionStatuses[questionKey];
@@ -525,8 +423,8 @@ export default function BRSRDetailsSection({
     
     const statusConfig = {
       pending_approval: { label: 'Completed, Awaiting Approval', className: 'bg-amber-100 text-amber-800' },
-      approved: { label: 'Completed, Approved', className: 'bg-green-100 text-green-800' },
-      rejected: { label: 'Completed, Rejected', className: 'bg-red-100 text-red-800' },
+      approved: { label: 'Approved', className: 'bg-green-100 text-green-800' },
+      rejected: { label: 'Rejected', className: 'bg-red-100 text-red-800' },
       draft: { label: 'Draft', className: 'bg-blue-100 text-blue-800' },
       completed: { label: 'Completed', className: 'bg-green-100 text-green-800' },
     };
@@ -689,57 +587,6 @@ export default function BRSRDetailsSection({
     return changedResponses;
   };
 
-  // Legacy function - kept for backward compatibility
-  const mapDirtyFieldsToResponses = () => {
-    return mapChangedFieldsToResponses();
-  };
-
-  const saveBRSRDetails = async () => {
-    // Get only the changed responses (compare with original)
-    const responses = mapChangedFieldsToResponses();
-    
-    // Check if there's anything to save
-    if (Object.keys(responses).length === 0) {
-      toast.info('No changes to save');
-      return;
-    }
-    
-    setSaving(true);
-    try {
-      // Save via ESG Questionnaire API (unified storage with task/approval workflow)
-      await axios.put(
-        `${API}/esg-questionnaire/responses/BRSR/section_a/${encodeURIComponent(reportingPeriod)}`,
-        { responses },
-        { headers: getAuthHeader() }
-      );
-      
-      // Clear dirty fields after successful save
-      setDirtyFields(new Set());
-      
-      // Update original data with new values to prevent re-saving unchanged data
-      setOriginalData(prev => ({ ...prev, ...responses }));
-      
-      // Refresh statuses after save
-      await fetchQuestionStatuses();
-      
-      // Check completeness based on required fields
-      const missing = [];
-      if (!formData.cin) missing.push('cin');
-      if (!formData.listed_entity_name) missing.push('listed_entity_name');
-      if (!formData.email) missing.push('email');
-      setMissingFields(missing);
-      setIsComplete(missing.length === 0);
-      
-      toast.success(`BRSR Section A: ${Object.keys(responses).length} question(s) saved`);
-    } catch (error) {
-      console.error('Failed to save BRSR details:', error);
-      toast.error(error.response?.data?.detail || 'Failed to save BRSR details');
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const inSection = (id) => isEditing || editingSection === id;
 
   const saveSection = async (id, status) => {
     const changed = mapChangedFieldsToResponses();
@@ -768,6 +615,20 @@ export default function BRSRDetailsSection({
     } finally {
       setSaving(false);
     }
+  };
+
+  const inSection = (id) => isEditing || editingSection === id;
+
+  const { overrides: kpiOverrides, refresh: refreshKpiOverrides } = useKpiOverrides({ framework: 'BRSR', period: reportingPeriod, enabled: isAdmin, getAuthHeader });
+  const matchKpiBtn = (key) => (
+    <MatchKpiButton framework="BRSR" questionKey={key} period={reportingPeriod} overrides={kpiOverrides} getAuthHeader={getAuthHeader}
+                    onResolved={() => { refreshKpiOverrides(); fetchQuestionStatuses(); }} />
+  );
+  const groupIStatus = (key) => {
+    const st = questionStatuses[key];
+    if (['pending_approval', 'approved', 'rejected'].includes(st?.approval_status)) return st.approval_status;
+    if (questionProgress[key]) return questionProgress[key];
+    return st?.status || 'pending';
   };
 
   const sectionBar = (id) => (
@@ -807,476 +668,18 @@ export default function BRSRDetailsSection({
          'brsr_a_paid_up_capital', 'brsr_a_contact_person', 'brsr_a_reporting_boundary',
          'brsr_a_assurance_provider', 'brsr_a_assurance_type'].includes(k)
       ))) && (statusFilter === 'all' || BASIC_FILTER_KEYS.some(matchesFilter)) && (
-      <div className="rounded-xl border border-stone-200 bg-white p-5 shadow-sm">
-        <div><SectionHeading id="I">{sectionBar('I')}</SectionHeading></div>
-            <div className="mt-6 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {/* CIN */}
-              {(canSeeQuestion('brsr_a_cin')) && (
-              <div className="space-y-2">
-                {renderQuestionHeader('Corporate Identity Number (CIN)', 'brsr_a_cin', () => formData.cin, true)}
-                {inSection('I') && canEditQuestion('brsr_a_cin') ? (
-                  <Input
-                    value={formData.cin}
-                    onChange={(e) => handleInputChange('cin', e.target.value, 'brsr_a_cin')}
-                    placeholder="Enter CIN"
-                    data-testid="brsr-cin"
-                  />
-                ) : (
-                  <p className="text-sm text-text-secondary py-2">{formData.cin || '-'}</p>
-                )}
-              </div>
-              )}
-              
-              {/* Entity Name */}
-              {(canSeeQuestion('brsr_a_entity_name')) && (
-              <div className="space-y-2">
-                {renderQuestionHeader('Name of the Listed Entity', 'brsr_a_entity_name', () => formData.listed_entity_name, true)}
-                {inSection('I') && canEditQuestion('brsr_a_entity_name') ? (
-                  <Input
-                    value={formData.listed_entity_name}
-                    onChange={(e) => handleInputChange('listed_entity_name', e.target.value, 'brsr_a_entity_name')}
-                    placeholder="Enter entity name"
-                    data-testid="brsr-listed-entity-name"
-                  />
-                ) : (
-                  <p className="text-sm text-text-secondary py-2">{formData.listed_entity_name || '-'}</p>
-                )}
-              </div>
-              )}
-              
-              {/* Year of Incorporation */}
-              {(canSeeQuestion('brsr_a_year_of_incorporation')) && (
-              <div className="space-y-2">
-                {renderQuestionHeader('Year of Incorporation', 'brsr_a_year_of_incorporation', () => formData.year_of_incorporation, true)}
-                {inSection('I') && canEditQuestion('brsr_a_year_of_incorporation') ? (
-                  <Input
-                    type="number"
-                    value={formData.year_of_incorporation}
-                    onChange={(e) => handleInputChange('year_of_incorporation', parseInt(e.target.value) || 0, 'brsr_a_year_of_incorporation')}
-                    placeholder="YYYY"
-                    min="1800"
-                    max="2100"
-                    data-testid="brsr-year-of-incorporation"
-                  />
-                ) : (
-                  <p className="text-sm text-text-secondary py-2">{formData.year_of_incorporation || '-'}</p>
-                )}
-              </div>
-              )}
-              
-              {/* Q4: Registered Office Address - Grouped Box */}
-              {(canSeeQuestion('brsr_a_registered_address')) && (
-              <div className="md:col-span-2 lg:col-span-3 border rounded-lg p-4 bg-stone-50">
-                <div className="mb-3">
-                  {renderQuestionHeader('Registered Office Address', 'brsr_a_registered_address', () => ({
-                    address: formData.registered_address,
-                    city: formData.registered_city,
-                    state: formData.registered_state,
-                    country: formData.registered_country,
-                    pincode: formData.registered_pincode,
-                  }), true)}
-                </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                  <div className="space-y-2 lg:col-span-2">
-                    <Label>Address *</Label>
-                    {inSection('I') && canEditQuestion('brsr_a_registered_address') ? (
-                      <Input
-                        value={formData.registered_address}
-                        onChange={(e) => handleInputChange('registered_address', e.target.value, 'brsr_a_registered_address')}
-                        placeholder="Enter street address, building, area"
-                        data-testid="brsr-registered-address"
-                      />
-                    ) : (
-                      <p className="text-sm text-text-secondary py-2">{formData.registered_address || '-'}</p>
-                    )}
-                  </div>
-                  
-                  <div className="space-y-2">
-                    <Label>City *</Label>
-                    {inSection('I') && canEditQuestion('brsr_a_registered_address') ? (
-                      <Input
-                        value={formData.registered_city}
-                        onChange={(e) => handleInputChange('registered_city', e.target.value, 'brsr_a_registered_address')}
-                        placeholder="Enter city"
-                        data-testid="brsr-registered-city"
-                      />
-                    ) : (
-                      <p className="text-sm text-text-secondary py-2">{formData.registered_city || '-'}</p>
-                    )}
-                  </div>
-                  
-                  <div className="space-y-2">
-                    <Label>State *</Label>
-                    {inSection('I') && canEditQuestion('brsr_a_registered_address') ? (
-                      <Input
-                        value={formData.registered_state}
-                        onChange={(e) => handleInputChange('registered_state', e.target.value, 'brsr_a_registered_address')}
-                        placeholder="Enter state"
-                        data-testid="brsr-registered-state"
-                      />
-                    ) : (
-                      <p className="text-sm text-text-secondary py-2">{formData.registered_state || '-'}</p>
-                    )}
-                  </div>
-                  
-                  <div className="space-y-2">
-                    <Label>Country *</Label>
-                    {inSection('I') && canEditQuestion('brsr_a_registered_address') ? (
-                      <Select value={formData.registered_country} onValueChange={(v) => handleInputChange('registered_country', v, 'brsr_a_registered_address')}>
-                        <SelectTrigger data-testid="brsr-registered-country">
-                          <SelectValue placeholder="Select country" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="India">India</SelectItem>
-                          <SelectItem value="United States">United States</SelectItem>
-                          <SelectItem value="United Kingdom">United Kingdom</SelectItem>
-                          <SelectItem value="Singapore">Singapore</SelectItem>
-                          <SelectItem value="UAE">UAE</SelectItem>
-                          <SelectItem value="Other">Other</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    ) : (
-                      <p className="text-sm text-text-secondary py-2">{formData.registered_country || '-'}</p>
-                    )}
-                  </div>
-                  
-                  <div className="space-y-2">
-                    <Label>PIN Code *</Label>
-                    {inSection('I') && canEditQuestion('brsr_a_registered_address') ? (
-                      <Input
-                        value={formData.registered_pincode}
-                        onChange={(e) => handleInputChange('registered_pincode', e.target.value, 'brsr_a_registered_address')}
-                        placeholder="6-digit PIN"
-                        maxLength={6}
-                        data-testid="brsr-registered-pincode"
-                      />
-                    ) : (
-                      <p className="text-sm text-text-secondary py-2">{formData.registered_pincode || '-'}</p>
-                    )}
-                  </div>
-                </div>
-              </div>
-              )}
-              
-              {/* Q5: Corporate Address - Grouped Box */}
-              {(canSeeQuestion('brsr_a_corporate_address')) && (
-              <div className="md:col-span-2 lg:col-span-3 border rounded-lg p-4 bg-stone-50">
-                <div className="mb-3">
-                  {renderQuestionHeader('Corporate Address', 'brsr_a_corporate_address', () => ({
-                    address: formData.corporate_address,
-                    city: formData.corporate_city,
-                    state: formData.corporate_state,
-                    country: formData.corporate_country,
-                    pincode: formData.corporate_pincode,
-                  }), false)}
-                </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                  <div className="space-y-2 lg:col-span-2">
-                    <Label>Address</Label>
-                    {inSection('I') && canEditQuestion('brsr_a_corporate_address') ? (
-                      <Input
-                        value={formData.corporate_address}
-                        onChange={(e) => handleInputChange('corporate_address', e.target.value, 'brsr_a_corporate_address')}
-                        placeholder="Enter corporate address (if different from registered)"
-                        data-testid="brsr-corporate-address"
-                      />
-                    ) : (
-                      <p className="text-sm text-text-secondary py-2">{formData.corporate_address || '-'}</p>
-                    )}
-                  </div>
-                  
-                  <div className="space-y-2">
-                    <Label>City</Label>
-                    {inSection('I') && canEditQuestion('brsr_a_corporate_address') ? (
-                      <Input
-                        value={formData.corporate_city}
-                        onChange={(e) => handleInputChange('corporate_city', e.target.value, 'brsr_a_corporate_address')}
-                        placeholder="Enter city"
-                        data-testid="brsr-corporate-city"
-                      />
-                    ) : (
-                      <p className="text-sm text-text-secondary py-2">{formData.corporate_city || '-'}</p>
-                    )}
-                  </div>
-                  
-                  <div className="space-y-2">
-                    <Label>State</Label>
-                    {inSection('I') && canEditQuestion('brsr_a_corporate_address') ? (
-                      <Input
-                        value={formData.corporate_state}
-                        onChange={(e) => handleInputChange('corporate_state', e.target.value, 'brsr_a_corporate_address')}
-                        placeholder="Enter state"
-                        data-testid="brsr-corporate-state"
-                      />
-                    ) : (
-                      <p className="text-sm text-text-secondary py-2">{formData.corporate_state || '-'}</p>
-                    )}
-                  </div>
-                  
-                  <div className="space-y-2">
-                    <Label>Country</Label>
-                    {inSection('I') && canEditQuestion('brsr_a_corporate_address') ? (
-                      <Select value={formData.corporate_country} onValueChange={(v) => handleInputChange('corporate_country', v, 'brsr_a_corporate_address')}>
-                        <SelectTrigger data-testid="brsr-corporate-country">
-                          <SelectValue placeholder="Select country" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="India">India</SelectItem>
-                          <SelectItem value="United States">United States</SelectItem>
-                          <SelectItem value="United Kingdom">United Kingdom</SelectItem>
-                          <SelectItem value="Singapore">Singapore</SelectItem>
-                          <SelectItem value="UAE">UAE</SelectItem>
-                          <SelectItem value="Other">Other</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    ) : (
-                      <p className="text-sm text-text-secondary py-2">{formData.corporate_country || '-'}</p>
-                    )}
-                  </div>
-                  
-                  <div className="space-y-2">
-                    <Label>PIN Code</Label>
-                    {inSection('I') && canEditQuestion('brsr_a_corporate_address') ? (
-                      <Input
-                        value={formData.corporate_pincode}
-                        onChange={(e) => handleInputChange('corporate_pincode', e.target.value, 'brsr_a_corporate_address')}
-                        placeholder="6-digit PIN"
-                        maxLength={6}
-                        data-testid="brsr-corporate-pincode"
-                      />
-                    ) : (
-                      <p className="text-sm text-text-secondary py-2">{formData.corporate_pincode || '-'}</p>
-                    )}
-                  </div>
-                </div>
-              </div>
-              )}
-              
-              {/* Email */}
-              {(canSeeQuestion('brsr_a_email')) && (
-              <div className="space-y-2">
-                {renderQuestionHeader('E-mail', 'brsr_a_email', () => formData.email, true)}
-                {inSection('I') && canEditQuestion('brsr_a_email') ? (
-                  <Input
-                    type="email"
-                    value={formData.email}
-                    onChange={(e) => handleInputChange('email', e.target.value, 'brsr_a_email')}
-                    placeholder="Enter email"
-                    data-testid="brsr-email"
-                  />
-                ) : (
-                  <p className="text-sm text-text-secondary py-2">{formData.email || '-'}</p>
-                )}
-              </div>
-              )}
-              
-              {/* Telephone */}
-              {(canSeeQuestion('brsr_a_telephone')) && (
-              <div className="space-y-2">
-                {renderQuestionHeader('Telephone', 'brsr_a_telephone', () => formData.telephone, true)}
-                {inSection('I') && canEditQuestion('brsr_a_telephone') ? (
-                  <Input
-                    value={formData.telephone}
-                    onChange={(e) => handleInputChange('telephone', e.target.value, 'brsr_a_telephone')}
-                    placeholder="Enter telephone"
-                    data-testid="brsr-telephone"
-                  />
-                ) : (
-                  <p className="text-sm text-text-secondary py-2">{formData.telephone || '-'}</p>
-                )}
-              </div>
-              )}
-              
-              {/* Website */}
-              {(canSeeQuestion('brsr_a_website')) && (
-              <div className="space-y-2">
-                {renderQuestionHeader('Website', 'brsr_a_website', () => formData.website, true)}
-                {inSection('I') && canEditQuestion('brsr_a_website') ? (
-                  <Input
-                    value={formData.website}
-                    onChange={(e) => handleInputChange('website', e.target.value, 'brsr_a_website')}
-                    placeholder="https://example.com"
-                    data-testid="brsr-website"
-                  />
-                ) : (
-                  <p className="text-sm text-text-secondary py-2">{formData.website || '-'}</p>
-                )}
-              </div>
-              )}
-              
-              {/* Paid-up Capital */}
-              {(canSeeQuestion('brsr_a_paid_up_capital')) && (
-              <div className="space-y-2">
-                {renderQuestionHeader('Paid-up Capital (INR)', 'brsr_a_paid_up_capital', () => formData.paid_up_capital, true)}
-                {inSection('I') && canEditQuestion('brsr_a_paid_up_capital') ? (
-                  <Input
-                    type="number"
-                    value={formData.paid_up_capital}
-                    onChange={(e) => handleInputChange('paid_up_capital', parseFloat(e.target.value) || 0, 'brsr_a_paid_up_capital')}
-                    placeholder="Enter amount"
-                    min="0"
-                    data-testid="brsr-paid-up-capital"
-                  />
-                ) : (
-                  <p className="text-sm text-text-secondary py-2">
-                    {formData.paid_up_capital ? `₹${formData.paid_up_capital.toLocaleString()}` : '-'}
-                  </p>
-                )}
-              </div>
-              )}
-              
-              {/* Assurance Provider */}
-              {(canSeeQuestion('brsr_a_assurance_provider')) && (
-              <div className="space-y-2">
-                {renderQuestionHeader('Name of Assurance Provider', 'brsr_a_assurance_provider', () => formData.assurance_provider, true)}
-                {inSection('I') && canEditQuestion('brsr_a_assurance_provider') ? (
-                  <Input
-                    value={formData.assurance_provider}
-                    onChange={(e) => handleInputChange('assurance_provider', e.target.value, 'brsr_a_assurance_provider')}
-                    placeholder="Enter provider name"
-                    data-testid="brsr-assurance-provider"
-                  />
-                ) : (
-                  <p className="text-sm text-text-secondary py-2">{formData.assurance_provider || '-'}</p>
-                )}
-              </div>
-              )}
-              
-              {/* Assurance Type */}
-              {(canSeeQuestion('brsr_a_assurance_type')) && (
-              <div className="space-y-2">
-                {renderQuestionHeader('Type of Assurance Obtained', 'brsr_a_assurance_type', () => formData.assurance_type, true)}
-                {inSection('I') && canEditQuestion('brsr_a_assurance_type') ? (
-                  <Input
-                    value={formData.assurance_type}
-                    onChange={(e) => handleInputChange('assurance_type', e.target.value, 'brsr_a_assurance_type')}
-                    placeholder="Enter assurance type"
-                    data-testid="brsr-assurance-type"
-                  />
-                ) : (
-                  <p className="text-sm text-text-secondary py-2">{formData.assurance_type || '-'}</p>
-                )}
-              </div>
-              )}
-              
-            </div>
-
-          {/* BRSR Contact Person Section */}
-          {(canSeeQuestion('brsr_a_contact_person')) && (
-          <div className="mt-8">
-            <div className="flex items-center justify-between mb-3">
-              {renderQuestionHeader('BRSR Report Contact Person', 'brsr_a_contact_person', () => ({
-                name: formData.brsr_contact_name,
-                telephone: formData.brsr_contact_telephone,
-                email: formData.brsr_contact_email,
-              }), true)}
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              <div className="space-y-2">
-                <Label>Contact Person Name *</Label>
-                {inSection('I') && canEditQuestion('brsr_a_contact_person') ? (
-                  <Input
-                    value={formData.brsr_contact_name}
-                    onChange={(e) => handleInputChange('brsr_contact_name', e.target.value, 'brsr_a_contact_person')}
-                    placeholder="Enter full name"
-                    data-testid="brsr-contact-name"
-                  />
-                ) : (
-                  <p className="text-sm text-text-secondary py-2">{formData.brsr_contact_name || '-'}</p>
-                )}
-              </div>
-              
-              <div className="space-y-2">
-                <Label>Contact Telephone *</Label>
-                {inSection('I') && canEditQuestion('brsr_a_contact_person') ? (
-                  <Input
-                    value={formData.brsr_contact_telephone}
-                    onChange={(e) => handleInputChange('brsr_contact_telephone', e.target.value, 'brsr_a_contact_person')}
-                    placeholder="+91 XXXXXXXXXX"
-                    data-testid="brsr-contact-telephone"
-                  />
-                ) : (
-                  <p className="text-sm text-text-secondary py-2">{formData.brsr_contact_telephone || '-'}</p>
-                )}
-              </div>
-              
-              <div className="space-y-2">
-                <Label>Contact Email Address *</Label>
-                {inSection('I') && canEditQuestion('brsr_a_contact_person') ? (
-                  <Input
-                    type="email"
-                    value={formData.brsr_contact_email}
-                    onChange={(e) => handleInputChange('brsr_contact_email', e.target.value, 'brsr_a_contact_person')}
-                    placeholder="email@company.com"
-                    data-testid="brsr-contact-email"
-                  />
-                ) : (
-                  <p className="text-sm text-text-secondary py-2">{formData.brsr_contact_email || '-'}</p>
-                )}
-              </div>
-            </div>
-          </div>
-          )}
-
-          {/* Radio Button Sections - Stock Exchange & Reporting Boundary */}
-          {(canSeeQuestion('brsr_a_stock_exchange') || canSeeQuestion('brsr_a_reporting_boundary')) && (
-          <div className="mt-8">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {(canSeeQuestion('brsr_a_stock_exchange')) && (
-              <div className="space-y-3">
-                {renderQuestionHeader('Stock Exchange(s) where shares are listed', 'brsr_a_stock_exchange', () => formData.stock_exchange, true)}
-                {inSection('I') && canEditQuestion('brsr_a_stock_exchange') ? (
-                  <RadioGroup
-                    value={formData.stock_exchange}
-                    onValueChange={(value) => handleInputChange('stock_exchange', value, 'brsr_a_stock_exchange')}
-                    className="space-y-2"
-                  >
-                    <div className="flex items-center space-x-2">
-                      <RadioGroupItem value="BSE" id="stock-bse" />
-                      <Label htmlFor="stock-bse" className="font-normal cursor-pointer">BSE</Label>
-                    </div>
-                    <div className="flex items-center space-x-2">
-                      <RadioGroupItem value="NSE" id="stock-nse" />
-                      <Label htmlFor="stock-nse" className="font-normal cursor-pointer">NSE</Label>
-                    </div>
-                    <div className="flex items-center space-x-2">
-                      <RadioGroupItem value="Both NSE & BSE" id="stock-both" />
-                      <Label htmlFor="stock-both" className="font-normal cursor-pointer">Both NSE & BSE</Label>
-                    </div>
-                  </RadioGroup>
-                ) : (
-                  <p className="text-sm text-text-secondary py-2">{formData.stock_exchange || '-'}</p>
-                )}
-              </div>
-              )}
-              
-              {(canSeeQuestion('brsr_a_reporting_boundary')) && (
-              <div className="space-y-3">
-                {renderQuestionHeader('Reporting Boundary', 'brsr_a_reporting_boundary', () => formData.reporting_boundary, true)}
-                {inSection('I') && canEditQuestion('brsr_a_reporting_boundary') ? (
-                  <RadioGroup
-                    value={formData.reporting_boundary}
-                    onValueChange={(value) => handleInputChange('reporting_boundary', value, 'brsr_a_reporting_boundary')}
-                    className="space-y-2"
-                  >
-                    <div className="flex items-center space-x-2">
-                      <RadioGroupItem value="Standalone" id="boundary-standalone" />
-                      <Label htmlFor="boundary-standalone" className="font-normal cursor-pointer">Standalone</Label>
-                    </div>
-                    <div className="flex items-center space-x-2">
-                      <RadioGroupItem value="Consolidated" id="boundary-consolidated" />
-                      <Label htmlFor="boundary-consolidated" className="font-normal cursor-pointer">Consolidated</Label>
-                    </div>
-                  </RadioGroup>
-                ) : (
-                  <p className="text-sm text-text-secondary py-2">{formData.reporting_boundary || '-'}</p>
-                )}
-              </div>
-              )}
-            </div>
-          </div>
-          )}
-          </div>
+      <BRSRGroupI
+        keys={isAdmin ? GROUP_I_KEYS : GROUP_I_KEYS.filter((k) => (assignedQuestionKeys || []).includes(k))}
+        formData={formData}
+        onChange={handleInputChange}
+        editing={inSection('I')}
+        canSee={canSeeQuestion}
+        canEdit={canEditQuestion}
+        statusOf={groupIStatus}
+        tagsOf={(key) => <><LinkedFromTag questionKey={key} />{matchKpiBtn(key)}</>}
+        historyOf={renderHistoryButton}
+        editBar={sectionBar('I')}
+      />
       )}
 
           {/* Dynamic Tables Section */}

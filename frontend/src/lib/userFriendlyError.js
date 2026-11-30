@@ -16,7 +16,7 @@ const STATUS_MESSAGES = {
 const TECHNICAL_MESSAGE = /traceback|exception|stack.?trace|sql|mongo|pymongo|boto|r2|s3|clienterror|nosuchkey|keyerror|attributeerror|typeerror|valueerror|integrityerror|validationerror|connectionerror|timeout|openai|llamaparse|httpx/i;
 
 const safeText = (value) => (
-  typeof value === 'string' && value.trim() && value.length <= 280 && !TECHNICAL_MESSAGE.test(value)
+  typeof value === 'string' && value.trim() && value.length <= 600 && !TECHNICAL_MESSAGE.test(value)
     ? value.trim().replace(/^Value error,\s*/i, '')
     : ''
 );

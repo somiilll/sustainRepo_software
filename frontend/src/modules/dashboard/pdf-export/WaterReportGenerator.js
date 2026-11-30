@@ -3,7 +3,7 @@
  * Generates comprehensive Water performance report
  */
 
-import { BasePDFGenerator, COLORS, PAGE, BENCHMARKS } from './BasePDFGenerator';
+import { BasePDFGenerator, COLORS, BENCHMARKS } from './BasePDFGenerator';
 
 export class WaterReportGenerator extends BasePDFGenerator {
   constructor(options = {}) {

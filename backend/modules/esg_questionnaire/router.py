@@ -5,6 +5,7 @@ API endpoints for config-driven ESG questionnaire system.
 """
 
 import re
+from modules.kpi_source.guard import kpi_source_guard
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 
@@ -324,6 +325,10 @@ async def save_gri_response(
     
     if not question_key or not reporting_period:
         raise HTTPException(status_code=400, detail="question_key and reporting_period are required")
+    
+    kpi_block = await kpi_source_guard(org_id, question_key, reporting_period, current_user, bool(data.get("confirm_override")))
+    if kpi_block:
+        return kpi_block
     
     # For non-admins, verify they have assignment access to this question
     if not is_admin:
@@ -1184,7 +1189,8 @@ async def get_question_statuses(
         org_id=org_id,
         framework=framework,
         section=section,
-        reporting_year=reporting_year
+        reporting_year=reporting_year,
+        viewer_id=current_user.get("id"),
     )
     return statuses
 

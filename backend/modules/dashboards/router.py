@@ -13,13 +13,22 @@ from dateutil.relativedelta import relativedelta
 from fastapi import APIRouter, Depends, Query, HTTPException
 
 from modules.auth.dependencies import get_current_user
+import re
 from modules.dashboards.contracts import DashboardStats
+from modules.dashboards.record_queries import APPROVED_RECORD_FILTER
+from modules.dashboards.social_data import fetch_employee_diversity_totals, fetch_social_records
+from modules.dashboards.ap_days import ap_days_total
+from modules.dashboards.governance_data import fetch_governance_records
+from modules.dashboards.workforce_formulas import turnover_inputs, workforce_kpis
+from modules.dashboards.environment_data import fetch_production_quantities, fetch_sinks
+from modules.dashboards.ghg_data import fetch_emission_records, UNSPECIFIED_FUEL_LABEL
 from modules.emissions.contracts import EmissionRecordResponse
 from modules.emissions.access_policy import resolve_ghg_access_scope
 from modules.dashboards.avoided_emissions import calculate_avoided_green_energy_emissions
 from shared.database.mongo import db
 from modules.esg_records.visibility import scoped_dashboard_db
 from modules.dashboards.esg_analytics_service import get_esg_analytics
+from modules.dashboards.energy_detail_service import get_energy_detail
 from modules.dashboards.environment_detail_service import get_environment_detail
 from modules.dashboards.social_detail_service import get_social_detail
 from modules.dashboards.governance_detail_service import get_governance_detail
@@ -78,6 +87,21 @@ async def get_dashboard_environment_detail(
         raise HTTPException(status_code=400, detail="No organization")
     selected_facilities = [item.strip() for item in facility_ids.split(",") if item.strip()] if facility_ids else None
     return await get_environment_detail(await scoped_dashboard_db(db, current_user), org_id, start_date, end_date, selected_facilities)
+
+
+@router.get("/dashboard/energy-detail")
+async def get_dashboard_energy_detail(
+    start_date: str,
+    end_date: str,
+    facility_ids: Optional[str] = None,
+    current_user: dict = Depends(get_current_user),
+):
+    """Energy dashboard data in GJ: monthly totals, energy sources and per-facility sources."""
+    org_id = current_user.get("organization_id")
+    if not org_id:
+        raise HTTPException(status_code=400, detail="No organization")
+    selected_facilities = [item.strip() for item in facility_ids.split(",") if item.strip()] if facility_ids else None
+    return await get_energy_detail(await scoped_dashboard_db(db, current_user), org_id, start_date, end_date, selected_facilities)
 
 
 @router.get("/dashboard/esg-analytics")
@@ -179,12 +203,7 @@ async def get_dashboard_stats(
         # Also filter the facilities list for the response
         facilities = [f for f in facilities if f["id"] in facility_id]
     emissions_query = access_scope.emission_query(emissions_query)
-    raw_emissions = await db.emission_records.find(emissions_query, {"_id": 0}).to_list(10000)
-    all_emissions = [
-        normalized
-        for record in raw_emissions
-        if (normalized := canonicalize_emission_record(record)) is not None
-    ]
+    all_emissions = await fetch_emission_records(db, emissions_query)
 
     # ===========================================
     # Platform Access is the only source for whether Scope 3 is aggregated.
@@ -378,33 +397,6 @@ async def get_dashboard_stats(
             emission_id = e.get("id", id(e))
             proration_factors[emission_id] = 1.0
     
-    # # Build a set of yearly record keys: (facility_id, category, scope, year)
-    # yearly_keys = set()
-    # for e in all_emissions:
-    #     if e.get("frequency_type") == "yearly":
-    #         year = extract_year_from_period(e.get("reporting_period"))
-    #         if year:
-    #             key = (e.get("facility_id"), e.get("category"), e.get("scope"), year)
-    #             yearly_keys.add(key)
-    
-    # # Filter out monthly records that conflict with yearly records
-    # def should_include_emission(e):
-    #     """Returns True if emission should be included in aggregations"""
-    #     freq = e.get("frequency_type", "monthly")
-    #     # Always include yearly records
-    #     if freq == "yearly":
-    #         return True
-    #     # For monthly records, check if a yearly record exists for the same combination
-    #     year = extract_year_from_period(e.get("reporting_period"))
-    #     print("YEAR", year)
-    #     if year:
-    #         key = (e.get("facility_id"), e.get("category"), e.get("scope"), year)
-    #         print("key", key)
-    #         if key in yearly_keys:
-    #             # Monthly record conflicts with yearly - exclude to prevent double counting
-    #             return False
-    #     return True
-    
     # Monthly and yearly records are both reported inputs. Do not infer that
     # overlapping periods are duplicates: target calculations sum the same rows.
     deduplicated_emissions = all_emissions
@@ -453,11 +445,7 @@ async def get_dashboard_stats(
     # Helper function to check if biogenic is direct (Scope 1) or indirect (Scope 3)
     def is_indirect_biogenic(emission):
         """Biogenic is indirect if category starts with 'C' followed by number (Scope 3 category)"""
-        category = emission.get("category", "")
-        if not category:
-            return False
-        # Scope 3 categories start with C1, C2, ..., C15
-        return category.startswith("C") and len(category) > 1 and (category[1].isdigit() or (len(category) > 2 and category[1:3].strip()[0].isdigit()))
+        return bool(re.fullmatch(r"c\d+", emission.get("category_key") or ""))
     
     # Split biogenic into direct (Scope 1) and indirect (Scope 3)
     biogenic_direct = sum(get_adjusted_emission(e) for e in deduplicated_emissions 
@@ -472,7 +460,7 @@ async def get_dashboard_stats(
     
     for emission in deduplicated_emissions:
         if emission.get("scope") == "scope3":
-            category = emission.get("category", "Unknown")
+            category = emission["category_key"]
             adjusted_value = get_adjusted_emission(emission)
             
             # Track unique categories
@@ -480,7 +468,7 @@ async def get_dashboard_stats(
             
             # Category breakdown
             if category not in scope3_category_map:
-                scope3_category_map[category] = {"category": category, "total_emissions": 0.0, "record_count": 0}
+                scope3_category_map[category] = {"category": emission["category_label"], "category_key": category, "total_emissions": 0.0, "record_count": 0}
             scope3_category_map[category]["total_emissions"] += adjusted_value
             scope3_category_map[category]["record_count"] += 1
             
@@ -609,26 +597,13 @@ async def get_dashboard_stats(
     # Category analysis (Stationary Combustion vs Mobile Combustion vs Fugitive vs Process)
     # Normalize category names (raw DB names to display names)
     # Use deduplicated emissions for category analysis
-    category_display_map = {
-        'stationary_combustion': 'Stationary Combustion',
-        'mobile_combustion': 'Mobile Combustion',
-        'fugitive': 'Fugitive Emissions',
-        'fugitive_emissions': 'Fugitive Emissions',
-        'process': 'Process Emissions',
-        'process_emissions': 'Process Emissions',
-        'electricity': 'Purchased Electricity',
-        'purchased_electricity': 'Purchased Electricity',
-        'biomass': 'Biomass',
-    }
     category_map = {}
     for emission in deduplicated_emissions:
-        raw_category = emission.get("category", "Unknown")
-        category = category_display_map.get(raw_category.lower().replace(' ', '_'), raw_category)
         scope = emission.get("scope") or "unknown"
-        category_key = (scope, category)
+        category_key = (scope, emission["category_key"])
         adjusted_value = get_adjusted_emission(emission)
         if category_key not in category_map:
-            category_map[category_key] = {"category": category, "scope": scope, "total_emissions": 0}
+            category_map[category_key] = {"category": emission["category_label"], "category_key": emission["category_key"], "scope": scope, "total_emissions": 0}
         category_map[category_key]["total_emissions"] += adjusted_value
     emissions_by_category = [
         {**category, "total_emissions": float(display_round(category["total_emissions"]))}
@@ -645,7 +620,7 @@ async def get_dashboard_stats(
         if not fuel or not fuel.strip():
             # For Scope 1 and 2, fuel_type should exist - use category as last resort
             if scope in ("scope1", "scope2"):
-                fuel = emission.get("category") or "Not Specified"
+                fuel = UNSPECIFIED_FUEL_LABEL
             # For Scope 3, use sub_category as fallback
             elif scope == "scope3":
                 fuel = emission.get("sub_category") or "N/A (Scope 3)"
@@ -674,7 +649,7 @@ async def get_dashboard_stats(
         if not fuel or not fuel.strip():
             # For Scope 1 and 2, fuel_type should exist - use category as last resort
             if scope in ("scope1", "scope2"):
-                fuel = emission.get("category") or "Not Specified"
+                fuel = UNSPECIFIED_FUEL_LABEL
             # For Scope 3, use sub_category as fallback
             elif scope == "scope3":
                 fuel = emission.get("sub_category") or "N/A (Scope 3)"
@@ -856,7 +831,6 @@ async def get_dashboard_stats(
     
     if sorted_periods:
         # Fill in missing months between first and last period
-        from dateutil.relativedelta import relativedelta
         first = datetime.strptime(sorted_periods[0], "%Y-%m")
         last = datetime.strptime(sorted_periods[-1], "%Y-%m")
         all_months = []
@@ -892,13 +866,6 @@ async def get_dashboard_stats(
     
     # Apply date filtering to sinks using start_date (YYYY-MM-DD format, present on all sinks)
     if start_period or end_period:
-        date_filter = {}
-        if start_period:
-            date_filter["$gte"] = f"{start_period}-01"
-        if end_period:
-            date_filter["$lte"] = f"{end_period}-31"
-        # if date_filter:
-        #     sinks_query["start_date"] = date_filter
         if start_period:
             # The record must end AFTER the requested start period begins
             sinks_query["end_date"] = {"$gte": f"{start_period}-01"}
@@ -907,7 +874,7 @@ async def get_dashboard_stats(
             sinks_query["start_date"] = {"$lte": f"{end_period}-31"}
     sinks_query = access_scope.sink_query(sinks_query)
     
-    all_sinks = await db.sinks.find(sinks_query, {"_id": 0}).to_list(10000)
+    all_sinks = await fetch_sinks(db, sinks_query)
     
     # Calculate sink proportion based on overlap with filter period
     def calculate_sink_proportion(sink, filter_start: str, filter_end: str) -> float:
@@ -1060,7 +1027,7 @@ async def get_supplier_hotspots(
     emissions_query = access_scope.emission_query(emissions_query)
     
     # Get all Scope 3 emissions
-    raw_emissions = await db.emission_records.find(emissions_query, {"_id": 0}).to_list(10000)
+    raw_emissions = await fetch_emission_records(db, emissions_query)
     emissions = [
         normalized
         for record in raw_emissions
@@ -1086,7 +1053,7 @@ async def get_supplier_hotspots(
         elif outputs and "co2e" in outputs:
             co2e = outputs["co2e"].get("value", 0) or 0
         else:
-            co2e = emission.get("co2e_emissions") or emission.get("total_emissions") or 0
+            co2e = emission.get("total_emissions") or 0
         
         total_scope3 += co2e
         
@@ -1256,9 +1223,7 @@ async def get_esg_summary(
         """Get social record field value within the current FY reporting period."""
         base_q = {
             "org_id": org_id,
-            "is_current": {"$ne": False},
-            "status": {"$ne": "draft"},
-            "approval_status": {"$in": ["approved", "not_required", None]},
+            **APPROVED_RECORD_FILTER,
             f"field_values.{field_key}": {"$exists": True, "$ne": None},
         }
         if period_conditions:
@@ -1318,27 +1283,23 @@ async def get_esg_summary(
                 break
         else:
             production_query["facility_id"] = {"$in": fac_ids}
-            production_rows = await db.production_quantities.find(
-                production_query, {"_id": 0, "quantity": 1}
-            ).to_list(10000)
+            production_rows = await fetch_production_quantities(db, production_query)
             if production_rows:
                 prod_val = sum(float(row.get("quantity") or 0) for row in production_rows)
                 break
 
     ghg_intensity = round((s1_curr + s2_curr) / prod_val, 4) if prod_val else None
 
-    # Social KPIs
-    total_employees = await get_social_value("no_of_employees")
-    female_employees = await get_social_value("no_of_female")
-    male_employees = await get_social_value("no_of_male")
-    diversity_pct = round((female_employees / total_employees) * 100, 1) if total_employees and female_employees else None
-
-    # Employee Turnover
-    emp_start = await get_social_value("employees_at_the_start_of_the_year")
-    emp_end = await get_social_value("employees_at_the_end_of_the_year")
-    emp_left = await get_social_value("employees_who_left_during_the_reporting_period")
-    avg_employees = ((emp_start or 0) + (emp_end or 0)) / 2 if emp_start and emp_end else None
-    turnover_pct = round((emp_left / avg_employees) * 100, 1) if emp_left and avg_employees else None
+    # Social KPIs (shared with the Social dashboard)
+    social_rows = await fetch_social_records(db, org_id, period_conditions=period_conditions)
+    diversity_totals = await fetch_employee_diversity_totals(db, org_id, period_conditions)
+    workforce = workforce_kpis(social_rows, diversity_totals)
+    total_employees = workforce["total_employees"] or None
+    female_employees = workforce["female"]
+    male_employees = workforce["male"]
+    diversity_pct = workforce["female_pct"] if female_employees else None
+    turnover_counts = turnover_inputs(social_rows)
+    turnover_pct = workforce["turnover_rate"] or None
 
     # Age breakdown
     emp_under30 = await get_social_value("no_of_employees_under_30")
@@ -1351,9 +1312,7 @@ async def get_esg_summary(
         """Get governance record field value within the current FY reporting period."""
         base_q = {
             "org_id": org_id,
-            "is_current": {"$ne": False},
-            "status": {"$ne": "draft"},
-            "approval_status": {"$in": ["approved", "not_required", None]},
+            **APPROVED_RECORD_FILTER,
             f"field_values.{field_key}": {"$exists": True, "$ne": None},
         }
         if period_conditions:
@@ -1371,20 +1330,16 @@ async def get_esg_summary(
         return None
 
     data_breaches = await get_governance_value("no_of_incidents_of_data_breach")
-    accounts_payable = await get_governance_value("accounts_payable")
-    cogs = await get_governance_value("cost_of_goods_services_procured")
-    ap_days = round((accounts_payable * 365) / cogs, 1) if accounts_payable and cogs else None
+    ap_days = ap_days_total(await fetch_governance_records(db, org_id, None, period_conditions), fy_start, fy_end)
 
     # LTIFR = Lost Time Injuries × 1,000,000 / Total Hours Worked
-    lost_time_injuries = await get_social_value("no_of_loss_time_injuries")
-    total_hours_worked = await get_social_value("total_hours_worked")
-    ltifr = round((lost_time_injuries * 1000000) / total_hours_worked, 2) if lost_time_injuries and total_hours_worked else None
+    ltifr = workforce["ltifr"] or None
 
     # Safety incidents count
     safety_count = await db.governance_records.count_documents({
         "org_id": org_id,
         "subcategory": "Health & Safety Incidents",
-        "approval_status": {"$in": ["approved", "not_required", None]},
+        **APPROVED_RECORD_FILTER,
     })
 
     if current_user.get("role") == "user" and current_user.get("user_type") != "supplier":
@@ -1434,9 +1389,9 @@ async def get_esg_summary(
             "vulnerable": emp_vulnerable,
         },
         "turnover": {
-            "start": emp_start,
-            "end": emp_end,
-            "left": emp_left,
+            "start": turnover_counts["start"] or None,
+            "end": turnover_counts["end"] or None,
+            "left": turnover_counts["left"] or None,
             "rate": turnover_pct,
         },
     }

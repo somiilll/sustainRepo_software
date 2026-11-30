@@ -3,6 +3,8 @@ import axios from 'axios';
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
 const TOKEN_KEY = 'token';
+const ACTIVITY_KEY = 'sr_last_activity';
+const PASSIVE_AFTER_MS = 60 * 1000;
 
 let refreshPromise = null;
 let interceptorIds = null;
@@ -16,6 +18,9 @@ export const getStoredAccessToken = () => localStorage.getItem(TOKEN_KEY);
 export const storeAccessToken = (token) => {
   if (token) localStorage.setItem(TOKEN_KEY, token);
 };
+
+export const markUserActivity = () => localStorage.setItem(ACTIVITY_KEY, String(Date.now()));
+export const getLastUserActivity = () => Number(localStorage.getItem(ACTIVITY_KEY)) || 0;
 
 export const clearStoredAccessToken = () => localStorage.removeItem(TOKEN_KEY);
 
@@ -46,6 +51,7 @@ export const installAuthSessionInterceptors = (handlers) => {
       const token = getStoredAccessToken();
       if (token && !config.skipAuthRefresh) {
         config.headers = { ...(config.headers || {}), Authorization: `Bearer ${token}` };
+        if (Date.now() - getLastUserActivity() > PASSIVE_AFTER_MS) config.headers['X-Passive-Request'] = '1';
       }
     }
     return config;

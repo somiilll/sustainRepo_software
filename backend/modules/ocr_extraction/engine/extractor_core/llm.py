@@ -1,4 +1,4 @@
-"""JSON-schema-constrained AI calls with a provider chain: OpenAI first, Claude second (policy.json -> ai_chain).
+"""JSON-schema-constrained AI calls with a provider chain: Claude first, OpenAI as backup (policy.json -> ai_chain).
 
 Only the customer's own OPENAI_API_KEY / ANTHROPIC_API_KEY are used - never a platform or shared key.
 Every failure is classified so the caller can react correctly:
@@ -46,7 +46,7 @@ def enabled() -> bool:
 
 def chain(task: str | None = None) -> list[str]:
     pol = load().policy
-    order = (pol.get("ai_chain_tasks") or {}).get(task) or pol.get("ai_chain", ["openai", "claude"])
+    order = (pol.get("ai_chain_tasks") or {}).get(task) or pol["ai_chain"]
     return [p for p in order if p in KEY_ENV]
 
 
@@ -60,10 +60,10 @@ def _client(provider: str):
             key = os.environ[KEY_ENV[provider]]
             if provider == "openai":
                 import openai
-                _clients[provider] = openai.OpenAI(api_key=key, timeout=120, max_retries=0)
+                _clients[provider] = openai.OpenAI(api_key=key, timeout=300, max_retries=0)
             else:
                 import anthropic
-                _clients[provider] = anthropic.Anthropic(api_key=key, timeout=120, max_retries=0)
+                _clients[provider] = anthropic.Anthropic(api_key=key, timeout=300, max_retries=0)
         return _clients[provider]
 
 
@@ -184,8 +184,9 @@ def call_json(task: str, system: str, content, schema: dict, max_tokens: int = 8
     failures: list[dict] = []
     for provider in chain(task):
         model = _model(provider, task)
+        eff = load().policy.get("openai_effort", effort) if provider == "openai" else effort      # the GPT backups always think at medium
         try:
-            data, usage = call_provider(provider, model, system, content, schema, max_tokens, effort, task)
+            data, usage = call_provider(provider, model, system, content, schema, max_tokens, eff, task)
             return data, {**usage, "failures": failures}
         except AIUnavailable as e:
             failures.append({"provider": provider, "model": model, "task": task, "kind": e.kind, "reason": str(e)[:200]})

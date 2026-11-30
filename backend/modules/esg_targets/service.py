@@ -27,6 +27,17 @@ class ESGTargetsService:
     # CRUD Operations
     # =========================================================================
     
+    @staticmethod
+    async def _ensure_percentage_allowed(target_type: str, kpi_id: str, target_value: Optional[float]) -> None:
+        """Percentage targets exist only for share KPIs (subset / Total) and are a 0-100% share."""
+        if target_type != "percentage":
+            return
+        from modules.kpi_engine.share_calculator import resolve_share
+        if not kpi_id or await resolve_share(kpi_id) is None:
+            raise ValueError("Percentage targets are only available for share KPIs")
+        if target_value is not None and not 0 <= target_value <= 100:
+            raise ValueError("Target % must be between 0 and 100")
+
     async def create_target(
         self,
         org_id: str,
@@ -40,6 +51,7 @@ class ESGTargetsService:
         # Validate facility scope
         if data.scope_type == ScopeType.FACILITY and not data.facility_ids:
             raise ValueError("facility_ids required when scope_type is FACILITY")
+        await self._ensure_percentage_allowed(data.target_type.value, data.kpi_id, data.target_value)
         
         target = {
             "id": str(uuid.uuid4()),
@@ -66,8 +78,6 @@ class ESGTargetsService:
             "minimum_value": data.minimum_value,
             "maximum_value": data.maximum_value,
             "unit": data.unit,
-            "percentage_direction": data.percentage_direction,
-            "percentage_amount": data.percentage_amount,
             
             "baseline": data.baseline.dict() if data.baseline else None,
             
@@ -76,8 +86,6 @@ class ESGTargetsService:
             "start_period": data.start_period,
             "end_period": data.end_period,
             "trajectory": data.trajectory.value,
-            
-            "thresholds": data.thresholds.dict() if data.thresholds else None,
             
             "status": data.status.value,
             
@@ -179,6 +187,11 @@ class ESGTargetsService:
         )
         if not current:
             return None
+        await self._ensure_percentage_allowed(
+            data.target_type.value if data.target_type else current.get("target_type"),
+            data.kpi_id or current.get("kpi_id"),
+            data.target_value if data.target_value is not None else current.get("target_value"),
+        )
         
         now = datetime.now(timezone.utc).isoformat()
         new_version = current.get("version", 1) + 1

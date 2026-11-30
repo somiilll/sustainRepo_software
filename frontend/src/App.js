@@ -1,3 +1,4 @@
+import KpiOverrideHost from './components/kpi-source/KpiOverrideHost';
 import React from 'react';
 import '@/App.css';
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
@@ -76,7 +77,9 @@ import WorkflowApproverQueue from './pages/WorkflowApproverQueue';
 import WorkflowTracker from './pages/WorkflowTracker';
 import WorkflowMyTask from './pages/WorkflowMyTask';
 import PeerBenchmarking from './pages/PeerBenchmarking';
-import PCFStudio from './pages/PCFStudio';
+import PcfModule from './modules/pcf/module/PcfModule';
+import ValueChainCustomerModule from './modules/value-chain/customer/CustomerModule';
+import ValueChainSupplierModule, { ValueChainPublicPage } from './modules/value-chain/supplier/SupplierModule';
 import CbamModule, { CbamPublicPage } from './modules/cbam/module/CbamModule';
 import SupplierPortal from './modules/cbam/module/pages/SupplierPortal';
 import VerifierPortal from './modules/cbam/module/pages/VerifierPortal';
@@ -98,7 +101,6 @@ import SupplierFacilitySetup from './modules/supplier-assessment/SupplierFacilit
 // SupplierPortalEmissions removed - suppliers use main GHG Emissions flow
 import OCRInvoice from './pages/OCRInvoice';
 import SustainabilityConfig from './pages/SustainabilityConfig';
-import { OCRProvider } from './contexts/OCRContext';
 import { SupplierAssessmentPeriodProvider } from './contexts/SupplierAssessmentPeriodContext';
 import { ConnectivityProvider } from './contexts/ConnectivityContext';
 import { ConnectivityStatusBanner } from './components/ConnectivityStatusBanner';
@@ -191,6 +193,7 @@ const AppRoutes = () => {
         <Route path="/login" element={user ? <Navigate to={defaultRoute} replace /> : <Login />} />
         <Route path="/cbam/supplier/:token" element={<CbamPublicPage><SupplierPortal /></CbamPublicPage>} />
         <Route path="/cbam/verifier/:token" element={<CbamPublicPage><VerifierPortal /></CbamPublicPage>} />
+        <Route path="/vc-verify/:code" element={<ValueChainPublicPage />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="/" element={user ? <Navigate to={defaultRoute} replace /> : <Navigate to="/login" replace />} />
@@ -388,7 +391,9 @@ const AppRoutes = () => {
           <Route path="mis-reports" element={<MISReports />} />
           <Route path="peer-benchmarking" element={<PeerBenchmarking />} />
           <Route path="cbam/*" element={<EntitlementRoute entitlement="cbam" moduleName="CBAM"><CbamModule /></EntitlementRoute>} />
-          <Route path="pcf-studio" element={<EntitlementRoute entitlement="pcf_studio" moduleName="PCF Studio"><PCFStudio /></EntitlementRoute>} />
+          <Route path="pcf-studio/*" element={<EntitlementRoute entitlement="pcf_studio" moduleName="PCF Studio"><PcfModule /></EntitlementRoute>} />
+          <Route path="supplier-assessment/pcf/*" element={<EntitlementRoute entitlement="value_chain" moduleName="PCF"><ValueChainCustomerModule /></EntitlementRoute>} />
+          <Route path="supplier-assessment/pcf-supplier/*" element={<ValueChainSupplierModule />} />
           
           {/* Supplier Assessment Routes (Customer Admin) */}
           <Route path="supplier-assessment" element={<AdminRoute><SupplierAssessmentPeriodProvider><SupplierAssessmentAdminLayout /></SupplierAssessmentPeriodProvider></AdminRoute>}>
@@ -453,15 +458,14 @@ function App() {
     <AuthProvider>
       <ConnectivityProvider>
         <OrganizationProvider>
-          <OCRProvider>
-            <BrowserRouter>
-              <div className="App">
-                <ConnectivityStatusBanner />
-                <OrganizationErrorGate />
-                <Toaster position="top-right" />
-              </div>
-            </BrowserRouter>
-          </OCRProvider>
+          <BrowserRouter>
+            <div className="App">
+              <ConnectivityStatusBanner />
+              <OrganizationErrorGate />
+              <Toaster position="top-right" />
+              <KpiOverrideHost />
+            </div>
+          </BrowserRouter>
         </OrganizationProvider>
       </ConnectivityProvider>
     </AuthProvider>

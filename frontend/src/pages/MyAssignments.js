@@ -1,3 +1,4 @@
+import { getActiveTimezone as orgTimezone } from '../utils/dateTimeUtils';
 import React, { useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
 import { useAuth } from '../contexts/AuthContext';
@@ -222,6 +223,7 @@ export default function MyAssignments() {
     const diffDays = Math.ceil((date - now) / (1000 * 60 * 60 * 24));
     
     const formatted = date.toLocaleDateString('en-US', { 
+      timeZone: orgTimezone(),
       month: 'short', 
       day: 'numeric',
       year: date.getFullYear() !== now.getFullYear() ? 'numeric' : undefined

@@ -20,7 +20,7 @@ TREATMENT = {"landfill", "recycl", "compost", "combust", "anaerob", "digest", "d
 WASTE = {"wast", "scrap", "landfill", "recycl", "compost", "disposal", "incinerat", "dross", "sludg", "residu", "rubbl", "debri", "ewast", "refus", "garbag"}
 FREIGHT = {"cargo", "freight", "lorry", "truck", "vessel", "tanker", "teu", "dwt", "haulag", "tkm", "shipment"}
 TRAVEL = {"flight", "airfar", "airline", "taxi", "cab", "hotel", "train", "rail"}
-NATURE_SKIP = {"fuel", "electricity", "steam_heat", "water", "wastewater", "refrigerant", "industrial_gas", "rent", "fee_or_tax"}
+NATURE_SKIP = {"fuel", "electricity", "steam_heat", "water", "wastewater", "refrigerant", "industrial_gas", "rent", "fee_or_tax", "add_on"}
 NATURE_INTENT = {"waste": "waste", "freight": "freight", "travel": "travel"}
 MASS = {"kg": 1.0, "g": 0.001, "t": 1000.0, "tonne": 1000.0, "tonnes": 1000.0, "mt": 1000.0}
 VOLUME = {"l": 1.0, "ml": 0.001, "kl": 1000.0, "m3": 1000.0}
@@ -65,7 +65,8 @@ def numbers(text: str) -> list[tuple[float, str]]:
 
 def item_text(item: dict) -> str:
     parts = [item.get("description_en"), item.get("description") if item.get("description") != item.get("description_en") else None,
-             item.get("waste_type"), item.get("disposal_method"), item.get("freight_mode"), item.get("travel_mode")]
+             item.get("waste_type"), item.get("disposal_method"), item.get("freight_mode"), item.get("travel_mode"),
+             f"{item['vehicle_size']} Size" if item.get("vehicle_size") else None, f"{item['travel_class']} class" if item.get("travel_class") else None]
     t = " ".join(str(p) for p in parts if p)
     return t if len(str(item.get("description") or "")) >= 4 else t + " " + str(item.get("context") or "")
 
@@ -151,8 +152,16 @@ class FactorIndex:
             return []
         qty, unit, dim = display_quantity(item)
         entries = [r.entry for r in self._pool(self.scope3, prefs, qty, unit, dim, item.get("amount"))]
+        if qty is not None:          # a physical factor whose units cannot take this quantity (litres for a tonnage) cannot be calculated
+            entries = [e for e in entries if e["method"] == "spend" or _fit(e["allowed_units"], qty, unit, dim)[0] != "mismatch"] or entries
         if item.get("amount") is not None and qty is None and not item.get("distance_km"):
             entries = [e for e in entries if e["method"] == "spend"] or entries      # money only: the spend-based factor is the one that can be calculated
+        elif domain == "freight" and dim == "mass" and item.get("amount") is not None:
+            # moving goods: tonne-km factors need the distance too - with it the activity factor is used, without it the spend one
+            want = "activity" if item.get("distance_km") else "spend"
+            entries = [e for e in entries if e["method"] == want] or entries
+        elif item.get("travel_kind") in ("flight", "rail", "taxi") and not item.get("distance_km") and item.get("amount") is not None:
+            entries = [e for e in entries if e["method"] == "spend"] or entries      # a journey without a distance can only be spend-based
         return entries
 
     @staticmethod
@@ -211,8 +220,8 @@ class FactorIndex:
             return None
         waste = bool(dw & WASTE) or nature == "waste" or bool(item.get("waste_type"))
         freight = bool(dw & FREIGHT) or nature == "freight"
-        if waste and freight:
-            return None                    # waste transport has its own split rules
+        if waste and freight:              # the line itself moves the waste (transport) or treats it (waste); else the split rules decide
+            return ("freight", ("C4", "C9")) if nature == "freight" else ("waste", ("C5",)) if nature == "waste" else None
         if waste:
             return "waste", ("C5",)
         if freight:
@@ -403,6 +412,66 @@ def clear_descriptor_notes(item: dict, factor_name: str) -> None:
             item["read_state"], item["line_confidence"] = "extracted", 0.97
 
 
+BASIS_WORD = {"qty_travelled": "weight", "km_travelled": "distance", "qty_passenger": "passengers", "qty_room": "rooms", "qty_nights": "nights", "activity_value": "quantity"}
+
+
+def input_gaps(fm: dict, item: dict, spec: list[dict] | None) -> list[str]:
+    """What this factor still needs from the line before it can calculate (inputs with a default never count)."""
+    if fm["method"] == "spend":
+        return [] if item.get("amount") is not None else ["Amount spent"]
+    if spec:
+        return bind_inputs(spec, item, fm["allowed_units"])["missing"]
+    qty, unit, dim = display_quantity(item)
+    st = _fit(fm["allowed_units"], qty, unit, dim)[0]
+    return [] if st == "ok" else ["Quantity"] if st == "mismatch" else ["Activity details for this factor"]
+
+
+def _basis(fm: dict, spec: list[dict] | None) -> str:
+    if fm["method"] == "spend":
+        return "spend-based"
+    words = [BASIS_WORD.get(i["variable"]) for i in spec or [] if i.get("required", True) and i.get("default") is None]
+    return " × ".join(dict.fromkeys(w for w in words if w)) or "activity-based"
+
+
+def _ask_for(gaps: list[str]) -> str:
+    return "the amount spent" if gaps == ["Amount spent"] else " and ".join(g[:1].lower() + g[1:] for g in gaps)
+
+
+def spend_factor(fm: dict, pool: list[dict], idx, item: dict) -> dict | None:
+    """The spend-based factor of the picked factor's category that best matches the line (None for Scope 1/2 and categories without one)."""
+    cands = [e for e in pool if e["method"] == "spend" and e["category"] == fm["category"]]
+    m = re.match(r"C\d+", fm["category"])
+    if not cands and idx is not None and m:
+        cands = [r.entry for (_, meth), by in idx.scope3.items() if meth == "spend" for c, r in by.items() if c == m.group(0)]
+    return FactorIndex.rank(item, cands, fm["name"])[0] if cands else None
+
+
+def settle_factor(fm: dict, alts: list[dict], item: dict, spec_of, idx) -> tuple[dict, str | None]:
+    """The picked factor if the line can feed it. Otherwise: an amount + a spend factor in the category -> spend-based; else the shortlisted
+    factor missing the fewest inputs (physical wins ties) with a note asking for exactly what is missing - or the amount spent."""
+    if fm.get("scope") != "scope3":
+        return fm, None
+    pool = list({e["id"]: e for e in [fm, *alts] if e.get("scope") == "scope3" and e.get("category") == fm["category"]}.values())
+    spec = {e["id"]: spec_of(e) if e["method"] == "activity" else None for e in pool}
+    gaps = {e["id"]: input_gaps(e, item, spec[e["id"]]) for e in pool}
+    if not gaps[fm["id"]]:
+        return fm, None
+    sp = spend_factor(fm, pool, idx, item)
+    if item.get("amount") is not None:
+        return (sp, f"Spend-based because {_ask_for(gaps[fm['id']])} is missing") if sp else (fm, None)
+    best = min(pool, key=lambda e: (len(gaps[e["id"]]), e["method"] != "activity"))
+    if not gaps[best["id"]]:
+        return best, None
+    own = (_ask_for(gaps[best["id"]]), _basis(best, spec[best["id"]]))
+    if best["method"] == "spend":
+        acts = [e for e in pool if e["method"] == "activity"]
+        other = min(acts, key=lambda e: len(gaps[e["id"]])) if acts else None
+        alt = (_ask_for(gaps[other["id"]]), _basis(other, spec[other["id"]])) if other else None
+    else:
+        alt = ("the amount spent", "spend-based") if sp else None
+    return best, "Cannot calculate: add " + " or ".join(f"{g} (for {b})" for g, b in ([own, alt] if alt else [own]))
+
+
 def row_parts(fm: dict, item: dict, spec: list[dict] | None = None) -> dict:
     """ghg / calc / review blocks for a row whose factor was matched from the DB (nothing is calculated here).
     `spec` = the inputs the factor's formula declares as required (from the calculation engine's decision tree)."""
@@ -414,7 +483,7 @@ def row_parts(fm: dict, item: dict, spec: list[dict] | None = None) -> dict:
     notes, missing, fields, shown_q, shown_u = [], [], {}, qty, unit
     if spend:
         if item.get("amount") is not None:
-            fields = {"spent_value": item["amount"], "spent_value_unit": item.get("currency") or load().policy["currency_default"]}
+            fields = {"spent_value": item.get("spend_amount") or item["amount"], "spent_value_unit": item.get("currency") or load().policy["currency_default"]}
         else:
             missing = ["Amount spent"]
     elif spec and sk == "scope_3":

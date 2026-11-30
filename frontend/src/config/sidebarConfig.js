@@ -156,7 +156,11 @@ const sidebarConfig = [
     key: 'pcf_studio',
     label: 'PCF',
     icon: 'PackageSearch',
-    path: '/pcf-studio',
+    children: [
+      { key: 'pcf_studio.analytics', label: 'Analytics', icon: 'Gauge', path: '/pcf-studio' },
+      { key: 'pcf_studio.products', label: 'Products', icon: 'Package', path: '/pcf-studio/products' },
+      { key: 'pcf_studio.settings', label: 'Methodology', icon: 'Settings2', path: '/pcf-studio/settings' },
+    ],
   },
   {
     key: 'cbam',
@@ -183,6 +187,22 @@ const sidebarConfig = [
       { key: 'supplier_assessment.documents', label: 'Documents', icon: 'FileSignature', path: '/supplier-assessment/documents', adminOnly: true },
       { key: 'supplier_assessment.trainings', label: 'Trainings', icon: 'GraduationCap', path: '/supplier-assessment/trainings', adminOnly: true },
       { key: 'supplier_assessment.ranking', label: 'Analysis', icon: 'Trophy', path: '/supplier-assessment/ranking', adminOnly: true },
+      {
+        key: 'value_chain',
+        label: 'PCF',
+        icon: 'Network',
+        children: [
+          { key: 'value_chain.analysis', label: 'Analysis', icon: 'LayoutDashboard', path: '/supplier-assessment/pcf/analysis' },
+          { key: 'value_chain.products', label: 'Products', icon: 'Package', path: '/supplier-assessment/pcf/products' },
+          { key: 'value_chain.assignments', label: 'Assignments', icon: 'ClipboardCheck', path: '/supplier-assessment/pcf/assignments' },
+          { key: 'value_chain.simulator', label: 'Sourcing Simulator', icon: 'Shuffle', path: '/supplier-assessment/pcf/simulator' },
+          { key: 'value_chain.suppliers', label: 'Supplier Engagement', icon: 'Handshake', path: '/supplier-assessment/pcf/suppliers' },
+          { key: 'value_chain.my_tasks', label: 'My Tasks', icon: 'ClipboardList', path: '/supplier-assessment/pcf-supplier', supplierOnly: true },
+          { key: 'value_chain.my_compare', label: 'How You Compare', icon: 'BarChart3', path: '/supplier-assessment/pcf-supplier/compare', supplierOnly: true },
+          { key: 'value_chain.my_history', label: 'History', icon: 'History', path: '/supplier-assessment/pcf-supplier/history', supplierOnly: true },
+          { key: 'value_chain.my_caps', label: 'Action Plans', icon: 'ShieldAlert', path: '/supplier-assessment/pcf-supplier/caps', supplierOnly: true },
+        ],
+      },
       // Supplier-side routes (shown only for supplier users)
       { key: 'supplier_assessment.supplier', label: 'Supplier', icon: 'User', path: '/supplier-assessment/supplier', supplierOnly: true },
       { key: 'supplier_assessment.my_esg', label: 'ESG', icon: 'ClipboardList', path: '/supplier-assessment/supplier/esg', supplierOnly: true },

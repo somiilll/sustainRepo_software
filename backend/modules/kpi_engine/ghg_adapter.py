@@ -10,11 +10,11 @@ questionnaire records (environment_records).
 """
 
 import re
+from modules.dashboards.ghg_data import category_matches, fetch_emission_records
 from typing import Any, Dict, List, Optional
 from shared.database.mongo import db
 from modules.esg_targets.baseline_config import get_metric_mapping
 from shared.utils.emission_records import (
-    canonicalize_emission_record,
     eligible_ghg_record_filter,
     reporting_period_variants,
 )
@@ -84,17 +84,11 @@ def _matches_mapping(record: Dict[str, Any], mapping: Dict[str, Any]) -> bool:
 
     kind = mapping.get("biogenic_kind")
     if kind:
-        indirect = bool(re.match(r"^C\d+", str(record.get("category") or "").strip()))
+        indirect = bool(re.fullmatch(r"c\d+", record.get("category_key") or ""))
         if indirect != (kind == "indirect"):
             return False
 
-    target_category = mapping.get("category")
-    if not target_category:
-        return True
-    category = record.get("category")
-    if not isinstance(category, str):
-        return False
-    return category == target_category or category.startswith(f"{target_category} ") or category.startswith(f"{target_category}-") or category.startswith(f"{target_category}:")
+    return category_matches(record, mapping.get("category"))
 
 
 async def calculate_ghg_kpi(
@@ -155,12 +149,10 @@ async def calculate_ghg_kpi(
             query["reporting_period"] = {"$in": period_values}
 
     # Execute query
-    raw_records = await db.emission_records.find(query, {"_id": 0}).to_list(100000)
     records = [
-        normalized
-        for raw_record in raw_records
-        if (normalized := canonicalize_emission_record(raw_record)) is not None
-        and _matches_mapping(normalized, mapping)
+        record
+        for record in await fetch_emission_records(db, query)
+        if _matches_mapping(record, mapping)
     ]
 
     # Sum total_emissions (or co2e_emissions as fallback)

@@ -7,13 +7,9 @@ import React from 'react';
 export default function SectionCard({ title, subtitle, action, children, className = '', accent = '#10B981', testId, contentClassName = '', header }) {
   return (
     <div
-      className={`relative overflow-hidden rounded-2xl border border-stone-200/70 bg-white/70 backdrop-blur-sm shadow-sm hover:shadow-md transition-all duration-300 ${className}`}
+      className={`dash-card dash-rise relative overflow-hidden ${className}`}
       data-testid={testId}
     >
-      <div
-        className="absolute inset-x-0 top-0 h-[2px] opacity-70"
-        style={{ background: `linear-gradient(90deg, ${accent}00 0%, ${accent} 50%, ${accent}00 100%)` }}
-      />
       <div className={`p-5 ${contentClassName}`}>
         {(title || action || header) && (
           <div className="mb-3">
@@ -23,13 +19,14 @@ export default function SectionCard({ title, subtitle, action, children, classNa
               <div className="flex items-start justify-between">
                 <div>
                   {title && (
-                    <h3 className="text-sm font-semibold text-stone-800">
+                    <h3 className="flex items-center gap-2 font-display text-[15px] font-semibold text-stone-900">
+                      <span className="h-2 w-2 rounded-full" style={{ backgroundColor: accent }} />
                       {title}
                     </h3>
                   )}
 
                   {subtitle && (
-                    <p className="text-xs text-stone-500 mt-0.5">
+                    <p className="mt-0.5 pl-4 text-xs text-stone-500">
                       {subtitle}
                     </p>
                   )}

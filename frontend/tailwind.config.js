@@ -34,7 +34,7 @@ module.exports = {
         border: '#E5E7EB',
         input: '#F5F7F5',
         ring: '#1A4D2E',
-        brand: { DEFAULT: '#14532d', 600: '#166534', 50: '#f0fdf4' },
+        brand: { DEFAULT: '#14532d', 600: '#166534', 50: '#f0fdf4', 100: '#dcfce7', 200: '#bbf7d0', 500: '#22c55e', 700: '#166534', 800: '#14532d' },
         mint: '#dcfce7',
         canvas: '#f6f8f7',
         line: '#e5e7eb',
@@ -56,6 +56,7 @@ module.exports = {
       fontFamily: {
         sans: ['Inter', 'sans-serif'],
         heading: ['Manrope', 'sans-serif'],
+        display: ['Outfit', 'Manrope', 'sans-serif'],
         mono: ['JetBrains Mono', 'monospace']
       },
       keyframes: {

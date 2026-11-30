@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect, useCallback } fr
 import axios from 'axios';
 import { useAuth } from './AuthContext';
 import { getUserFriendlyError } from '../lib/userFriendlyError';
+import { setActiveTimezone, getActiveTimezone } from '../utils/dateTimeUtils';
 
 const OrganizationContext = createContext(null);
 
@@ -27,7 +28,9 @@ export const OrganizationProvider = ({ children }) => {
     esg_frameworks_enabled: null,
     approval_workflow_enabled: false,
     multi_level_approval_enabled: false,
-    timezone: 'UTC',
+    esg_to_brsr_mapping_enabled: true,
+    esg_to_gri_mapping_enabled: true,
+    timezone: null,
   });
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -70,7 +73,9 @@ export const OrganizationProvider = ({ children }) => {
   }, [token, refreshOrganization]);
 
   // Get timezone from moduleConfig (already includes org timezone) or organization
-  const timezone = moduleConfig?.timezone || organization?.timezone || 'UTC';
+  const orgTimezone = moduleConfig?.timezone || organization?.timezone || null;
+  setActiveTimezone(orgTimezone);
+  const timezone = orgTimezone || getActiveTimezone();
 
   return (
     <OrganizationContext.Provider value={{
@@ -97,8 +102,8 @@ export const useOrganization = () => {
     // Return safe defaults if used outside provider
     return {
       organization: null,
-      moduleConfig: { timezone: 'UTC' },
-      timezone: 'UTC',
+      moduleConfig: { timezone: null },
+      timezone: getActiveTimezone(),
       loading: false,
       loadError: '',
       refreshOrganization: () => {},

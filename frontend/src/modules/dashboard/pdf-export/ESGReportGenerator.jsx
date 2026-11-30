@@ -2393,7 +2393,7 @@ export class ESGReportGenerator {
         try {
           const buttons = chartElement.querySelectorAll('button');
           buttons.forEach(btn => { btn.style.visibility = 'visible'; });
-        } catch (e) {
+        } catch {
           // Ignore
         }
         this.addChartPlaceholder(title, maxHeight * 0.6);

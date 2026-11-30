@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
-import { CheckCircle2, Clock, History, Loader2, RefreshCw, XCircle } from 'lucide-react';
+import { CheckCircle2, Clock, History, Loader2, Paperclip, RefreshCw, XCircle } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from './ui/dialog';
 import { Badge } from './ui/badge';
 import { useAuth } from '../contexts/AuthContext';
@@ -113,7 +113,7 @@ const NestedTable = ({ data }) => {
 
 /* ───────────── Recursive smart value renderer ───────────── */
 
-const SmartValue = ({ value }) => {
+export const SmartValue = ({ value }) => {
   if (value === null || value === undefined || value === '') return <span className="text-stone-400 text-sm">–</span>;
   if (typeof value === 'boolean') return <span className="text-sm text-stone-700">{value ? 'Yes' : 'No'}</span>;
   if (typeof value !== 'object') return <p className="text-sm text-stone-700 whitespace-pre-wrap break-words">{String(value)}</p>;
@@ -174,8 +174,18 @@ const EVENT_STYLES = {
   SUBMITTED: { label: 'Submitted for Approval',  icon: Clock,        tone: 'text-blue-700 bg-blue-50 border-blue-200' },
   CREATED:   { label: 'Response Created',        icon: CheckCircle2, tone: 'text-emerald-700 bg-emerald-50 border-emerald-200' },
   UPDATED:   { label: 'Response Updated',        icon: History,      tone: 'text-indigo-700 bg-indigo-50 border-indigo-200' },
+  APPROVER_SUBMITTED: { label: 'Update Submitted', icon: Clock, tone: 'text-blue-700 bg-blue-50 border-blue-200' },
+  ORG_PROFILE_SYNCED: { label: 'Auto-filled from organization profile', icon: RefreshCw, tone: 'text-sky-700 bg-sky-50 border-sky-200' },
+  KPI_OVERRIDE_REVERTED: { label: 'Switched from manual to KPI', icon: RefreshCw, tone: 'text-amber-700 bg-amber-50 border-amber-200' },
   KPI_SYNCED: { label: 'Auto-updated from KPI',  icon: RefreshCw,    tone: 'text-sky-700 bg-sky-50 border-sky-200' },
   FRAMEWORK_LINKED: { label: 'Updated from linked framework', icon: RefreshCw, tone: 'text-violet-700 bg-violet-50 border-violet-200' },
+  EVIDENCE_ADDED: { label: 'Evidence added', icon: Paperclip, tone: 'text-teal-700 bg-teal-50 border-teal-200' },
+  EVIDENCE_LINKED: { label: 'Evidence linked', icon: Paperclip, tone: 'text-teal-700 bg-teal-50 border-teal-200' },
+  EVIDENCE_REMOVAL_PROPOSED: { label: 'Evidence removal proposed', icon: Paperclip, tone: 'text-amber-700 bg-amber-50 border-amber-200' },
+  EVIDENCE_APPROVED: { label: 'Evidence change approved', icon: Paperclip, tone: 'text-emerald-700 bg-emerald-50 border-emerald-200' },
+  EVIDENCE_DISCARDED: { label: 'Evidence discarded (rejected)', icon: Paperclip, tone: 'text-red-700 bg-red-50 border-red-200' },
+  EVIDENCE_RESTORED: { label: 'Evidence kept (removal rejected)', icon: Paperclip, tone: 'text-stone-700 bg-stone-50 border-stone-200' },
+  EVIDENCE_REMOVED: { label: 'Evidence removed', icon: Paperclip, tone: 'text-orange-700 bg-orange-50 border-orange-200' },
 };
 
 const eventStyle = (type) =>
@@ -183,15 +193,20 @@ const eventStyle = (type) =>
 
 const actorLabel = (type) => {
   if (type === 'CREATED' || type === 'UPDATED') return 'Saved by';
-  if (type === 'KPI_SYNCED' || type === 'FRAMEWORK_LINKED') return 'Source';
+  if (type === 'APPROVER_SUBMITTED') return 'Updated by';
+  if (type.startsWith('EVIDENCE_')) return 'Updated by';
+  if (type === 'KPI_OVERRIDE_REVERTED') return 'Switched by';
+  if (type === 'KPI_SYNCED' || type === 'FRAMEWORK_LINKED' || type === 'ORG_PROFILE_SYNCED') return 'Source';
   return 'Requested by';
 };
 
 const valueLabels = (type) => {
   if (type === 'LEVEL_APPROVED') return ['Value before edit', 'Edited by approver'];
+  if (type === 'APPROVER_SUBMITTED') return ['Value before update', 'Updated value'];
   if (type === 'APPROVED')  return ['Proposed value', 'Final approved value'];
   if (type === 'REJECTED')  return ['Proposed value', 'Rejected proposed value'];
   if (type === 'SUBMITTED') return ['Old value', 'Proposed value'];
+  if (type === 'KPI_OVERRIDE_REVERTED') return ['Your response (replaced)', 'KPI response'];
   return ['Old value', 'New value'];
 };
 
@@ -202,6 +217,17 @@ const valueBg = (type, side) => {
 };
 
 /* ───────────── Main component ───────────── */
+
+const timelineLabel = (event, style) => {
+  const modified = event.approver_edited ? ' & Modified' : '';
+  if (event.event_type === 'LEVEL_APPROVED') return `Level ${event.level} of ${event.total_levels} Approved${modified}`;
+  if (event.event_type === 'APPROVER_SUBMITTED') {
+    const hadValue = event.submitted_value !== null && event.submitted_value !== undefined;
+    return `${hadValue ? 'Value updated' : 'Response created'} - submitted for Level ${event.level + 1} of ${event.total_levels} approval`;
+  }
+  if (event.event_type === 'APPROVED') return `${style.label}${modified}${event.level ? ` (Level ${event.level} of ${event.total_levels})` : ''}`;
+  return event.level ? `${style.label} (Level ${event.level} of ${event.total_levels})` : style.label;
+};
 
 export const QuestionVersionHistory = ({ open, onOpenChange, framework, questionKey, reportingYear }) => {
   const { getAuthHeader } = useAuth();
@@ -274,8 +300,9 @@ export const QuestionVersionHistory = ({ open, onOpenChange, framework, question
                   <article key={`${event.source}-${event.timestamp}-${idx}`} className="border border-stone-200 rounded-lg p-4" data-testid={`question-timeline-event-${idx}`}>
                     <div className="flex items-start justify-between gap-3">
                       <Badge className={`border ${style.tone}`} data-testid={`question-timeline-event-type-${idx}`}>
-                        <Icon className="w-3 h-3 mr-1" />{event.event_type === 'LEVEL_APPROVED' ? `Level ${event.level} of ${event.total_levels} Approved` : event.level ? `${style.label} (Level ${event.level} of ${event.total_levels})` : style.label}
+                        <Icon className="w-3 h-3 mr-1" />{timelineLabel(event, style)}
                       </Badge>
+                      {event.period_label && <Badge variant="outline" data-testid={`question-timeline-event-period-${idx}`}>{event.period_label}</Badge>}
                       <time className="text-xs text-text-muted" data-testid={`question-timeline-event-time-${idx}`}>
                         {event.timestamp ? formatDateTime(event.timestamp) : 'Timestamp unavailable'}
                       </time>
@@ -288,6 +315,7 @@ export const QuestionVersionHistory = ({ open, onOpenChange, framework, question
                       {event.approver && (
                         <p>{event.event_type === 'REJECTED' ? 'Rejected' : 'Approved'} by: <strong>{event.approver.name || event.approver.email}</strong></p>
                       )}
+                      {event.evidence_filename && <p data-testid={`question-timeline-evidence-${idx}`}>File: <strong>{event.evidence_filename}</strong></p>}
                       {event.rejection_reason && <p className="text-red-700">Reason: {event.rejection_reason}</p>}
                     </div>
 

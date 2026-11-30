@@ -7,18 +7,20 @@
  */
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import axios from 'axios';
+import { postQuestionResponse } from '../lib/kpiOverride';
 import { useAuth } from '../contexts/AuthContext';
 import { QuestionRenderer } from './ESGQuestionnaire';
 import { useLinkedFrameworks } from '../modules/framework-links';
 import { Badge } from './ui/badge';
 import { Button } from './ui/button';
 import {
-  Loader2, Save, CheckCircle2, AlertCircle, ChevronDown, FileText,
+  Loader2, Save, CheckCircle2, AlertCircle, ChevronDown, FileText, Star, SquareCheckBig,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { QuestionVersionHistory } from './QuestionVersionHistory';
 import { NoAssignmentMessage } from './LockedModuleOverlay';
 import { mergeBRSRAutofill } from '../utils/brsrAutofill';
+import { LEADERSHIP_KEYS, ASSURANCE_NOTE_TEXT, isAssuranceNote, isUnnumbered } from '../utils/brsrNumbering';
 
 
 const hasReportableValue = (v) => {
@@ -50,34 +52,6 @@ const PRINCIPLE_COLORS = {
   P7: '#6366f1', P8: '#f97316', P9: '#ec4899',
 };
 
-const LEADERSHIP_KEYS = new Set([
-  'p1_value_chain_awareness', 'p1_conflict_management_process',
-  'env_life_cycle_assessment', 'env_lca_concerns_actions', 'env_recycled_input_material',
-  'env_reclaimed_products_packaging', 'p2_reclaimed_products_pct',
-  'p3_life_insurance_package', 'p3_value_chain_statutory_dues', 'p3_rehabilitation_injured',
-  'transition_assistance_programs', 'p3_value_chain_assessment', 'p3_value_chain_corrective',
-  'p4_se_3', 'p4_se_4', 'p4_se_5',
-  'p5_business_process_changes', 'p5_hr_due_diligence', 'p5_accessibility_differently_abled',
-  'p5_value_chain_hr_assessment', 'p5_value_chain_corrective',
-  'p6_water_stress_areas', 'env_assurance_water_stress', 'p6_scope3_emissions', 'env_assurance_ghg_scope3',
-  'env_biodiversity_impact', 'env_resource_efficiency_initiatives', 'env_business_continuity_disaster',
-  'env_value_chain_impacts', 'env_value_chain_assessment',
-  'public_policy_positions',
-  'p8_sia_corrective_actions', 'p8_csr_aspirational_districts', 'p8_preferential_procurement',
-  'p8_marginalized_groups_procured', 'p8_marginalized_procurement_pct',
-  'p8_intellectual_property_traditional', 'p8_ip_corrective_actions', 'p8_csr_beneficiaries',
-  'p9_product_info_channels', 'p9_consumer_education', 'p9_service_disruption_mechanism',
-  'p9_product_info_beyond_legal', 'p9_consumer_satisfaction_survey',
-]);
-
-const ASSURANCE_NOTE_TEXT = 'Note: Indicate if any independent assessment/ evaluation/assurance has been carried out by an external agency? (Y/N) If yes, name of the external agency.';
-const isAssuranceNote = (config) => config.question_key.startsWith('env_assurance_');
-const CONTINUATION_KEYS = new Set([
-  'p3_wellbeing_workers', 'p3_wellbeing_spending', 'p3_hazard_identification', 'p3_worker_hazard_reporting', 'p3_non_occupational_healthcare',
-  'p5_gross_wages_females', 'top_trade_associations', 'p8_marginalized_groups_procured', 'p8_marginalized_procurement_pct',
-  'p9_data_breaches_pii_pct', 'p9_data_breaches_impact', 'p9_consumer_satisfaction_survey',
-]);
-const isUnnumbered = (config) => isAssuranceNote(config) || CONTINUATION_KEYS.has(config.question_key);
 
 const TRAINING_COLUMN_LABELS = {
   total: 'Total number of training and awareness programmes held',
@@ -112,13 +86,13 @@ const wellbeingOverride = (config, noun) => {
 const QUESTION_RENAMES = {
   p8_msme_domestic_sourcing: 'Percentage of input material (inputs to total inputs by value) sourced from suppliers:',
   p8_sia_corrective_actions: 'Provide details of actions taken to mitigate any negative social impacts identified in the Social Impact Assessments (Reference: Question 1 of Essential Indicators)',
-  p6_water_stress_areas: 'Water withdrawal, consumption and discharge in areas of water stress',
+  p6_water_stress_areas: 'For each facility / plant located in areas of water stress give details of Water withdrawal, consumption and discharge in areas of water stress (in kilolitres)',
   env_value_chain_impacts: 'Disclose significant adverse environmental impacts arising from the value chain and adaptation or mitigation measures taken.',
   env_waste_management_practices_desc: 'Briefly describe the waste management practices adopted in your establishments. Describe the strategy adopted by your company to reduce usage of hazardous and toxic chemicals in your products and processes and the practices adopted to manage such wastes.',
-  p5_remuneration_details: 'Details of Median remuneration / wages',
+  p5_remuneration_details: 'Details of remuneration/salary/wages',
   p5_gross_wages_females: 'Gross wages paid to females as % of total wages paid by the entity',
   p5_hr_complaints: 'Number of Complaints on the following made by employees and workers:',
-  p5_sexual_harassment_complaints: 'Complaints filed under the Sexual Harassment of Women at Workplace (Prevention, Prohibition and Redressal) Act, 2013',
+  p5_sexual_harassment_complaints: 'Complaints filed under the Sexual Harassment of Women at Workplace (Prevention, Prohibition and Redressal) Act, 2013.',
   p5_hr_corrective_actions: 'Provide details of any corrective actions taken or underway to address significant risks/concerns arising from the assessments at question above',
   p5_value_chain_corrective: 'Provide details of any corrective actions taken or underway to address significant risks/concerns arising from value chain partner assessments at question above',
 };
@@ -434,8 +408,7 @@ export default function BRSRSectionC({ framework = 'BRSR', isEditing = false, re
   const saveQuestion = async (questionKey, value, status = 'completed') => {
     try {
       const headers = getAuthHeader();
-      await axios.post(
-        `${API}/api/esg-questionnaire/response`,
+      await postQuestionResponse(`${API}/api/esg-questionnaire/response`,
         {
           question_key: questionKey,
           value,
@@ -468,18 +441,15 @@ export default function BRSRSectionC({ framework = 'BRSR', isEditing = false, re
   // Get status badge for a principle
   const getPrincipleStatus = (principle) => {
     const questions = grouped[principle] || [];
-    const statuses = questions.map(q => approvalStatuses[q.question_key]?.approval_status).filter(Boolean);
-    
-    if (statuses.length === 0) return null;
-    
-    const hasPending = statuses.includes('pending_approval');
-    const hasRejected = statuses.includes('rejected');
-    const allApproved = statuses.every(s => s === 'approved');
-    
-    if (allApproved) return { label: 'Approved', className: 'bg-green-100 text-green-800' };
-    if (hasRejected) return { label: 'Has Rejections', className: 'bg-red-100 text-red-800' };
-    if (hasPending) return { label: 'Awaiting Approval', className: 'bg-amber-100 text-amber-800' };
-    return null;
+    const isDone = (key) => questionProgress[key] === 'approved'
+      || (questionProgress[key] === 'completed' && approvalStatuses[key]?.approval_status !== 'pending_approval');
+    const started = questions.some(q => ['draft', 'in_progress', 'completed', 'approved', 'rejected'].includes(questionProgress[q.question_key]));
+    if (!started) return null;
+
+    if (questions.length > 0 && questions.every(q => isDone(q.question_key))) {
+      return { label: 'Approved', className: 'bg-green-100 text-green-800' };
+    }
+    return { label: 'In progress', className: 'bg-amber-100 text-amber-800' };
   };
 
   const renderQuestion = (config) => (
@@ -574,8 +544,35 @@ export default function BRSRSectionC({ framework = 'BRSR', isEditing = false, re
               <div className="border-t">
                 {[['Essential Indicators', questions.filter(c => !LEADERSHIP_KEYS.has(c.question_key))],
                   ['Leadership Indicators', questions.filter(c => LEADERSHIP_KEYS.has(c.question_key))]].map(([title, list]) => list.length > 0 && (
-                  <div key={title} className="px-5 py-4" data-testid={`principle-${p}-${title.split(' ')[0].toLowerCase()}-indicators`}>
-                    <h4 className="text-base font-bold text-stone-900 text-center bg-stone-100 rounded-md py-2 mb-4" data-testid={`principle-${p}-${title.split(" ")[0].toLowerCase()}-heading`}>{title}</h4>
+                  <div key={title} data-testid={`principle-${p}-${title.split(' ')[0].toLowerCase()}-indicators`}>
+                    {(() => {
+                      const isLeadership = title === 'Leadership Indicators';
+                      const group = allQuestions.filter(q => LEADERSHIP_KEYS.has(q.question_key) === isLeadership && !isUnnumbered(q) && !isAssuranceNote(q));
+                      const answered = group.filter(q => isComplete(q.question_key)).length;
+                      const pct = group.length ? (answered / group.length) * 100 : 0;
+                      const Icon = isLeadership ? Star : SquareCheckBig;
+                      const key = title.split(' ')[0].toLowerCase();
+                      return (
+                        <div className={`flex items-center justify-between gap-4 border-y border-stone-200/70 px-5 py-4 ${isLeadership ? 'bg-[#F6F7FB]' : 'bg-[#F5F7F6]'}`} data-testid={`principle-${p}-${key}-heading`}>
+                          <div className="flex min-w-0 items-center gap-3">
+                            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-stone-200 bg-white text-stone-700 shadow-sm">
+                              <Icon className="h-4 w-4" aria-hidden="true" />
+                            </span>
+                            <div className="min-w-0">
+                              <h4 className="text-base font-bold leading-tight text-stone-900">{isLeadership ? 'Leadership indicators' : 'Essential indicators'}</h4>
+                              <p className="mt-0.5 text-sm text-stone-500">{isLeadership ? 'Voluntary · shows maturity beyond compliance' : 'Mandatory for every BRSR filer'}</p>
+                            </div>
+                          </div>
+                          <div className="flex shrink-0 items-center gap-4">
+                            <div className="hidden h-2 w-28 overflow-hidden rounded-full bg-stone-200/70 sm:block" role="progressbar" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100}>
+                              <div className="h-full rounded-full bg-stone-700 transition-all duration-500" style={{ width: `${pct}%` }} />
+                            </div>
+                            <span className="text-sm tabular-nums text-stone-600" data-testid={`principle-${p}-${key}-answered`}>{answered} of {group.length} answered</span>
+                          </div>
+                        </div>
+                      );
+                    })()}
+                    <div className="px-5 pb-4 pt-4">
                     <div className="space-y-1">
                       {list.map((c) => {
                         const cfg = applyConfigOverrides(c);
@@ -585,6 +582,7 @@ export default function BRSRSectionC({ framework = 'BRSR', isEditing = false, re
                         const number = full.slice(0, full.findIndex(q => q.question_key === c.question_key) + 1).filter(q => !isUnnumbered(q)).length;
                         return renderQuestion({ ...cfg, question: `${number}. ${cfg.question}` });
                       })}
+                    </div>
                     </div>
                   </div>
                 ))}

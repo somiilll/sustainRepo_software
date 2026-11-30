@@ -1,3 +1,5 @@
+import { formatDate as orgFormatDate } from '../utils/dateTimeUtils';
+import { isAllowedNumber, blockInvalidKeys, isPercentField } from '../lib/numericGuards';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import axios from 'axios';
 import { useAuth } from '../contexts/AuthContext';
@@ -285,7 +287,7 @@ export default function ESGRecords({ section, framework = 'BRSR' }) {
         }
         return `${monthDisplay} ${period.year}`;
       case 'quarterly':
-        return `${period.quarter} ${period.year}`;
+        return `${period.quarter} ${period.financial_year || period.calendar_year || period.year}`;
       case 'yearly':
         return period.financial_year || period.calendar_year || period.year;
       default:
@@ -1601,6 +1603,7 @@ function EditRecordModal({ open, onClose, onSuccess, section, record, categories
 export function DynamicFieldRenderer({ field, value, onChange, unitValue, onUnitChange, testIdPrefix = 'metric-field' }) {
   const { field_key, type, label, required, options, placeholder } = field;
   const hasUnit = field.has_unit && field.allowed_units?.length > 0;
+  const maxValue = isPercentField(field) ? 100 : field.validation?.max;
 
   switch (type) {
     case 'text':
@@ -1639,10 +1642,11 @@ export function DynamicFieldRenderer({ field, value, onChange, unitValue, onUnit
               <Input
                 type="number"
                 value={value ?? ''}
-                onChange={(e) => onChange(parseFloat(e.target.value) || 0)}
+                onKeyDown={blockInvalidKeys}
+                onChange={(e) => isAllowedNumber(e.target.value, maxValue) && onChange(parseFloat(e.target.value) || 0)}
                 className="flex-1 rounded-[10px] border-stone-300"
-                min={field.validation?.min}
-                max={field.validation?.max}
+                min={0}
+                max={maxValue}
                 data-testid={`${testIdPrefix}-${field_key}-input`}
               />
               <Select value={unitValue || field.default_unit || ''} onValueChange={onUnitChange}>
@@ -1660,10 +1664,11 @@ export function DynamicFieldRenderer({ field, value, onChange, unitValue, onUnit
             <Input
               type="number"
               value={value ?? ''}
-              onChange={(e) => onChange(parseFloat(e.target.value) || 0)}
+              onKeyDown={blockInvalidKeys}
+              onChange={(e) => isAllowedNumber(e.target.value, maxValue) && onChange(parseFloat(e.target.value) || 0)}
               className="mt-auto rounded-[10px] border-stone-300"
-              min={field.validation?.min}
-              max={field.validation?.max}
+              min={0}
+              max={maxValue}
               data-testid={`${testIdPrefix}-${field_key}-input`}
             />
           )}
@@ -1764,7 +1769,7 @@ function VersionHistoryModal({ open, onClose, record, versions }) {
                   <div className="flex items-center justify-between">
                     <Badge variant={v.version === record.version ? 'default' : 'outline'}>v{v.version}</Badge>
                     <span className="text-xs text-text-muted">
-                      {new Date(v.created_at).toLocaleDateString()}
+                      {orgFormatDate(v.created_at)}
                     </span>
                   </div>
                   {v.changed_fields?.filter(field => field !== 'approval_status').length > 0 && (

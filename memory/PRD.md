@@ -1113,3 +1113,141 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 - Factor picker (RowDialogs FactorDialog / EditDialog list): one entry per factor name (latest year, facility sector, India first), no source/region/year/unit text; WTT lines list only fuels (T&D/heat entries hidden, rows tagged companion=c3_wtt). WTT row unit now checked against the C3 factor's allowed units (e.g. LPG needs L/kl/m3; kg gives 'Quantity in L, kl, ...' needs input instead of failing at approve). Old jobs keep old rows. Follow-up idea: convert kg->L with the fuel's density.
 - Derived (companion) rows: Emission factor dialog now has Quantity + Unit after picking a factor (unit list = that factor's allowed units); POST /jobs/{id}/rows/{rid}/factor accepts optional quantity+unit, rewrites the row's calc fields and re-checks it. Not tested (no testing requested).
 - WTT default: when several C3 factors tie, policy.json companions.fuel_wtt.preferred_factors (now 'Diesel (100% mineral diesel)') is used; a reviewer's remembered pick still wins.
+
+## Cleanup 2 (Nov 2026)
+- Deleted: contexts/OCRContext.js (+ provider in App.js), MultiEmployeeInput.jsx.bak, /app/tmp OCR fixtures, unreferenced OILES/Scope3 template xlsx in frontend/public (+ public/downloads), ocr_extraction/EMERGENT_FOLLOWUP.md, __pycache__, old test_reports screenshots.
+- KEPT on purpose: /app/.playwright (server.py sets PLAYWRIGHT_BROWSERS_PATH=/app/.playwright for PDF rendering), .emergent/backups and /app/backups (data rollback snapshots), memory/ docs, backend/tests/golden.
+- Still open: OCR prefill plumbing in Emissions.js / EmissionEntryForm.js / ESGRecords* (unused since old OCR removed).
+- P1: waste-invoice classification (transport line must not become a landfill row; priced service line without quantity -> spend-based/skip) — decide generic rule, no waste-specific hardcoding.
+
+## OCR invoice rules update (Nov 2026)
+- Tax/other charges split across lines by value into `item.spend_amount` (policy `spend_includes_tax`); used only by spend-based rows; bills whose lines already equal the grand total are left as is.
+- Add-on charges (loading/handling, surcharges, documentation, fees) are no longer lines: rolled into totals.other_charges. Hauling/transport and disposal/tipping stay separate independent lines; when nature says freight vs waste it overrides the AI domain pick (`cascade._ai`), and `FactorIndex.intent` returns freight/waste instead of None. Line weight_kg ignored when the line's own unit is mass.
+- Travel: new `vehicle_size` (taxi: Small/Medium/Large/Average default Average), cabin class normalised for flights only (Economy/Premium Economy/Business/First), rail ignores cabin class, hotel quantity = rooms x nights with unit room_nights; maps in policy.json `travel`. Factor wording gets "<size> Size" / "<class> class".
+- Multi-invoice splitting already existed (invoices array). Scope 2 derived rows unchanged (grid/captive -> T&D; steam/district heat -> heat T&D).
+- Verified: 125 engine tests pass; waste invoice run offline (2 independent rows, spend 9450/6300 split); travel normalisers unit-checked; not run through UI.
+
+## OCR invoice money & split rules (Nov 2026)
+- Removed waste-transport special case (transport_of_waste_only flag, derived waste_transport companion, policy.waste_transport).
+- Taxes and add-on fees are never rows: reader tags add_on / fee_or_tax lines are dropped; gap = grand total - main lines is shared over main lines by value (spend_amount), info check `spend_includes_extras` shows the breakdown.
+- Reader splits a printed line holding several activities (printed_line shared, amount counted once on the transport/service part). E.g. 5 MT waste + 40 km -> waste row (activity) + freight row.
+- Freight factor choice by data: weight+distance -> activity (tkm), weight only -> spend. Physical factors whose units can't take the quantity are skipped.
+- Tests: engine/tests/test_extract_lines.py (130 pass). Gap: DB has no hazardous-waste/sludge C5 factor.
+- Pending: plausibility checks restore, contact-sales context, superadmin credits, MIS cron, My Tasks filters.
+
+## OCR travel/waste reader fixes (Nov 2026) - NOT TESTED (user asked no testing)
+- Prompt: nature = what the line does (moving waste = freight); one trip/ride/stay = one line; multi-leg ticket = one line per leg (same printed_line, fare shared equally).
+- Code safety net `_merge_trip_parts` (extract.py): merges cab/rail/flight fare components on the same route and all hotel nights into one line; info check `line_note`.
+- Flight distance from IATA codes (airportsdata, great-circle x policy.travel.flight_distance_uplift 1.08); flights/rail/taxi without distance fall back to spend factors.
+- Note: uvicorn had been upgraded to 0.54 in the venv and broke reload; reinstalled pinned 0.25.0.
+
+## Row amount display + uncertain-amount warning (Nov 2026)
+- Rows carry `spend_amount` (printed amount + share of taxes/add-ons); Review shows it for every row (activity and spend).
+- Warn check `amount_uncertain` when the invoice total is missing or line amounts exceed the invoice total (scaled down to it).
+- Reviewer-edited amount resets spend_amount/note/warning; Edit prefill uses spend_amount.
+
+## OCR AI provider order (Nov 2026)
+- Claude first for every OCR AI step (policy.ai_chain ["claude","openai"]); OpenAI only as backup.
+- Backups: Haiku tasks (extract_fast, layout, interpret, classify_fallback/final factor pick) -> gpt-6.1-terra; Sonnet (extract_think) -> gpt-6.1-sol.
+- Final factor pick (ClaudeChooser) now goes through llm.call_json so it gets the backup too. Prices added to pricing.json.
+
+## OCR read checks rework (Nov 2026)
+- Efforts: Haiku first read / layout / interpret / final pick = medium; GPT backups medium (policy.openai_effort).
+- `lines_vs_total` (replaces lines_vs_subtotal): main lines counted once per printed_line + add-ons/other charges + tax vs subtotal/grand total (policy.reconcile tolerance 2%, critical gap 20%); overcount = critical, small gap = warn only.
+- qty x rate skipped on merged trip parts; reader leaves rate empty on combined lines.
+- Second read only for the failed invoice's pages (from evidence pages; whole doc if unknown), replaces those invoices only if fewer critical checks.
+- Limits: max_pages 10, extract max_tokens 64000, AI client timeout 300s.
+- Open: Claude 'compiled grammar too large' intermittent with add_on boolean field (fix = fold into nature enum) - not applied.
+
+## Targets pages redesign (Environment / Social / Governance)
+- Shared `components/ESGTargetsTab.js` now renders `components/esg-targets/*`: summary cards (Total, Active, On track, At risk, Off track), per-target cards, static body (banner, Baseline/Current/Target, scale), periodic body (monthly/yearly chart + per-period cards).
+- Backend `GET /api/esg-targets/with-progress` returns `health` and `chart` per target; `/chart-data` reuses `_build_chart_data`.
+- Header: `{Target name} -> {KPI name}` with Organization and period pills inline; monthly targets show `{Last month with data and target} progress`.
+- OCR: Edit dialog pre-fills the full ledger amount (`spend_amount`); `settle_factor` (decider/factors.py) picks spend-based or fewest-missing-inputs factor and writes the "Cannot calculate: add ..." note.
+- Status: Targets redesign NOT re-tested after the latest tweaks (user asked to hold testing). Last report: /app/test_reports/iteration_10.json.
+
+## Targets KPI catalog
+- `backend/scripts/target_catalog.py` + `apply_target_catalog.py [--apply]`: enables exactly the catalog KPIs for targets and sets `target_label`/`target_order` on `esg_kpi_definitions` (89 enabled). Run the same script on production.
+- `/api/esg-targets/lookup/categories` returns `target_label` (fallback `metric_name`), sorted by `target_order`. GHG, Total Energy and Renewable Energy divisions stay synthetic; Non-Renewable Energy removed.
+
+## Evidence integrity (Nov 2026)
+- Server-side duplicate-evidence lookup `GET /api/evidence/duplicates` (scopes: `ghg`, `esg:<section>:<category>`, `brsr`, `gri`); uploads tagged with `evidence_scope`. Wired into GHG add/edit forms and ESG metrics data entry (not yet: EmissionProposalForm, ESGRecords.js).
+- Question-level BRSR/GRI evidence (`/api/report-evidence/...`, `QuestionEvidence.jsx`) with upload/view/download/delete, duplicate check within the framework and activity history.
+- GHG evidence add/remove now written to `emission_history` (file names).
+
+
+> **Standing instruction:** Whenever the user states ANY rule about how the software should work (any module or topic: access, approvals, overwrite, statuses, calculations, layout, colours, naming, workflow, etc.), record it in `/app/memory/SOFTWARE_RULES.md` in the same turn.
+
+## Update 2026-11-25 (GHG dashboard polish)
+- Emissions by Scope donut restyled (thicker ring, white gaps, larger TOTAL/tCO2e centre).
+- Facility-wise Emissions: fills box height, eased bar animation on resize, tCO2e y-axis label. Emissions trend: tCO2e y-axis label.
+- Not browser-verified after the last edit (user asked not to test): donut look, resize smoothness, greyed upcoming labels.
+
+## Update 2026-11-25 (Energy dashboard)
+- New `/api/dashboard/energy-detail` (GJ): monthly totals, six energy sources, per-facility sources.
+- Energy dashboard shows Joules auto-scaled (J..EJ); intensities J/<currency> and scaled J/<production unit>.
+- KPI cards use GHG KpiCard with % change vs previous month/year; trend + intensity charts use shared MonthlyTrendChart (No data / Upcoming); new source-breakdown card, facility stacked-by-source bars, renewable donut.
+- Only a smoke screenshot taken (user asked not to test further).
+
+## Update 2026-11-25 (Energy cleanup, Water & Waste dashboards)
+- Energy: removed unused esg-analytics fetch and dead backend fields (environment-detail energy_source_breakdown/facility_energy).
+- Water & Waste: KpiCard with % change vs previous period, auto-scaled units (services/unitScale.js), trend charts on shared MonthlyTrendChart (No data / Upcoming).
+- Shared: hooks/useDashboardApi.js, services/previousPeriod.js. Deleted dead components/brsr/* (15 files).
+- Not browser-verified after these edits.
+
+## Update — Water dashboard redesign (Nov 2026)
+- Water dashboard: replaced withdrawal donut, discharge bars, and flow overview with `components/water/{WaterSourceDonut,DischargeDestinations,WaterFlowOverview}.jsx`; each figure auto-scales L/KL/ML/GL; flow overview shows "Total Water recycled" as share of withdrawal.
+- Removed unused imports/colours from `DashboardWater.jsx`; Waste dashboard audited (no unused imports).
+- Not yet visually verified in browser (no test credentials available); full regression testing still pending.
+- Orphan candidate: `components/analytics/GovernanceSummaryCard.jsx` (unreferenced).
+
+## Update — Palette + Water treatment charts (Nov 2026)
+- Energy/Waste/Water dashboards recoloured to the user's reference palette (Water: #243CA8/#54B4D8/#665AC6/#B484F0, treated #48A2C0, untreated #D2544E; Energy: renewable #489672, non-renewable #D2783C; Waste: hazardous #96245A, non-haz #D2A248, generated #664E3C, disposed #C66636).
+- Water row 4 replaced by Discharge Treatment (donut + untreated alert) and Treatment by Destination; backend `environment-detail` now returns `water_discharge_treatment` (per destination) and `water_discharge_treatment_overall`.
+- Recycled subcategory accepts legacy "Recycle" and new "Recycled" across analytics, water service, MIS, AI.
+- Not run through testing_agent (user asked not to).
+
+## Update — Environment overview redesign (Nov 2026)
+- `DashboardEnvironment.jsx` rewritten to the user's reference layout: 4 summary cards, then GHG / Energy / Water / Waste sections with links to each dashboard.
+- Data now via shared `useDashboardApi` (environment-detail + esg-analytics); totals in `components/environment/environmentSummary.js`.
+- New components in `components/environment/` (SummaryCards, SectionHeader, ProgressRow, GhgCards). `StackedMonthlyBars` gained `grouped`/`compact`; `MonthlyTrendChart` gained `legendTop`/`compact`.
+- PDF export section testIds preserved. Not run through testing_agent (user asked not to).
+
+## Update — Social dashboard data fixes + Internal Complaints validation (Nov 2026)
+- Return to Work now sums returned employees from "Employees Parental Leave" (was reading non-existent turnover fields).
+- Training by attendee reads `training_recipient_type`; quarterly records get period keys like `2026-Q1`.
+- Complaint status: Closed = total - pending (POSH is a subset, no longer added).
+- Internal Complaints: added rules pending <= total, pending rows sum to pending total, per-row pending <= filed, POSH <= sexual harassment, upheld <= POSH, conflict directors+KMPs <= conflict.
+- Not run through testing_agent (user asked not to); verified via API calls and direct validator runs.
+
+## Update — Social dashboard (Nov 2026)
+- Return to Work card now shows the rate (returned / took parental leave x 100), matching BRSR (53.49%).
+- Board of Directors KPI card removed; the 7 KPI cards fit one row.
+- Health & Safety reads new `all_*` incident fields (incidents, fatalities, lost time, hours).
+- Training and incident trends use `dashboards/trend_buckets.py`: months (default) or financial quarters (when quarterly entries outnumber monthly); yearly/quarterly entries are split equally over months, monthly entries roll up into quarters.
+- Not run through testing_agent (user asked not to); verified via API and one screenshot.
+
+## Update — Social: H&S card and complaint types (Nov 2026)
+- Health & Safety section: stat tiles (incidents, fatalities, LTIFR) plus monthly incident chart with value pills (MonthlyTrendChart `pointLabels`).
+- Complaints Filed Against / Complaint Categories replaced by Internal complaint types (bars) and Customer complaint types (lollipops); backend returns `internal_complaint_types` / `customer_complaint_types`.
+- Not run through testing_agent (user asked not to).
+
+
+## PCF module replaced (uploaded sustainrepo-pcf zip)
+- Backend: `backend/modules/pcf/` (adapters, ai, api, core, engine, reference, reports, seed) mounted at `/api/pcf/*` via `app.include_router` in server.py with `pcf_studio` entitlement. Host auth + host Mongo (`pcf_*` collections), per-org demo seed on first request.
+- Frontend: `frontend/src/modules/pcf/{module,ui}` (TSX converted to JSX), route `pcf-studio/*`, sidebar children Analytics/Products/Emission Factors/Methodology.
+- New env vars: PCF_SEED_DEMO, PCF_AI_MODEL, PCF_CBAM_API_BASE (reuses existing ANTHROPIC_API_KEY, MONGO_URL, FRONTEND_URL).
+- Status: backend endpoints curl-checked; frontend UI not visually tested (user said dont test).
+
+## Value Chain module (uploaded sustainrepo-scope31 zip) - 2026-11-30
+- Added next to PCF (PCF kept). Backend `backend/modules/value_chain/` mounted at `/api/value-chain/{customer,supplier}/*` (entitlement `value_chain`, supplier routes and public `/verify/{code}` unguarded by entitlement). Host auth and Mongo (`vc_*` collections); customers = platform orgs, suppliers = existing supplier relationships (Supplier Assessment), supplier users = platform supplier users. Own login/invite flow and hourly reminder scheduler removed.
+- Frontend `frontend/src/modules/value-chain/{shared,customer,supplier}`; routes `/value-chain/*`, `/value-chain-supplier/*`, public `/vc-verify/:code`; sidebar "Value Chain"; entitlement toggle in Sustainability Config.
+- Env added: VC_AI_MODEL (reuses ANTHROPIC_API_KEY, FRONTEND_URL, MONGO_URL).
+- Status: backend curl-checked (me, suppliers, available, factors, products, dashboard); customer Suppliers screen screenshot-checked. NOT tested: supplier portal, task builder, review, CAPs, simulator, exports, AI invoice import. User asked not to test.
+- Known gap: auto-reminder scheduler not ported (reminders only manual); uploads stored on local disk `backend/storage/value_chain`.
+
+## PCF (Supplier Assessment) follow-up - 2026-11-30
+- Routes moved to `/supplier-assessment/pcf/*` (customer) and `/supplier-assessment/pcf-supplier/*` (supplier); sidebar group PCF under Supplier Assessment.
+- Demo data from the zip's scripts ported to `backend/modules/value_chain/demo_seed.py` (runs scripts in `value_chain/demo/` in-process through the module endpoints; demo suppliers have `demo: true`, no platform login). Admin endpoint `POST /api/value-chain/customer/demo/load?replace=true`, status `GET .../demo/status`; "Load demo data" button on empty PCF Analysis. Loaded for ORG1 (replaced earlier TEST_ products/assignments).
+- PageHeader restyled to match Supplier Assessment > Suppliers (border-b, emerald tile, text-3xl); Flow card spacing fixed.
+- Not ported: demo "ageing" step (demo.py), hourly reminder scheduler.

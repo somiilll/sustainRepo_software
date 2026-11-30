@@ -50,6 +50,7 @@ class SectionSummary(BaseModel):
     framework_id: str
     total_disclosures: int
     completed_disclosures: int
+    in_progress_disclosures: int = 0
     pending_disclosures: int
     assigned_count: int
     unassigned_count: int
@@ -74,6 +75,7 @@ class DisclosureTrackingItem(BaseModel):
     
     # Completion status
     is_completed: bool = False
+    progress_status: Optional[str] = None  # 'in_progress' or 'draft' for BRSR answers saved in part
     completion_status: CompletionStatus = CompletionStatus.NOT_STARTED
     response_data: Optional[Dict[str, Any]] = None
     last_response_updated_at: Optional[datetime] = None
@@ -128,6 +130,7 @@ class TrackingFilter(BaseModel):
 class BulkAssignRequest(BaseModel):
     """Request for bulk assigning disclosures"""
     framework_id: str
+    kpi_decisions: Dict[str, str] = {}  # question_key -> 'overwrite' | 'kpi' for ESG KPI-fed questions
     section_id: Optional[str] = None  # If None, assign all in framework
     disclosure_ids: Optional[List[str]] = None  # If None, assign all unassigned
     # Support both single user (legacy) and multiple users

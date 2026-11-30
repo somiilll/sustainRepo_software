@@ -14,6 +14,7 @@ from shared.database.mongo import db
 
 from .approver_chain import normalize_chain
 from .log_visibility import refresh_for_request
+from .history_snapshot import hydrate_history_snapshots
 from .models import (
     ApprovalWorkflow,
     ApprovalRequest,
@@ -652,7 +653,20 @@ class ApprovalWorkflowService:
         if entity_type:
             query["entity_type"] = entity_type
         
-        return await db[REQUESTS_COLLECTION].find(query, {"_id": 0}).sort("submitted_at", -1).to_list(500)
+        requests = await db[REQUESTS_COLLECTION].find(query, {"_id": 0}).sort("submitted_at", -1).to_list(500)
+        collections = {"environment": "environment_records", "social": "social_records", "governance": "governance_records"}
+        for req in requests:
+            collection = collections.get(req.get("entity_subtype"))
+            changes = (req.get("entity_snapshot") or {}).get("changes_summary") or []
+            if req.get("entity_type") != "esg_record" or not collection or not changes:
+                continue
+            record = await db[collection].find_one({"id": req.get("entity_id")}, {"_id": 0, "field_values": 1})
+            current = (record or {}).get("field_values") or {}
+            req["stale_changes"] = [
+                {"field_key": c["field_key"], "submitted_old": c.get("old_value"), "current_value": current.get(c["field_key"])}
+                for c in changes if c.get("field_key") and current.get(c["field_key"]) != c.get("old_value")
+            ]
+        return requests
     
     @staticmethod
     async def get_my_submissions(
@@ -721,16 +735,16 @@ class ApprovalWorkflowService:
             ApprovalStatus.REJECTED.value,
             "cancelled",
         ]
-        query = {
-            "organization_id": organization_id,
-            "status": {"$in": [status] if status and status in completed_statuses else completed_statuses},
-        }
+        in_progress = {"status": {"$in": [ApprovalStatus.PENDING.value, ApprovalStatus.IN_REVIEW.value]},
+                       "steps_completed": {"$elemMatch": {"action": "approve", **({"actor_id": user_id} if user_id else {})}}}
+        finished = {"status": {"$in": [status] if status and status in completed_statuses else completed_statuses}}
+        query = {"organization_id": organization_id, "$or": [finished] if status else [finished, in_progress]}
         if user_id:
-            query["$or"] = [
+            query["$and"] = [{"$or": [
                 {"current_approvers": user_id},
                 {"history.actor_id": user_id},
                 {"steps_completed.actor_id": user_id},
-            ]
+            ]}]
         requests = await db[REQUESTS_COLLECTION].find(query, {"_id": 0}).sort("submitted_at", -1).to_list(500)
         
         # Enrich with rejection_reason from steps_completed, history, or resolution_comment
@@ -772,7 +786,26 @@ class ApprovalWorkflowService:
                     req["rejected_by_name"] = rejected_by_name
                 if rejected_at:
                     req["rejected_at"] = rejected_at
+                reject_step = next((st for st in reversed(req.get("steps_completed") or []) if st.get("action") == "reject"), None)
+                if reject_step:
+                    req["rejected_level"] = reject_step.get("level")
+                    req["rejected_by_name"] = req.get("rejected_by_name") or reject_step.get("actor_name")
+                    req["rejected_at"] = req.get("rejected_at") or reject_step.get("timestamp")
+            elif req.get("status") == ApprovalStatus.APPROVED.value:
+                approve_step = next((st for st in reversed(req.get("steps_completed") or []) if st.get("action") == "approve"), None)
+                if approve_step:
+                    req["approved_by_name"] = req.get("resolved_by_name") or approve_step.get("actor_name")
+                    req["approved_at"] = req.get("resolved_at") or approve_step.get("timestamp")
+            elif req.get("status") in (ApprovalStatus.PENDING.value, ApprovalStatus.IN_REVIEW.value):
+                req["awaiting_level"] = req.get("current_level")
+            if user_id:
+                mine = [st for st in req.get("steps_completed") or [] if st.get("actor_id") == user_id]
+                if mine:
+                    last = mine[-1]
+                    req["viewer_action"] = {"action": last.get("action"), "level": last.get("level"),
+                                            "timestamp": last.get("timestamp"), "comment": last.get("comment")}
         
+        await hydrate_history_snapshots(requests)
         return requests
 
     
@@ -1364,6 +1397,8 @@ class ApprovalWorkflowService:
                     entity_snapshot = request.get("entity_snapshot", {})
                     org_id = request.get("organization_id")
                     reporting_year = entity_snapshot.get("reporting_year") or entity_snapshot.get("reporting_period")
+                    from modules.evidence.staging import finalize_report_evidence
+                    await finalize_report_evidence(org_id, request.get("framework"), question_key, reporting_year, approved=True)
                     
                     # Get the edited value if approver made changes
                     final_value = entity_snapshot.get("value")
@@ -1416,6 +1451,7 @@ class ApprovalWorkflowService:
                                 "approved_by_name": approver.get("full_name", approver.get("email", "")),
                                 "updated_at": _now_iso(),
                             },
+                            "$unset": {"last_approved_value": ""},
                             "$setOnInsert": {
                                 "id": str(uuid.uuid4()),
                                 "org_id": org_id,
@@ -1427,6 +1463,9 @@ class ApprovalWorkflowService:
                         },
                         upsert=True
                     )
+                    
+                    from modules.esg_questionnaire.multi_year import propagate_earlier_years
+                    await propagate_earlier_years(org_id, question_key, reporting_year, final_value)
                     
                     logger.info(f"Updated organization_esg_responses for {question_key} approval_status=approved, framework={framework}, section={section}")
                     
@@ -1463,6 +1502,8 @@ class ApprovalWorkflowService:
                             }
                         )
                         logger.info(f"Updated submission {submission_id} status to approved")
+                    
+                    await ApprovalWorkflowService._reject_competing_proposals(request, approver, reporting_year)
                     
                     # Update ESG assignments/tracker for this question
                     await db.esg_assignments.update_many(
@@ -1532,6 +1573,32 @@ class ApprovalWorkflowService:
         updated = await db[REQUESTS_COLLECTION].find_one({"id": request_id}, {"_id": 0})
         return (True, message, updated)
     
+    @staticmethod
+    async def _reject_competing_proposals(request: dict, approver: dict, reporting_year: str) -> None:
+        """Approving one BRSR/GRI proposal closes the other users' pending proposals for the same question and period."""
+        approver_name = approver.get("full_name", approver.get("email", ""))
+        reason = f"Another proposal was approved by {approver_name}"
+        competing = await db[REQUESTS_COLLECTION].find({
+            "organization_id": request.get("organization_id"), "entity_type": "esg_response", "entity_id": request.get("entity_id"),
+            "status": {"$in": [ApprovalStatus.PENDING.value, ApprovalStatus.IN_REVIEW.value]},
+            "entity_snapshot.reporting_year": reporting_year, "id": {"$ne": request.get("id")},
+        }, {"_id": 0}).to_list(50)
+        for other in competing:
+            await db[REQUESTS_COLLECTION].update_one({"id": other["id"]}, {"$set": {
+                "status": ApprovalStatus.REJECTED.value, "resolution_comment": reason, "superseded_by": request.get("id"),
+                "resolved_at": _now_iso(), "updated_at": _now_iso()}})
+            await db.question_audit_log.insert_one({
+                "id": str(uuid.uuid4()), "question_key": other.get("entity_id"), "reporting_period": reporting_year,
+                "reporting_year": reporting_year, "framework": other.get("framework"), "organization_id": other.get("organization_id"),
+                "action": "submission_rejected", "timestamp": _now_iso(),
+                "performed_by": {"user_id": approver.get("id"), "name": approver_name, "email": approver.get("email", "")},
+                "change_details": {"submitted_by": other.get("submitted_by_name", ""), "rejection_reason": reason,
+                                   "old_value": (other.get("entity_snapshot") or {}).get("value")},
+            })
+            await ApprovalWorkflowService._record_history(
+                other, ApprovalAction.REJECT, approver, comment=reason, previous_status=other.get("status"),
+                new_status=ApprovalStatus.REJECTED.value, level=other.get("current_level"))
+
     @staticmethod
     async def _process_reject(
         request: dict,
@@ -1777,13 +1844,25 @@ class ApprovalWorkflowService:
                     else:
                         framework = "BRSR"
                 
+                from modules.evidence.staging import finalize_report_evidence
+                await finalize_report_evidence(org_id, framework, question_key, reporting_year, approved=False)
+                evidence_only = bool(request.get("entity_snapshot", {}).get("evidence_only"))
+                
                 # Check if there's a last_approved_value to revert to
                 existing_doc = await db.organization_esg_responses.find_one(
                     {"org_id": org_id, "question_key": question_key, "reporting_year": reporting_year},
-                    {"_id": 0, "last_approved_value": 1}
+                    {"_id": 0, "last_approved_value": 1, "approval_status": 1}
                 )
+                answer_in_review = bool(existing_doc) and existing_doc.get("approval_status") == "pending_approval"
                 
-                if existing_doc and existing_doc.get("last_approved_value") is not None:
+                other_proposals = await db[REQUESTS_COLLECTION].count_documents({
+                    "organization_id": org_id, "entity_type": "esg_response", "entity_id": question_key,
+                    "status": {"$in": [ApprovalStatus.PENDING.value, ApprovalStatus.IN_REVIEW.value]},
+                    "entity_snapshot.reporting_year": reporting_year, "id": {"$ne": request.get("id")},
+                })
+                if evidence_only or other_proposals or not answer_in_review:
+                    pass  # the approved answer is untouched, or another proposal is still in review
+                elif existing_doc and existing_doc.get("last_approved_value") is not None:
                     # Revert to previously approved value
                     await db.organization_esg_responses.update_one(
                         {"org_id": org_id, "question_key": question_key, "reporting_year": reporting_year},
@@ -2086,6 +2165,14 @@ class ApprovalWorkflowService:
             previous_status=previous_status,
             new_status=new_status,
         )
+        
+        if request.get("entity_type") in ("emission_record", "esg_record"):
+            from .proposal_file_cleanup import discard_approver_added_files
+            await discard_approver_added_files(request)
+        if request.get("entity_type") == "esg_response":
+            from modules.evidence.staging import finalize_report_evidence
+            snapshot = request.get("entity_snapshot") or {}
+            await finalize_report_evidence(request.get("organization_id"), request.get("framework"), request.get("entity_id"), snapshot.get("reporting_year"), approved=False)
         
         updated = await db[REQUESTS_COLLECTION].find_one({"id": request_id}, {"_id": 0})
         return (True, "Request cancelled", updated)

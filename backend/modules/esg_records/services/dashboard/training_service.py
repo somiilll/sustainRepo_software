@@ -3,6 +3,7 @@ Training Metrics Service - Fetches training-related data from social records
 Categories: Training
 """
 from typing import Optional, List, Dict, Any
+from modules.dashboards.record_queries import APPROVED_RECORD_FILTER
 from .date_utils import build_date_filter
 
 
@@ -42,8 +43,7 @@ class TrainingMetricsService:
         """Get aggregated training metrics"""
         query = {
             "org_id": org_id,
-            "is_current": {"$ne": False},
-            "status": {"$ne": "draft"},
+            **APPROVED_RECORD_FILTER,
             "category": {"$regex": f"^{self.CATEGORY}$", "$options": "i"}
         }
         if facility_ids:
@@ -93,8 +93,7 @@ class TrainingMetricsService:
         """Get training count by type"""
         query = {
             "org_id": org_id,
-            "is_current": {"$ne": False},
-            "status": {"$ne": "draft"},
+            **APPROVED_RECORD_FILTER,
             "category": {"$regex": f"^{self.CATEGORY}$", "$options": "i"}
         }
         if facility_ids:
@@ -126,8 +125,7 @@ class TrainingMetricsService:
         """Get training coverage metrics"""
         query = {
             "org_id": org_id,
-            "is_current": {"$ne": False},
-            "status": {"$ne": "draft"},
+            **APPROVED_RECORD_FILTER,
             "category": {"$regex": f"^{self.CATEGORY}$", "$options": "i"}
         }
         if facility_ids:

@@ -110,9 +110,6 @@
               "grand_total"
             ]
           },
-          "transport_of_waste_only": {
-            "type": "boolean"
-          },
           "line_items": {
             "type": "array",
             "items": {
@@ -158,11 +155,15 @@
                     "capital_item",
                     "rent",
                     "fee_or_tax",
+                    "add_on",
                     "other"
                   ]
                 },
                 "used_in": {
                   "type": "string"
+                },
+                "printed_line": {
+                  "type": "integer"
                 },
                 "travel": {
                   "type": "object",
@@ -189,6 +190,9 @@
                     "nights": {
                       "type": "string"
                     },
+                    "vehicle_size": {
+                      "type": "string"
+                    },
                     "distance_km": {
                       "type": "string"
                     }
@@ -201,6 +205,7 @@
                     "passengers",
                     "rooms",
                     "nights",
+                    "vehicle_size",
                     "distance_km"
                   ]
                 },
@@ -287,6 +292,7 @@
                 "amount",
                 "nature",
                 "used_in",
+                "printed_line",
                 "travel",
                 "freight",
                 "waste",
@@ -339,7 +345,6 @@
           "meter",
           "currency",
           "totals",
-          "transport_of_waste_only",
           "line_items",
           "evidence",
           "notes"

@@ -3,7 +3,7 @@
  * Generates comprehensive Social performance report
  */
 
-import { BasePDFGenerator, COLORS, PAGE, BENCHMARKS } from './BasePDFGenerator';
+import { BasePDFGenerator, COLORS, BENCHMARKS } from './BasePDFGenerator';
 
 export class SocialReportGenerator extends BasePDFGenerator {
   constructor(options = {}) {
@@ -34,7 +34,6 @@ export class SocialReportGenerator extends BasePDFGenerator {
       diversityPct: this.kpis.diversity_pct?.value,
       maleCount: this.workforce.male || 0,
       femaleCount: this.workforce.female || 0,
-      newHires: this.workforce.new_hires || 0,
       attrition: this.workforce.attrition || 0,
       trainingHours: this.workforce.training_hours || 0,
       healthSafetyIncidents: this.analytics?.incidents?.healthSafety || 0,
@@ -142,7 +141,7 @@ export class SocialReportGenerator extends BasePDFGenerator {
     this.addPageTitle('Workforce Overview', COLORS.social);
     
     const analysis = this.data.employees > 0
-      ? `The workforce comprises ${this.formatNumber(this.data.employees)} employees. ${this.data.newHires > 0 ? `New hires: ${this.formatNumber(this.data.newHires)}.` : ''} ${this.data.attrition > 0 ? `Attrition: ${this.formatNumber(this.data.attrition)}.` : ''}`
+      ? `The workforce comprises ${this.formatNumber(this.data.employees)} employees. ${this.data.attrition > 0 ? `Attrition: ${this.formatNumber(this.data.attrition)}.` : ''}`
       : 'Workforce data is being collected.';
     
     this.addAnalysisBox(analysis);
@@ -157,7 +156,6 @@ export class SocialReportGenerator extends BasePDFGenerator {
       ['Total Employees', this.formatNumber(this.data.employees), '-'],
       ['Male Employees', this.formatNumber(this.data.maleCount), '-'],
       ['Female Employees', this.formatNumber(this.data.femaleCount), '-'],
-      ['New Hires', this.formatNumber(this.data.newHires), '-'],
       ['Attrition', this.formatNumber(this.data.attrition), '-'],
       ['Turnover Rate', this.data.turnover != null ? `${this.data.turnover.toFixed(1)}%` : 'N/A', `<${BENCHMARKS.turnover.good}%`],
     ];

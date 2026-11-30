@@ -6,16 +6,14 @@
  * Data contract: takes the output of `useDashboardData` AS-IS plus a
  * `targets` array from the targets API. No API calls happen here.
  */
-import React, { useEffect, useMemo, useState } from 'react';
-import axios from 'axios';
+import React, { useMemo, useState } from 'react';
 import { format } from 'date-fns';
-import { Activity, BarChart3, Flame, Leaf, Loader2, RadioTower, TreeDeciduous } from 'lucide-react';
+import { Activity, BarChart3, Flame, Leaf, Loader2, TreeDeciduous } from 'lucide-react';
 
 import { useAuth } from '../../contexts/AuthContext';
 import StickyFilterBar from './components/filters/StickyFilterBar';
 import SectionCard from './components/layout/SectionCard';
 import KpiCard from './components/kpi/KpiCard';
-import GaugeCard from './components/kpi/GaugeCard';
 import ScopeTrendChart from './components/charts/ScopeTrendChart';
 import EmissionsByScopeDonut from './components/charts/EmissionsByScopeDonut';
 import FacilityChart from './components/charts/FacilityChart';
@@ -33,8 +31,8 @@ import {
 } from './services/dataTransformers';
 import usePreviousYearData from './services/fetchPreviousYearData';
 import { useIntensityData } from './hooks/useIntensityData';
+import { useGhgTargets } from './hooks/useGhgTargets';
 
-const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
 export default function BaseExecutiveDashboard({ data, hasScope3 }) {
   const { getAuthHeader } = useAuth();
@@ -45,42 +43,11 @@ export default function BaseExecutiveDashboard({ data, hasScope3 }) {
     showFilters, setShowFilters,
     showFacilityDropdown, setShowFacilityDropdown, facilityDropdownRef,
     filteredData, baseYearComparison,
-    isLive, lastLiveUpdateAt, getCurrentFinancialYear,
+    getCurrentFinancialYear,
   } = data;
 
   const [heatmapView, setHeatmapView] = useState('india');
-  // Targets — fetched once on mount. Errors swallowed (gauge has empty state).
-  const [targets, setTargets] = useState([]);
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        // Fetch GHG targets from esg_targets where category is "GHG Emissions"
-        const res = await axios.get(`${API}/esg-targets/with-progress?section=environment&category=GHG Emissions&status=active`, { headers: getAuthHeader() });
-        if (!cancelled) {
-          // Transform esg_targets format to match expected target format for gauge card
-          const ghgTargets = (res.data || []).map(t => {
-            return {
-              id: t.id,
-              name: t.target_name || t.name || t.kpi_name || t.subcategory || 'Untitled target',
-              kpi_id: t.kpi_id,
-              category: t.category,
-              subcategory: t.subcategory,
-              _progressPct: t.progress_percentage,
-              actualValue: t.actual_value,
-              targetValue: t.target_value,
-              goalType: t.goal_type,
-              unit: t.unit,
-              reportingPeriod: t.reporting_period,
-            };
-          });
-          setTargets(ghgTargets);
-        }
-      } catch { /* leave empty */ }
-    })();
-    return () => { cancelled = true; };
-  }, [getAuthHeader]);
-
+  const targets = useGhgTargets(getAuthHeader);
   const previousYearTotals = usePreviousYearData({
     dateRange,
     selectedFacilities,
@@ -88,12 +55,14 @@ export default function BaseExecutiveDashboard({ data, hasScope3 }) {
   });
   // --- derived chart data ---
   const totals = filteredData.totals;
-  // const trendDeltas = useMemo(() => deriveTrendDeltas(filteredData.trend), [filteredData.trend]);
   const totalSparkData = useMemo(() => buildSparklineSeries(filteredData.trend, 'total'), [filteredData.trend]);
   const donutData = useMemo(() => buildEmissionsByScope(totals, hasScope3), [totals, hasScope3]);
   const facilitySeries = useMemo(() => buildFacilitySeries(filteredData.facilities), [filteredData.facilities]);
   const scopedCategoryList = useMemo(() => buildScopedCategoryList(stats?.emissions_by_category), [stats]);
-  const baseYearChart = useMemo(() => buildBaseYearChartData(baseYearComparison, totals, hasScope3), [baseYearComparison, totals, hasScope3]);
+  const baseYearChart = useMemo(() => buildBaseYearChartData(
+    baseYearComparison, totals, hasScope3,
+    dateRange?.from && dateRange?.to ? `${format(dateRange.from, 'MMM yyyy')} – ${format(dateRange.to, 'MMM yyyy')}` : undefined,
+  ), [baseYearComparison, totals, hasScope3, dateRange]);
   const heatPoints = useMemo(() => buildHeatPoints(facilities, filteredData.facilities), [facilities, filteredData.facilities]);
   const trendDeltas = useMemo(() => {
       const computePct = (current = 0, previous = 0) => {
@@ -139,12 +108,6 @@ export default function BaseExecutiveDashboard({ data, hasScope3 }) {
     : (productionQty && productionQty > 0 ? scope12Emissions / productionQty : null);
   const intensityUnit = intensityMode === 'revenue' ? 'tCO₂e/Cr' : `tCO₂e/${productionUnit || 'unit'}`;
 
-  const [selectedTargetId, setSelectedTargetId] = useState(null);
-  const selectedTarget =
-    targets.find((t) => t.id === selectedTargetId) ||
-    targets?.[0];
-  const targetProgressPct = selectedTarget?._progressPct;
-
   const dateRangeLabel = dateRange?.from && dateRange?.to
     ? `${format(dateRange.from, 'MMM yyyy')} – ${format(dateRange.to, 'MMM yyyy')}`
     : 'All time';
@@ -186,22 +149,11 @@ export default function BaseExecutiveDashboard({ data, hasScope3 }) {
     getCurrentFinancialYear,
   };
 
-  const liveBadge = isLive ? (
-    <span
-      className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-emerald-700 bg-emerald-100/70 border border-emerald-200 rounded-full px-2 py-0.5"
-      title={lastLiveUpdateAt ? `Updated ${format(lastLiveUpdateAt, 'HH:mm:ss')}` : ''}
-    >
-      <RadioTower className="w-3 h-3" />
-      Live
-    </span>
-  ) : null;
-
   return (
     <div className="w-full max-w-full space-y-6 overflow-x-visible pb-0" data-testid="executive-dashboard">
       <StickyFilterBar
         title={organization?.name ? `${organization.name} · GHG Dashboard` : 'GHG Dashboard'}
         subtitle={`Reporting window: ${dateRangeLabel}`}
-        liveBadge={liveBadge}
         showFilters={showFilters}
         setShowFilters={setShowFilters}
         filterProps={filterProps}
@@ -244,7 +196,7 @@ export default function BaseExecutiveDashboard({ data, hasScope3 }) {
         <>
           <div className="space-y-4">
           {/* ROW 1: KPI cards */}
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-[repeat(5,minmax(0,0.68fr))_minmax(0,0.82fr)]">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-5">
             <KpiCard
               title="Total Emissions"
               value={totals.total}
@@ -277,7 +229,6 @@ export default function BaseExecutiveDashboard({ data, hasScope3 }) {
               title="GHG Intensity"
               value={intensityValue}
               unit={intensityUnit}
-              decimals={4}
               sparkColor="#0F766E"
               icon={BarChart3}
               loading={intensityLoading}
@@ -294,13 +245,6 @@ export default function BaseExecutiveDashboard({ data, hasScope3 }) {
               invertedColor
               ariaLabel="Avoided emissions due to renewable Scope 2 electricity"
             />
-            <GaugeCard
-              targets={targets}
-              selectedTarget={selectedTarget}
-              selectedTargetId={selectedTargetId}
-              setSelectedTargetId={setSelectedTargetId}
-              progressPercentage={targetProgressPct}
-            />
           </div>
 
           {/* ROW 2: Trend + Donut */}
@@ -312,7 +256,7 @@ export default function BaseExecutiveDashboard({ data, hasScope3 }) {
               accent="#10B981"
               testId="section-scope-trend"
             >
-              <ScopeTrendChart data={filteredData.trend} hasScope3={hasScope3} />
+              <ScopeTrendChart data={filteredData.trend} hasScope3={hasScope3} dateRange={dateRange} />
             </SectionCard>
 
             <SectionCard

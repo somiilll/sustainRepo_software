@@ -308,3 +308,19 @@
 - Fix: compute each period's status with `completion_service.get_task_status` so it matches the tracker row counts.
 - Also: `sync_task_statuses_with_data` is imported by the router but missing from `task_engine.py` (admin sync endpoint would fail); `refresh_overdue_tasks` is a stub.
 - Related (not fixed): progress due date uses `due_config.day_of_month` of the quarter's last month, ignoring `quarter_end`, so a quarter can show overdue before it ends.
+
+## P2 - GHG form refactor (remaining)
+- Run the testing agent on the three hooks already split out of `EmissionEntryForm.js` (evidence handlers, C7 employee calculation, edit hydration): add emission, edit emission, evidence upload + duplicate warning, commuting flow. Not yet verified in the app.
+- Split the rest of `EmissionEntryForm.js` (2,223 lines) and `EmissionEditForm.jsx` (about 1,770 lines), one section at a time, testing after each step:
+  - Category / fuel / activity options (`standardCategoriesForScope`, `filteredScope3Activities`, `fuelsForCategory`, `handleCategoryChange`, `buildDecisionInputs`). A first attempt was reverted because these depend on values declared in an interleaved order, so they need reordering first.
+  - Quantity and period inputs, Scope 3 method fields, Scope 1/2 fuel fields, submit and validation.
+- Remove the leftover unused destructured values (value/setter pairs) in `EmissionEntryForm.js` and `Emissions.js`.
+- Add the duplicate-evidence check to `ESGRecords.js` (older ESG records page); tag old ESG uploads with an evidence scope.
+
+## TO DO (staging + prod data) - Energy rows copied from GHG have no category_id
+- Code fix is in place (sync now takes `category_id` from `esg_record_categories` by name; the record dialog finds the category by name if the id is missing; fuel dropdown reads the Scope 1 fuel database at read time, so it needs no data change).
+- Existing rows in staging and prod were not touched. Backfill once per environment: set `category_id` on `environment_records` (also social and governance) where it is null or missing, matching `esg_record_categories` on section + category + subcategory + sub_subcategory (fall back to sub_subcategory empty). Run it before relying on the Energy record dialog there.
+- Done in the preview database only (23 `ghg_derived` Energy rows).
+- Also check in staging/prod: the Energy list page rewrites "Last Updated" on every load (cause not yet investigated).
+
+- Staging/prod: add Water > Recycled category (field "Total Water recycled", units Litres/KiloLitres/MegaLitres, key total_quantity_of_water_recycled) and KPI "Water Recycled (Total)" (ENV_WATER_CONSUPTION_COPY_1) — added in preview DB only; ship via catalog bundle export or add in setup UI.

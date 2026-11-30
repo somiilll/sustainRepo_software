@@ -11,6 +11,7 @@
  * Admin-only component.
  */
 
+import useKpiDecisions from '../hooks/useKpiDecisions';
 import React, { useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
 import { useAuth } from '../contexts/AuthContext';
@@ -21,6 +22,7 @@ import { Badge } from './ui/badge';
 import { Input } from './ui/input';
 import { Label } from './ui/label';
 import { Progress } from './ui/progress';
+import { Switch } from './ui/switch';
 import { Checkbox } from './ui/checkbox';
 import { 
   Select, 
@@ -83,6 +85,7 @@ import MyTasks from './MyTasks';
 
 import FrameworkSectionPanel from './tracker/FrameworkSectionPanel';
 import { GRIHeader, GRILedger } from './tracker/GRITrackerView';
+import GRIFilters, { DEFAULT_GRI_FILTERS, filterSections, ownersOf } from './tracker/GRIFilters';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
@@ -316,6 +319,7 @@ export default function ESGTrackingTab({
   // Filter state
   const [filterStatus, setFilterStatus] = useState('all');
   const [filterAssigned, setFilterAssigned] = useState('all');
+  const [griFilters, setGriFilters] = useState(DEFAULT_GRI_FILTERS);
   
   // Assignment modal state
   const [assignModalOpen, setAssignModalOpen] = useState(false);
@@ -332,6 +336,7 @@ export default function ESGTrackingTab({
     approval_chain: [], // Multi-level approval: ordered list of approver user IDs
   });
   const [assigning, setAssigning] = useState(false);
+  const [resolveKpiDecisions, kpiDecisionDialog] = useKpiDecisions(getAuthHeader);
   
   // Reminder state
   const [sendingReminder, setSendingReminder] = useState(null);
@@ -341,6 +346,7 @@ export default function ESGTrackingTab({
   
   // All org users can be approvers (no role restriction)
   const approverUsers = orgUsers;
+  const chainApproverIds = assignForm.requires_approval ? [...assignForm.approval_chain, assignForm.approver_id].filter(Boolean) : [];
   
   // Fetch framework summary
   const fetchFrameworkSummary = useCallback(async () => {
@@ -503,11 +509,6 @@ export default function ESGTrackingTab({
       }
     }
     
-    if (assignForm.reminder_enabled && !assignForm.reminder_frequency) {
-      toast.error('Please select a reminder frequency');
-      return;
-    }
-    
     setAssigning(true);
     try {
       // Build approval chain based on enabled feature
@@ -548,6 +549,15 @@ export default function ESGTrackingTab({
       else if (assigningItem?.bulk) {
         payload.section_id = selectedSection?.section_id;
       }
+      
+      const kpi = await resolveKpiDecisions({
+        framework: selectedFramework.framework_id, questionKeys: payload.disclosure_ids || [], sectionId: payload.section_id, period: reportingPeriod,
+      });
+      if (kpi.cancelled) {
+        setAssigning(false);
+        return;
+      }
+      payload.kpi_decisions = kpi.decisions;
       
       // Always use the component's domain prop for the API URL
       const targetDomain = domain;
@@ -622,15 +632,15 @@ export default function ESGTrackingTab({
   };
   
   // Open assign modal for section
-  const sendSectionReminder = async (section) => {
-    setRemindingSection(section.section_id);
+  const sendSectionReminder = async (section, question = null) => {
+    setRemindingSection(question ? question.question_key : section.section_id);
     try {
       const res = await axios.post(
         `${API}/tracking/${domain}/frameworks/${selectedFramework.framework_id}/sections/${encodeURIComponent(section.section_id)}/remind`,
-        null, { headers: getAuthHeader(), params: { reporting_period: reportingPeriod } }
+        null, { headers: getAuthHeader(), params: { reporting_period: reportingPeriod, ...(question ? { question_key: question.question_key } : {}) } }
       );
       const { assignees_notified: a, approvers_notified: p } = res.data;
-      if (!a && !p) toast.info('Nothing pending in this section to remind about');
+      if (!a && !p) toast.info(question ? 'Nothing pending on this question to remind about' : 'Nothing pending in this section to remind about');
       else toast.success(`Reminder sent to ${a} assignee${a !== 1 ? 's' : ''} and ${p} approver${p !== 1 ? 's' : ''}`);
     } catch (e) {
       toast.error('Could not send the reminder');
@@ -702,6 +712,11 @@ export default function ESGTrackingTab({
   };
   
   const isGriView = ['GRI', 'BRSR'].includes(frameworkFilter?.toUpperCase());
+  const refreshAll = () => {
+    fetchFrameworkSummary();
+    if (selectedFramework) fetchSections(selectedFramework);
+    if (selectedSection) fetchDisclosures(selectedFramework, selectedSection);
+  };
   const isGriFramework = frameworkFilter?.toUpperCase() === 'GRI';
 
   if (!isAdmin) {
@@ -724,6 +739,7 @@ export default function ESGTrackingTab({
   
   return (
     <div className="space-y-6">
+      {kpiDecisionDialog}
       {/* Header Controls - Hide period selector if managed by parent */}
       <div className="flex items-center justify-between flex-wrap gap-4">
         {!hideReportingPeriodSelector && (
@@ -744,17 +760,15 @@ export default function ESGTrackingTab({
           </div>
         )}
         
+        {!isGriView && (
         <Button 
           variant="outline" 
           size="sm"
-          onClick={() => {
-            fetchFrameworkSummary();
-            if (selectedFramework) fetchSections(selectedFramework);
-            if (selectedSection) fetchDisclosures(selectedFramework, selectedSection);
-          }}
+          onClick={refreshAll}
         >
           <RefreshCw className="w-4 h-4 mr-2" /> Refresh
         </Button>
+        )}
       </div>
       
       {/* Framework Summary Cards */}
@@ -829,11 +843,17 @@ export default function ESGTrackingTab({
             title={isGriFramework ? 'GRI Standards' : 'BRSR'}
             showMateriality={isGriFramework}
           />
-          {sections.length === 0 ? (
-            <Card className="p-8 text-center text-sm text-text-muted" data-testid="gri-empty">No {isGriFramework ? 'GRI' : 'BRSR'} sections to show for this period.</Card>
+          {sections.length > 0 && (
+            <GRIFilters filters={griFilters} onChange={setGriFilters} owners={ownersOf(sections)}
+                        shown={filterSections(sections, griFilters).length} total={sections.length} onRefresh={refreshAll} />
+          )}
+          {filterSections(sections, griFilters).length === 0 ? (
+            <Card className="p-8 text-center text-sm text-text-muted" data-testid="gri-empty">
+              {sections.length === 0 ? `No ${isGriFramework ? 'GRI' : 'BRSR'} sections to show for this period.` : 'No sections match the selected filters.'}
+            </Card>
           ) : (
             <GRILedger
-              sections={sections}
+              sections={filterSections(sections, griFilters)}
               onAssign={openAssignSectionModal}
               onRemind={sendSectionReminder}
               remindingSection={remindingSection}
@@ -842,6 +862,7 @@ export default function ESGTrackingTab({
                 <FrameworkSectionPanel domain={domain} frameworkId={selectedFramework.framework_id} sectionId={section.section_id}
                                        onEditAssignment={() => openEditSectionAssignment(section)}
                                        onAssignQuestion={(q) => openAssignDisclosureModal(q.disclosure)}
+                                       onRemindQuestion={(q) => sendSectionReminder(section, q)} remindingKey={remindingSection}
                                        reportingPeriod={reportingPeriod} version={sections} />
               )}
             />
@@ -1226,7 +1247,7 @@ export default function ESGTrackingTab({
                     : (
                       <div className="space-y-2">
                         <span>Assign the following question to users:</span>
-                        <div className="p-3 bg-stone-50 rounded-lg border text-text-primary mt-2">
+                        <div className="p-3 bg-white rounded-lg border text-text-primary mt-2">
                           <ExpandableText text={assigningItem?.disclosure_name} maxLength={120} />
                         </div>
                       </div>
@@ -1236,10 +1257,10 @@ export default function ESGTrackingTab({
             </DialogDescription>
           </DialogHeader>
           
-          <div className="space-y-4 py-4">
+          <div className="flex flex-col gap-6 py-4">
             {/* Multi-user selection */}
             <MultiUserSelect
-              users={orgUsers}
+              users={orgUsers.filter(u => !chainApproverIds.includes(u.id))}
               selectedUserIds={assignForm.assigned_user_ids}
               onChange={(ids) => setAssignForm({...assignForm, assigned_user_ids: ids})}
               label="Assign To *"
@@ -1254,50 +1275,15 @@ export default function ESGTrackingTab({
               />
             </div>
             
-            {/* Reminder Settings */}
-            <div className="space-y-3 p-3 border rounded-lg bg-stone-50">
-              <div className="flex items-center gap-2">
-                <Checkbox
-                  id="reminder_enabled"
-                  checked={assignForm.reminder_enabled}
-                  onCheckedChange={(checked) => setAssignForm({
-                    ...assignForm, 
-                    reminder_enabled: checked,
-                    reminder_frequency: checked ? assignForm.reminder_frequency : ''
-                  })}
-                />
-                <Label htmlFor="reminder_enabled" className="text-sm cursor-pointer">
-                  Enable reminders
-                </Label>
-              </div>
-              
-              {assignForm.reminder_enabled && (
-                <div className="space-y-2 mt-2">
-                  <Label className="text-sm">Reminder Frequency *</Label>
-                  <Select 
-                    value={assignForm.reminder_frequency} 
-                    onValueChange={(v) => setAssignForm({...assignForm, reminder_frequency: v})}
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder="Select reminder frequency" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="daily">Daily</SelectItem>
-                      <SelectItem value="weekly">Weekly</SelectItem>
-                      <SelectItem value="monthly">Monthly</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-              )}
-            </div>
-            
             {/* Approval Settings - Show if either approval workflow or multi-level is enabled */}
             {(approvalWorkflowEnabled || multiLevelApprovalEnabled) && (
-              <div className="space-y-3 p-3 border rounded-lg bg-violet-50">
-                <div className="flex items-center gap-2">
-                  <Checkbox
+              <div className="space-y-3">
+                <div className="flex items-start gap-3">
+                  <Switch
                     id="requires_approval"
+                    className="mt-0.5 data-[state=unchecked]:bg-stone-300 data-[state=checked]:bg-emerald-600 [&>span]:bg-white"
                     checked={assignForm.requires_approval}
+                    data-testid="assign-requires-approval-toggle"
                     onCheckedChange={(checked) => setAssignForm({
                       ...assignForm, 
                       requires_approval: checked,
@@ -1305,12 +1291,14 @@ export default function ESGTrackingTab({
                       approval_chain: checked ? assignForm.approval_chain : []
                     })}
                   />
-                  <Label htmlFor="requires_approval" className="text-sm cursor-pointer">
-                    {multiLevelApprovalEnabled 
-                      ? 'Requires multi-level approval before finalization'
-                      : 'Requires approval before finalization'
-                    }
-                  </Label>
+                  <div>
+                    <Label htmlFor="requires_approval" className="cursor-pointer text-sm font-semibold text-text-primary">
+                      {multiLevelApprovalEnabled 
+                        ? 'Requires multi-level approval before finalization'
+                        : 'Requires approval before finalization'
+                      }
+                    </Label>
+                  </div>
                 </div>
                 
                 {/* Single-level approval - show when only approval_workflow_enabled */}
@@ -1325,7 +1313,7 @@ export default function ESGTrackingTab({
                         <SelectValue placeholder="Select approver" />
                       </SelectTrigger>
                       <SelectContent>
-                        {orgUsers.map(user => (
+                        {orgUsers.filter(u => !assignForm.assigned_user_ids.includes(u.id)).map(user => (
                           <SelectItem key={user.id} value={user.id}>
                             <div className="flex items-center gap-2">
                               <div className="w-6 h-6 rounded-full bg-violet-100 flex items-center justify-center text-xs font-medium text-violet-700">
@@ -1398,7 +1386,7 @@ export default function ESGTrackingTab({
                     </SelectTrigger>
                     <SelectContent>
                       {orgUsers
-                        .filter(u => !assignForm.approval_chain.includes(u.id))
+                        .filter(u => !assignForm.approval_chain.includes(u.id) && !assignForm.assigned_user_ids.includes(u.id))
                         .map(user => (
                           <SelectItem key={user.id} value={user.id}>
                             <div className="flex items-center gap-2">
@@ -1414,10 +1402,6 @@ export default function ESGTrackingTab({
                         ))}
                     </SelectContent>
                   </Select>
-                  
-                  {assignForm.approval_chain.length === 0 && (
-                    <p className="text-xs text-text-muted">Add approvers in the order they should review (e.g., Manager → Director → VP)</p>
-                  )}
                 </div>
               )}
             </div>
@@ -1437,8 +1421,7 @@ export default function ESGTrackingTab({
                 assigning || 
                 assignForm.assigned_user_ids.length === 0 || 
                 (assignForm.requires_approval && multiLevelApprovalEnabled && assignForm.approval_chain.length === 0) ||
-                (assignForm.requires_approval && !multiLevelApprovalEnabled && approvalWorkflowEnabled && !assignForm.approver_id) ||
-                (assignForm.reminder_enabled && !assignForm.reminder_frequency)
+                (assignForm.requires_approval && !multiLevelApprovalEnabled && approvalWorkflowEnabled && !assignForm.approver_id)
               }
             >
               {assigning ? (

@@ -2,6 +2,7 @@
  * ESGTargetVersionHistory - Display version history for a target
  * Uses the shared version_utils pattern with field_diffs
  */
+import { formatDateTime as orgFormatDateTime } from '../utils/dateTimeUtils';
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { useAuth } from '../contexts/AuthContext';
@@ -85,7 +86,7 @@ export default function ESGTargetVersionHistory({ targetId }) {
                 </div>
                 <span className="text-xs text-text-muted flex items-center gap-1">
                   <Clock className="w-3 h-3" />
-                  {new Date(version.created_at).toLocaleString()}
+                  {orgFormatDateTime(version.created_at)}
                 </span>
               </div>
               

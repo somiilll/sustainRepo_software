@@ -1,3 +1,4 @@
+import { getActiveTimezone as orgTimezone } from '../utils/dateTimeUtils';
 import { useState, useEffect, useRef, useCallback } from 'react';
 
 /**
@@ -231,7 +232,7 @@ function formatTimeAgo(date) {
   if (seconds < 3600) return `${Math.floor(seconds / 60)} minutes ago`;
   if (seconds < 7200) return '1 hour ago';
   
-  return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  return date.toLocaleTimeString([], { timeZone: orgTimezone(), hour: '2-digit', minute: '2-digit' });
 }
 
 export default useAutoSave;

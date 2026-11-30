@@ -5,6 +5,8 @@ API endpoints for ESG target management.
 Admin-only for write operations, all authenticated users can read.
 """
 
+import asyncio
+import logging
 from typing import List, Optional
 from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -168,9 +170,9 @@ def _resolve_target_value(target: dict, period: dict) -> Optional[float]:
     Monthly/Quarterly/Half-yearly/Yearly → lookup from tracking_values
     using a period key like "2026-07", "2026-Q2", "2026-H2", "FY 2026-2027".
     """
-    tracking_mode = target.get("tracking_mode", "static")
+    tracking_mode = target.get("tracking_mode", "single_year")
 
-    if tracking_mode == "static":
+    if tracking_mode == "single_year":
         tv = target.get("target_value")
         return float(tv) if tv is not None else None
 
@@ -207,21 +209,22 @@ def _resolve_target_value(target: dict, period: dict) -> Optional[float]:
 
 
 
-def _resolve_effective_target_value(target: dict, period: dict) -> Optional[float]:
-    """Resolve percentage targets from their explicit reduction fields."""
-    if target.get("target_type") != "percentage":
-        return _resolve_target_value(target, period)
+async def _is_share_target(target: dict) -> bool:
+    """Percentage-type target on a KPI that is a share of a Total KPI (e.g. Renewable Energy / Total Energy)."""
+    from modules.kpi_engine.share_calculator import resolve_share
+    return target.get("target_type") == "percentage" and bool(target.get("kpi_id")) and await resolve_share(target["kpi_id"]) is not None
 
-    baseline = target.get("baseline") or {}
-    try:
-        baseline_value = float(baseline.get("value"))
-        percentage_amount = float(target.get("percentage_amount"))
-    except (TypeError, ValueError):
-        return _resolve_target_value(target, period)
 
-    direction = target.get("percentage_direction", "decrease")
-    multiplier = 1 + percentage_amount / 100 if direction == "increase" else 1 - percentage_amount / 100
-    return baseline_value * multiplier
+async def _target_calc(target: dict, org_id: str, facility_ids, period: dict) -> dict:
+    """kpi_calculator.calculate for the target's KPI; returns the % share instead for share targets."""
+    from modules.kpi_engine import kpi_calculator
+    from modules.kpi_engine.share_calculator import calculate_share
+    kw = dict(org_id=org_id, scope_type=target.get("scope_type", "organization"), facility_ids=facility_ids, period=period)
+    if target.get("target_type") == "percentage":
+        share = await calculate_share(target["kpi_id"], **kw)
+        if share is not None:
+            return share
+    return await kpi_calculator.calculate(kpi_id=target["kpi_id"], **kw)
 
 
 def _calculate_progress(actual_value, target_value, goal_type, target) -> dict:
@@ -241,9 +244,9 @@ def _calculate_progress(actual_value, target_value, goal_type, target) -> dict:
     if actual_value is None or not target_value or target_value == 0:
         return result
 
-    tracking_mode = target.get("tracking_mode", "static")
+    tracking_mode = target.get("tracking_mode", "single_year")
 
-    if tracking_mode == "static":
+    if tracking_mode == "single_year":
         # Formula: 100 - ((target - actual) / (target - baseline)) × 100
         baseline = target.get("baseline") or {}
         baseline_value = baseline.get("value") if isinstance(baseline, dict) else None
@@ -294,7 +297,7 @@ def _extract_year_from_period(period_str: str) -> Optional[int]:
 def _is_target_year_passed(target: dict) -> bool:
     """Check if target's reporting year has fully passed."""
     now = datetime.now(timezone.utc)
-    tracking_mode = target.get("tracking_mode", "static")
+    tracking_mode = target.get("tracking_mode", "single_year")
 
     if tracking_mode == "yearly":
         period = target.get("end_period") or target.get("reporting_period") or ""
@@ -347,7 +350,7 @@ def _get_period_for_target(target: dict, reporting_year_type: str) -> dict:
     Monthly → current month of current year.
     Yearly → target's year.
     """
-    tracking_mode = target.get("tracking_mode", "static")
+    tracking_mode = target.get("tracking_mode", "single_year")
     period_str = target.get("reporting_period") or ""
     target_year = extract_year(period_str)
 
@@ -355,7 +358,7 @@ def _get_period_for_target(target: dict, reporting_year_type: str) -> dict:
     if not target_year:
         target_year = now.year
 
-    if tracking_mode == "static":
+    if tracking_mode == "single_year":
         current_year = now.year - 1 if reporting_year_type == "FY" and now.month < 4 else now.year
         return {"year": current_year, "reporting_year_type": reporting_year_type}
     elif tracking_mode == "monthly":
@@ -426,7 +429,6 @@ async def list_targets_with_progress(
     - progress_percentage: (actual_value / target_value) * 100
     - calculation_metadata: Debug info from kpi_engine
     """
-    from modules.kpi_engine import kpi_calculator
     
     org_id = _get_org_id(current_user)
     
@@ -471,7 +473,7 @@ async def list_targets_with_progress(
 
         if kpi_id:
             # Determine period from target's own reporting_period
-            tracking_mode = target.get("tracking_mode", "static")
+            tracking_mode = target.get("tracking_mode", "single_year")
             period = _get_period_for_target(target, org_rep_type)
             
             # Get facility_ids if scope is facility
@@ -481,16 +483,12 @@ async def list_targets_with_progress(
             
             # Calculate actual value using kpi_engine
             try:
-                calculation = await kpi_calculator.calculate(
-                    kpi_id=kpi_id,
-                    org_id=org_id,
-                    scope_type=target.get("scope_type", "organization"),
-                    facility_ids=facility_ids,
-                    period=period,
-                )
+                calculation = await _target_calc(target, org_id, facility_ids, period)
+                if calculation.get("unit") == "%" and target.get("target_type") == "percentage":
+                    target_with_progress["unit"] = "%"
                 
                 actual_value = calculation.get("value")
-                target_value = _resolve_effective_target_value(target, period)
+                target_value = _resolve_target_value(target, period)
                 goal_type = target.get("goal_type", "upper_limit")
                 
                 # For intensity targets: compute actual_intensity = emissions / denominator
@@ -528,7 +526,8 @@ async def list_targets_with_progress(
             target_with_progress["progress_percentage"] = None
         
         results.append(target_with_progress)
-    
+
+    await _attach_charts(results, org_id)
     return results
 
 
@@ -584,7 +583,6 @@ async def get_target_progress(
     - calculation_period: The period used for calculation
     - record_count: Number of records used in calculation
     """
-    from modules.kpi_engine import kpi_calculator
     
     org_id = _get_org_id(current_user)
     
@@ -603,7 +601,7 @@ async def get_target_progress(
         }
     
     # Determine period from target's own reporting_period
-    tracking_mode = target.get("tracking_mode", "static")
+    tracking_mode = target.get("tracking_mode", "single_year")
     period = _get_period_for_target(target, await _get_org_reporting_type(org_id))
     
     # Get facility_ids if scope is facility
@@ -612,16 +610,10 @@ async def get_target_progress(
         facility_ids = target.get("facility_ids")
     
     # Calculate actual value using kpi_engine
-    calculation = await kpi_calculator.calculate(
-        kpi_id=kpi_id,
-        org_id=org_id,
-        scope_type=target.get("scope_type", "organization"),
-        facility_ids=facility_ids,
-        period=period,
-    )
+    calculation = await _target_calc(target, org_id, facility_ids, period)
     
     actual_value = calculation.get("value")
-    target_value = _resolve_effective_target_value(target, period)
+    target_value = _resolve_target_value(target, period)
     goal_type = target.get("goal_type", "upper_limit")
     
     progress_result = _calculate_progress(actual_value, target_value, goal_type, target)
@@ -645,34 +637,122 @@ async def get_target_progress(
 
 
 
-@router.get("/{target_id}/chart-data")
-async def get_target_chart_data(
-    target_id: str,
-    current_user: dict = Depends(get_current_user)
-):
-    """
-    Get monthly chart data for a target's progress visualization.
-    Returns actual values per month + target values for chart rendering.
-    """
-    from modules.kpi_engine import kpi_calculator
+def _health_from_chart(chart: Optional[dict], fallback_pct: Optional[float] = None) -> str:
+    """on_track | at_risk | breached | no_data - the same rules the chart's status badge uses."""
+    if not chart:
+        return "no_data"
+    kind = chart.get("chart_type")
+    if kind == "static":
+        pct = chart.get("progress_percentage")
+        pct = fallback_pct if pct is None else pct
+        if chart.get("current_value") is None:
+            return "no_data"
+        if pct is None:
+            goal = chart.get("target_value")
+            if goal is None:
+                return "no_data"
+            met = chart["current_value"] >= goal if chart.get("goal_type") == "lower_limit" else chart["current_value"] <= goal
+            return "on_track" if met else "breached"
+        return "on_track" if pct >= 75 else ("at_risk" if pct >= 40 else "breached")
+    if kind in ("monthly", "yearly", "yearly_cumulative"):
+        latest = next((d for d in reversed(chart.get("data") or []) if d.get("actual") is not None and not d.get("is_future") and d.get("status") != "no_data"), None)
+        return latest["status"] if latest else "no_data"
+    return "no_data"
 
-    org_id = _get_org_id(current_user)
-    target = await esg_targets_service.get_target(target_id, org_id)
-    if not target:
-        raise HTTPException(status_code=404, detail="Target not found")
 
+async def _attach_charts(results: list, org_id: str) -> None:
+    """Adds `chart` and `health` to every live target, a few at a time."""
+    gate = asyncio.Semaphore(4)
+
+    async def one(t: dict) -> None:
+        if t.get("status") == "expired" or not t.get("kpi_id"):
+            t["health"], t["chart"] = None, None
+            return
+        async with gate:
+            try:
+                chart = await _build_chart_data(t, org_id)
+            except Exception:
+                logging.getLogger(__name__).exception("Chart data failed for target %s", t.get("id"))
+                chart = None
+        t["chart"] = chart
+        t["health"] = _health_from_chart(chart, t.get("progress_percentage"))
+
+    await asyncio.gather(*(one(t) for t in results))
+
+
+async def _year_actual(target: dict, org_id: str, facility_ids, reporting_type: str, yr: int):
+    """(total, has_data) of the KPI over one reporting year (sum of its months), intensity-adjusted per month."""
+    from modules.kpi_engine.share_calculator import calculate_share_parts, share_percentage
+    months = [(yr, m) for m in range(4, 13)] + [(yr + 1, m) for m in range(1, 4)] if reporting_type == "FY" else [(yr, m) for m in range(1, 13)]
+    if await _is_share_target(target):
+        num, den = 0.0, 0.0
+        for m_yr, m_num in months:
+            parts = await calculate_share_parts(target["kpi_id"], org_id, target.get("scope_type", "organization"), facility_ids, {"year": m_yr, "month": m_num})
+            num, den = num + ((parts or {}).get("numerator") or 0), den + ((parts or {}).get("denominator") or 0)
+        pct = share_percentage(num, den)
+        return (pct, True) if pct is not None else (0.0, False)
+    total, has = 0.0, False
+    for m_yr, m_num in months:
+        try:
+            calc = await _target_calc(target, org_id, facility_ids, {"year": m_yr, "month": m_num})
+            val = calc.get("value")
+            if val is not None and target.get("target_type") in ("intensity_revenue", "intensity_production"):
+                denom = await _get_denominator_for_intensity(target, org_id, {"year": m_yr, "month": m_num})
+                val = val / denom["value"] if denom.get("value") else None
+            if val is not None:
+                total, has = total + val, True
+        except Exception:
+            pass
+    return total, has
+
+
+async def _single_year_series(target: dict, org_id: str, facility_ids, reporting_type: str, goal: Optional[float]) -> list:
+    """One row per reporting year from the year the target was created to its target year; `target` is the linear expected path
+    from the created year's actual to the goal."""
+    target_year = _extract_year_from_period(target.get("reporting_period", ""))
+    created = target.get("created_at")
+    if isinstance(created, str):
+        try:
+            created = datetime.fromisoformat(created.replace("Z", "+00:00"))
+        except ValueError:
+            created = None
+    if not target_year or not isinstance(created, datetime) or goal is None:
+        return []
+    now = datetime.now(timezone.utc)
+    shift = lambda d: d.year - 1 if reporting_type == "FY" and d.month < 4 else d.year  # noqa: E731
+    base = target.get("baseline") or {}
+    base_year = _extract_year_from_period(base.get("period") or "") if base.get("value") is not None else None
+    start, cur = min(base_year or shift(created), target_year), shift(now)
+    actuals = {}
+    for y in range(start, min(target_year, cur) + 1):
+        total, has = await _year_actual(target, org_id, facility_ids, reporting_type, y)
+        actuals[y] = total if has else None
+    first = float(base["value"]) if base_year else actuals.get(start)
+    span, rows = target_year - start, []
+    for y in range(start, target_year + 1):
+        expected = goal if span == 0 else (first + (goal - first) * (y - start) / span if first is not None else None)
+        a = float(base["value"]) if base_year and y == base_year else actuals.get(y)
+        rows.append({"year_label": format_period(y, reporting_type), "year": y, "actual": round(a, 2) if a is not None else None,
+                     "target": round(expected, 4) if expected is not None else None, "goal": goal if y == target_year else None,
+                     "status": "no_data", "is_current": y == cur, "is_future": y > cur, "is_baseline": bool(base_year) and y == base_year})
+    return rows
+
+
+async def _build_chart_data(target: dict, org_id: str) -> dict:
+
+    target_id = target.get("id")
     kpi_id = target.get("kpi_id")
     if not kpi_id:
         return {"target_id": target_id, "chart_type": "none", "data": [], "message": "No KPI linked"}
 
-    tracking_mode = target.get("tracking_mode", "static")
+    tracking_mode = target.get("tracking_mode", "single_year")
     reporting_period = target.get("reporting_period", "")
     reporting_type = target.get("reporting_type", "FY")
     tracking_values = target.get("tracking_values") or {}
     target_value = target.get("target_value")
     baseline = target.get("baseline") or {}
     goal_type = target.get("goal_type", "upper_limit")
-    unit = target.get("unit", "")
+    unit = "%" if await _is_share_target(target) else target.get("unit", "")
 
     # Determine year from reporting_period
     target_year = _extract_year_from_period(reporting_period)
@@ -705,12 +785,7 @@ async def get_target_chart_data(
 
             actual = None
             try:
-                calc = await kpi_calculator.calculate(
-                    kpi_id=kpi_id, org_id=org_id,
-                    scope_type=target.get("scope_type", "organization"),
-                    facility_ids=facility_ids,
-                    period={"year": yr, "month": m},
-                )
+                calc = await _target_calc(target, org_id, facility_ids, {"year": yr, "month": m})
                 actual = calc.get("value")
             except Exception:
                 pass
@@ -780,37 +855,7 @@ async def get_target_chart_data(
             if not yr_num:
                 continue
 
-            # Fetch cumulative actual for this year (sum all months)
-            actual_total = 0
-            has_data = False
-
-            if reporting_type == "FY":
-                months_in_year = [(yr_num, m) for m in range(4, 13)] + [(yr_num + 1, m) for m in range(1, 4)]
-            else:
-                months_in_year = [(yr_num, m) for m in range(1, 13)]
-
-            for m_yr, m_num in months_in_year:
-                try:
-                    calc = await kpi_calculator.calculate(
-                        kpi_id=kpi_id, org_id=org_id,
-                        scope_type=target.get("scope_type", "organization"),
-                        facility_ids=facility_ids,
-                        period={"year": m_yr, "month": m_num},
-                    )
-                    val = calc.get("value")
-                    if val is not None:
-                        # Apply intensity division
-                        if target.get("target_type") in ("intensity_revenue", "intensity_production"):
-                            denom = await _get_denominator_for_intensity(target, org_id, {"year": m_yr, "month": m_num})
-                            if denom.get("value"):
-                                val = val / denom["value"]
-                            else:
-                                val = None
-                        if val is not None:
-                            actual_total += val
-                            has_data = True
-                except Exception:
-                    pass
+            actual_total, has_data = await _year_actual(target, org_id, facility_ids, reporting_type, yr_num)
 
             is_future = yr_num > now.year or (yr_num == now.year and now.month < 4 and reporting_type == "FY")
 
@@ -848,7 +893,7 @@ async def get_target_chart_data(
             "data": data_points,
         }
 
-    elif tracking_mode == "static":
+    elif tracking_mode == "single_year":
         # Progress bar data: base → current → target
         baseline_value = float(baseline.get("value", 0)) if baseline else 0
         baseline_period = baseline.get("period", "")
@@ -856,12 +901,7 @@ async def get_target_chart_data(
         actual = None
         static_period = _get_period_for_target(target, await _get_org_reporting_type(org_id))
         try:
-            calc = await kpi_calculator.calculate(
-                kpi_id=kpi_id, org_id=org_id,
-                scope_type=target.get("scope_type", "organization"),
-                facility_ids=facility_ids,
-                period=static_period,
-            )
+            calc = await _target_calc(target, org_id, facility_ids, static_period)
             actual = calc.get("value")
         except Exception:
             pass
@@ -891,6 +931,7 @@ async def get_target_chart_data(
             "target_value": tv,
             "target_period": reporting_period,
             "progress_percentage": progress_pct,
+            "year_series": await _single_year_series(target, org_id, facility_ids, await _get_org_reporting_type(org_id), tv),
         }
 
     return {"target_id": target_id, "chart_type": "unknown", "data": []}
@@ -998,6 +1039,7 @@ async def get_categories_for_targets(
     - Baseline values fetched from actual emission records
     """
     from shared.database.mongo import db
+    from modules.kpi_engine.share_calculator import share_label
     
     org_id = _get_org_id(current_user)  # Validate user has org
     from modules.entitlements.service import entitlement_access_map, resolve_entitlement_config
@@ -1011,7 +1053,7 @@ async def get_categories_for_targets(
             "visibility.target_enabled": True
         },
         {"_id": 0}
-    ).to_list(1000)
+    ).sort("target_order", 1).to_list(1000)
     
     # Build hierarchical structure: category → subcategory → kpis
     hierarchy = {}
@@ -1020,9 +1062,9 @@ async def get_categories_for_targets(
         cat_name = kpi.get("category_name", "")
         subcat_name = kpi.get("subcategory", "")
         
-        if not cat_name:
+        if not cat_name or kpi.get("metric_name") in ENERGY_TOTAL_HANDLES + ENERGY_RENEWABLE_HANDLES:
             continue
-            
+
         if cat_name not in hierarchy:
             hierarchy[cat_name] = {}
         
@@ -1032,14 +1074,15 @@ async def get_categories_for_targets(
         # Add KPI to the list
         hierarchy[cat_name][subcat_name].append({
             "kpi_id": kpi.get("id"),
-            "metric_name": kpi.get("metric_name"),
+            "metric_name": kpi.get("target_label") or kpi.get("metric_name"),
             "metric_code": kpi.get("metric_code"),
             "baseline_mapping_key": kpi.get("baseline_mapping_key"),
             "short_name": kpi.get("short_name"),
             "unit": kpi.get("unit_config", {}).get("default_unit") if kpi.get("unit_config") else None,
             "output_type": kpi.get("output_type"),
             "aggregation_type": kpi.get("aggregation_type"),
-            "description": kpi.get("description")
+            "description": kpi.get("description"),
+            "share_of": share_label(kpi.get("metric_name")),
         })
     
     # Special handling for GHG Emissions in environment section
@@ -1056,9 +1099,17 @@ async def get_categories_for_targets(
         if permissions.get("environment.energy"):
             if "Energy" not in hierarchy:
                 hierarchy["Energy"] = {}
-            hierarchy["Energy"]["Total Energy Consumption"] = _get_energy_total_kpi()
-            hierarchy["Energy"]["Renewable Energy"] = _get_renewable_energy_kpi()
-            hierarchy["Energy"]["Non-Renewable Energy"] = _get_non_renewable_energy_kpi()
+            for division, build, names in (
+                ("Total Energy Consumption", _get_energy_total_kpi, ENERGY_TOTAL_HANDLES),
+                ("Renewable Energy", _get_renewable_energy_kpi, ENERGY_RENEWABLE_HANDLES),
+            ):
+                handle = await db.esg_kpi_definitions.find_one(
+                    {"status": "active", "category_name": "Energy", "metric_name": {"$in": names}}, {"_id": 0, "visibility": 1, "target_label": 1})
+                if handle and (handle.get("visibility") or {}).get("target_enabled"):
+                    kpis = build()
+                    kpis[0]["metric_name"] = handle.get("target_label") or kpis[0]["metric_name"]
+                    kpis[0]["share_of"] = share_label(names[0]) if division == "Renewable Energy" else None
+                    hierarchy["Energy"][division] = kpis
         else:
             hierarchy.pop("Energy", None)
     
@@ -1076,7 +1127,7 @@ def _get_ghg_subcategories() -> dict:
     return {
         "Scope 1 Emissions": [{
             "kpi_id": "ghg_scope1_total",
-            "metric_name": "Total Scope 1 GHG Emissions",
+            "metric_name": "Scope 1",
             "metric_code": "GHG_S1",
             "baseline_mapping_key": "scope1_total",
             "short_name": "Scope 1",
@@ -1088,7 +1139,7 @@ def _get_ghg_subcategories() -> dict:
         }],
         "Scope 2 Emissions": [{
             "kpi_id": "ghg_scope2_total",
-            "metric_name": "Total Scope 2 GHG Emissions",
+            "metric_name": "Scope 2",
             "metric_code": "GHG_S2",
             "baseline_mapping_key": "scope2_total",
             "short_name": "Scope 2",
@@ -1100,7 +1151,7 @@ def _get_ghg_subcategories() -> dict:
         }],
         "Scope 3 Emissions": [{
             "kpi_id": "ghg_scope3_total",
-            "metric_name": "Total Scope 3 GHG Emissions",
+            "metric_name": "Scope 3",
             "metric_code": "GHG_S3",
             "baseline_mapping_key": "scope3_total",
             "short_name": "Scope 3",
@@ -1112,7 +1163,7 @@ def _get_ghg_subcategories() -> dict:
         }],
         "Total Emissions": [{
             "kpi_id": "ghg_total_all",
-            "metric_name": "Total GHG Emissions (All Scopes)",
+            "metric_name": "Total GHG Emissions",
             "metric_code": "GHG_TOTAL",
             "baseline_mapping_key": "total_all_scopes",
             "short_name": "Total",
@@ -1124,7 +1175,7 @@ def _get_ghg_subcategories() -> dict:
         }],
         "Scope 1 + Scope 2 Emissions": [{
             "kpi_id": "ghg_scope1_2_total",
-            "metric_name": "Total Scope 1 + Scope 2 GHG Emissions",
+            "metric_name": "Scope 1 + Scope 2 Emissions",
             "metric_code": "GHG_S1_S2",
             "baseline_mapping_key": "scope1_2_total",
             "short_name": "Scope 1+2",
@@ -1135,6 +1186,11 @@ def _get_ghg_subcategories() -> dict:
             "source": "emission_records"
         }]
     }
+
+
+# KPI definitions that switch these computed energy KPIs on for targets and carry their target_label
+ENERGY_TOTAL_HANDLES = ["Total Energy Consumption (Renewable + Non-Renewable)", "Total Energy Consumption (Fuel + Electricity + Heating + Cooling + Steam)"]
+ENERGY_RENEWABLE_HANDLES = ["Renewable Energy Consumption (Total)"]
 
 
 def _get_energy_total_kpi() -> list:
@@ -1161,7 +1217,7 @@ def _get_renewable_energy_kpi() -> list:
     """Aggregate Renewable Energy KPI across all source types (Fuel, Electricity, Heating, Cooling, Steam)."""
     return [{
         "kpi_id": "energy_renewable_total",
-        "metric_name": "Total Renewable Energy Consumption",
+        "metric_name": "Renewable Energy",
         "metric_code": "ENERGY_RENEWABLE",
         "baseline_mapping_key": "energy_renewable_total",
         "short_name": "Renewable Energy",
@@ -1171,141 +1227,6 @@ def _get_renewable_energy_kpi() -> list:
         "description": "Total renewable energy consumption across Fuel, Electricity, Heating, Cooling, and Steam",
         "source": "environment_records"
     }]
-
-
-def _get_non_renewable_energy_kpi() -> list:
-    """Aggregate Non-Renewable Energy KPI across all source types (Fuel, Electricity, Heating, Cooling, Steam)."""
-    return [{
-        "kpi_id": "energy_non_renewable_total",
-        "metric_name": "Total Non-Renewable Energy Consumption",
-        "metric_code": "ENERGY_NON_RENEWABLE",
-        "baseline_mapping_key": "energy_non_renewable_total",
-        "short_name": "Non-Renewable Energy",
-        "unit": "GJ",
-        "output_type": "number",
-        "aggregation_type": "sum",
-        "description": "Total non-renewable energy consumption across Fuel, Electricity, Heating, Cooling, and Steam",
-        "source": "environment_records"
-    }]
-
-
-
-# =============================================================================
-# Baseline Lookup Endpoints (GHG Module Integration)
-# =============================================================================
-
-@router.get("/baseline/ghg-emissions")
-async def get_ghg_baseline_from_records(
-    scope: str = Query(..., description="GHG scope: scope1, scope2, scope3, total, scope1_2"),
-    base_year: str = Query(..., description="Base year period (e.g., 'FY 2026-2027')"),
-    facility_id: Optional[str] = Query(None, description="Optional facility filter"),
-    target_type: Optional[str] = Query(None, description="Target type: absolute, intensity_revenue, intensity_production"),
-    current_user: dict = Depends(get_current_user)
-):
-    """
-    Fetch GHG baseline value directly from emission records.
-    Aggregates both monthly records within the FY range and yearly records.
-    For intensity targets, divides emissions by revenue or production.
-    """
-    from shared.database.mongo import db
-    
-    org_id = _get_org_id(current_user)
-    
-    # Map scope parameter to actual scope values in database (handles mixed formats)
-    scope_filters = {
-        "scope1": ["Scope 1", "scope1", "Scope1"],
-        "scope2": ["Scope 2", "scope2", "Scope2"],
-        "scope3": ["Scope 3", "scope3", "Scope3"],
-        "total": ["Scope 1", "scope1", "Scope1", "Scope 2", "scope2", "Scope2", "Scope 3", "scope3", "Scope3"],
-        "scope1_2": ["Scope 1", "scope1", "Scope1", "Scope 2", "scope2", "Scope2"]
-    }
-    
-    scope_values = scope_filters.get(scope)
-    if not scope_values:
-        return {"error": f"Invalid scope: {scope}", "value": None, "unit": "tCO2e"}
-    
-    # Parse base_year to get date range for monthly aggregation
-    monthly_periods = _get_monthly_periods_for_fy(base_year)
-    yearly_variants = _get_yearly_period_variants(base_year)
-    
-    # Build query - match either monthly periods OR yearly periods
-    query = {
-        "organization_id": org_id,
-        "scope": {"$in": scope_values},
-        "$or": [
-            {"reporting_period": {"$in": monthly_periods}},
-            {"reporting_period": {"$in": yearly_variants}}
-        ]
-    }
-    query.update(eligible_ghg_record_filter())
-    
-    if facility_id:
-        query["facility_id"] = facility_id
-    
-    # Aggregate emissions
-    records = await db.emission_records.find(query, {"_id": 0, "co2e_emissions": 1, "reporting_period": 1}).to_list(10000)
-    
-    total_emissions = 0.0
-    records_found = 0
-    
-    for rec in records:
-        val = rec.get("co2e_emissions") or 0
-        if isinstance(val, (int, float)):
-            total_emissions += val
-            records_found += 1
-    
-    # For intensity targets, divide by revenue or production
-    final_value = round(total_emissions, 4) if records_found > 0 else None
-    final_unit = "tCO2e"
-    intensity_denominator = None
-    intensity_error = None
-    
-    if target_type in ("intensity_revenue", "intensity_production") and final_value is not None:
-        # Extract year from base_year for denominator lookup
-        base_year_int = extract_year(base_year)
-        if base_year_int:
-            # Build a mock target dict to reuse _get_denominator_for_intensity
-            mock_target = {
-                "target_type": target_type,
-                "scope_type": "facility" if facility_id else "organization",
-                "facility_ids": [facility_id] if facility_id else [],
-                "_reporting_type": "FY" if "FY" in base_year.upper() else "CY"
-            }
-            denom_result = await _get_denominator_for_intensity(mock_target, org_id, {"year": base_year_int})
-            
-            if denom_result.get("error"):
-                intensity_error = denom_result.get("error")
-            elif denom_result.get("value"):
-                intensity_denominator = denom_result.get("value")
-                denom_unit = denom_result.get("unit", "")
-                # Calculate intensity = emissions / denominator
-                final_value = round(total_emissions / intensity_denominator, 6)
-                final_unit = f"tCO2e/{denom_unit}" if denom_unit else "tCO2e/unit"
-    
-    response = {
-        "scope": scope,
-        "base_year": base_year,
-        "value": final_value,
-        "unit": final_unit,
-        "records_count": records_found,
-        "facility_id": facility_id,
-        "periods_searched": {
-            "monthly": monthly_periods[:3] + ["..."] if len(monthly_periods) > 3 else monthly_periods,
-            "yearly": yearly_variants
-        }
-    }
-    
-    # Include intensity details if applicable
-    if target_type in ("intensity_revenue", "intensity_production"):
-        response["target_type"] = target_type
-        response["raw_emissions"] = round(total_emissions, 4) if records_found > 0 else None
-        response["raw_emissions_unit"] = "tCO2e"
-        if intensity_denominator:
-            response["intensity_denominator"] = intensity_denominator
-        if intensity_error:
-            response["intensity_error"] = intensity_error
-    
-    return response
 
 
 def _get_monthly_periods_for_fy(fy_str: str) -> list:

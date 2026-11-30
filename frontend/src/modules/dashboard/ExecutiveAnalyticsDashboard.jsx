@@ -1,9 +1,8 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import axios from 'axios';
+import React, { useMemo, useState } from 'react';
 import { format } from 'date-fns';
 import {
   Activity, CreditCard, Droplets, Leaf, RefreshCw,
-  Repeat, Trash2, Users, Zap,
+  Repeat, ShieldAlert, Trash2, Users, Zap,
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import StickyFilterBar from './components/filters/StickyFilterBar';
@@ -11,78 +10,55 @@ import PremiumKpiCard from './components/kpi/PremiumKpiCard';
 import { AnalyticsChartCard } from './components/analytics/AnalyticsChartCard';
 import { ScopeBreakdownCard } from './components/analytics/ScopeBreakdownCard';
 import { useIntensityData } from './hooks/useIntensityData';
+import { useDashboardApi } from './hooks/useDashboardApi';
+import { summarizeEnvironment } from './components/environment/environmentSummary';
+import { gjToJoules, inUnit, pickJouleUnit, pickMassUnit, pickVolumeUnit } from './services/unitScale';
 import { ExportPDFButton } from './pdf-export';
-
-const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
-const MONTH = 'monthly';
+import { SCOPE_COLORS } from './scopeColors';
+import { ENV_COLORS } from './components/environment/SummaryCards';
+import { WATER_COLORS } from './components/water/waterColors';
+import { WASTE_COLORS } from './components/waste/wasteColors';
 
 // ---------------------------------------------------------------------------
 // Utility helpers
 // ---------------------------------------------------------------------------
-
-const aggregateSeries = (rows, granularity, keys) => {
-  if (granularity === MONTH) return rows;
-  const groups = new Map();
-  rows.forEach((row) => {
-    const month = Number(row.period?.slice(5, 7));
-    const group =
-      granularity === 'quarterly'
-        ? `${row.period.slice(0, 4)} Q${Math.ceil(month / 3)}`
-        : row.period?.slice(0, 4);
-    const current = groups.get(group) || { period: group, count: 0 };
-    keys.forEach((k) => { current[k] = (current[k] || 0) + Number(row[k] || 0); });
-    current.count += 1;
-    groups.set(group, current);
-  });
-  const ratioKeys = new Set(
-    keys.filter((k) =>
-      k.toLowerCase().includes('pct') ||
-      ['turnover', 'ltifr', 'apDays', 'cashConversion'].includes(k),
-    ),
-  );
-  return Array.from(groups.values()).map((row) => ({
-    ...row,
-    ...Object.fromEntries(
-      [...ratioKeys].map((k) => [k, row[k] / row.count]),
-    ),
-  }));
-};
-
-const percentageSeries = (rows, numerator, denominator, output) =>
-  rows.map((row) => ({
-    ...row,
-    [output]: row[denominator] ? (row[numerator] / row[denominator]) * 100 : 0,
-  }));
 
 // ---------------------------------------------------------------------------
 // Chart row configurations
 // ---------------------------------------------------------------------------
 
 const EMISSION_SERIES_BASE = [
-  // { key: 'scope1', label: 'Scope 1', color: '#15803D' },
-  // { key: 'scope2', label: 'Scope 2', color: '#2563EB' },
-  // { key: 'scope3', label: 'Scope 3', color: '#7C3AED' },
-  { key: 'scope1', label: 'Scope 1', color: '#10B981' },
-  { key: 'scope2', label: 'Scope 2', color: '#3B82F6' },
-  { key: 'scope3', label: 'Scope 3', color: '#8B5CF6' },
+  { key: 'scope1', label: 'Scope 1', color: SCOPE_COLORS.scope1 },
+  { key: 'scope2', label: 'Scope 2', color: SCOPE_COLORS.scope2 },
+  { key: 'scope3', label: 'Scope 3', color: SCOPE_COLORS.scope3 },
 ];
 
 const ENERGY_SERIES = [
-  { key: 'renewable', label: 'Renewable', color: '#65A30D' },
-  { key: 'nonRenewable', label: 'Non-renewable', color: '#F97316' },
+  { key: 'renewable', label: 'Renewable', color: ENV_COLORS.renewable },
+  { key: 'nonRenewable', label: 'Non-renewable', color: ENV_COLORS.energy },
 ];
 
+const MWH_TO_JOULES = 3.6e9;
+
+/** Multiplies the keys into a base unit, picks one display unit for the whole chart and rescales to it. */
+function autoScale(rows, keys, toBase, pick, stacked = false) {
+  const base = rows.map((row) => ({ ...row, ...Object.fromEntries(keys.map((k) => [k, (Number(row[k]) || 0) * toBase])) }));
+  const peak = Math.max(0, ...base.map((row) => (stacked ? keys.reduce((t, k) => t + row[k], 0) : Math.max(...keys.map((k) => row[k])))));
+  const unit = pick(peak);
+  return { unit: unit.unit, rows: base.map((row) => ({ ...row, ...Object.fromEntries(keys.map((k) => [k, inUnit(row[k], unit)])) })) };
+}
+
 const WATER_SERIES = [
-  { key: 'withdrawn', label: 'Withdrawn', color: '#0284C7' },
-  { key: 'consumed', label: 'Consumed', color: '#0EA5E9' },
-  { key: 'discharged', label: 'Discharged', color: '#64748B' },
-  { key: 'recycled', label: 'Recycled', color: '#14B8A6' },
+  { key: 'withdrawn', label: 'Withdrawn', color: WATER_COLORS.withdrawn },
+  { key: 'consumed', label: 'Consumed', color: '#5AB4DC' },
+  { key: 'recycled', label: 'Recycled', color: WATER_COLORS.recycled },
+  { key: 'discharged', label: 'Discharged', color: '#7B66D2', dashed: true },
 ];
 
 const WASTE_SERIES = [
-  { key: 'generated', label: 'Generated', color: '#57534E' },
-  { key: 'recovered', label: 'Recovered', color: '#65A30D' },
-  { key: 'disposed', label: 'Disposed', color: '#EF4444' },
+  { key: 'generated', label: 'Generated', color: WASTE_COLORS.generated },
+  { key: 'recovered', label: 'Recovered', color: WASTE_COLORS.recovered },
+  { key: 'disposed', label: 'Disposed', color: WASTE_COLORS.disposed },
 ];
 
 // ---------------------------------------------------------------------------
@@ -92,7 +68,7 @@ const WASTE_SERIES = [
 export default function ExecutiveAnalyticsDashboard({ data }) {
   const { getAuthHeader } = useAuth();
   const {
-    stats, loading, organization, facilities,
+    loading, organization, facilities,
     selectedFacilities, setSelectedFacilities,
     dateRange, setDateRange,
     showFilters, setShowFilters,
@@ -100,54 +76,53 @@ export default function ExecutiveAnalyticsDashboard({ data }) {
     filteredData, isLive, getCurrentFinancialYear,
   } = data;
 
-  const [analytics, setAnalytics] = useState(null);
-  const [summary, setSummary] = useState(null);
-  const [metrics, setMetrics] = useState(null);
-  const [analyticsLoading, setAnalyticsLoading] = useState(true);
-  const [granularity, setGranularity] = useState(MONTH);
   const [activeScopes, setActiveScopes] = useState([]);
   const { productionQty, productionUnit } = useIntensityData(dateRange, selectedFacilities);
 
-  // --------------- Data fetching ---------------
+  // --------------- Shared dashboard data (same hooks as the Environment / Social dashboards) ---------------
 
-  useEffect(() => {
-    if (!dateRange.from || !dateRange.to) return;
-    const load = async () => {
-      setAnalyticsLoading(true);
-      const params = {
-        start_date: format(dateRange.from, 'yyyy-MM'),
-        end_date: format(dateRange.to, 'yyyy-MM'),
-        facility_ids: selectedFacilities.length ? selectedFacilities.join(',') : undefined,
-      };
-      const [analyticsRes, metricsRes, summaryRes] = await Promise.all([
-        axios.get(`${API}/dashboard/esg-analytics`, { headers: getAuthHeader(), params }).catch(() => ({ data: null })),
-        axios.get(`${API}/esg-records/dashboard-metrics`, { headers: getAuthHeader(), params }).catch(() => ({ data: null })),
-        axios.get(`${API}/dashboard/esg-summary`, { headers: getAuthHeader() }).catch(() => ({ data: null })),
-      ]);
-      setAnalytics(analyticsRes.data);
-      setMetrics(metricsRes.data);
-      setSummary(summaryRes.data);
-      setAnalyticsLoading(false);
-    };
-    load();
-  }, [dateRange, selectedFacilities, getAuthHeader]);
+  const { data: analytics, loading: analyticsLoading } = useDashboardApi('esg-analytics', dateRange, selectedFacilities, getAuthHeader);
+  const { data: envDetail } = useDashboardApi('environment-detail', dateRange, selectedFacilities, getAuthHeader);
+  const { data: energyDetail } = useDashboardApi('energy-detail', dateRange, selectedFacilities, getAuthHeader);
+  const { data: socialDetail } = useDashboardApi('social-detail', dateRange, selectedFacilities, getAuthHeader);
+  const { data: governanceSummary } = useDashboardApi('governance-detail', dateRange, selectedFacilities, getAuthHeader);
+
+  const env = useMemo(() => summarizeEnvironment(analytics, envDetail), [analytics, envDetail]);
+  const workforce = socialDetail?.workforce;
+  const apDays = governanceSummary?.kpis?.ap_days;
+
+  const metrics = useMemo(() => ({
+    emissions: { ghg_emissions: { total_scope1: env.emissions.s1, total_scope2: env.emissions.s2, total_scope3: env.emissions.s3, total: env.emissions.total } },
+    energy: { total: env.energy.total, renewable_pct: env.energy.renewablePct },
+    water: env.water,
+    waste: env.waste,
+  }), [env]);
+  const summary = useMemo(() => ({
+    kpis: {
+      total_employees: { value: workforce?.total_employees },
+      diversity_pct: { value: workforce?.female_pct },
+      turnover_pct: { value: workforce?.turnover_rate },
+      ltifr: { value: workforce?.ltifr },
+      ap_days: { value: apDays },
+    },
+  }), [workforce, apDays]);
 
   // --------------- Derived KPI values ---------------
 
-  const totals = filteredData?.totals || {};
-  const emissionData = metrics?.emissions?.ghg_emissions || {};
-  const scope12 = (emissionData.total_scope1 || 0) + (emissionData.total_scope2 || 0);
-  const totalEmissions = emissionData.total ?? totals.total ?? 0;
-  const totalEnergy = metrics?.energy?.total || 0;
-  const energyIntensity = productionQty ? totalEnergy / productionQty : null;
+  const scope12 = env.emissions.s1 + env.emissions.s2;
+  const totalEmissions = env.emissions.total;
+  const energyTotalJoules = gjToJoules(energyDetail?.totals?.total);
+  const energyIntensityJoules = productionQty && energyTotalJoules ? energyTotalJoules / productionQty : null;
+  const energyIntensityUnit = pickJouleUnit(energyIntensityJoules);
+  const recycledUnit = pickVolumeUnit(env.water.recycled);
+  const recoveredUnit = pickMassUnit(env.waste.recovered);
   const ghgIntensity = productionQty ? scope12 / productionQty : null;
 
-
   const scopeTotals = {
-    scope1: totals.scope1 || emissionData.total_scope1 || 0,
-    scope2: totals.scope2 || emissionData.total_scope2 || 0,
-    scope3: totals.scope3 || emissionData.total_scope3 || 0,
-    biogenic: totals.biogenic || emissionData.total_biogenic || 0,
+    scope1: env.emissions.s1,
+    scope2: env.emissions.s2,
+    scope3: env.emissions.s3,
+    biogenic: filteredData?.totals?.biogenic || 0,
   };
 
   // --------------- Chart data series ---------------
@@ -157,33 +132,38 @@ export default function ExecutiveAnalyticsDashboard({ data }) {
     workforce: [], safety: [], finance: [], breaches: [],
     governance: {},
   };
-  console.log("analyticsData", analyticsData)
-  const emissionRows = aggregateSeries(analyticsData.emissions, granularity, ['scope1', 'scope2', 'scope3'])
+  const emissionRows = analyticsData.emissions
     .map((row) => ({
       ...row,
       totalEmissions: Number(row.scope1 || 0) + Number(row.scope2 || 0) + Number(row.scope3 || 0),
     }));
-  const energyRows = aggregateSeries(analyticsData.energy, granularity, ['renewable', 'nonRenewable']);
-  const waterRows = aggregateSeries(analyticsData.water, granularity, ['withdrawn', 'consumed', 'discharged', 'recycled']);
-  const wasteRows = aggregateSeries(analyticsData.waste, granularity, ['generated', 'recovered', 'disposed']);
-  const workforceRows = aggregateSeries(analyticsData.workforce, granularity, ['employees', 'turnover', 'ltifr', 'lostTimeInjuries']);
-  const safetyRows = aggregateSeries(analyticsData.safety, granularity, ['fatalities', 'lostTimeInjuries', 'nearMisses']);
-  const financeRows = aggregateSeries(analyticsData.finance, granularity, ['apDays', 'aging0to30', 'aging31to60', 'aging61to90', 'agingOver90', 'cashConversion']);
-  const breachRows = aggregateSeries(analyticsData.breaches, granularity, ['breaches', 'confidentiality', 'integrity', 'availability', 'privacy']);
+  const energyRows = analyticsData.energy;
+  const waterRows = analyticsData.water;
+  const wasteRows = analyticsData.waste;
+  const workforceRows = analyticsData.workforce;
+  const financeRows = analyticsData.finance;
 
-  const renewableIntensityRows = energyRows.map((row) => ({
-    ...row,
-    renewablePct: row.renewable + row.nonRenewable
-      ? (row.renewable / (row.renewable + row.nonRenewable)) * 100
-      : 0,
-    energyIntensity: productionQty ? (row.renewable + row.nonRenewable) / productionQty : 0,
-  }));
-  const incidentsRows = aggregateSeries(analyticsData.incidents || [], granularity, ['dataBreaches', 'healthSafety', 'violations']);
+  const energyScaled = autoScale(energyRows, ['renewable', 'nonRenewable'], MWH_TO_JOULES, pickJouleUnit, true);
+  const waterScaled = autoScale(waterRows, ['withdrawn', 'consumed', 'discharged', 'recycled'], 1, pickVolumeUnit);
+  const wasteScaled = autoScale(wasteRows, ['generated', 'recovered', 'disposed'], 1, pickMassUnit);
+  const productionPerBucket = productionQty ? productionQty / 12 : 0;
+  const intensityJoules = energyRows.map((row) => {
+    const total = (row.renewable + row.nonRenewable) * MWH_TO_JOULES;
+    return productionPerBucket && total ? total / productionPerBucket : null;
+  });
+  const intensityRowUnit = pickJouleUnit(Math.max(0, ...intensityJoules.map((v) => v || 0)));
+  const renewableIntensityRows = energyRows.map((row, i) => {
+    const total = row.renewable + row.nonRenewable;
+    return {
+      ...row,
+      renewablePct: total ? (row.renewable / total) * 100 : null,
+      energyIntensity: intensityJoules[i] ? inUnit(intensityJoules[i], intensityRowUnit) : null,
+    };
+  });
+  const intensityAxisUnit = `${intensityRowUnit.unit}/${productionUnit || 'unit'}`;
+  const incidentsRows = analyticsData.incidents || [];
 
-  const emissionSeries = [
-    ...EMISSION_SERIES_BASE.filter((s) => !activeScopes.length || activeScopes.includes(s.key)),
-    { key: 'totalEmissions', label: 'Total Emissions', color: '#334155' },
-  ];
+  const emissionSeries = EMISSION_SERIES_BASE.filter((s) => !activeScopes.length || activeScopes.includes(s.key));
 
   // --------------- Interaction helpers ---------------
 
@@ -205,9 +185,6 @@ export default function ExecutiveAnalyticsDashboard({ data }) {
     );
   }
 
-  console.log("waterRows", waterRows)
-  console.log("metrics", metrics)
-  console.log("wasteRows", wasteRows)
 
   return (
     <div className="w-full max-w-full min-w-0 space-y-6 overflow-x-visible pb-10" data-testid="executive-esg-dashboard">
@@ -231,7 +208,6 @@ export default function ExecutiveAnalyticsDashboard({ data }) {
             analytics={analytics}
             summary={summary}
             filteredData={filteredData}
-            granularity={granularity}
             productionUnit={productionUnit || 'unit'}
             productionQty={productionQty}
           />
@@ -244,22 +220,25 @@ export default function ExecutiveAnalyticsDashboard({ data }) {
       />
 
       {/* ── Row 1: Top KPI Cards ── */}
-      <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-5" data-testid="top-kpi-row">
-        <PremiumKpiCard title="Total Emissions" value={totalEmissions} unit="tCO₂e" icon={Leaf} accentColor="#15803D" loading={analyticsLoading} />
-        <PremiumKpiCard title="GHG Intensity (Production)" value={ghgIntensity} unit={`tCO₂e/${productionUnit || 'unit produced'}`} icon={Leaf} accentColor="#0F766E" loading={analyticsLoading} />
-        <PremiumKpiCard title="Energy Intensity (Production)" value={energyIntensity} unit={`MWh/${productionUnit || 'unit produced'}`} icon={Zap} accentColor="#F59E0B" loading={analyticsLoading} />
-        <PremiumKpiCard title="Renewable Energy" value={metrics?.energy?.renewable_pct} unit="%" icon={Zap} accentColor="#84CC16" loading={analyticsLoading} />
-        <PremiumKpiCard title="Water Recycled" value={metrics?.water?.recycled} unit="KL" icon={Droplets} accentColor="#0284C7" loading={analyticsLoading} />
-        <PremiumKpiCard title="Waste Recovery" value={metrics?.waste?.recovered} unit="MT" icon={Trash2} accentColor="#57534E" loading={analyticsLoading} />
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-8" data-testid="top-kpi-row">
+        <PremiumKpiCard hero className="md:col-span-2 xl:col-span-2 xl:row-span-2" title="Total Emissions" value={totalEmissions} unit="tCO₂e" icon={Leaf} accentColor="#15803D" loading={analyticsLoading} sparkData={emissionRows.map((r) => (r.scope1 || 0) + (r.scope2 || 0) + (r.scope3 || 0))} />
+        <PremiumKpiCard className="xl:col-span-2" title="GHG Intensity (Production)" value={ghgIntensity} unit={`tCO₂e/${productionUnit || 'unit produced'}`} icon={Leaf} accentColor="#0F766E" loading={analyticsLoading} />
+        <PremiumKpiCard className="xl:col-span-2" title="Energy Intensity (Production)" value={energyIntensityJoules == null ? null : inUnit(energyIntensityJoules, energyIntensityUnit)} unit={`${energyIntensityUnit.unit}/${productionUnit || 'unit produced'}`} icon={Zap} accentColor="#F59E0B" loading={analyticsLoading} />
+        <PremiumKpiCard className="xl:col-span-2" title="Renewable Energy" value={env.energy.renewablePct} unit="%" icon={Zap} accentColor="#84CC16" loading={analyticsLoading} />
+        <PremiumKpiCard className="xl:col-span-2" title="Water Recycled" value={inUnit(env.water.recycled, recycledUnit)} unit={recycledUnit.unit} icon={Droplets} accentColor="#0284C7" loading={analyticsLoading} />
+        <PremiumKpiCard className="xl:col-span-2" title="Waste Recovered" value={inUnit(env.waste.recovered, recoveredUnit)} unit={recoveredUnit.unit} icon={Trash2} accentColor="#57534E" loading={analyticsLoading} />
         <PremiumKpiCard
-          title="Employees" value={summary?.kpis?.total_employees?.value}
-          secondaryLabel="Female" secondaryValue={summary?.kpis?.diversity_pct?.value}
+          className="xl:col-span-2" isCount title="Employees" value={workforce?.total_employees}
+          secondaryLabel="Female" secondaryValue={workforce?.female_pct}
           secondaryUnit="%" secondaryTestId="kpi-employees-female-workforce"
           unit="" icon={Users} accentColor="#7C3AED"
         />
-        <PremiumKpiCard title="LTIFR" value={summary?.kpis?.ltifr?.value} unit="" icon={Activity} accentColor="#DC2626" />
-        <PremiumKpiCard title="Accounts Payable Days" value={summary?.kpis?.ap_days?.value} unit="days" icon={CreditCard} accentColor="#4F46E5" />
-        <PremiumKpiCard title="Employee Turnover" value={summary?.kpis?.turnover_pct?.value} unit="%" icon={Repeat} accentColor="#F97316" />
+      </div>
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4" data-testid="workforce-governance-kpi-row">
+        <PremiumKpiCard title="LTIFR" value={workforce?.ltifr} unit="" icon={Activity} accentColor="#DC2626" />
+        <PremiumKpiCard title="Accounts Payable Days" value={apDays} unit="days" icon={CreditCard} accentColor="#4F46E5" />
+        <PremiumKpiCard title="Employee Turnover" value={workforce?.turnover_rate} unit="%" icon={Repeat} accentColor="#F97316" />
+        <PremiumKpiCard isCount title="Consumer Complaints" value={socialDetail?.kpis?.customer_complaints} unit="" icon={ShieldAlert} accentColor="#DC2626" />
       </div>
 
       {/* ── Row 2: GHG Emissions + Scope Breakdown ── */}
@@ -267,33 +246,19 @@ export default function ExecutiveAnalyticsDashboard({ data }) {
         
         {/* Left Chart (8 columns) */}
         <div className="flex min-w-0 flex-col xl:col-span-8">
-          <AnalyticsChartCard 
-            className="h-full flex-1" 
-            title="GHG Emission Trend" 
-            subtitle="Scope emissions and total-emissions trend" 
-            data={emissionRows} 
-            series={emissionSeries} 
-            chartType="area" 
-            accent="#15803D" 
-            unit="tCO₂e" 
-            yAxisLabel="tCO₂e"
-            testId="ghg-emission-trend" 
-            loading={analyticsLoading} 
-            // Pass the toggle inside the card using a custom prop
-            headerAction={
-              <div className="flex gap-1" data-testid="emission-granularity-toggle">
-                {[['monthly', 'Monthly'], ['quarterly', 'Quarterly'], ['yearly', 'Yearly']].map(([value, label]) => (
-                  <button
-                    type="button" key={value}
-                    onClick={() => setGranularity(value)}
-                    className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors duration-200 ${granularity === value ? 'bg-[#1A4D2E] text-white' : 'bg-stone-100 text-stone-600 hover:bg-stone-200'}`}
-                    data-testid={`emission-granularity-${value}`}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            }
+          <AnalyticsChartCard
+            className="h-full flex-1"
+            title="GHG emission trend"
+            yLabel="tCO₂e"
+            data={emissionRows}
+            series={emissionSeries}
+            chartType="bar"
+            stacked
+            showTotals
+            accent={SCOPE_COLORS.scope1}
+            unit="tCO₂e"
+            testId="ghg-emission-trend"
+            loading={analyticsLoading}
           />
         </div>
 
@@ -311,25 +276,27 @@ export default function ExecutiveAnalyticsDashboard({ data }) {
 
       {/* ── Row 3: Energy ── */}
       <div className="grid min-w-0 grid-cols-1 gap-6 xl:grid-cols-2">
-        <AnalyticsChartCard title="Energy Mix" subtitle="Renewable and non-renewable consumption" data={energyRows} series={ENERGY_SERIES} chartType="bar" stacked accent="#F97316" unit="MWh" yAxisLabel="MWh" testId="energy-mix-chart" loading={analyticsLoading} />
-        <AnalyticsChartCard title="Renewable % & Energy Intensity" subtitle="Renewable share (left axis) and energy intensity (right axis)" data={renewableIntensityRows} series={[{ key: 'renewablePct', label: 'Renewable %', color: '#65A30D', yAxisId: 'left', unit: '%', axisLabel: 'Renewable %' }, { key: 'energyIntensity', label: 'Energy Intensity', color: '#F97316', yAxisId: 'right', unit: `MWh/${productionUnit || 'unit'}`, axisLabel: `MWh/${productionUnit || 'unit'}` }]} accent="#65A30D" testId="renewable-intensity-trend" loading={analyticsLoading} />
+        <AnalyticsChartCard title="Energy mix" data={energyScaled.rows} series={ENERGY_SERIES} chartType="bar" stacked accent={ENV_COLORS.energy} unit={energyScaled.unit} yLabel={energyScaled.unit} testId="energy-mix-chart" loading={analyticsLoading} />
+        <AnalyticsChartCard title="Renewable % & energy intensity"  data={renewableIntensityRows} series={[{ key: 'renewablePct', label: 'Renewable %', color: ENV_COLORS.renewable, unit: '%' }, { key: 'energyIntensity', label: 'Energy intensity', color: ENV_COLORS.energy, yAxisId: 'right', dashed: true, nullZero: true, unit: intensityAxisUnit }]} chartType="line" areaFirst accent={ENV_COLORS.renewable} yLabel="%" yLabelRight={intensityAxisUnit} testId="renewable-intensity-trend" loading={analyticsLoading} />
       </div>
 
       {/* ── Row 4: Water & Waste ── */}
       <div className="grid min-w-0 grid-cols-1 gap-6 xl:grid-cols-2">
-        <AnalyticsChartCard title="Water Flow" subtitle="Water volumes by operational stage" data={waterRows} series={WATER_SERIES} chartType="area" accent="#0284C7" unit="KL" yAxisLabel="KL" testId="water-flow-chart" loading={analyticsLoading} />
-        <AnalyticsChartCard title="Waste Management" subtitle="Generated, recovered, and disposed" data={wasteRows} series={WASTE_SERIES} chartType="area" accent="#57534E" unit="MT" yAxisLabel="MT" testId="waste-management-chart" loading={analyticsLoading} />
+        <AnalyticsChartCard title="Water flow" data={waterScaled.rows} series={WATER_SERIES} chartType="line" areaFirst accent={WATER_COLORS.withdrawn} unit={waterScaled.unit} yLabel={waterScaled.unit} testId="water-flow-chart" loading={analyticsLoading} />
+        <AnalyticsChartCard title="Waste management" data={wasteScaled.rows} series={WASTE_SERIES} chartType="bar" accent={WASTE_COLORS.generated} unit={wasteScaled.unit} yLabel={wasteScaled.unit} testId="waste-management-chart" loading={analyticsLoading} />
       </div>
 
       {/* ── Row 5: LTIFR & AP Days ── */}
       <div className="grid min-w-0 grid-cols-1 gap-6 xl:grid-cols-2">
-        <AnalyticsChartCard title="LTIFR Trend" subtitle="Lost-time injury frequency rate" data={workforceRows} series={[{ key: 'ltifr', label: 'LTIFR', color: '#DC2626' }]} accent="#DC2626" testId="ltifr-trend-chart" loading={analyticsLoading} />
-        <AnalyticsChartCard title="Accounts Payable Days" subtitle="Days payable outstanding" data={financeRows} series={[{ key: 'apDays', label: 'AP Days', color: '#4F46E5' }]} accent="#4F46E5" unit="days" testId="ap-days-chart" loading={analyticsLoading} />
+        <AnalyticsChartCard title="LTIFR trend" yLabel="per 1M hours" data={workforceRows} series={[{ key: 'ltifr', label: 'LTIFR', color: '#C2552D', nullZero: true }]} chartType="line" accent="#C2552D" testId="ltifr-trend-chart" loading={analyticsLoading}
+          singleValue={{ Icon: Activity, tint: '#FBE9E1', color: '#C2552D', value: workforce?.ltifr, label: 'Current LTIFR' }} />
+        <AnalyticsChartCard title="Accounts payable days" yLabel="days" data={financeRows} series={[{ key: 'apDays', label: 'AP days', color: '#4F46E5', unit: 'days', nullZero: true }]} chartType="line" accent="#4F46E5" unit="days" testId="ap-days-chart" loading={analyticsLoading}
+          singleValue={{ Icon: CreditCard, tint: '#E8E7FB', color: '#4F46E5', value: apDays, label: 'Current AP days' }} />
       </div>
 
       {/* ── Row 6: Incidents Trend ── */}
       <div className="grid min-w-0 grid-cols-1 gap-6">
-        <AnalyticsChartCard title="Incidents Trend" subtitle="Data breaches, health & safety incidents, and violations over time" data={incidentsRows} series={[{ key: 'dataBreaches', label: 'Data Breaches', color: '#DC2626' }, { key: 'healthSafety', label: 'Health & Safety', color: '#F97316' }, { key: 'violations', label: 'Violations', color: '#7C3AED' }]} chartType="bar" accent="#DC2626" testId="incidents-trend-chart" loading={analyticsLoading} />
+        <AnalyticsChartCard title="Incidents trend" yLabel="Incidents" data={incidentsRows} series={[{ key: 'dataBreaches', label: 'Data breaches', color: '#D2544E' }, { key: 'healthSafety', label: 'Health & safety', color: '#D2783C' }, { key: 'violations', label: 'Violations', color: '#665AC6' }]} chartType="bar" accent="#D2544E" testId="incidents-trend-chart" loading={analyticsLoading} />
       </div>
 
     </div>

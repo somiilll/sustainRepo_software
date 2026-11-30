@@ -9,6 +9,7 @@ Core business logic for managing ESG assignments, including:
 - Reminder scheduling
 """
 
+from .due_at import derive_due_at
 from typing import Optional, List, Dict, Any
 from datetime import datetime, timezone, timedelta
 import uuid
@@ -69,6 +70,7 @@ class AssignmentService:
             "role": request.role.value,
             "status": request.status.value,
             "due_date": request.due_date,
+            "due_at": derive_due_at(request.due_date, request.timezone, request.due_config) if request.entity_type.value == "question" else None,
             
             # Framework context
             "framework_id": request.framework_id,
@@ -200,6 +202,8 @@ class AssignmentService:
             update_fields["status"] = request.status.value
         if request.due_date is not None:
             update_fields["due_date"] = request.due_date
+            if current.get("entity_type") == "question":
+                update_fields["due_at"] = derive_due_at(request.due_date, current.get("timezone"), current.get("due_config"))
         if request.framework_id is not None:
             update_fields["framework_id"] = request.framework_id
         if request.requires_approval is not None:
@@ -776,6 +780,9 @@ class AssignmentService:
             else:
                 doc["user_role"] = doc.get("role", "editor")
             
+            if isinstance(doc.get("due_at"), datetime) and doc["due_at"].tzinfo is None:
+                doc["due_at"] = doc["due_at"].replace(tzinfo=timezone.utc)
+            
             # Add framework field for frontend compatibility (maps framework_id -> framework)
             if doc.get("framework_id") and not doc.get("framework"):
                 doc["framework"] = doc["framework_id"]
@@ -1149,14 +1156,16 @@ class AssignmentService:
         if not assignment:
             raise HTTPException(status_code=404, detail="Assignment not found")
         
-        # Get assigned user
-        assigned_user = await self._users.find_one(
-            {"id": assignment.get("assigned_to_user_id")},
-            {"email": 1, "name": 1, "full_name": 1, "id": 1}
-        )
-        
-        if not assigned_user or not assigned_user.get("email"):
-            raise HTTPException(status_code=400, detail="Assigned user not found or has no email")
+        assignee_ids = [d["user_id"] for d in await db.esg_assignment_assignees.find(
+            {"assignment_id": assignment_id, "removed_at": None}, {"_id": 0, "user_id": 1}).to_list(200)]
+        if not assignee_ids and assignment.get("assigned_to_user_id"):
+            assignee_ids = [assignment["assigned_to_user_id"]]
+        recipients = [u for u in await self._users.find(
+            {"id": {"$in": assignee_ids}}, {"email": 1, "name": 1, "full_name": 1, "id": 1}).to_list(200)
+            if u.get("email")]
+
+        if not recipients:
+            raise HTTPException(status_code=400, detail="No assigned user with an email found for this assignment")
         
         # Get sender name
         sender = await self._users.find_one(
@@ -1166,8 +1175,6 @@ class AssignmentService:
         sender_name = "Admin"
         if sender:
             sender_name = sender.get("full_name") or sender.get("name") or sender.get("email", "").split("@")[0]
-        
-        user_name = assigned_user.get("full_name") or assigned_user.get("name") or assigned_user.get("email", "").split("@")[0]
         
         # Format entity_id for display (replace underscores with spaces, title case)
         raw_entity_id = assignment.get("entity_id", "Task")
@@ -1187,34 +1194,33 @@ class AssignmentService:
             except Exception:
                 pass  # Keep original reporting_period if date parsing fails
         
-        # Send email
+        # Send email + in-app notification to every active assignee
         try:
-            email_body = assignment_reminder_email(
-                user_name=user_name,
-                entity_type=assignment.get("entity_type", ""),
-                entity_id=entity_id_display,
-                status=assignment.get("status", "pending"),
-                due_date=assignment.get("due_date"),
-                reporting_period=reporting_period,
-            )
-            
-            await send_email(
-                to_email=assigned_user["email"],
-                subject=f"Reminder: {entity_id_display} - ESG Assignment",
-                body=email_body,
-            )
-            logging.info(f"Reminder email sent to {assigned_user['email']} for assignment {assignment_id}")
-            
-            # Create in-app notification
-            await create_notification(
-                user_id=assigned_user["id"],
-                org_id=organization_id,
-                title="Reminder",
-                message=f"Reminder: {entity_id_display} is pending your action",
-                notification_type="reminder",
-                link="/workflow/my-tasks",
-                metadata={"assignment_id": assignment_id, "entity_id": entity_id_display},
-            )
+            for assigned_user in recipients:
+                user_name = assigned_user.get("full_name") or assigned_user.get("name") or assigned_user.get("email", "").split("@")[0]
+                email_body = assignment_reminder_email(
+                    user_name=user_name,
+                    entity_type=assignment.get("entity_type", ""),
+                    entity_id=entity_id_display,
+                    status=assignment.get("status", "pending"),
+                    due_date=assignment.get("due_date"),
+                    reporting_period=reporting_period,
+                )
+                await send_email(
+                    to_email=assigned_user["email"],
+                    subject=f"Reminder: {entity_id_display} - ESG Assignment",
+                    body=email_body,
+                )
+                logging.info(f"Reminder email sent to {assigned_user['email']} for assignment {assignment_id}")
+                await create_notification(
+                    user_id=assigned_user["id"],
+                    org_id=organization_id,
+                    title="Reminder",
+                    message=f"Reminder: {entity_id_display} is pending your action",
+                    notification_type="reminder",
+                    link="/workflow/my-tasks",
+                    metadata={"assignment_id": assignment_id, "entity_id": entity_id_display},
+                )
             
             # Update last_reminder_sent_at
             await self._assignments.update_one(
@@ -1222,7 +1228,7 @@ class AssignmentService:
                 {"$set": {"last_reminder_sent_at": datetime.now(timezone.utc)}}
             )
             
-            return {"success": True, "message": "Reminder sent successfully"}
+            return {"success": True, "message": f"Reminder sent to {len(recipients)} user(s)"}
             
         except Exception as e:
             logging.error(f"Failed to send reminder for assignment {assignment_id}: {str(e)}")

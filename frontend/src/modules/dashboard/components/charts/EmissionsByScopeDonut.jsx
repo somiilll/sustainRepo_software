@@ -3,15 +3,12 @@
  */
 import React, { useMemo, useState } from 'react';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts';
+import { SCOPE_COLORS } from '../../scopeColors';
+import { formatNumber } from '../../services/numberFormat';
 
-const COLOR_MAP = {
-  scope1: '#10B981',
-  scope2: '#3B82F6',
-  scope3: '#8B5CF6',
-  biogenic: '#F59E0B',
-};
+const COLOR_MAP = SCOPE_COLORS;
 
-export default function EmissionsByScopeDonut({ data = [], height = 200 }) {
+export default function EmissionsByScopeDonut({ data = [], height = 230 }) {
   const [hoverIdx, setHoverIdx] = useState(null);
   const total = useMemo(() => data.reduce((s, x) => s + (x.value || 0), 0), [data]);
   const active = hoverIdx != null ? data[hoverIdx] : null;
@@ -35,10 +32,13 @@ export default function EmissionsByScopeDonut({ data = [], height = 200 }) {
               nameKey="name"
               cx="50%"
               cy="50%"
-              innerRadius={64}
-              outerRadius={88}
+              innerRadius={66}
+              outerRadius={98}
+              startAngle={90}
+              endAngle={-270}
               paddingAngle={0}
-              stroke="none"
+              stroke="#fff"
+              strokeWidth={3}
               onMouseEnter={(_, idx) => setHoverIdx(idx)}
               onMouseLeave={() => setHoverIdx(null)}
             >
@@ -53,7 +53,7 @@ export default function EmissionsByScopeDonut({ data = [], height = 200 }) {
                 boxShadow: '0 6px 14px rgba(0,0,0,0.08)',
                 fontSize: 12,
               }}
-              formatter={(v, _, p) => [`${Number(v).toFixed(2)} tCO₂e (${(p.payload.pct || 0).toFixed(1)}%)`, p.payload.name]}
+              formatter={(v, _, p) => [`${formatNumber(Number(v))} tCO₂e (${formatNumber((p.payload.pct || 0))}%)`, p.payload.name]}
             />
           </PieChart>
         </ResponsiveContainer>
@@ -61,11 +61,11 @@ export default function EmissionsByScopeDonut({ data = [], height = 200 }) {
         {/* Center metric */}
         <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
           <div className="text-center">
-            <div className="text-[10px] uppercase tracking-wider text-stone-400">{active ? active.name : 'Total'}</div>
-            <div className="text-xl font-bold text-stone-900 tabular-nums">
-              {(active ? active.value : total).toFixed(2)}
+            <div className="text-[11px] font-medium uppercase tracking-[0.15em] text-stone-400">{active ? active.name : 'Total'}</div>
+            <div className="text-2xl font-bold text-stone-900 tabular-nums">
+              {formatNumber((active ? active.value : total))}
             </div>
-            <div className="text-[10px] text-stone-400">tCO₂e</div>
+            <div className="text-sm text-stone-400">tCO₂e</div>
           </div>
         </div>
       </div>
@@ -82,7 +82,7 @@ export default function EmissionsByScopeDonut({ data = [], height = 200 }) {
               <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: COLOR_MAP[d.id] || '#A8A29E' }} />
               <span className="text-[11px] font-medium text-stone-700 whitespace-nowrap">{d.name}</span>
             </div>
-            <span className="text-[11px] font-semibold text-stone-900 tabular-nums">{(d.pct || 0).toFixed(1)}%</span>
+            <span className="text-[11px] font-semibold text-stone-900 tabular-nums">{formatNumber((d.pct || 0))}%</span>
           </div>
         ))}
       </div>

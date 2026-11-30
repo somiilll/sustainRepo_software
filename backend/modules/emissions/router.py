@@ -1068,9 +1068,11 @@ async def update_emission_record(
             if field in existing and field not in update_dict
         })
     await db[APPROVED_COLLECTION].update_one({"id": record_id}, update_operation)
+    if is_admin and existing.get("approval_status") == "approved":
+        await db[APPROVED_COLLECTION].update_one({"id": record_id}, {"$set": {"approval_status": "not_required"}})
     if is_admin and existing.get("approval_status") == "pending_approval":
         total_levels = max([c.get("total_levels") or 1 for c in cleared_requests] or [1])
-        settled = {"approval_status": "approved"}
+        settled = {"approval_status": "not_required"}
         if "log_creator_level" in existing:
             settled["log_acted_max"] = total_levels
         await db[APPROVED_COLLECTION].update_one({"id": record_id}, {"$set": settled})
@@ -1425,7 +1427,11 @@ async def delete_emission_record(record_id: str, current_user: dict = Depends(ge
             and await is_approval_enabled_for_org(existing.get("organization_id")):
         status = existing.get("approval_status") or "approved"
         if status not in ("approved", "not_required") and not status.startswith("rejected"):
-            raise HTTPException(status_code=403, detail="Cannot delete a record with pending approval")
+            pending_by_user = await db.approval_requests.find_one(
+                {"entity_id": record_id, "entity_type": "emission_record", "status": {"$in": ["pending", "in_review"]},
+                 "submitted_by": current_user["id"]}, {"_id": 0, "id": 1})
+            if existing.get("created_by") != current_user["id"] and not pending_by_user:
+                raise HTTPException(status_code=403, detail="Only the person who submitted this record can delete it while it is pending approval")
         approver_mode, approver_assignment = await ghg_approver_mode(
             existing.get("organization_id"), current_user["id"], existing.get("facility_id"))
         if status in ("approved", "not_required") and approver_mode != DIRECT and await request_emission_delete(
@@ -1440,6 +1446,10 @@ async def delete_emission_record(record_id: str, current_user: dict = Depends(ge
     result = await db[target_collection].delete_one({"id": record_id})
     if result.deleted_count == 0:
         raise HTTPException(status_code=404, detail="Emission record not found")
+    await db.approval_requests.update_many(
+        {"entity_id": record_id, "entity_type": "emission_record", "status": {"$in": ["pending", "in_review"]}},
+        {"$set": {"status": "cancelled", "updated_at": datetime.now(timezone.utc).isoformat()}},
+    )
     if target_collection == APPROVED_COLLECTION:
         await _sync_derived_energy(existing, "ghg.emission.delete")
 

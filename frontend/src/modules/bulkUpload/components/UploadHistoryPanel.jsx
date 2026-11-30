@@ -1,6 +1,7 @@
 /**
  * UploadHistoryPanel — recent upload sessions list.
  */
+import { formatDate as orgFormatDate } from '../../../utils/dateTimeUtils';
 import React from 'react';
 import { Card } from '../../../components/ui/card';
 import { Badge } from '../../../components/ui/badge';
@@ -27,7 +28,7 @@ export default function UploadHistoryPanel({ sessions }) {
             <div className="flex items-center gap-4 text-text-muted">
               <span>{session.success_count || 0} valid / {session.total_rows || 0} total</span>
               <span>{session.total_emissions_tco2e?.toFixed(2) || 0} tCO2e</span>
-              <span>{new Date(session.uploaded_at || session.created_at).toLocaleDateString()}</span>
+              <span>{orgFormatDate(session.uploaded_at || session.created_at)}</span>
             </div>
           </div>
         ))}

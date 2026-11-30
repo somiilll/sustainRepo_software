@@ -8,7 +8,7 @@ import { Badge } from '../ui/badge';
 import { Building2 } from 'lucide-react';
 import { TaskStatusBadges } from './StatusBadge';
 import RoleBadge from './RoleBadge';
-import { formatDueDate } from './utils';
+import { formatDueDate, formatTaskDueLabel } from './utils';
 import { useDateFormatter } from '../../hooks/useDateFormatter';
 
 export default function TaskRow({ task }) {
@@ -39,7 +39,7 @@ export default function TaskRow({ task }) {
         
         {/* Due Date */}
         <div className={`text-sm ${dueInfo.isOverdue && !isCompleted ? 'text-red-600' : dueInfo.isUrgent ? 'text-orange-600' : 'text-text-muted'}`}>
-          Due: {task.due_at ? formatDateTime(task.due_at) : '-'}
+          Due: {task.due_at ? formatDateTime(task.due_at) : formatTaskDueLabel(task)}
         </div>
         
         {/* Overdue Badge - only show if NOT completed */}

@@ -9,6 +9,7 @@ If a request with the same key was already processed within 24 hours,
 the original response is returned instead of processing again.
 """
 
+from shared.validators.numeric_rules import check_values
 from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, File, Header
 from typing import Optional, List
 from pydantic import BaseModel
@@ -20,7 +21,7 @@ import logging
 
 from modules.auth.dependencies import get_current_user
 from modules.entitlements.dependencies import assert_entitlement, assert_monthly_row_limit
-from .service import esg_records_service, RecordAccessError
+from .service import esg_records_service, RecordAccessError, RecordPeriodError
 from .ghg_integration import get_ghg_integration_service
 from .ghg_energy_sync import get_ghg_energy_sync_service
 from .category_config_service import category_config_service
@@ -500,6 +501,8 @@ async def create_record(
             allow_without_assignment=is_admin,  # Admins can proceed without assignment
             is_admin=is_admin,  # Admins bypass approval workflow
         )
+    except RecordPeriodError as e:
+        raise HTTPException(status_code=400, detail=str(e))
     except RecordAccessError as e:
         raise HTTPException(status_code=403, detail=str(e))
     except ValueError as e:
@@ -760,6 +763,7 @@ async def list_records(
                 org_id=org_id,
                 filters=unpaginated_filters,
                 assigned_categories=assigned_categories,
+                user_id=user_id,
                 visibility=visibility,
             )
             native_records = unpaginated_result.get("records", [])
@@ -823,8 +827,9 @@ async def get_record(
             org_id=org_id
         )
     
-    if not record:
+    if not record or (record.get("status") == "draft" and record.get("created_by") != user_id):
         raise HTTPException(status_code=404, detail="Record not found")
+    await esg_records_service._apply_user_drafts(section, org_id, user_id, [record])
     
     return record
 
@@ -861,7 +866,7 @@ async def update_record(
     
     # Verify record exists and belongs to org
     existing = await esg_records_service.get_record(section, record_id, org_id)
-    if not existing:
+    if not existing or (existing.get("status") == "draft" and existing.get("created_by") != user_id):
         raise HTTPException(status_code=404, detail="Record not found")
     # Assigned approvers edit their category's records directly, like admins
     start_level = 1
@@ -880,6 +885,8 @@ async def update_record(
         is_admin_override=is_admin_override,
         start_level=start_level,
     )
+    if data.status in ("completed", "submitted"):
+        await esg_records_service.discard_draft(org_id=org_id, section=section, record_id=record_id, user_id=user_id)
     
     return {"message": "Record updated", "record": updated}
 
@@ -1001,6 +1008,7 @@ async def get_record_stats(
         subcategory=subcategory,
         category_list=category_list,
         visibility=await resolve_record_visibility(current_user),
+        user_id=current_user.get("id"),
     )
     
     return stats
@@ -1149,6 +1157,9 @@ async def get_tracker_stats(
     section: ESG_SECTION,
     reporting_period: Optional[str] = None,
     framework: Optional[str] = None,
+    category: Optional[str] = None,
+    facility_id: Optional[str] = None,
+    assigned_to: Optional[str] = None,
     current_user: dict = Depends(get_current_user)
 ):
     """Get tracker statistics for a section."""
@@ -1161,6 +1172,9 @@ async def get_tracker_stats(
         section=section,
         reporting_period=reporting_period,
         framework=framework,
+        category=category,
+        facility_id=facility_id,
+        assigned_to=assigned_to,
     )
     
     return stats
@@ -1231,6 +1245,7 @@ async def create_record_assignment(
                 "requires_approval": data.get("requires_approval", False),
                 "approver_id": data.get("approver_id"),  # Single-level approval
                 "approval_chain": data.get("approval_chain", []),
+                "kpi_decisions": data.get("kpi_decisions"),
             }
             
             result = await assignment_service_v2.replace_org_with_facility_assignments(
@@ -1387,6 +1402,10 @@ async def save_record_as_draft(
     current_user: dict = Depends(get_current_user)
 ):
     """Save a record as draft for the current user."""
+    try:
+        check_values(data.get("field_values"))
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error))
     org_id = current_user.get("organization_id")
     user_id = current_user.get("id")
     if not org_id:

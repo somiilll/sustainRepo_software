@@ -1,3 +1,4 @@
+import { formatDate as orgFormatDate } from '../utils/dateTimeUtils';
 import React, { useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
 import { useAuth } from '../contexts/AuthContext';
@@ -66,7 +67,7 @@ function expiryBadge({ state, daysLeft }, iso) {
   if (state === 'none') {
     return <Badge className="bg-stone-200 text-stone-700 hover:bg-stone-200">No expiry</Badge>;
   }
-  const formatted = iso ? new Date(iso).toLocaleDateString() : '';
+  const formatted = iso ? orgFormatDate(iso) : '';
   if (state === 'expired') {
     return (
       <Badge className="bg-red-100 text-red-700 hover:bg-red-100">

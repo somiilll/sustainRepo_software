@@ -45,7 +45,7 @@ def _safe_message(detail: Any, status_code: int, path: str = "") -> Tuple[str, s
     default_code, default_message = STATUS_MESSAGES.get(
         status_code, ("REQUEST_FAILED", "Unable to complete this request. Please try again."),
     )
-    if status_code >= 500 or status_code in {401, 403, 422, 429}:
+    if status_code >= 500 or status_code in {401, 422, 429}:
         return default_code, default_message
 
     if isinstance(detail, dict):

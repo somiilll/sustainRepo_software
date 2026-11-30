@@ -230,15 +230,19 @@ SPECS[INTERNAL] = [
     _cnt("total_no_of_complaints_recieved", "Internal Complaints total", "Internal Complaints", brsr="A-25",
          kpi="Internal Complaints (Total)", old="SOC_NO_OF_COMPLAINTS", sum_of=[item[2] for item in _INTERNAL_GRID_ROWS if item[0] not in {"conflict_directors", "conflict_kmps", "posh", "posh_upheld"}]),
     _cnt("no_of_pending_complaints", "Internal Complaints pending resolution at year end", "Internal Complaints", brsr="A-25",
-         kpi="Internal Complaints - Pending (Total)"),
+         kpi="Internal Complaints - Pending (Total)", le="total_no_of_complaints_recieved",
+         sum_of=[f"internal_pending_{item[0]}" for item in _INTERNAL_GRID_ROWS if item[0] not in {"conflict_directors", "conflict_kmps", "posh", "posh_upheld"}]),
 ]
+_INTERNAL_FILED_LE = {"posh": _I + "sexual_harassment", "posh_upheld": "no_of_posh_complaints"}
 for _row, _label, _filed, _brsr, _gri in _INTERNAL_GRID_ROWS:
     _level = 1 if _row in {"conflict_directors", "conflict_kmps", "posh"} else 2 if _row == "posh_upheld" else 0
     _parent = "no_of_complaints_regarding_conflict_of_interest" if _row in {"conflict_directors", "conflict_kmps"} else "no_of_posh_complaints" if _row == "posh_upheld" else "no_of_complaints_regarding_sexual_harassment" if _row == "posh" else None
     SPECS[INTERNAL].append(_cnt(_filed, _label, "Internal Complaints", _level, _parent, brsr=_brsr, gri=_gri if _row == "discrimination" else None,
-                                kpi=f"Internal Complaints - {_label.replace('of which: ', '')}"))
+                                kpi=f"Internal Complaints - {_label.replace('of which: ', '')}",
+                                le=_INTERNAL_FILED_LE.get(_row),
+                                sum_le=["conflict_of_interest_directors", "conflict_of_interest_kmps"] if _row == "conflict" else None))
     SPECS[INTERNAL].append(_cnt(f"internal_pending_{_row}", _label, "Internal Complaints", _level, _parent, brsr=_brsr,
-                                kpi=f"Internal Complaints Pending - {_label.replace('of which: ', '')}"))
+                                kpi=f"Internal Complaints Pending - {_label.replace('of which: ', '')}", le=_filed))
 SPECS[INTERNAL] += [
     _cnt("disciplinary_action_bod", "BoD", "Disciplinary action taken for the charges of bribery / corruption", gri="205-3", kpi="Disciplinary Action - BoD", show_with_legacy_ui=True),
     _cnt("disciplinary_action_kmps", "KMPs", "Disciplinary action taken for the charges of bribery / corruption", gri="205-3", kpi="Disciplinary Action - KMPs", show_with_legacy_ui=True),
@@ -612,7 +616,6 @@ STEAM = ("Energy", "Steam Within Organization")
 ENERGY_OUTSIDE = ("Energy", "Energy Outside the Organization")
 ENERGY_REDUCTION = ("Energy", "Reduction")
 FUEL_QTY_UNITS = ["kg", "tonnes", "Litres", "KiloLitres", "m3", "Nm3", "GJ"]
-SCOPE1_FUELS = ["Coal", "Diesel", "Petrol / Gasoline", "Natural Gas", "LPG", "CNG", "LNG", "Fuel Oil", "Furnace Oil", "Kerosene", "Biomass", "Biogas", "Biodiesel", "Wood / Wood Waste", "Other"]
 
 
 def _e(key, label, group, level=0, parent=None, **kw):
@@ -637,7 +640,7 @@ SPECS[FUEL] = [
     _e("quantity", "Fuel consumption", "Fuel Consumption", brsr="P6-E1 (B+E)", gri="302-1-a, 302-1-b, 103-2-a",
        kpi="Total Energy Consumption - Fuel", old="ENV_TOTAL_ENERGY_CONSUMPTION_FUEL", summary=_fuel_summary("fuel_types")),
     F("fuel_types", "By Fuel Type", type="table", group="Fuel Consumption", level=1, parent="quantity", cols=[
-        C("fuel_type", "Fuel Type", "dropdown", SCOPE1_FUELS, required=True, gri="302-1-a, 302-1-b"),
+        C("fuel_type", "Fuel Type", "dropdown", required=True, gri="302-1-a, 302-1-b", options_source="scope1_fuels"),
         C("energy", "Energy", "number", required=True, gri="302-1-a, 302-1-b"),
         C("energy_unit", "Energy unit", "dropdown", ENERGY_UNITS),
     ]),

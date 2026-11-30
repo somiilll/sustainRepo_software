@@ -1,12 +1,16 @@
 import { useLinkedFrameworks, LinkedFromTag } from '../modules/framework-links';
 import React, { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
+import { postQuestionResponse } from '../lib/kpiOverride';
 import { useAuth } from '../contexts/AuthContext';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { Label } from './ui/label';
 import { Badge } from './ui/badge';
 import { QuestionStatusBadge, SectionEditBar, SectionHeading, SECTION_A_KEYS } from './BRSRSectionEdit';
+import { changedQuestionKeys, snapshotResponses } from '../utils/changedQuestions';
+import useKpiOverrides from '../hooks/useKpiOverrides';
+import MatchKpiButton from './kpi-source/MatchKpiButton';
 import {
   Dialog,
   DialogContent,
@@ -105,6 +109,11 @@ const mapTurnoverPeriod = (period = {}) => ({
   permanent_employees_female: period.permanent_employees?.female || 0,
   permanent_workers_male: period.permanent_workers?.male || 0,
   permanent_workers_female: period.permanent_workers?.female || 0,
+});
+
+const turnoverPayload = (period) => ({
+  permanent_employees: { male: period.permanent_employees_male, female: period.permanent_employees_female },
+  permanent_workers: { male: period.permanent_workers_male, female: period.permanent_workers_female },
 });
 
 const FIXED_WOMEN_ROWS = [
@@ -335,6 +344,7 @@ export default function BRSRYearlySections({ isEditing = false, hideSections = [
   const [saving, setSaving] = useState(false);
   // Use prop if provided, otherwise use default
   const [reportingYear, setReportingYear] = useState(propReportingYear || generateReportingYears()[0]);
+  const { overrides: kpiOverrides, refresh: refreshKpiOverrides } = useKpiOverrides({ framework: 'BRSR', period: reportingYear, enabled: isAdmin, getAuthHeader });
   const [availableYears, setAvailableYears] = useState([]);
   const [showHistoryModal, setShowHistoryModal] = useState(false);
   const [historyFor, setHistoryFor] = useState(null);
@@ -430,8 +440,11 @@ export default function BRSRYearlySections({ isEditing = false, hideSections = [
   const baselineRef = useRef({});
   useEffect(() => {
     if (loading) return;
-    baselineRef.current = Object.fromEntries(Object.entries(mapFormDataToResponses()).map(([k, v]) => [k, JSON.stringify(v)]));
+    baselineRef.current = snapshotResponses(mapFormDataToResponses());
   }, [loading]);
+  useEffect(() => {
+    if (!loading && (editingSection || isEditing)) baselineRef.current = snapshotResponses(mapFormDataToResponses());
+  }, [editingSection, isEditing]);
 
   // Map ESG responses to yearly section form data
   const mapResponsesToFormData = (responses) => {
@@ -600,18 +613,9 @@ export default function BRSRYearlySections({ isEditing = false, hideSections = [
       brsr_a_csr_applicability: csrApplicability,
       brsr_a_holding_subsidiary: holdingEntities,
       brsr_a_turnover_rate: {
-        current_fy: {
-          permanent_employees: {
-            male: turnoverRate.permanent_employees_male,
-            female: turnoverRate.permanent_employees_female,
-            total: turnoverRate.permanent_employees_male + turnoverRate.permanent_employees_female,
-          },
-          permanent_workers: {
-            male: turnoverRate.permanent_workers_male,
-            female: turnoverRate.permanent_workers_female,
-            total: turnoverRate.permanent_workers_male + turnoverRate.permanent_workers_female,
-          },
-        },
+        current_fy: turnoverPayload(turnoverRate),
+        previous_fy: turnoverPayload(prevYearTurnover),
+        prior_fy: turnoverPayload(priorYearTurnover),
       },
       brsr_a_complaints_grievances: complaintsGrievances,
       brsr_a_material_issues: materialIssues,
@@ -663,72 +667,27 @@ export default function BRSRYearlySections({ isEditing = false, hideSections = [
 
   const saveYearlySection = async (id, status) => {
     setSaving(true);
-    const prevFY = getPreviousFY(reportingYear);
-    const priorFY = getPreviousFY(prevFY);
-    
     try {
       // Convert form data to ESG responses format
       const currentResponses = mapFormDataToResponses();
 
       // Save current year data via ESG Questionnaire API
-      const alreadySaved = (k) => questionStatuses[k]?.status && questionStatuses[k].status !== 'pending';
-      const toSave = SECTION_A_KEYS[id].filter((k) => k in currentResponses
-        && (alreadySaved(k) || JSON.stringify(currentResponses[k]) !== baselineRef.current[k]));
-      await Promise.all(toSave.map((k) => axios.post(
-        `${API}/esg-questionnaire/response`,
+      const toSave = changedQuestionKeys({
+        keys: SECTION_A_KEYS[id], current: currentResponses, baseline: baselineRef.current,
+        statuses: questionStatuses, status, canEdit: canEditQuestion,
+      });
+      const results = await Promise.allSettled(toSave.map((k) => postQuestionResponse(`${API}/esg-questionnaire/response`,
         { question_key: k, value: currentResponses[k], reporting_period: reportingYear, status },
         { headers: getAuthHeader() }
       )));
+      const failed = results.map((r, i) => (r.status === 'rejected' ? `${toSave[i]}: ${r.reason?.response?.data?.message || 'could not be saved'}` : null)).filter(Boolean);
+      if (failed.length) {
+        toast.error(`Some answers were not saved. ${failed.join('; ')}`);
+        fetchYearlyData();
+        return;
+      }
       if (status === 'completed') promptAfterSave(toSave);
       
-      // Save previous years' turnover data (only if changed)
-      const prevYearResponses = {
-        brsr_a_turnover_rate: {
-          current_fy: {
-            permanent_employees: {
-              male: prevYearTurnover.permanent_employees_male,
-              female: prevYearTurnover.permanent_employees_female,
-              total: prevYearTurnover.permanent_employees_male + prevYearTurnover.permanent_employees_female,
-            },
-            permanent_workers: {
-              male: prevYearTurnover.permanent_workers_male,
-              female: prevYearTurnover.permanent_workers_female,
-              total: prevYearTurnover.permanent_workers_male + prevYearTurnover.permanent_workers_female,
-            },
-          },
-        },
-      };
-      
-      const priorYearResponses = {
-        brsr_a_turnover_rate: {
-          current_fy: {
-            permanent_employees: {
-              male: priorYearTurnover.permanent_employees_male,
-              female: priorYearTurnover.permanent_employees_female,
-              total: priorYearTurnover.permanent_employees_male + priorYearTurnover.permanent_employees_female,
-            },
-            permanent_workers: {
-              male: priorYearTurnover.permanent_workers_male,
-              female: priorYearTurnover.permanent_workers_female,
-              total: priorYearTurnover.permanent_workers_male + priorYearTurnover.permanent_workers_female,
-            },
-          },
-        },
-      };
-      
-      if (id === 'IV') await Promise.all([
-        axios.put(
-          `${API}/esg-questionnaire/responses/BRSR/section_a/${encodeURIComponent(prevFY)}`,
-          { responses: prevYearResponses },
-          { headers: getAuthHeader() }
-        ),
-        axios.put(
-          `${API}/esg-questionnaire/responses/BRSR/section_a/${encodeURIComponent(priorFY)}`,
-          { responses: priorYearResponses },
-          { headers: getAuthHeader() }
-        )
-      ]);
-
       toast.success(status === 'draft' ? 'Saved as draft' : 'Response saved');
       onEditSection(null);
       if (onSaved) onSaved();
@@ -771,7 +730,11 @@ export default function BRSRYearlySections({ isEditing = false, hideSections = [
       <History className="h-4 w-4 text-gray-500" />
     </Button>
   );
-  const statusOf = (key) => <>{<QuestionStatusBadge status={questionStatuses[key]} />}<LinkedFromTag questionKey={key} />{historyBtn(key)}</>;
+  const matchKpiBtn = (key) => (
+    <MatchKpiButton framework="BRSR" questionKey={key} period={reportingYear} overrides={kpiOverrides} getAuthHeader={getAuthHeader}
+                    onResolved={() => { refreshKpiOverrides(); fetchYearlyData(); }} />
+  );
+  const statusOf = (key) => <>{<QuestionStatusBadge status={questionStatuses[key]} />}<LinkedFromTag questionKey={key} />{matchKpiBtn(key)}{historyBtn(key)}</>;
 
   // Check if user has ANY yearly section assigned
   const hasAnyYearlyAssignment = isAdmin || (assignedQuestionKeys && assignedQuestionKeys.some(k => 
@@ -797,7 +760,7 @@ export default function BRSRYearlySections({ isEditing = false, hideSections = [
             <div className="flex items-center gap-2">
               {openSections.employees ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
               <Users className="w-4 h-4 text-primary" />
-              <span className="font-medium text-sm">Details of Employees and Workers (including differently abled)</span>{statusOf('brsr_a_employees_workers')}<QuestionStatusBadge status={questionStatuses['brsr_a_differently_abled']} label="Differently abled" />{historyBtn('brsr_a_differently_abled')}
+              <span className="font-medium text-sm">Details of Employees and Workers (including differently abled)</span>{statusOf('brsr_a_employees_workers')}<QuestionStatusBadge status={questionStatuses['brsr_a_differently_abled']} label="Differently abled" />{matchKpiBtn('brsr_a_differently_abled')}{historyBtn('brsr_a_differently_abled')}
             </div>
             <Badge variant="outline" className="text-xs">
               {(employeeDetails.permanent_male_employees || 0) + (employeeDetails.permanent_female_employees || 0) + 

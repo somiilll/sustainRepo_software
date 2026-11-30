@@ -45,6 +45,10 @@ import { toast } from 'sonner';
 import SubmissionReviewPanel from './SubmissionReviewPanel';
 import EmissionApprovalWrapper from './EmissionApprovalWrapper';
 import MultiProposalReview from './MultiProposalReview';
+import ApprovalStepsTimeline from './ApprovalStepsTimeline';
+import ReportEvidenceList from './ReportEvidenceList';
+
+const supportsEvidence = (questionKey) => !String(questionKey || '').startsWith('brsr_a_');
 import { applyCoverageField } from './PolicyMatrixValue';
 import { getCurrentReportingYear, generateReportingYears } from '../utils/reportingYearUtils';
 
@@ -83,6 +87,7 @@ const ACTION_UI = {
 
 // ESG records only: delete requests are typed, edit proposals use the "Proposal" workflow, the rest are first submissions
 const esgAction = (item) => {
+  if (item.entity_type === 'emission_record') return ACTION_UI[item.request_type] || null;
   if (item.entity_type !== 'esg_record') return null;
   if (item.request_type === 'delete') return ACTION_UI.delete;
   const isEdit = (item._proposals || [item]).some((r) => /proposal/i.test(r.workflow_name || ''));
@@ -93,6 +98,8 @@ const HISTORY_STATUS_UI = {
   approved: { label: 'Approved', badge: 'bg-green-100 text-green-800', iconBg: 'bg-green-100', iconColor: 'text-green-600', Icon: CheckCircle2 },
   rejected: { label: 'Rejected', badge: 'bg-red-100 text-red-800', iconBg: 'bg-red-100', iconColor: 'text-red-600', Icon: XCircle },
   cancelled: { label: 'Cancelled', badge: 'bg-stone-100 text-stone-700', iconBg: 'bg-stone-100', iconColor: 'text-stone-500', Icon: XCircle },
+  pending: { label: 'Awaiting next level', badge: 'bg-amber-100 text-amber-800', iconBg: 'bg-amber-100', iconColor: 'text-amber-600', Icon: Clock },
+  in_review: { label: 'Awaiting next level', badge: 'bg-amber-100 text-amber-800', iconBg: 'bg-amber-100', iconColor: 'text-amber-600', Icon: Clock },
 };
 
 export default function ApproverQueue() {
@@ -322,9 +329,9 @@ export default function ApproverQueue() {
       const seen = new Set();
       const deduplicated = allItems.filter(item => {
         if (!item) return false;
-        // For questionnaire responses, dedupe by question_key to merge old and new systems
+        // For questionnaire responses, dedupe by question + period + proposer: each user's proposal stays separate
         const key = (item.entity_type === 'esg_response' || !item.entity_type)
-          ? (item.entity_id || item.question_key)
+          ? [item.entity_id || item.question_key, item.reporting_period, item.submitted_by || item.submitted_by_user_id].join('|')
           : (item._approval_request_id || item.id || item.question_key);
         if (!key || seen.has(key)) {
           return false;
@@ -799,6 +806,24 @@ export default function ApproverQueue() {
                               {formatDateTime(item.updated_at || item.created_at)}
                             </span>
                           </div>
+                          {item.viewer_action?.action === 'approve' && (
+                            <p className="mt-1 text-xs font-medium text-green-700" data-testid="history-your-action">
+                              You approved · {formatDateTime(item.viewer_action.timestamp)}
+                            </p>
+                          )}
+                          {item._historyStatus === 'approved' && (item.approved_by_name || item.resolved_by_name) && (
+                            <p className="mt-1 text-xs font-medium text-green-700" data-testid="history-approved-by">
+                              Approved by {item.approved_by_name || item.resolved_by_name}
+                            </p>
+                          )}
+                          {item._historyStatus === 'rejected' && item.rejected_by_name && (
+                            <p className="mt-1 text-xs font-medium text-red-700" data-testid="history-rejected-by">
+                              Rejected by {item.rejected_by_name}{item.rejected_level ? ` at Level ${item.rejected_level}` : ''}{item.rejected_at ? ` · ${formatDateTime(item.rejected_at)}` : ''}
+                            </p>
+                          )}
+                          {['pending', 'in_review'].includes(item._historyStatus) && (
+                            <p className="mt-1 text-xs text-amber-700">Awaiting Level {item.awaiting_level || ''} approval</p>
+                          )}
                           {item._historyStatus === 'rejected' && item.rejection_reason && (
                             <div className="mt-2 text-xs text-red-600 bg-red-50 p-2 rounded">
                               <strong>Rejection Reason:</strong> {item.rejection_reason}
@@ -923,19 +948,22 @@ export default function ApproverQueue() {
       ) : null}
       
       {/* History View Dialog - Read Only */}
-      {selectedHistoryItem && selectedHistoryItem.entity_type === 'esg_record' && (
+      {selectedHistoryItem && ['esg_record', 'emission_record'].includes(selectedHistoryItem.entity_type) && (
         <Dialog open={true} onOpenChange={() => setSelectedHistoryItem(null)}>
-          <DialogContent className="max-w-5xl max-h-[90vh] overflow-y-auto">
+          <DialogContent className={`max-h-[90vh] overflow-y-auto overflow-x-hidden ${selectedHistoryItem.entity_type === 'emission_record' ? 'w-[96vw] max-w-6xl' : 'max-w-5xl'}`}>
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2">
                 <History className="w-5 h-5 text-stone-600" />
+                {esgAction(selectedHistoryItem) && <Badge className={esgAction(selectedHistoryItem).cls} data-testid="history-dialog-action-badge">{esgAction(selectedHistoryItem).label}</Badge>}
                 {(HISTORY_STATUS_UI[selectedHistoryItem._historyStatus] || HISTORY_STATUS_UI.rejected).label} Submission:{' '}
-                {selectedHistoryItem.entity_snapshot?.category}{selectedHistoryItem.entity_snapshot?.subcategory ? ` → ${selectedHistoryItem.entity_snapshot.subcategory}` : ''}
+                {selectedHistoryItem.entity_type === 'emission_record'
+                  ? `GHG ${(selectedHistoryItem.entity_snapshot?.scope || '').toUpperCase()} - ${selectedHistoryItem.entity_snapshot?.category || 'Emissions'}`
+                  : <>{selectedHistoryItem.entity_snapshot?.category}{selectedHistoryItem.entity_snapshot?.subcategory ? ` → ${selectedHistoryItem.entity_snapshot.subcategory}` : ''}</>}
               </DialogTitle>
             </DialogHeader>
             <MultiProposalReview
               recordId={selectedHistoryItem.entity_id}
-              entityType="esg_record"
+              entityType={selectedHistoryItem.entity_type}
               section={selectedHistoryItem.entity_subtype || 'environment'}
               historyProposal={selectedHistoryItem}
               onClose={() => setSelectedHistoryItem(null)}
@@ -943,7 +971,7 @@ export default function ApproverQueue() {
           </DialogContent>
         </Dialog>
       )}
-      {selectedHistoryItem && selectedHistoryItem.entity_type !== 'esg_record' && (
+      {selectedHistoryItem && !['esg_record', 'emission_record'].includes(selectedHistoryItem.entity_type) && (
         <Dialog open={true} onOpenChange={() => setSelectedHistoryItem(null)}>
           <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
             <DialogHeader>
@@ -996,6 +1024,7 @@ export default function ApproverQueue() {
 function HistoryViewPanel({ item, onClose, formatDateTime }) {
   const isApproved = item._historyStatus === 'approved';
   const isCancelled = item._historyStatus === 'cancelled';
+  const isPending = ['pending', 'in_review'].includes(item.status);
   const snapshot = item.entity_snapshot || {};
   const isEmissionRecord = item.entity_type === 'emission_record';
   const isBRSR = item.framework?.toUpperCase() === 'BRSR';
@@ -1011,16 +1040,18 @@ function HistoryViewPanel({ item, onClose, formatDateTime }) {
   return (
     <div className="space-y-6">
       {/* Status Banner */}
-      <div className={`p-4 rounded-lg ${isApproved ? 'bg-green-50 border border-green-200' : isCancelled ? 'bg-stone-50 border border-stone-200' : 'bg-red-50 border border-red-200'}`}>
+      <div className={`p-4 rounded-lg ${isPending ? 'bg-amber-50 border border-amber-200' : isApproved ? 'bg-green-50 border border-green-200' : isCancelled ? 'bg-stone-50 border border-stone-200' : 'bg-red-50 border border-red-200'}`} data-testid="history-status-banner">
         <div className="flex items-center gap-3">
-          {isApproved ? (
+          {isApproved && !isPending ? (
             <CheckCircle2 className="w-6 h-6 text-green-600" />
           ) : (
-            <XCircle className={`w-6 h-6 ${isCancelled ? 'text-stone-500' : 'text-red-600'}`} />
+            <XCircle className={`w-6 h-6 ${isPending ? 'text-amber-600' : isCancelled ? 'text-stone-500' : 'text-red-600'}`} />
           )}
           <div>
-            <p className={`font-semibold ${isApproved ? 'text-green-800' : isCancelled ? 'text-stone-700' : 'text-red-800'}`}>
-              {isApproved ? 'Approved' : isCancelled ? 'Cancelled' : 'Rejected'}
+            <p className={`font-semibold ${isPending ? 'text-amber-800' : isApproved ? 'text-green-800' : isCancelled ? 'text-stone-700' : 'text-red-800'}`}>
+              {isPending
+                ? `Awaiting Level ${item.awaiting_level || ''} approval`
+                : `${isApproved ? 'Approved' : isCancelled ? 'Cancelled' : 'Rejected'}${!isApproved && !isCancelled && item.rejected_by_name ? ` by ${item.rejected_by_name}${item.rejected_level ? ` at Level ${item.rejected_level}` : ''}` : isApproved && (item.approved_by_name || item.resolved_by_name) ? ` by ${item.approved_by_name || item.resolved_by_name}` : ''}`}
             </p>
             <p className="text-sm text-stone-600">
               {formatDateTime(item.updated_at || item.created_at)}
@@ -1034,6 +1065,7 @@ function HistoryViewPanel({ item, onClose, formatDateTime }) {
             <p className="text-sm text-red-600">{item.rejection_reason}</p>
           </div>
         )}
+        <ApprovalStepsTimeline steps={item.steps_completed} formatDateTime={formatDateTime} />
       </div>
       
       {/* Submission Details */}
@@ -1188,6 +1220,10 @@ function HistoryViewPanel({ item, onClose, formatDateTime }) {
           </div>
         )}
       </Card>
+
+      {item.entity_type === 'esg_response' && supportsEvidence(item.entity_id) && (
+        <ReportEvidenceList framework={item.framework} questionKey={item.entity_id} reportingPeriod={snapshot.reporting_year} snapshot={snapshot.evidence_files} />
+      )}
       
       {/* Close Button */}
       <div className="flex justify-end">
@@ -1719,6 +1755,18 @@ function RecordApprovalPanel({ item, onClose, onApproved, getAuthHeader }) {
             <Badge className="bg-amber-500 text-white">Re-submission</Badge>
             <span className="font-medium text-amber-800">This record was edited after previous approval</span>
           </div>
+          {item.stale_changes?.length > 0 && (
+            <div className="mt-3 rounded border border-red-300 bg-red-50 p-3 text-sm text-red-800" data-testid="stale-proposal-warning">
+              <p className="font-semibold">The saved value changed after this update was submitted</p>
+              <ul className="mt-1 list-disc pl-5">
+                {item.stale_changes.map((c) => (
+                  <li key={c.field_key}>
+                    <span className="capitalize">{c.field_key.replace(/_/g, ' ')}</span>: submitted against {String(c.submitted_old ?? 'empty')}, now {String(c.current_value ?? 'empty')}. Approving will overwrite the current value.
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           {snapshot.changes_summary && snapshot.changes_summary.length > 0 && (
             <div className="mt-3">
               <p className="text-sm font-medium text-amber-800 mb-2">Changes made:</p>
@@ -2189,6 +2237,15 @@ function BRSRApprovalPanel({ item, onClose, onApproved, getAuthHeader, showQuest
         )}
       </div>
 
+      {supportsEvidence(item.question_key || item.entity_id) && (
+        <ReportEvidenceList
+          framework={item.framework}
+          questionKey={item.question_key || item.entity_id}
+          reportingPeriod={item.reporting_period || item.entity_snapshot?.reporting_year}
+          canEdit
+        />
+      )}
+
       {/* Comment */}
       <div className="space-y-2">
         <label className="text-sm font-medium text-stone-700">
@@ -2502,6 +2559,15 @@ function GRIApprovalPanel({ item, onClose, onApproved, getAuthHeader }) {
           </p>
         )}
       </div>
+
+      {supportsEvidence(item.question_key || item.entity_id) && (
+        <ReportEvidenceList
+          framework={item.framework}
+          questionKey={item.question_key || item.entity_id}
+          reportingPeriod={item.reporting_period || item.entity_snapshot?.reporting_year}
+          canEdit
+        />
+      )}
 
       {/* Comment */}
       <div className="space-y-2">

@@ -34,7 +34,7 @@ def _period_label(period: object) -> str:
             month = calendar.month_name[int(month)]
         return f"{month} {year}"
     if period.get("quarter") and year:
-        return f"{period['quarter']} {year}"
+        return f"{period['quarter']} {period.get('financial_year') or period.get('calendar_year') or year}"
     return str(period.get("financial_year") or period.get("calendar_year") or year or "Unavailable")
 
 
@@ -118,7 +118,7 @@ def _water_recycling_percent(records: list[dict]) -> list[dict]:
         if value is None or detect_unit_type(unit or "") != "volume":
             continue
         base_value, base_unit = convert_to_base(value, unit)
-        bucket = "recycle" if record.get("subcategory") == "Recycle" else "withdrawal"
+        bucket = "recycle" if record.get("subcategory") in ("Recycle", "Recycled") else "withdrawal"
         grouped[record.get("reporting_period")][bucket].append((base_value, base_unit))
 
     results = []
@@ -242,7 +242,7 @@ async def search_records(org_id: str, facility_ids: list = None, **kwargs) -> di
     subcategory = kwargs.get("subcategory")
     derived_metric = kwargs.get("derived_metric")
     if derived_metric == "water_recycling_percentage":
-        query = and_filters(query, {"subcategory": {"$in": ["Recycle", "Withdrawal"]}})
+        query = and_filters(query, {"subcategory": {"$in": ["Recycle", "Recycled", "Withdrawal"]}})
     elif derived_metric == "renewable_energy_percentage":
         query = and_filters(query, {"field_values.renewable_energy_consumption": {"$exists": True, "$ne": None}})
     elif subcategory:

@@ -12,8 +12,8 @@ const STATUS_META = [
   { key: 'draft', label: 'Draft', color: '#c98a1a' },
   { key: 'in_progress', label: 'In progress', color: '#d9b44a' },
   { key: 'completed', label: 'Completed', color: '#3b6aa0' },
-  { key: 'approved', label: 'Completed, Approved', color: '#1f7a4d' },
-  { key: 'rejected', label: 'Completed, Rejected', color: '#b03a3a' },
+  { key: 'approved', label: 'Approved', color: '#1f7a4d' },
+  { key: 'rejected', label: 'Rejected', color: '#b03a3a' },
 ];
 const SEGMENT_ORDER = ['approved', 'completed', 'in_progress', 'draft', 'rejected', 'pending'];
 const colorOf = (key) => STATUS_META.find((s) => s.key === key).color;

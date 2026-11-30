@@ -1,9 +1,10 @@
+import { formatDateTime as orgFormatDateTime } from '../../../utils/dateTimeUtils';
 import React from 'react';
 import { History, Lock, PencilLine } from 'lucide-react';
 import { Badge } from '../../../components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../../../components/ui/dialog';
 
-const formatDate = (value) => (value ? new Date(value).toLocaleString() : 'Not submitted');
+const formatDate = (value) => (value ? orgFormatDateTime(value) : 'Not submitted');
 
 export default function SupplierEmissionRevisionDialog({ open, onOpenChange, history }) {
   return (

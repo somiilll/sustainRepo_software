@@ -278,9 +278,6 @@ const deriveLedgerColumns = (
   }
   // Legacy fallback
   const primaryColumns = [{ key: 'quantity', label: 'Quantity', unit: null, required: true }];
-  if (scope === 'scope2' && !useCustomFuel) {
-    primaryColumns.push({ key: 'scope2_default_factor', label: 'Emission Factor', unit: null, scope2DefaultFactor: true });
-  }
   return useCustomFuel
     ? [...primaryColumns, ...getCustomFuelLedgerColumns(calculationMethodology, isFugitiveCustomFuel)]
     : primaryColumns;
@@ -613,32 +610,6 @@ export const Step3YearMonthlyData = ({
   ]);
 
   useEffect(() => {
-    const sourceUnit = selectedFuel?.allowed_units?.[0];
-    if (scope !== 'scope2' || formConfig || !sourceUnit) return;
-
-    if (frequencyType === 'monthly') {
-      setMonthlyData((previousMonths) => {
-        let changed = false;
-        const nextMonths = { ...previousMonths };
-        activeMonths.forEach((month) => {
-          const monthKey = month.key || month;
-          const current = previousMonths[monthKey] || {};
-          if (selectedFuel.allowed_units.includes(current.unit)) return;
-          nextMonths[monthKey] = { ...current, unit: sourceUnit };
-          changed = true;
-        });
-        return changed ? nextMonths : previousMonths;
-      });
-    } else {
-      setYearlyData((previous) => (
-        selectedFuel.allowed_units.includes(previous.unit)
-          ? previous
-          : { ...previous, unit: sourceUnit }
-      ));
-    }
-  }, [activeMonths, formConfig, frequencyType, scope, selectedFuel, setMonthlyData, setYearlyData]);
-
-  useEffect(() => {
     if (useCustomFuel) return;
     if (!['using_heat_basis_ncv', 'using_qty_basis_ef', 'using_carbon_composition'].includes(calculationMethodology)) return;
 
@@ -943,25 +914,6 @@ export const Step3YearMonthlyData = ({
 
             // Compact cell input renderer — no labels, just input + unit
             const renderCellInput = (col, monthKey, data) => {
-              if (col.scope2DefaultFactor) {
-                const factor = selectedFuel?.emission_factor_basis_quantity;
-                const factorUnit = selectedFuel?.emission_factor_basis_unit || 'tCO₂/MWh';
-                return (
-                  <div className="flex overflow-hidden rounded border border-stone-200 bg-stone-50" data-testid={`month-${monthKey}-scope2-default-factor`}>
-                    <Input
-                      readOnly
-                      value={factor ?? ''}
-                      placeholder="Select energy source"
-                      className="h-8 min-w-0 flex-1 rounded-none border-0 bg-transparent text-sm text-stone-700 shadow-none focus-visible:ring-0"
-                      data-testid={`month-${monthKey}-scope2-default-factor-value`}
-                    />
-                    <span className="flex h-8 min-w-[4.5rem] items-center border-l border-l-stone-200 px-2 text-xs text-stone-600" data-testid={`month-${monthKey}-scope2-default-factor-unit`}>
-                      {factorUnit}
-                    </span>
-                  </div>
-                );
-              }
-
               if (col.customFuelField) {
                 const quantityUnit = data.custom_qty_unit || customFuelQtyUnit || customFuelQuantityUnits[0] || 'kg';
                 const referenceUnit = calculationMethodology === 'using_heat_basis_ncv'
@@ -1242,12 +1194,8 @@ export const Step3YearMonthlyData = ({
               }
 
               // Legacy quantity path
-              const legacyQuantityUnits = scope === 'scope2' && selectedFuel?.allowed_units?.length
-                ? selectedFuel.allowed_units
-                : allowedUnits;
-              const legacyQuantityUnit = scope === 'scope2'
-                ? (data.unit || legacyQuantityUnits[0] || '')
-                : (data.unit || defaultUnit);
+              const legacyQuantityUnits = allowedUnits;
+              const legacyQuantityUnit = data.unit || defaultUnit;
               return (
                 <div className="flex items-center gap-1">
                   <Input
@@ -1325,8 +1273,7 @@ export const Step3YearMonthlyData = ({
                     && dynamicDensityRequirement.required;
                   const hasLegacyOverrides = !isDisabled && !formConfig && (scope === 'scope1' || scope === 'biogenic') &&
                     !useCustomFuel && selectedFuel && capabilities.manualFactorOverrides;
-                  const hasScope2Override = !isDisabled && !formConfig && scope === 'scope2' && !useCustomFuel;
-                  const hasExpandableContent = hasFlightDetails || hasDynamicDensity || hasLegacyOverrides || hasScope2Override;
+                  const hasExpandableContent = hasFlightDetails || hasDynamicDensity || hasLegacyOverrides;
                   const monthCell = (
                     <td className="whitespace-nowrap px-3 py-3 align-middle" data-testid={`month-${monthKey}-ledger-month`}>
                       <div className="flex items-center gap-2.5">
@@ -1478,31 +1425,6 @@ export const Step3YearMonthlyData = ({
                                   </div>
                                 </details>
                               )}
-
-                              {/* Scope 2 custom EF override */}
-                              {hasScope2Override && (
-                                <div className="space-y-3 rounded-lg border border-blue-200 bg-blue-50 p-3">
-                                  <div className="flex items-center gap-2">
-                                    <input type="checkbox" id={`custom-ef-${monthKey}`} checked={data.useCustomEmissionFactor || false} onChange={(e) => updateMonthData(monthKey, 'useCustomEmissionFactor', e.target.checked)} />
-                                    <label htmlFor={`custom-ef-${monthKey}`} className="text-sm font-medium text-blue-800">Use Custom Emission Factor</label>
-                                    <span className="rounded bg-blue-100 px-2 py-0.5 text-xs text-blue-600">Unit: tCO₂/MWh</span>
-                                  </div>
-                                  {data.useCustomEmissionFactor && (
-                                    <div className="ml-6 space-y-2">
-                                      <div className="grid grid-cols-2 gap-2">
-                                        <div className="space-y-1">
-                                          <label className="text-xs text-blue-700">Custom EF (tCO₂/MWh)</label>
-                                          <Input type="number" step="any" placeholder="e.g., 0.5" value={data.customEmissionFactor || ''} onChange={(e) => updateMonthData(monthKey, 'customEmissionFactor', e.target.value)} className="bg-white" />
-                                        </div>
-                                        <div className="space-y-1">
-                                          <label className="text-xs text-blue-700">Justification/Comments <span className="text-red-500">*</span></label>
-                                          <Input placeholder="Justification/Comments" value={data.customEmissionFactorSource || ''} onChange={(e) => updateMonthData(monthKey, 'customEmissionFactorSource', e.target.value)} className="bg-white" />
-                                        </div>
-                                      </div>
-                                    </div>
-                                  )}
-                                </div>
-                              )}
                             </div>
                           </td>
                         </tr>
@@ -1594,12 +1516,6 @@ const YearlyDataEntry = ({
   const customQuantityUnitOptions = isFugitiveCustomFuel && customFugitiveQuantityUnits.length > 0
     ? customFugitiveQuantityUnits
     : customFuelQuantityUnits;
-  const scope2QuantityUnits = scope === 'scope2' && selectedFuel?.allowed_units?.length
-    ? selectedFuel.allowed_units
-    : [];
-  const selectedScope2QuantityUnit = scope2QuantityUnits.includes(yearlyData.unit)
-    ? yearlyData.unit
-    : (scope2QuantityUnits[0] || '');
   const yearlyDensityFields = dynamicInputFields;
   const configuredDensityField = yearlyDensityFields.find(isDensityField);
   const yearlyDensityState = resolveDensityFieldState({
@@ -2185,7 +2101,7 @@ const YearlyDataEntry = ({
         ) : (
           /* Legacy mode: Simple quantity/unit input for yearly */
           <div className="space-y-4">
-            <div className={scope === 'scope2' && !useCustomFuel ? 'grid max-w-3xl grid-cols-1 gap-4 md:grid-cols-2' : useCustomFuel ? '' : 'max-w-xl'}>
+            <div className={useCustomFuel ? '' : 'max-w-xl'}>
               <div className="space-y-2">
                 <Label>Annual Quantity <span className="text-red-500">*</span></Label>
                 <div className="flex overflow-hidden rounded-md border border-stone-200 bg-white focus-within:border-emerald-600 focus-within:ring-2 focus-within:ring-emerald-100">
@@ -2205,9 +2121,7 @@ const YearlyDataEntry = ({
                   <select
                     value={useCustomFuel
                       ? (yearlyData.custom_qty_unit || customFuelQtyUnit || customQuantityUnitOptions[0] || '')
-                      : scope === 'scope2'
-                        ? selectedScope2QuantityUnit
-                        : (yearlyData.unit || defaultUnit)}
+                      : (yearlyData.unit || defaultUnit)}
                     onChange={(e) => setYearlyData(prev => ({
                       ...prev,
                       ...(useCustomFuel ? { custom_qty_unit: e.target.value } : {}),
@@ -2218,9 +2132,7 @@ const YearlyDataEntry = ({
                     dangerouslySetInnerHTML={{
                       __html: useCustomFuel
                         ? buildNativeOptionsHtml(customQuantityUnitOptions)
-                      : scope === 'scope2'
-                        ? buildNativeOptionsHtml(scope2QuantityUnits)
-                        : buildNativeOptionsHtml(centralizedUnits, {
+                      : buildNativeOptionsHtml(centralizedUnits, {
                           getValue: (unit) => unit.symbol,
                           getLabel: (unit) => `${unit.symbol} (${unit.name})`,
                         }),
@@ -2228,23 +2140,6 @@ const YearlyDataEntry = ({
                   />
                 </div>
               </div>
-              {scope === 'scope2' && !useCustomFuel && (
-                <div className="space-y-2" data-testid="yearly-scope2-default-factor">
-                  <Label>Default Emission Factor</Label>
-                  <div className="flex overflow-hidden rounded-md border border-stone-200 bg-stone-50">
-                    <Input
-                      readOnly
-                      value={selectedFuel?.emission_factor_basis_quantity ?? ''}
-                      placeholder="Select energy source"
-                      className="h-10 min-w-0 w-0 flex-1 rounded-none border-0 bg-transparent text-stone-700 shadow-none focus-visible:ring-0"
-                      data-testid="yearly-scope2-default-factor-value"
-                    />
-                    <span className="flex h-10 w-32 shrink-0 items-center border-l border-l-stone-200 px-3 text-sm text-stone-600" data-testid="yearly-scope2-default-factor-unit">
-                      {selectedFuel?.emission_factor_basis_unit || 'tCO₂/MWh'}
-                    </span>
-                  </div>
-                </div>
-              )}
             </div>
 
             {useCustomFuel && (

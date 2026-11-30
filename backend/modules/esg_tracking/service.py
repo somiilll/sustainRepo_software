@@ -6,10 +6,11 @@ to provide a unified view of disclosure ownership, completion, and compliance st
 """
 
 import logging
+from modules.kpi_source.guard import apply_decision
 from typing import Optional, List, Dict, Any, Tuple
 from datetime import datetime, timezone, timedelta
 from shared.database.mongo import db
-from modules.esg_questionnaire.status_rules import mirror_hidden_dependents, merge_tracker_children, TRACKER_EXCLUDED
+from modules.esg_questionnaire.status_rules import mirror_hidden_dependents, merge_tracker_children, resolved_status, TRACKER_EXCLUDED
 from shared.helpers.email import send_email
 
 from .models import (
@@ -29,6 +30,20 @@ DEFAULT_STALE_THRESHOLD_DAYS = 90
 
 # Due soon threshold
 DUE_SOON_DAYS = 7
+
+
+
+def _unfinished_status(response: Optional[dict], config: Optional[dict]) -> Optional[str]:
+    """Answers the reporting module counts as in progress (BRSR also draft or still pending) are not complete."""
+    progress = (response or {}).get("progress")
+    if progress and 0 < progress.get("filled", 0) < progress.get("total", 0):
+        return "in_progress"
+    frameworks = {str(f).upper() for f in ([config.get("framework")] + list(config.get("frameworks") or [])) if f} if config else set()
+    if not response or not response.get("value") or (frameworks and not frameworks & {"BRSR", "GRI"}):
+        return None
+    status = response.get("resolved_status") or resolved_status({"question_key": (config or {}).get("question_key"), **response}, (config or {}).get("table_config"))
+    allowed = ("in_progress", "draft", "pending") if "BRSR" in frameworks or not frameworks else ("in_progress", "draft")
+    return status if status in allowed else None
 
 
 class TrackingService:
@@ -187,7 +202,7 @@ class TrackingService:
                 ],
                 "reporting_year": reporting_period,
             },
-            {"_id": 0, "question_key": 1, "updated_at": 1, "value": 1}
+            {"_id": 0, "question_key": 1, "updated_at": 1, "value": 1, "status": 1, "approval_status": 1, "auto_fill": 1, "resolved_status": 1}
         ).to_list(5000)
         
         response_map = {r["question_key"]: r for r in responses if r.get("question_key")}
@@ -232,7 +247,7 @@ class TrackingService:
                 # Check completion - value must be non-empty (not None, not "", not [], not {})
                 response_value = response.get("value") if response else None
                 value_is_empty = response_value is None or response_value == "" or response_value == [] or response_value == {}
-                is_completed = response is not None and not value_is_empty
+                is_completed = response is not None and not value_is_empty and not _unfinished_status(response, config)
                 if is_completed:
                     completed += 1
                     
@@ -389,7 +404,7 @@ class TrackingService:
                 ],
                 "reporting_year": reporting_period,
             },
-            {"_id": 0, "question_key": 1, "updated_at": 1, "value": 1, "approval_status": 1, "status": 1, "sub_responses": 1}
+            {"_id": 0, "question_key": 1, "updated_at": 1, "value": 1, "approval_status": 1, "status": 1, "sub_responses": 1, "auto_fill": 1, "resolved_status": 1}
         ).to_list(5000)
         
         # Build response_map handling both flat docs and legacy nested sub_responses
@@ -450,6 +465,7 @@ class TrackingService:
         for sec_id, sec_configs in section_configs.items():
             total = len(sec_configs)
             completed = 0
+            in_progress = 0
             pending = 0
             assigned = 0
             unassigned = 0
@@ -467,7 +483,10 @@ class TrackingService:
                 # Completion - value must be non-empty
                 response_value = response.get("value") if response else None
                 value_is_empty = response_value is None or response_value == "" or response_value == [] or response_value == {}
-                is_completed = response is not None and not value_is_empty
+                unfinished = _unfinished_status(response, config)
+                is_completed = response is not None and not value_is_empty and not unfinished
+                if unfinished in ("in_progress", "draft"):
+                    in_progress += 1
                 if is_completed:
                     completed += 1
                     
@@ -544,6 +563,7 @@ class TrackingService:
                 framework_id=framework_id,
                 total_disclosures=total,
                 completed_disclosures=completed,
+                in_progress_disclosures=in_progress,
                 pending_disclosures=pending,
                 assigned_count=assigned,
                 unassigned_count=unassigned,
@@ -652,6 +672,8 @@ class TrackingService:
             }
         
         configs = await self._configs.find(config_query, {"_id": 0}).to_list(500)
+        if framework_id.lower() == "brsr":
+            configs.sort(key=lambda c: c.get("order") or 0)
         
         # Get responses from organization_esg_responses (unified collection, flat storage)
         raw_responses = await self._responses.find(
@@ -800,6 +822,7 @@ class TrackingService:
             {
                 "organization_id": organization_id,
                 "entity_type": "esg_response",
+                "status": {"$in": ["pending", "in_review"]},
             },
             {"_id": 0, "entity_id": 1, "status": 1}
         ).to_list(1000)
@@ -903,7 +926,8 @@ class TrackingService:
                     response_value == [] or 
                     response_value == {}
                 )
-                is_completed = response is not None and not value_is_empty
+                progress_status = _unfinished_status(response, config)
+                is_completed = response is not None and not value_is_empty and not progress_status
                 resp_updated = None
                 days_since = None
                 is_stale = False
@@ -1009,8 +1033,8 @@ class TrackingService:
                 appr_status = None
                 if response and response.get("approval_status"):
                     appr_status = response.get("approval_status")
-                elif approval:
-                    appr_status = approval.get("status")
+                elif approval and not (response and response.get("status") == "completed"):
+                    appr_status = "pending_approval"  # first-time answer still in review; edits of a completed answer don't change its status
                 elif requires_appr:
                     appr_status = "not_required"  # Has assignment with requires_approval but no response yet
                 
@@ -1048,6 +1072,7 @@ class TrackingService:
                     domain=item_domain,  # The actual ESG domain (environment/social/governance)
                     framework_id=framework_id,
                     is_completed=is_completed,
+                    progress_status=progress_status,
                     completion_status=comp_status,
                     # Handle both dict and string response values (GRI uses strings, BRSR uses dicts)
                     response_data=response.get("value") if response and isinstance(response.get("value"), dict) else ({"value": response.get("value")} if response and response.get("value") is not None else None),
@@ -1168,6 +1193,7 @@ class TrackingService:
             framework_id=framework_id,
             total_disclosures=total,
             completed_disclosures=completed,
+            in_progress_disclosures=sum(1 for d in disclosures if d.progress_status in ("in_progress", "draft")),
             pending_disclosures=pending,
             assigned_count=assigned,
             unassigned_count=unassigned,
@@ -1320,8 +1346,16 @@ class TrackingService:
                 skipped_count += 1
                 continue
             
+            kpi_decision = await apply_decision(
+                {"organization_id": organization_id, "framework_id": request.framework_id, "reporting_period": reporting_period,
+                 "kpi_decisions": request.kpi_decisions}, q_key, assigned_by_user_id)
+            if kpi_decision == "skip":
+                skipped_count += 1
+                continue
+            
             # Build assignment data (similar to KPI metrics)
             assignment_data = {
+                "kpi_decision": kpi_decision,
                 "organization_id": organization_id,
                 "entity_type": "question",  # Required for read path compatibility
                 "entity_id": q_key,  # Required for read path compatibility

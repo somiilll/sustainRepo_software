@@ -20,6 +20,8 @@ Unique Key for Assignment:
 If facility_id is null, it's an organization-level assignment.
 """
 
+from modules.kpi_source.guard import apply_decision
+from .due_at import derive_due_at
 from typing import Optional, List, Dict, Any, Tuple
 from datetime import datetime, timezone
 import logging
@@ -76,6 +78,15 @@ class AssignmentServiceV2:
             "facility_id": data.get("facility_id"),  # null for org-level
             "reporting_period": data.get("reporting_period"),
         }
+
+    @staticmethod
+    def _validate_assignee_not_approver(data: Dict[str, Any], user_ids: List[str]) -> None:
+        """A user cannot both enter data and approve the same assignment."""
+        from fastapi import HTTPException
+        chain = [a if isinstance(a, str) else (a or {}).get("approver_id") for a in (data.get("approval_chain") or [])]
+        approvers = {a for a in chain if a} | ({data["approver_id"]} if data.get("approver_id") else set())
+        if approvers & set(user_ids or []):
+            raise HTTPException(status_code=400, detail="An approver cannot also be an assignee on the same assignment")
 
     @staticmethod
     def _validate_dates_within_reporting_period(data: Dict[str, Any]) -> None:
@@ -208,7 +219,9 @@ class AssignmentServiceV2:
             HTTPException(409): If conflicting assignment exists
         """
         from fastapi import HTTPException
+        from modules.kpi_source.guard import enforce_kpi_decision
         
+        await enforce_kpi_decision(data, created_by_user_id)
         now = datetime.now(timezone.utc)
         
         # =========================================================================
@@ -259,10 +272,14 @@ class AssignmentServiceV2:
         # CONFLICT VALIDATION: Prevent org-level + facility-level overlap
         # =========================================================================
         self._validate_dates_within_reporting_period(data)
+        self._validate_assignee_not_approver(data, user_ids)
         await self._validate_no_assignment_conflict(data)
         
         # Check for existing assignment
         existing = await self._assignments.find_one(unique_key, {"_id": 0})
+        
+        if not existing or data.get("filling_frequency") != existing.get("filling_frequency"):
+            await self._validate_frequency_allowed(data)
         
         if existing:
             # =========================================================================
@@ -319,6 +336,7 @@ class AssignmentServiceV2:
                 "filling_frequency": new_frequency,
                 "due_config": data.get("due_config"),
                 "due_date": data.get("due_date"),
+                "due_at": derive_due_at(data.get("due_date"), data.get("timezone", "Asia/Kolkata"), data.get("due_config")) if existing.get("entity_type") == "question" else existing.get("due_at"),
                 "reminder_enabled": data.get("reminder_enabled", False),
                 "reminder_config": data.get("reminder_config"),
                 "reminder_frequency": data.get("reminder_frequency"),
@@ -457,6 +475,7 @@ class AssignmentServiceV2:
                 "filling_frequency": data.get("filling_frequency"),
                 "due_config": data.get("due_config"),
                 "due_date": data.get("due_date"),
+                "due_at": derive_due_at(data.get("due_date"), data.get("timezone", "Asia/Kolkata"), data.get("due_config")) if data.get("entity_type") == "question" else None,
                 "reminder_enabled": data.get("reminder_enabled", False),
                 "reminder_config": data.get("reminder_config"),
                 "reminder_frequency": data.get("reminder_frequency"),
@@ -1214,6 +1233,22 @@ class AssignmentServiceV2:
     # CATEGORY EXPANSION
     # =========================================================================
     
+    async def _validate_frequency_allowed(self, data: Dict[str, Any]) -> None:
+        """Reject a filling frequency that ESG Config does not allow for the subcategory."""
+        from fastapi import HTTPException
+        from modules.esg_records.category_config_service import category_config_service
+
+        frequency = data.get("filling_frequency")
+        category, subcategory = data.get("category"), data.get("subcategory")
+        if data.get("entity_type", "record_category") != "record_category" or not (frequency and category and subcategory):
+            return
+        allowed = await category_config_service._esg_config_frequencies(category, subcategory)
+        if allowed and frequency not in allowed:
+            raise HTTPException(
+                status_code=400,
+                detail=f"'{frequency}' is not an allowed reporting frequency for {category} - {subcategory}. Allowed: {', '.join(allowed)}",
+            )
+
     async def _get_subcategories_for_category(
         self,
         category: str,
@@ -1340,9 +1375,14 @@ class AssignmentServiceV2:
             if not question_key:
                 continue
             
+            kpi_decision = await apply_decision(data, question_key, created_by_user_id)
+            if kpi_decision == "skip":
+                continue
+            
             # Build data for this question assignment
             question_data = {
                 **data,
+                "kpi_decision": kpi_decision,
                 "entity_type": "question",
                 "entity_id": question_key,
                 "section": section_id,

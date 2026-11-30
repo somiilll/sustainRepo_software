@@ -1,3 +1,4 @@
+import { formatDateTime as orgFormatDateTime } from '../utils/dateTimeUtils';
 import React, { useEffect, useState, useMemo } from 'react';
 import axios from 'axios';
 import { useAuth } from '../contexts/AuthContext';
@@ -823,8 +824,8 @@ export default function Scope3EF() {
                 </div>
               </div>
               <div className="pt-4 border-t text-xs text-text-muted">
-                <p>Created: {viewEntry.created_at ? new Date(viewEntry.created_at).toLocaleString() : '-'}</p>
-                {viewEntry.updated_at && <p>Updated: {new Date(viewEntry.updated_at).toLocaleString()}</p>}
+                <p>Created: {viewEntry.created_at ? orgFormatDateTime(viewEntry.created_at) : '-'}</p>
+                {viewEntry.updated_at && <p>Updated: {orgFormatDateTime(viewEntry.updated_at)}</p>}
               </div>
             </div>
           )}

@@ -2,14 +2,25 @@
 from datetime import datetime, timezone
 from typing import Any
 
+import re
+
 from shared.database.mongo import db
 from .timeline_contracts import QuestionResponseTimeline, QuestionTimelineEvent, TimelineActor, TimelineEvidenceState
+
+
+AUTO_APPROVED_MARKER = "approved at that level"
 
 
 class QuestionResponseTimelineService:
     """Normalizes existing questionnaire data sources without creating or migrating data."""
 
     SUPPORTED_FRAMEWORKS = {"BRSR", "GRI"}
+    MULTI_YEAR_QUESTIONS = {"brsr_a_turnover_rate"}
+
+    @staticmethod
+    def _previous_year(reporting_year: str) -> str | None:
+        match = re.search(r"(\d{4})-(\d{4})", reporting_year or "")
+        return f"FY {int(match[1]) - 1}-{int(match[1])}" if match else None
 
     @staticmethod
     def _actor(name: Any = None, email: Any = None) -> TimelineActor | None:
@@ -37,15 +48,32 @@ class QuestionResponseTimelineService:
         approval_requests: list[dict],
         version_events: list[dict],
         excluded_unscoped_events: int = 0,
+        evidence_events: list[dict] | None = None,
     ) -> QuestionResponseTimeline:
         events: list[QuestionTimelineEvent] = []
+        evidence_types = {"added": "EVIDENCE_ADDED", "reused": "EVIDENCE_LINKED", "removed": "EVIDENCE_REMOVED", "remove_requested": "EVIDENCE_REMOVAL_PROPOSED", "discarded": "EVIDENCE_DISCARDED", "restored": "EVIDENCE_RESTORED", "approved": "EVIDENCE_APPROVED"}
+        for entry in evidence_events or []:
+            events.append(QuestionTimelineEvent(
+                event_type=evidence_types.get(entry.get("action"), "EVIDENCE_UPDATED"),
+                timestamp=cls._timestamp(entry.get("performed_at")),
+                requester=cls._actor(entry.get("performed_by_name"), None),
+                source="report_evidence_history",
+                evidence_filename=entry.get("filename"),
+            ))
+        by_id = {submission.get("id"): submission for submission in submissions}
+        approver_submissions = {
+            request.get("_submission_id") for request in approval_requests
+            if any(AUTO_APPROVED_MARKER in (step.get("comment") or "") for step in request.get("steps_completed") or [])
+        }
         for submission in submissions:
+            if submission.get("id") in approver_submissions:
+                continue
             events.append(QuestionTimelineEvent(
                 event_type="SUBMITTED",
                 timestamp=cls._timestamp(submission.get("submitted_at") or submission.get("created_at")),
                 requester=cls._actor(submission.get("submitted_by_user_name"), submission.get("submitted_by_user_email")),
                 submitted_value=submission.get("previous_value"),
-                final_value=submission.get("value"),
+                final_value=submission.get("submitted_value", submission.get("value")),
                 source="esg_response_submissions",
                 evidence_state=TimelineEvidenceState.FOUND,
             ))
@@ -77,11 +105,29 @@ class QuestionResponseTimelineService:
                     source="question_audit_log",
                     evidence_state=TimelineEvidenceState.FOUND_PARTIAL if detail.get("submitted_by") is None else TimelineEvidenceState.FOUND,
                 ))
+            elif action == "kpi_override_reverted":
+                events.append(QuestionTimelineEvent(
+                    event_type="KPI_OVERRIDE_REVERTED",
+                    timestamp=cls._timestamp(audit.get("timestamp")),
+                    requester=cls._actor(approver_data.get("name"), approver_data.get("email")),
+                    submitted_value=detail.get("old_value"),
+                    final_value=detail.get("new_value"),
+                    source="question_audit_log",
+                ))
             elif action == "framework_linked":
                 events.append(QuestionTimelineEvent(
                     event_type="FRAMEWORK_LINKED",
                     timestamp=cls._timestamp(audit.get("timestamp")),
                     requester=cls._actor(approver_data.get("name"), approver_data.get("email")),
+                    submitted_value=detail.get("old_value"),
+                    final_value=detail.get("new_value"),
+                    source="question_audit_log",
+                ))
+            elif action == "org_profile_synced":
+                events.append(QuestionTimelineEvent(
+                    event_type="ORG_PROFILE_SYNCED",
+                    timestamp=cls._timestamp(audit.get("timestamp")),
+                    requester=cls._actor(approver_data.get("name"), None),
                     submitted_value=detail.get("old_value"),
                     final_value=detail.get("new_value"),
                     source="question_audit_log",
@@ -120,9 +166,18 @@ class QuestionResponseTimelineService:
             edits = {e.get("level"): e for e in request.get("approver_edits") or []}
             for step in request.get("steps_completed") or []:
                 if step.get("action") == "approve" and (step.get("level") or 1) < total:
-                    if "approved at that level" in (step.get("comment") or ""):
-                        continue
                     edit = edits.get(step.get("level"))
+                    if AUTO_APPROVED_MARKER in (step.get("comment") or ""):
+                        proposal = by_id.get(request.get("_submission_id"))
+                        if proposal:
+                            events.append(QuestionTimelineEvent(
+                                event_type="APPROVER_SUBMITTED", timestamp=cls._timestamp(step.get("timestamp")),
+                                requester=cls._actor(step.get("actor_name"), step.get("actor_email")),
+                                level=step.get("level"), total_levels=total, source="approval_requests",
+                                submitted_value=proposal.get("previous_value"),
+                                final_value=proposal.get("submitted_value", proposal.get("value")),
+                            ))
+                        continue
                     events.append(QuestionTimelineEvent(
                         event_type="LEVEL_APPROVED", timestamp=cls._timestamp(step.get("timestamp")),
                         requester=submitter, approver=cls._actor(step.get("actor_name"), step.get("actor_email")),
@@ -158,7 +213,7 @@ class QuestionResponseTimelineService:
 
         events.sort(key=lambda event: event.timestamp or "", reverse=True)
         sources = []
-        for source, rows in (("organization_esg_responses", [current_response] if current_response else []), ("esg_response_submissions", submissions), ("question_audit_log", audit_events), ("approval_requests", approval_requests), ("esg_responses_versions", version_events)):
+        for source, rows in (("organization_esg_responses", [current_response] if current_response else []), ("esg_response_submissions", submissions), ("question_audit_log", audit_events), ("approval_requests", approval_requests), ("esg_responses_versions", version_events), ("report_evidence_history", evidence_events or [])):
             if rows:
                 sources.append(source)
         state = TimelineEvidenceState.NOT_FOUND if not events and not current_response else (
@@ -203,10 +258,14 @@ class QuestionResponseTimelineService:
             {"record_id": question_key},
             {"_id": 0},
         ).to_list(100)
+        evidence_events = await db.report_evidence_history.find(
+            {"organization_id": organization_id, "framework": normalized_framework.lower(), "question_key": question_key, "reporting_period": reporting_year},
+            {"_id": 0},
+        ).to_list(200)
         unscoped_approval_events = await db.approval_history.count_documents(
             {"organization_id": organization_id, "entity_type": "esg_response", "entity_id": question_key, "reporting_year": {"$exists": False}}
         )
-        return self.build_timeline(
+        timeline = self.build_timeline(
             framework=normalized_framework,
             question_key=question_key,
             reporting_year=reporting_year,
@@ -216,7 +275,48 @@ class QuestionResponseTimelineService:
             approval_requests=approval_requests,
             version_events=version_events,
             excluded_unscoped_events=unscoped_approval_events,
+            evidence_events=evidence_events,
         )
+        if question_key in self.MULTI_YEAR_QUESTIONS:
+            await self._add_earlier_year_events(timeline, organization_id, normalized_framework, question_key, reporting_year)
+        return timeline
+
+    async def _add_earlier_year_events(self, timeline: QuestionResponseTimeline, organization_id: str, framework: str, question_key: str, reporting_year: str) -> None:
+        """Questions saved as separate rows per year also show the previous two years' changes, labelled by year."""
+        previous = self._previous_year(reporting_year)
+        prior = self._previous_year(previous) if previous else None
+        for label, period in (("Previous FY", previous), ("Prior FY", prior)):
+            if not period:
+                continue
+            audit_events = await db.question_audit_log.find(
+                {"$and": [
+                    {"$or": [{"organization_id": organization_id}, {"org_id": organization_id}]},
+                    {"question_key": question_key},
+                    {"$or": [{"reporting_period": period}, {"reporting_year": period}]},
+                ]},
+                {"_id": 0},
+            ).to_list(100)
+            earlier = self.build_timeline(
+                framework=framework, question_key=question_key, reporting_year=period, current_response=None,
+                submissions=[], audit_events=audit_events, approval_requests=[], version_events=[],
+            )
+            user_ids = {(a.get("performed_by") or {}).get("user_id") for a in audit_events if not (a.get("performed_by") or {}).get("name")} - {None}
+            users = {u["id"]: u async for u in db.users.find({"id": {"$in": list(user_ids)}}, {"_id": 0, "id": 1, "full_name": 1, "name": 1, "email": 1})}
+            names = {uid: self._actor(u.get("full_name") or u.get("name"), u.get("email")) for uid, u in users.items()}
+            by_stamp = {self._timestamp(a.get("timestamp")): (a.get("performed_by") or {}).get("user_id") for a in audit_events}
+            period_label = f"{label} ({period.replace('FY ', '')})"
+            for event in earlier.events:
+                event.period_label = period_label
+                if not event.requester:
+                    event.requester = names.get(by_stamp.get(event.timestamp))
+                for field in ("submitted_value", "final_value"):
+                    value = getattr(event, field)
+                    if isinstance(value, dict) and "current_fy" in value:
+                        setattr(event, field, {period_label if k == "current_fy" else k: v for k, v in value.items()})
+            timeline.events.extend(earlier.events)
+            if earlier.events and "question_audit_log" not in timeline.sources_used:
+                timeline.sources_used.append("question_audit_log")
+        timeline.events.sort(key=lambda event: event.timestamp or "", reverse=True)
 
 
 question_response_timeline_service = QuestionResponseTimelineService()

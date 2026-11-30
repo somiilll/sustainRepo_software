@@ -15,6 +15,7 @@ from modules.approval_workflow.approver_chain import approvers_at_level, normali
 from modules.esg_assignments.assignment_resolver import assignment_requires_approval
 
 from .contracts import (
+    _validate_reporting_period,
     ESG_SECTION, REPORTING_TYPE, CreateRecordRequest, 
     UpdateRecordRequest, RecordListFilters
 )
@@ -24,8 +25,30 @@ from .history_presenter import FieldHistoryPresenter
 from .version_utils import compare_versions, deletion_version_event, get_changed_field_paths, format_field_display_name
 
 
+DRAFT_OVERLAY_FIELDS = ("field_values", "notes", "source_of_information", "evidence_files", "reporting_period", "facility_id", "record_level")
+
+
+def own_drafts_clause(user_id: str) -> Dict[str, Any]:
+    """Records still in draft belong to their creator only."""
+    return {"$or": [{"status": {"$ne": "draft"}}, {"created_by": user_id}]}
+
+
+def _content_snapshot(snapshot: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    """The user-entered content of a record snapshot, used to diff versions."""
+    snapshot = snapshot or {}
+    content = {key: snapshot.get(key) for key in ("field_values", "reporting_period", "notes", "source_of_information", "facility_id", "record_level")}
+    content["evidence_files"] = ", ".join(sorted(
+        str((e or {}).get("filename") or (e or {}).get("name") or (e or {}).get("file_id") or "")
+        for e in snapshot.get("evidence_files") or [] if isinstance(e, dict))) or None
+    return {key: value for key, value in content.items() if value not in (None, {}, "")}
+
+
 class RecordAccessError(ValueError):
     """Raised when a user is not permitted to submit an ESG record."""
+
+
+class RecordPeriodError(RecordAccessError):
+    """Raised when a record's reporting period has no matching assigned task."""
 
 
 def previous_applied_version(versions: List[Dict[str, Any]], index: int) -> Optional[Dict[str, Any]]:
@@ -78,6 +101,11 @@ def enrich_proposal_diff_details(version: Dict[str, Any], proposal: Dict[str, An
     version["requested_by"] = version.get("requested_by") or proposal.get("submitted_by")
     version["requested_by_name"] = version.get("requested_by_name") or proposal.get("submitted_by_name")
     version["requested_by_email"] = version.get("requested_by_email") or proposal.get("submitted_by_email")
+
+
+def _is_energy_fuel_type_column(category: Dict[str, Any], field: Dict[str, Any], column: Dict[str, Any]) -> bool:
+    """Energy "By Fuel Type" rows must offer the Scope 1 fuel database names, even for configs saved before options_source existed."""
+    return category.get("category") == "Energy" and field.get("field_key") == "fuel_types" and column.get("key") == "fuel_type"
 
 
 class ESGRecordsService:
@@ -142,7 +170,7 @@ class ESGRecordsService:
             if category.get("section") == "environment"
             for field in category.get("fields", [])
             for column in field.get("table_columns", [])
-            if column.get("options_source") == "scope1_fuels"
+            if column.get("options_source") == "scope1_fuels" or _is_energy_fuel_type_column(category, field, column)
         ]
         if not fuel_columns:
             return
@@ -220,6 +248,9 @@ class ESGRecordsService:
             data.category, data.subcategory, data.field_values, is_draft=data.status == "draft"
         )
         
+        if data.status == "draft" and not is_admin and data.reporting_period:
+            _validate_reporting_period(data.reporting_period)
+
         # ACCESS CONTROL: Check if user has valid assignment
         assignment = None
         requires_approval = False
@@ -288,7 +319,7 @@ class ESGRecordsService:
                             if 0 <= month_idx < 12:
                                 month_display = month_names[month_idx]
                     period_str = f"{month_display} {rp.year}" if month_display else str(rp.year)
-                    raise RecordAccessError(
+                    raise RecordPeriodError(
                         f"No task assigned for period {period_str}. "
                         f"You can only submit data for periods assigned to you."
                     )
@@ -655,7 +686,7 @@ class ESGRecordsService:
                         if month and year:
                             return f"{month} {year}"
                         elif quarter and year:
-                            return f"{quarter} {year}"
+                            return f"{quarter} {rp.get('financial_year') or rp.get('calendar_year') or year}"
                         elif year:
                             return str(year)
                     return str(rp)
@@ -1211,6 +1242,9 @@ class ESGRecordsService:
             except ValueError as exc:
                 raise HTTPException(status_code=400, detail=str(exc))
         
+        if data.status == "draft" and current.get("status") != "draft":
+            return await self._save_user_edit_draft(section, current, user_id, data)
+
         # =========================================================================
         # ADMIN OVERRIDE: Delete any pending approval requests and proceed with edit
         # =========================================================================
@@ -1746,17 +1780,35 @@ class ESGRecordsService:
                 "default": {"$convert": {"input": "$reporting_period.month", "to": "int", "onError": 1, "onNull": 1}},
             }
         }
-        period_key_expression = {
-            "$add": [
-                {"$multiply": [{"$convert": {"input": "$reporting_period.year", "to": "int", "onError": 0, "onNull": 0}}, 100]},
-                month_number,
-            ]
-        }
+        rp = "$reporting_period"
+        year_n = {"$convert": {"input": f"{rp}.year", "to": "int", "onError": 0, "onNull": 0}}
+        quarter_n = {"$convert": {"input": {"$substrCP": [{"$ifNull": [f"{rp}.quarter", "Q1"]}, 1, 1]}, "to": "int", "onError": 1, "onNull": 1}}
+        fiscal_offset = {"$cond": [{"$or": [
+            {"$eq": [f"{rp}.year_type", "calendar"]},
+            {"$and": [{"$eq": [{"$ifNull": [f"{rp}.year_type", None]}, None]}, {"$eq": [{"$ifNull": [f"{rp}.financial_year", None]}, None]}]},
+        ]}, 0, 3]}
+        dated = {"$and": [{"$eq": [{"$type": f"{rp}.date"}, "string"]}, {"$in": [f"{rp}.reporting_type", ["daily", "weekly"]]}]}
+        period_start_index = {"$switch": {"branches": [
+            {"case": {"$eq": [f"{rp}.reporting_type", "quarterly"]}, "then": {"$add": [{"$multiply": [year_n, 12]}, {"$cond": [{"$eq": [f"{rp}.year_type", "calendar"]}, 0, 3]}, {"$multiply": [{"$subtract": [quarter_n, 1]}, 3]}]}},
+            {"case": {"$eq": [f"{rp}.reporting_type", "yearly"]}, "then": {"$add": [{"$multiply": [year_n, 12]}, fiscal_offset]}},
+            {"case": dated, "then": {"$add": [
+                {"$multiply": [{"$convert": {"input": {"$substrCP": [f"{rp}.date", 0, 4]}, "to": "int", "onError": 0, "onNull": 0}}, 12]},
+                {"$subtract": [{"$convert": {"input": {"$substrCP": [f"{rp}.date", 5, 2]}, "to": "int", "onError": 1, "onNull": 1}}, 1]}]}},
+        ], "default": {"$add": [{"$multiply": [year_n, 12]}, month_number, -1]}}}
+        period_span = {"$switch": {"branches": [
+            {"case": {"$eq": [f"{rp}.reporting_type", "quarterly"]}, "then": 2},
+            {"case": {"$eq": [f"{rp}.reporting_type", "yearly"]}, "then": 11},
+        ], "default": 0}}
+        period_end_index = {"$add": [period_start_index, period_span]}
+
+        def month_index(period: str) -> int:
+            return period_key(period) // 100 * 12 + period_key(period) % 100 - 1
+
         period_conditions = []
         if filters.period_start:
-            period_conditions.append({"$gte": [period_key_expression, period_key(filters.period_start)]})
+            period_conditions.append({"$gte": [period_end_index, month_index(filters.period_start)]})
         if filters.period_end:
-            period_conditions.append({"$lte": [period_key_expression, period_key(filters.period_end)]})
+            period_conditions.append({"$lte": [period_start_index, month_index(filters.period_end)]})
         if filters.period_start and filters.period_end and period_key(filters.period_start) > period_key(filters.period_end):
             raise ValueError("Start Period cannot be after End Period")
         if period_conditions:
@@ -1823,6 +1875,8 @@ class ESGRecordsService:
         
         if visibility:
             query = {"$and": [query, visibility]}
+        if user_id:
+            query = {"$and": [query, own_drafts_clause(user_id)]}
 
         # Count total
         total = await collection.count_documents(query)
@@ -1840,6 +1894,9 @@ class ESGRecordsService:
                 if record.get("facility_id") and not record.get("facility_name"):
                     record["facility_name"] = names.get(record["facility_id"])
         
+        if user_id:
+            await self._apply_user_drafts(section, org_id, user_id, records)
+
         # Enrich records with user's pending proposals (if user_id provided)
         if user_id and records:
             from modules.approval_workflow.proposal_service import proposal_service
@@ -2032,6 +2089,7 @@ class ESGRecordsService:
                 "facility_id": record.get("facility_id"),
                 "reporting_period": record.get("reporting_period"),
                 "field_values": record.get("field_values"),
+                **{k: record.get(k) for k in ("category_id", "sub_subcategory", "field_definitions", "source_of_information", "notes", "evidence_files")},
             },
             
             "submitted_by": user_id,
@@ -2326,7 +2384,15 @@ class ESGRecordsService:
             previous = previous_applied_version(versions, i)
             previous_values = ((previous or {}).get("snapshot") or {}).get("field_values")
             current_values = (v.get("snapshot") or {}).get("field_values")
-            if v.get("field_diffs") is None:
+            if not v.get("field_diffs") and v.get("change_type") in ("approved", "updated") and v.get("version", 1) > 1 and previous:
+                content_changes = compare_versions(_content_snapshot(previous.get("snapshot")), _content_snapshot(v.get("snapshot")))
+                v["field_diffs"] = [
+                    {"field": c["field"], "display_name": format_field_display_name(c["field"]), "old_value": c["old"], "new_value": c["new"]}
+                    for c in content_changes
+                ]
+                if proposal and not v.get("submitted_field_diffs") and not v.get("approver_edited"):
+                    v["submitted_field_diffs"] = list(v["field_diffs"])
+            elif v.get("field_diffs") is None:
                 if v.get("version", 1) > 1 and previous:
                     changes = compare_versions(previous.get("snapshot", {}), v.get("snapshot", {}))
                     v["field_diffs"] = [
@@ -2338,18 +2404,110 @@ class ESGRecordsService:
             for diff_key in ("field_diffs", "submitted_field_diffs", "approver_field_diffs"):
                 if v.get(diff_key):
                     v[diff_key] = presenter.present(v[diff_key], previous_values, current_values)
+            visible_diffs = [d for d in v.get("field_diffs") or [] if d.get("field") != "approval_status"]
+            if v["change_type"] == "updated" and not visible_diffs and not proposal and previous:
+                v["no_changes_note"] = self._describe_empty_update(versions, v, previous)
         
-        return self._split_multi_level_versions(versions, proposals_by_id)
+        pending_rows = await self._pending_proposal_rows(record_id, versions)
+        superseded_rows = await self._auto_rejected_rows(record_id, presenter)
+        rows = pending_rows + superseded_rows + self._split_multi_level_versions(versions, proposals_by_id)
+        rows.sort(key=lambda r: str(r.get("created_at") or ""), reverse=True)
+        return rows
+
+    async def _auto_rejected_rows(self, record_id: str, presenter) -> List[Dict[str, Any]]:
+        """History rows for edits the system rejected because another edit for the record was approved first."""
+        proposals = await db.approval_requests.find(
+            {"entity_id": record_id, "entity_type": "esg_record", "status": "rejected", "auto_rejected": True}, {"_id": 0}).to_list(50)
+        rows: List[Dict[str, Any]] = []
+        for proposal in proposals:
+            diffs = [{"field": i.get("field_key"), "display_name": (i.get("field_key") or "").replace("_", " ").title(),
+                      "old_value": i.get("old_value"), "new_value": i.get("new_value")}
+                     for i in (proposal.get("entity_snapshot") or {}).get("changes_summary", []) if i.get("field_key")]
+            diffs = presenter.present(diffs, None, None) if diffs else diffs
+            winner = await db.approval_requests.find_one({"id": proposal.get("auto_rejected_because")}, {"_id": 0, "submitted_by_name": 1, "steps_completed": 1, "resolved_by_name": 1})
+            approver_step = next((st for st in reversed((winner or {}).get("steps_completed") or []) if st.get("action") == "approve"), {})
+            approver_name = approver_step.get("actor_name") or (winner or {}).get("resolved_by_name") or "System"
+            base = {"record_id": record_id, "proposal_id": proposal.get("id"), "submitted_field_diffs": [], "approver_field_diffs": [],
+                    "approver_edits": [], "level_approvals": [], "approver_stages": [], "snapshot": {}}
+            rows.append({**base, "id": f"{proposal['id']}-submitted", "change_type": "submitted", "event_title": "Update Submitted",
+                         "created_at": proposal.get("submitted_at"), "changed_by_name": proposal.get("submitted_by_name"), "field_diffs": diffs})
+            rows.append({**base, "id": f"{proposal['id']}-auto-rejected", "change_type": "rejected", "event_title": "Update Rejected",
+                         "created_at": proposal.get("resolved_at"), "changed_by_name": approver_name, "rejected_by_name": approver_name,
+                         "requested_by_name": proposal.get("submitted_by_name"), "field_diffs": diffs,
+                         "rejection_reason": "Another update for this record" + (f" (by {winner['submitted_by_name']})" if winner and winner.get("submitted_by_name") else "") + " was approved first",
+                         "change_reason": None})
+        return rows
+
+    @staticmethod
+    def _describe_empty_update(versions: List[Dict[str, Any]], version: Dict[str, Any], previous: Dict[str, Any]) -> str:
+        """Explain an 'Updated' history row that carries no visible value changes."""
+        labels = {"pending_approval": "Pending approval", "not_required": "Not required", "approved": "Approved", "rejected": "Rejected"}
+        before = (previous.get("snapshot") or {}).get("approval_status")
+        after = (version.get("snapshot") or {}).get("approval_status")
+        if before != after and after:
+            return f"Approval status: {labels.get(before, before or '-')} → {labels.get(after, after)}"
+        if after == "pending_approval" and any(x.get("change_type") == "rejected" and str(x.get("created_at")) < str(version.get("created_at")) for x in versions):
+            return "Resubmitted without changes"
+        return "Saved without changes"
+
+    async def _pending_proposal_rows(self, record_id: str, versions: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+        """History rows for approvals still in progress (newest first): submitted, each approved level, awaiting next level."""
+        proposals = await db.approval_requests.find(
+            {"entity_id": record_id, "entity_type": "esg_record", "request_type": {"$ne": "delete"}, "status": {"$in": ["pending", "in_review"]}},
+            {"_id": 0},
+        ).sort("submitted_at", -1).to_list(10)
+        created_times = [datetime.fromisoformat(str(v["created_at"])) for v in versions if v.get("change_type") == "created" and v.get("created_at")]
+        rows: List[Dict[str, Any]] = []
+        for proposal in proposals:
+            total = proposal.get("total_levels") or 1
+            approvals = [st for st in proposal.get("steps_completed") or [] if st.get("action") == "approve"]
+            edits = {st.get("level"): ", ".join(st.get("edited_fields") or []) for st in approvals if st.get("edited_fields")}
+            base = {"record_id": record_id, "proposal_id": proposal.get("id"), "field_diffs": [], "submitted_field_diffs": [],
+                    "approver_field_diffs": [], "approver_edits": [], "level_approvals": [], "approver_stages": [], "snapshot": {}}
+            next_level = (max([st.get("level") or 1 for st in approvals] or [0])) + 1
+            proposal_rows = [{**base, "id": f"{proposal['id']}-awaiting", "change_type": "awaiting",
+                              "event_title": f"Awaiting Level {next_level} of {total} approval" if total > 1 else "Awaiting approval",
+                              "created_at": (approvals[-1].get("timestamp") if approvals else proposal.get("submitted_at")) or datetime.now(timezone.utc).isoformat(),
+                              "changed_by_name": None}]
+            for st in reversed(approvals):
+                level = st.get("level") or 1
+                comment = (st.get("comment") or "").strip()
+                proposal_rows.append({**base, "id": f"{proposal['id']}-level-{level}", "change_type": "level_approved",
+                                      "event_title": f"Level {level} of {total} Approved", "created_at": st.get("timestamp"),
+                                      "changed_by_name": st.get("actor_name") or st.get("actor_email") or "Approver",
+                                      "change_reason": comment if comment and comment.lower() != "approved" else None,
+                                      "no_changes_note": f"Edited: {edits[level]}" if level in edits else "Approved without changes"})
+            submitted_at = proposal.get("submitted_at")
+            is_new_record = submitted_at and any(abs((datetime.fromisoformat(str(submitted_at)) - t).total_seconds()) < 10 for t in created_times)
+            is_first_submission = not any(x.get("change_type") == "approved" and str(x.get("created_at")) < str(submitted_at) for x in versions)
+            if not is_new_record:
+                proposal_rows.append({**base, "id": f"{proposal['id']}-submitted", "change_type": "submitted", "event_title": "Submitted for Approval" if is_first_submission else "Update Submitted",
+                                      "created_at": submitted_at, "changed_by_name": proposal.get("submitted_by_name")})
+            rows.extend(proposal_rows)
+        return rows
 
     @staticmethod
     def _split_multi_level_versions(versions: List[Dict[str, Any]], proposals_by_id: Dict[str, Any]) -> List[Dict[str, Any]]:
         """Show submission, each intermediate approval and the final approval as separate history entries."""
-        ascending = len(versions) < 2 or (versions[0].get("version") or 0) <= (versions[-1].get("version") or 0)
+        ascending = len(versions) < 2 or str(versions[0].get("created_at")) <= str(versions[-1].get("created_at"))
+        created_at_times = [datetime.fromisoformat(str(x["created_at"])) for x in versions
+                            if x.get("change_type") == "created" and x.get("created_at")]
         result: List[Dict[str, Any]] = []
         for v in versions:
             approvals = v.get("level_approvals") or []
             proposal = proposals_by_id.get(v.get("proposal_id")) or {}
-            if not approvals or v.get("change_type") != "approved":
+            final_type = v.get("change_type")
+            if not approvals and final_type in ("approved", "rejected") and proposal:
+                submitted_at = proposal.get("submitted_at") or v.get("created_at")
+                if not any(abs((datetime.fromisoformat(str(submitted_at)) - t).total_seconds()) < 10 for t in created_at_times):
+                    first = not any(x.get("change_type") == "approved" and str(x.get("created_at")) < str(submitted_at) for x in versions)
+                    submitted_row = {**v, "id": f"{v['id']}-submitted", "change_type": "submitted",
+                                     "event_title": "Submitted for Approval" if first else "Update Submitted", "created_at": submitted_at,
+                                     "changed_by_name": v.get("requested_by_name"), "change_reason": None, "approver_edits": [],
+                                     "field_diffs": (v.get("submitted_field_diffs") or []) if final_type == "approved" else []}
+                    result.extend([submitted_row, v] if ascending else [v, submitted_row])
+                    continue
+            if not approvals or final_type not in ("approved", "rejected"):
                 result.append(v)
                 continue
             total = approvals[0]["total_levels"]
@@ -2357,21 +2515,31 @@ class ESGRecordsService:
             legacy_edits = {e.get("level"): ", ".join(e.get("fields") or []) for e in v.get("approver_edits") or []}
             blank = {"submitted_field_diffs": [], "approver_field_diffs": [], "approver_edited": False, "approver_edits": [],
                      "level_approvals": [], "approver_stages": []}
-            rows = [{**v, **blank, "id": f"{v['id']}-submitted", "change_type": "submitted", "event_title": "Update Submitted",
-                     "created_at": proposal.get("submitted_at") or v.get("created_at"), "changed_by_name": v.get("requested_by_name"),
-                     "field_diffs": v.get("submitted_field_diffs") or []}]
+            submitted_at = proposal.get("submitted_at") or v.get("created_at")
+            is_new_record = any(abs((datetime.fromisoformat(str(submitted_at)) - t).total_seconds()) < 10 for t in created_at_times)
+            is_first_submission = not any(x.get("change_type") == "approved" and str(x.get("created_at")) < str(submitted_at) for x in versions)
+            rows = [] if is_new_record else [{**v, **blank, "id": f"{v['id']}-submitted", "change_type": "submitted", "event_title": "Submitted for Approval" if is_first_submission else "Update Submitted",
+                     "created_at": submitted_at, "changed_by_name": v.get("requested_by_name"),
+                     "field_diffs": v.get("submitted_field_diffs") or [], "change_reason": None}]
             for la in approvals:
                 stage = stages.get(la["level"])
+                comment = (la.get("comment") or "").strip()
                 rows.append({**v, **blank, "id": f"{v['id']}-level-{la['level']}", "change_type": "level_approved",
                              "event_title": f"Level {la['level']} of {total} Approved", "created_at": la.get("at") or v.get("created_at"),
                              "changed_by_name": la["by"], "approver_modification_title": "Modified by approver" if stage else None,
                              "field_diffs": (stage or {}).get("diffs") or [],
+                             "change_reason": comment if comment and comment.lower() != "approved" else None,
                              "no_changes_note": None if stage else (f"Edited: {legacy_edits[la['level']]}" if la["level"] in legacy_edits else "Approved without changes")})
-            final_stage = stages.get(total)
-            rows.append({**v, **blank, "event_title": f"Level {total} of {total} Approved (Final)",
-                         "approver_modification_title": "Modified by approver" if final_stage else None,
-                         "field_diffs": (final_stage or {}).get("diffs") or [],
-                         "no_changes_note": None if final_stage else (f"Edited: {legacy_edits[total]}" if total in legacy_edits else "Approved without changes")})
+            if final_type == "rejected":
+                reject_step = next((st for st in reversed(proposal.get("steps_completed") or []) if st.get("action") == "reject"), {})
+                reject_level = reject_step.get("level") or total
+                rows.append({**v, **blank, "event_title": f"Level {reject_level} of {total} Rejected"})
+            else:
+                final_stage = stages.get(total)
+                rows.append({**v, **blank, "event_title": f"Level {total} of {total} Approved (Final)",
+                             "approver_modification_title": "Modified by approver" if final_stage else None,
+                             "field_diffs": (final_stage or {}).get("diffs") or [],
+                             "no_changes_note": None if final_stage else (f"Edited: {legacy_edits[total]}" if total in legacy_edits else "Approved without changes")})
             result.extend(rows if ascending else reversed(rows))
         return result
     
@@ -2400,6 +2568,7 @@ class ESGRecordsService:
         subcategory: str = None,
         category_list: List[str] = None,
         visibility: Optional[Dict[str, Any]] = None,
+        user_id: Optional[str] = None,
     ) -> Dict[str, Any]:
         """Get record statistics for an organization.
         
@@ -2419,6 +2588,8 @@ class ESGRecordsService:
             base_filter["subcategory"] = subcategory
         if visibility:
             base_filter = {"$and": [base_filter, visibility]}
+        if user_id:
+            base_filter = {"$and": [base_filter, own_drafts_clause(user_id)]}
         
         # Total records
         total = await collection.count_documents(base_filter)
@@ -2442,7 +2613,13 @@ class ESGRecordsService:
             by_reporting_type[doc["_id"]] = doc["count"]
         
         # By status
-        drafts = await collection.count_documents({**base_filter, "status": "draft"})
+        drafts = await collection.count_documents({"$and": [base_filter, {"status": "draft"}]})
+        if user_id:
+            edit_draft_ids = [d["record_id"] for d in await db.esg_record_drafts.find(
+                {"organization_id": org_id, "section": section, "user_id": user_id}, {"_id": 0, "record_id": 1}).to_list(1000)]
+            if edit_draft_ids:
+                drafts += await collection.count_documents(
+                    {"$and": [base_filter, {"id": {"$in": edit_draft_ids}, "status": {"$ne": "draft"}}]})
         completed = await collection.count_documents({**base_filter, "status": "completed"})
         
         # By approval_status
@@ -2585,8 +2762,14 @@ class ESGRecordsService:
         if facility_id:
             query["facility_id"] = facility_id
         if assigned_to:
-            query["assigned_to_user_id"] = assigned_to
-        if status:
+            assigned_ids = await db.esg_assignment_assignees.distinct(
+                "assignment_id", {"organization_id": org_id, "user_id": assigned_to, "removed_at": None}
+            )
+            query["$or"] = [{"id": {"$in": assigned_ids}}, {"assigned_to_user_id": assigned_to}]
+        if status == "overdue":
+            query["status"] = {"$nin": ["completed", "approved"]}
+            query["due_date"] = {"$lt": datetime.now(timezone.utc).isoformat()}
+        elif status:
             query["status"] = status
 
         assignments_cursor = db.esg_assignments.find(query, {"_id": 0})
@@ -2743,12 +2926,17 @@ class ESGRecordsService:
         section: str,
         reporting_period: Optional[str] = None,
         framework: Optional[str] = None,
+        category: Optional[str] = None,
+        facility_id: Optional[str] = None,
+        assigned_to: Optional[str] = None,
     ) -> Dict[str, Any]:
         """Get tracker statistics."""
         # Get total categories
         cat_query = {"section": section, "is_active": True}
         if framework:
             cat_query["frameworks"] = framework
+        if category:
+            cat_query["category"] = category
         category_docs = await self._categories.find(cat_query, {"_id": 0, "category": 1, "subcategory": 1, "sub_subcategory": 1}).to_list(2000)
         total_categories = len(category_docs)
 
@@ -2759,8 +2947,15 @@ class ESGRecordsService:
         }
         if reporting_period:
             assign_query["reporting_period"] = reporting_period
+        if facility_id:
+            assign_query["facility_id"] = facility_id
+        if assigned_to:
+            assigned_ids = await db.esg_assignment_assignees.distinct(
+                "assignment_id", {"organization_id": org_id, "user_id": assigned_to, "removed_at": None}
+            )
+            assign_query["id"] = {"$in": assigned_ids}
         assignments = await db.esg_assignments.find(
-            assign_query, {"_id": 0, "category": 1, "subcategory": 1, "sub_subcategory": 1, "status": 1, "due_date": 1}).to_list(20000)
+            assign_query, {"_id": 0, "id": 1, "category": 1, "subcategory": 1, "sub_subcategory": 1, "status": 1, "due_date": 1}).to_list(20000)
 
         def covers(a: Dict[str, Any], d: Dict[str, Any]) -> bool:
             return (a.get("category") == d["category"]
@@ -2783,10 +2978,13 @@ class ESGRecordsService:
             if any(a.get("due_date") and str(a["due_date"]) < now for a in open_items):
                 overdue += 1
 
-        awaiting_approval = await db.approval_requests.count_documents({
+        approval_query = {
             "organization_id": org_id, "entity_type": "esg_record", "status": "pending",
             "entity_snapshot.category": {"$in": list({d["category"] for d in category_docs})},
-        })
+        }
+        if reporting_period:
+            approval_query["workflow_id"] = {"$in": [f"assignment_{a['id']}" for a in assignments]}
+        awaiting_approval = await db.approval_requests.count_documents(approval_query)
 
         return {
             "total_categories": total_categories,
@@ -3141,6 +3339,45 @@ class ESGRecordsService:
     # =========================================================================
     # Draft Methods
     # =========================================================================
+
+    async def _save_user_edit_draft(
+        self, section: str, current: Dict[str, Any], user_id: str, data: UpdateRecordRequest
+    ) -> Dict[str, Any]:
+        """Keep an edit of a saved record as the user's private draft; the live record stays untouched."""
+        overlay = {}
+        for key in data.model_fields_set & set(DRAFT_OVERLAY_FIELDS):
+            value = getattr(data, key)
+            overlay[key] = value.model_dump() if hasattr(value, "model_dump") else value
+        now = datetime.now(timezone.utc)
+        key = {"organization_id": current.get("org_id"), "section": section, "record_id": current["id"], "user_id": user_id}
+        existing = await db.esg_record_drafts.find_one(key, {"_id": 0, "draft_data": 1})
+        merged = {**(existing or {}).get("draft_data", {}), **overlay}
+        await db.esg_record_drafts.update_one(
+            key,
+            {"$set": {"draft_data": merged, "status": "draft", "updated_at": now},
+             "$setOnInsert": {"id": str(uuid.uuid4()), "created_at": now}},
+            upsert=True,
+        )
+        return {**current, **merged, "_user_draft": True}
+
+    async def _apply_user_drafts(
+        self, section: str, org_id: str, user_id: str, records: List[Dict[str, Any]]
+    ) -> None:
+        """Show the user's own edit drafts over the saved values (others keep seeing the saved record)."""
+        if not records:
+            return
+        drafts = await db.esg_record_drafts.find(
+            {"organization_id": org_id, "section": section, "user_id": user_id,
+             "record_id": {"$in": [r["id"] for r in records]}},
+            {"_id": 0, "record_id": 1, "draft_data": 1, "updated_at": 1},
+        ).to_list(len(records))
+        by_record = {d["record_id"]: d for d in drafts}
+        for record in records:
+            draft = by_record.get(record["id"])
+            if draft:
+                record.update(draft.get("draft_data") or {})
+                record["_user_draft"] = True
+                record["_draft_updated_at"] = draft.get("updated_at")
 
     async def get_user_drafts(
         self,

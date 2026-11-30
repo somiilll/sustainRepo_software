@@ -1,7 +1,11 @@
 import { useLinkedFrameworks, LinkedFromTag } from '../modules/framework-links';
+import QuestionEvidence from './QuestionEvidence';
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import axios from 'axios';
+import { postQuestionResponse } from '../lib/kpiOverride';
 import { useAuth } from '../contexts/AuthContext';
+import useKpiOverrides from '../hooks/useKpiOverrides';
+import MatchKpiButton from './kpi-source/MatchKpiButton';
 import { useDateFormatter } from '../hooks/useDateFormatter';
 import { Card } from './ui/card';
 import { Button } from './ui/button';
@@ -80,6 +84,7 @@ export default function GRIQuestionnaire({ section, reportingPeriod: externalPer
   const [openDisclosures, setOpenDisclosures] = useState({});
   const [organization, setOrganization] = useState(null);
   const [reportingPeriod, setReportingPeriod] = useState(externalPeriod || null);
+  const { overrides: kpiOverrides, refresh: refreshKpiOverrides } = useKpiOverrides({ framework: 'GRI', period: reportingPeriod, enabled: canEditNotes, getAuthHeader });
   const topics = useMemo(() => {
     const byName = new Map();
     disclosures.forEach((disclosure) => {
@@ -269,8 +274,7 @@ export default function GRIQuestionnaire({ section, reportingPeriod: externalPer
   const saveResponse = async (responseKey, status = 'completed') => {
     setSaving(prev => ({ ...prev, [responseKey]: true }));
     try {
-      const response = await axios.post(
-        `${API}/api/esg-questionnaire/response`,
+      const response = await postQuestionResponse(`${API}/api/esg-questionnaire/response`,
         {
           question_key: responseKey,
           value: responses[responseKey] || '',
@@ -438,8 +442,7 @@ export default function GRIQuestionnaire({ section, reportingPeriod: externalPer
           // Save each sub-question response
           q.sub_questions.forEach(sub => {
             savePromises.push(
-              axios.post(
-                `${API}/api/esg-questionnaire/response`,
+              postQuestionResponse(`${API}/api/esg-questionnaire/response`,
                 {
                   question_key: sub.response_key,
                   value: responses[sub.response_key] || '',
@@ -453,8 +456,7 @@ export default function GRIQuestionnaire({ section, reportingPeriod: externalPer
         } else {
           // Save simple question response
           savePromises.push(
-            axios.post(
-              `${API}/api/esg-questionnaire/response`,
+            postQuestionResponse(`${API}/api/esg-questionnaire/response`,
               {
                 question_key: q.question_key,
                 value: responses[q.question_key] || '',
@@ -507,9 +509,9 @@ export default function GRIQuestionnaire({ section, reportingPeriod: externalPer
   const getStatusBadge = (status) => {
     switch (status) {
       case 'approved':
-        return <Badge className="bg-green-100 text-green-800 border-green-200"><CheckCircle2 className="w-3 h-3 mr-1" />Completed, Approved</Badge>;
+        return <Badge className="bg-green-100 text-green-800 border-green-200"><CheckCircle2 className="w-3 h-3 mr-1" />Approved</Badge>;
       case 'saved_approved':
-        return <Badge className="bg-green-100 text-green-800 border-green-200"><CheckCircle2 className="w-3 h-3 mr-1" />Completed, Approved</Badge>;
+        return <Badge className="bg-green-100 text-green-800 border-green-200"><CheckCircle2 className="w-3 h-3 mr-1" />Approved</Badge>;
       case 'completed':
         return <Badge className="bg-green-100 text-green-800 border-green-200"><CheckCircle2 className="w-3 h-3 mr-1" />Completed</Badge>;
       case 'pending_approval':
@@ -521,7 +523,7 @@ export default function GRIQuestionnaire({ section, reportingPeriod: externalPer
       case 'editing':
         return <Badge className="bg-orange-100 text-orange-800 border-orange-200"><Clock className="w-3 h-3 mr-1" />Editing</Badge>;
       case 'rejected':
-        return <Badge className="bg-red-100 text-red-800 border-red-200"><Circle className="w-3 h-3 mr-1" />Completed, Rejected</Badge>;
+        return <Badge className="bg-red-100 text-red-800 border-red-200"><Circle className="w-3 h-3 mr-1" />Rejected</Badge>;
       case 'in_progress':
         return <Badge className="bg-blue-100 text-blue-800 border-blue-200"><Clock className="w-3 h-3 mr-1" />In Progress</Badge>;
       case 'superseded':
@@ -619,6 +621,9 @@ export default function GRIQuestionnaire({ section, reportingPeriod: externalPer
             )}
             {getStatusBadge(question.status)}
             <LinkedFromTag questionKey={question.question_key} />
+            <MatchKpiButton framework="GRI" questionKey={question.question_key} label={question.description} period={reportingPeriod}
+                            overrides={kpiOverrides} getAuthHeader={getAuthHeader} onResolved={() => { refreshKpiOverrides(); fetchDisclosures(); }} />
+            <QuestionEvidence framework="gri" questionKey={question.question_key} reportingPeriod={reportingPeriod} canEdit={canEditQuestion} />
             {!hasSubQuestions && <Button
               variant="ghost"
               size="sm"
@@ -921,9 +926,6 @@ export default function GRIQuestionnaire({ section, reportingPeriod: externalPer
                     <span className="font-medium text-text-primary text-sm truncate">
                       {disclosure.disclosure_name}
                     </span>
-                    <Badge variant="secondary" className="text-[10px] shrink-0 hidden sm:inline-flex">
-                      {disclosure.material_topic}
-                    </Badge>
                     {/* <span className="text-[11px] text-text-muted shrink-0">
                       {disclosure.questions.length}q
                     </span> */}
