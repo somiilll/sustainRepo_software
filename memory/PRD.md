@@ -1231,3 +1231,10 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 - Health & Safety section: stat tiles (incidents, fatalities, LTIFR) plus monthly incident chart with value pills (MonthlyTrendChart `pointLabels`).
 - Complaints Filed Against / Complaint Categories replaced by Internal complaint types (bars) and Customer complaint types (lollipops); backend returns `internal_complaint_types` / `customer_complaint_types`.
 - Not run through testing_agent (user asked not to).
+
+
+## PCF module replaced (uploaded sustainrepo-pcf zip)
+- Backend: `backend/modules/pcf/` (adapters, ai, api, core, engine, reference, reports, seed) mounted at `/api/pcf/*` via `app.include_router` in server.py with `pcf_studio` entitlement. Host auth + host Mongo (`pcf_*` collections), per-org demo seed on first request.
+- Frontend: `frontend/src/modules/pcf/{module,ui}` (TSX converted to JSX), route `pcf-studio/*`, sidebar children Analytics/Products/Emission Factors/Methodology.
+- New env vars: PCF_SEED_DEMO, PCF_AI_MODEL, PCF_CBAM_API_BASE (reuses existing ANTHROPIC_API_KEY, MONGO_URL, FRONTEND_URL).
+- Status: backend endpoints curl-checked; frontend UI not visually tested (user said dont test).
