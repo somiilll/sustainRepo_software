@@ -164,6 +164,23 @@ const sidebarConfig = [
     ],
   },
   {
+    key: 'value_chain',
+    label: 'Value Chain',
+    icon: 'Network',
+    children: [
+      { key: 'value_chain.analysis', label: 'Analysis', icon: 'LayoutDashboard', path: '/value-chain' },
+      { key: 'value_chain.products', label: 'Products', icon: 'Package', path: '/value-chain/products' },
+      { key: 'value_chain.assignments', label: 'Assignments', icon: 'ClipboardCheck', path: '/value-chain/assignments' },
+      { key: 'value_chain.simulator', label: 'Sourcing Simulator', icon: 'Shuffle', path: '/value-chain/simulator' },
+      { key: 'value_chain.suppliers', label: 'Supplier Engagement', icon: 'Handshake', path: '/value-chain/suppliers' },
+      { key: 'value_chain.factors', label: 'Emission Factors', icon: 'FlaskConical', path: '/value-chain/factors' },
+      { key: 'value_chain.my_tasks', label: 'My Tasks', icon: 'ClipboardList', path: '/value-chain-supplier', supplierOnly: true },
+      { key: 'value_chain.my_compare', label: 'How You Compare', icon: 'BarChart3', path: '/value-chain-supplier/compare', supplierOnly: true },
+      { key: 'value_chain.my_history', label: 'History', icon: 'History', path: '/value-chain-supplier/history', supplierOnly: true },
+      { key: 'value_chain.my_caps', label: 'Action Plans', icon: 'ShieldAlert', path: '/value-chain-supplier/caps', supplierOnly: true },
+    ],
+  },
+  {
     key: 'cbam',
     label: 'CBAM',
     icon: 'Ship',

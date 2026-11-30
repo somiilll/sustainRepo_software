@@ -78,6 +78,8 @@ import WorkflowTracker from './pages/WorkflowTracker';
 import WorkflowMyTask from './pages/WorkflowMyTask';
 import PeerBenchmarking from './pages/PeerBenchmarking';
 import PcfModule from './modules/pcf/module/PcfModule';
+import ValueChainCustomerModule from './modules/value-chain/customer/CustomerModule';
+import ValueChainSupplierModule, { ValueChainPublicPage } from './modules/value-chain/supplier/SupplierModule';
 import CbamModule, { CbamPublicPage } from './modules/cbam/module/CbamModule';
 import SupplierPortal from './modules/cbam/module/pages/SupplierPortal';
 import VerifierPortal from './modules/cbam/module/pages/VerifierPortal';
@@ -191,6 +193,7 @@ const AppRoutes = () => {
         <Route path="/login" element={user ? <Navigate to={defaultRoute} replace /> : <Login />} />
         <Route path="/cbam/supplier/:token" element={<CbamPublicPage><SupplierPortal /></CbamPublicPage>} />
         <Route path="/cbam/verifier/:token" element={<CbamPublicPage><VerifierPortal /></CbamPublicPage>} />
+        <Route path="/vc-verify/:code" element={<ValueChainPublicPage />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="/" element={user ? <Navigate to={defaultRoute} replace /> : <Navigate to="/login" replace />} />
@@ -389,6 +392,8 @@ const AppRoutes = () => {
           <Route path="peer-benchmarking" element={<PeerBenchmarking />} />
           <Route path="cbam/*" element={<EntitlementRoute entitlement="cbam" moduleName="CBAM"><CbamModule /></EntitlementRoute>} />
           <Route path="pcf-studio/*" element={<EntitlementRoute entitlement="pcf_studio" moduleName="PCF Studio"><PcfModule /></EntitlementRoute>} />
+          <Route path="value-chain/*" element={<EntitlementRoute entitlement="value_chain" moduleName="Value Chain"><ValueChainCustomerModule /></EntitlementRoute>} />
+          <Route path="value-chain-supplier/*" element={<ValueChainSupplierModule />} />
           
           {/* Supplier Assessment Routes (Customer Admin) */}
           <Route path="supplier-assessment" element={<AdminRoute><SupplierAssessmentPeriodProvider><SupplierAssessmentAdminLayout /></SupplierAssessmentPeriodProvider></AdminRoute>}>

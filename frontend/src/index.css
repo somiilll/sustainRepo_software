@@ -86,3 +86,9 @@ h1, h2, h3, h4, h5, h6 {
 .dash-rise:nth-child(6) { animation-delay: 0.25s; }
 .dash-rise:nth-child(n+7) { animation-delay: 0.3s; }
 @media (prefers-reduced-motion: reduce) { .dash-rise { animation: none; } }
+
+/* Value Chain tables: semibold dark header, tall rows, soft hover. Opt in with className="tbl-head" on <thead>. */
+.tbl-head th { font-size: 13px; font-weight: 600; color: #334155; padding-bottom: 0.75rem; border-bottom: 1px solid #e2e8f0; white-space: nowrap; }
+.tbl-head ~ tbody td { padding-top: 0.8rem; padding-bottom: 0.8rem; vertical-align: middle; }
+.tbl-head ~ tbody tr { border-color: #eef2f1; }
+.tbl-head ~ tbody tr:hover { background: #f8fafc; }
