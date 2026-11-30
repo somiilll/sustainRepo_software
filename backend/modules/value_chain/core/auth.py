@@ -1,4 +1,4 @@
-"""Value Chain auth: reuses the platform login. Two principals, picked by the platform user type.
+"""PCF auth: reuses the platform login. Two principals, picked by the platform user type.
 
 `customer_user` and `supplier_user` are separate dependencies, so a supplier can never reach a customer route and the
 other way round. Supplier routes always filter by the supplier record linked to the user's organization, never by a
@@ -51,7 +51,7 @@ async def supplier_user(request: Request, host_user: dict = Depends(get_current_
         if rel and rel.get("is_active") is not False:
             live.append(s)
     if not live:
-        raise HTTPException(403, "No customer has set up Value Chain footprint requests for your company")
+        raise HTTPException(403, "No customer has set up PCF footprint requests for your company")
     wanted = request.headers.get("X-VC-Customer")
     s = next((x for x in live if x["customer_id"] == wanted), live[0])
     return Principal(kind="supplier", user_id=host_user["id"], email=host_user.get("email", ""),
@@ -61,7 +61,7 @@ async def supplier_user(request: Request, host_user: dict = Depends(get_current_
 def need_role(*roles: str):
     async def dep(p: Principal = Depends(customer_user)) -> Principal:
         if p.role not in roles:
-            raise HTTPException(403, "Only organization admins can change Value Chain data")
+            raise HTTPException(403, "Only organization admins can change PCF data")
         return p
     return dep
 

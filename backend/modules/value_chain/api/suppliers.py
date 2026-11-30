@@ -30,7 +30,7 @@ async def _own_supplier(p: Principal, sid: str) -> dict:
 
 @router.get("/suppliers/available")
 async def available_suppliers(p: Principal = Depends(customer_user)):
-    """Platform suppliers (Supplier Assessment) that are not yet part of Value Chain."""
+    """Platform suppliers (Supplier Assessment) that are not yet part of PCF."""
     taken = {s.get("relationship_id") for s in await store.suppliers.find({"customer_id": p.customer_id})}
     rels = host_db.supplier_relationships.find({"customer_org_id": p.customer_id, "is_active": {"$ne": False}}, {"_id": 0})
     return [{"relationship_id": r["id"], "name": r.get("company_name") or r.get("vendor_code", ""),
@@ -57,7 +57,7 @@ async def create_supplier(body: SupplierIn, p: Principal = Depends(can_write)):
     if not rel:
         raise HTTPException(422, "Pick a supplier from your Supplier Assessment list")
     if await store.suppliers.one({"customer_id": p.customer_id, "relationship_id": rel["id"]}):
-        raise HTTPException(409, "This supplier is already in Value Chain")
+        raise HTTPException(409, "This supplier is already in PCF")
     data = body.model_dump(mode="json", exclude={"relationship_id"})
     s = await store.suppliers.insert({**data, "name": rel.get("company_name") or rel.get("vendor_code", ""),
                                       "contact_email": rel.get("contact_email", ""), "contact_name": data["contact_name"] or rel.get("contact_person", ""),
@@ -77,7 +77,7 @@ async def update_supplier(sid: str, body: SupplierIn, p: Principal = Depends(can
 
 @router.post("/suppliers/{sid}/status")
 async def set_supplier_status(sid: str, body: dict, p: Principal = Depends(can_write)):
-    """Disable or enable a supplier in Value Chain: its users lose access to these requests at once."""
+    """Disable or enable a supplier in PCF: its users lose access to these requests at once."""
     await _own_supplier(p, sid)
     status = body.get("status")
     if status not in ("active", "disabled"):

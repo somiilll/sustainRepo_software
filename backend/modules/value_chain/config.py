@@ -1,4 +1,4 @@
-"""Value Chain module runtime configuration, read from the host backend/.env."""
+"""PCF module runtime configuration, read from the host backend/.env."""
 import os
 from pathlib import Path
 

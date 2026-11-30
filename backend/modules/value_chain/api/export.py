@@ -49,7 +49,7 @@ async def export_xlsx(year: int | None = None, p: Principal = Depends(customer_u
     wb = Workbook()
     ws = wb.active
     ws.title = "Summary"
-    ws["A1"] = "Value Chain Footprint: purchased goods"
+    ws["A1"] = "PCF Footprint: purchased goods"
     ws["A1"].font = TITLE_FONT
     info = [
         ("Company", cust.get("name", "")),

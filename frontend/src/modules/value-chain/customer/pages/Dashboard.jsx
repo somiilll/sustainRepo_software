@@ -396,7 +396,7 @@ export default function Dashboard() {
     Approved: GREEN
   };
   return <>
-      <PageHeader icon={<LayoutDashboard size={22} />} title="Value Chain Footprint" subtitle="Purchased goods, from approved supplier footprints only." right={<div className="flex flex-wrap items-center gap-2">
+      <PageHeader icon={<LayoutDashboard size={22} />} title="PCF Footprint" subtitle="Purchased goods, from approved supplier footprints only." right={<div className="flex flex-wrap items-center gap-2">
 
           {!empty && <ExportButtons year={year} />}
           <Select value={year} onChange={e => setYear(e.target.value ? Number(e.target.value) : "")} className="!w-36"><option value="">All years</option>{d.years.map(y => <option key={y} value={y}>{y}</option>)}</Select>

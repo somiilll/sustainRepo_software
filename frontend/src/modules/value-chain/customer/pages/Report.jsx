@@ -45,14 +45,14 @@ export default function Report() {
   const company = me.data?.customer_name || me.data?.customer?.name || "";
   return <div className="mx-auto max-w-4xl bg-white text-slate-900 print:max-w-none">
       <div className="mb-6 flex items-center justify-between print:hidden">
-        <Link to="/value-chain" className="flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:underline"><ArrowLeft size={15} />Back to Value Chain Footprint</Link>
+        <Link to="/value-chain" className="flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:underline"><ArrowLeft size={15} />Back to PCF Footprint</Link>
         <Button onClick={() => window.print()}><Printer size={16} />Print or save as PDF</Button>
       </div>
       <div className="rounded-xl border border-slate-200 p-8 print:border-0 print:p-0">
         <div className="flex items-start justify-between border-b-2 border-brand-800 pb-4">
           <div>
-            <div className="text-xs font-semibold uppercase tracking-wider text-brand-700">SustainRepo · Value Chain Footprint report</div>
-            <h1 className="mt-1 text-2xl font-bold">Value Chain Footprint: purchased goods</h1>
+            <div className="text-xs font-semibold uppercase tracking-wider text-brand-700">SustainRepo · PCF Footprint report</div>
+            <h1 className="mt-1 text-2xl font-bold">PCF Footprint: purchased goods</h1>
             <div className="mt-1 text-sm text-slate-600">{company && <>{company} · </>}{year ? `Reporting year ${year}` : "All reporting years"}</div>
           </div>
           <div className="text-right text-xs text-slate-500">Created {fmtDate(new Date().toISOString())}</div>
