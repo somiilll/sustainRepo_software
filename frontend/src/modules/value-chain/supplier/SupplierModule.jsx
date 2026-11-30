@@ -48,7 +48,7 @@ export function ValueChainPublicPage() {
 export default function ValueChainSupplierModule() {
   return (
     <QueryClientProvider client={qc}>
-      <div className="cbam-root" data-testid="value-chain-supplier-module">
+      <div className="cbam-root pt-3" data-testid="value-chain-supplier-module">
         <CustomerSwitch />
         <Routes>
           <Route index element={<Tasks />} />

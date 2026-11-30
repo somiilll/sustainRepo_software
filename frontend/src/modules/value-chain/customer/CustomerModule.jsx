@@ -22,7 +22,7 @@ export default function ValueChainCustomerModule() {
   return (
     <QueryClientProvider client={vcQueryClient}>
       <ReadOnlyContext.Provider value={readOnly}>
-        <div className="cbam-root" data-testid="value-chain-module">
+        <div className="cbam-root pt-3" data-testid="value-chain-module">
           {readOnly && <div className="mb-4 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800" data-testid="vc-read-only-banner">Read-only: only organization admins can change PCF data.</div>}
           <Routes>
             <Route index element={<Navigate to={`${B}/analysis`} replace />} />

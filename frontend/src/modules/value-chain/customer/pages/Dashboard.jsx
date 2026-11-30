@@ -1,10 +1,10 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ClipboardCheck, Clock, FileDown, FileSpreadsheet, Layers, LayoutDashboard, ShieldAlert } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
+import { useContext, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { AnalysisView } from "./Analysis";
 import { Bar, BarChart, CartesianGrid, Cell, ReferenceLine, ResponsiveContainer, Sankey, Tooltip, XAxis, YAxis } from "recharts";
-import { Badge, Button, Card, Empty, Kpi, Modal, PageHeader, Select, STATUS_TONE, cx } from "../../shared";
+import { Badge, Button, Card, Empty, Kpi, Modal, PageHeader, ReadOnlyContext, Select, STATUS_TONE, cx } from "../../shared";
 import { api } from "../api";
 const GREEN = "#16a34a",
   SLATE = "#64748b",
@@ -267,7 +267,7 @@ function Flow({
     });
   };
   const height = Math.min(560, Math.max(320, f.data.nodes.length * 26));
-  return <Card title="Flow: product → item → supplier" subtitle={f.data.links.length ? `tCO₂e · showing ${f.shownItems} of ${f.totalItems} items · click a block to follow its path` : "tCO₂e"} right={<div className="flex flex-wrap justify-end gap-2">
+  return <Card className="my-4" title="Flow: product → item → supplier" subtitle={f.data.links.length ? `tCO₂e · showing ${f.shownItems} of ${f.totalItems} items · click a block to follow its path` : "tCO₂e"} right={<div className="flex flex-wrap justify-end gap-2">
         <Select value={product} onChange={e => {
       setProduct(e.target.value);
       setSel(null);
@@ -401,11 +401,11 @@ export default function Dashboard() {
           {!empty && <ExportButtons year={year} />}
           <Select value={year} onChange={e => setYear(e.target.value ? Number(e.target.value) : "")} className="!w-36"><option value="">All years</option>{d.years.map(y => <option key={y} value={y}>{y}</option>)}</Select>
         </div>} />
-      {!empty && <div className="-mt-2 mb-5 flex gap-1 border-b border-slate-200">
+      {!empty && <div className="mb-5 flex gap-1 border-b border-slate-200">
           {VIEWS.map(v => <button key={v.id} onClick={() => setView(v.id)} className={cx("-mb-px border-b-2 px-4 py-2 text-sm font-medium", view === v.id ? "border-brand-800 text-brand-800" : "border-transparent text-slate-500 hover:text-slate-800")}>{v.label}</button>)}
           <span className="ml-auto self-center pb-1 text-xs text-slate-400">{view === "overview" ? "Headline figures" : view === "drill" ? "Click a row to go one level deeper" : "Put 2 to 4 side by side"}</span>
         </div>}
-      {empty ? <Empty title="No products yet">Create a product, split its items between suppliers and assign it.</Empty> : view !== "overview" ? <AnalysisView key={`${view}-${params.get("by") || ""}`} tab={view} year={year} start={params.get("by") || ""} /> : <div className="space-y-4">
+      {empty ? <Empty title="No products yet">Create a product, split its items between suppliers and assign it.<DemoLoader /></Empty> : view !== "overview" ? <AnalysisView key={`${view}-${params.get("by") || ""}`} tab={view} year={year} start={params.get("by") || ""} /> : <div className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
             <Kpi label="Total footprint" value={fmt(d.scope3_t, 1)} unit="tCO₂e" icon={<Layers size={14} />} hint={d.coverage_pct < 99.9 ? `Counted part only. Full coverage: about ${fmt(d.extrapolated_t, 1)} t (estimate)` : "Full coverage"} />
             <Kpi label="Coverage" value={fmt(d.coverage_pct, 0)} unit="%" accent={d.coverage_pct >= 80 ? GREEN : AMBER} hint="Product lines with an approved footprint" />
@@ -456,6 +456,35 @@ export default function Dashboard() {
           {d.gaps.length > 0 && <Gaps gaps={d.gaps} />}
         </div>}
     </>;
+}
+function DemoLoader() {
+  const qc = useQueryClient();
+  const readOnly = useContext(ReadOnlyContext);
+  const [state, setState] = useState("idle");
+  const [err, setErr] = useState("");
+  if (readOnly) return null;
+  const load = async () => {
+    setState("running");
+    setErr("");
+    try {
+      await api.post("/customer/demo/load");
+      for (;;) {
+        await new Promise(r => setTimeout(r, 3000));
+        const st = await api.get("/customer/demo/status");
+        if (st.state === "done") break;
+        if (st.state === "failed") throw new Error(st.log.join(" "));
+      }
+      qc.invalidateQueries();
+      setState("done");
+    } catch (e) {
+      setErr(e.message);
+      setState("idle");
+    }
+  };
+  return <div className="mt-4">
+      <Button onClick={load} disabled={state === "running"} data-testid="pcf-load-demo-button">{state === "running" ? "Loading demo data..." : "Load demo data"}</Button>
+      {err && <p className="mt-2 text-sm text-red-600">{err}</p>}
+    </div>;
 }
 function ExportButtons({
   year

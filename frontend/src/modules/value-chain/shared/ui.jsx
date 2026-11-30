@@ -115,15 +115,15 @@ export function PageHeader({
   subtitle,
   right
 }) {
-  return <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+  return <div className="mb-7 flex flex-col gap-4 border-b border-stone-200 pb-5 xl:flex-row xl:items-center xl:justify-between" data-testid="pcf-page-header">
       <div className="flex items-center gap-3">
-        {icon && <div className="grid h-11 w-11 place-items-center rounded-xl bg-sky-100 text-sky-700">{icon}</div>}
+        {icon && <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-800 shadow-sm">{icon}</div>}
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">{title}</h1>
-          {subtitle && <p className="text-sm text-slate-500">{subtitle}</p>}
+          <h1 className="text-3xl font-bold text-emerald-950">{title}</h1>
+          {subtitle && <p className="text-sm text-stone-600">{subtitle}</p>}
         </div>
       </div>
-      <div className="flex items-center gap-2">{right}</div>
+      <div className="flex flex-wrap items-center gap-2">{right}</div>
     </div>;
 }
 export function Empty({

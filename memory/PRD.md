@@ -1245,3 +1245,9 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 - Env added: VC_AI_MODEL (reuses ANTHROPIC_API_KEY, FRONTEND_URL, MONGO_URL).
 - Status: backend curl-checked (me, suppliers, available, factors, products, dashboard); customer Suppliers screen screenshot-checked. NOT tested: supplier portal, task builder, review, CAPs, simulator, exports, AI invoice import. User asked not to test.
 - Known gap: auto-reminder scheduler not ported (reminders only manual); uploads stored on local disk `backend/storage/value_chain`.
+
+## PCF (Supplier Assessment) follow-up - 2026-11-30
+- Routes moved to `/supplier-assessment/pcf/*` (customer) and `/supplier-assessment/pcf-supplier/*` (supplier); sidebar group PCF under Supplier Assessment.
+- Demo data from the zip's scripts ported to `backend/modules/value_chain/demo_seed.py` (runs scripts in `value_chain/demo/` in-process through the module endpoints; demo suppliers have `demo: true`, no platform login). Admin endpoint `POST /api/value-chain/customer/demo/load?replace=true`, status `GET .../demo/status`; "Load demo data" button on empty PCF Analysis. Loaded for ORG1 (replaced earlier TEST_ products/assignments).
+- PageHeader restyled to match Supplier Assessment > Suppliers (border-b, emerald tile, text-3xl); Flow card spacing fixed.
+- Not ported: demo "ageing" step (demo.py), hourly reminder scheduler.
