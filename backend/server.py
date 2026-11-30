@@ -273,8 +273,6 @@ from modules.supplier_assessment.router import router as supplier_assessment_rou
 api_router.include_router(supplier_assessment_router, tags=["Supplier Assessment"], dependencies=[Depends(require_entitlement("supplier_assessment"))])
 
 # Product Carbon Footprint Studio (preserved engine through authenticated adapters)
-from modules.pcf.router import router as pcf_router
-api_router.include_router(pcf_router, tags=["PCF Studio"], dependencies=[Depends(require_entitlement("pcf_studio"))])
 
 # Sustainability Module Configuration (Organization-scoped modules/KPIs/questions)
 from modules.sustainability_config.router import router as sustainability_config_router
@@ -4037,6 +4035,8 @@ for _cbam_router in (cbam_router, cbam_workflow.router, cbam_operator.router):
     app.include_router(_cbam_router, tags=["CBAM"], dependencies=[Depends(require_entitlement("cbam"))])
 from modules.cron_jobs.router import router as cron_jobs_router
 app.include_router(cron_jobs_router)
+from modules.pcf.api.routes import router as pcf_router
+app.include_router(pcf_router, tags=["PCF Studio"], dependencies=[Depends(require_entitlement("pcf_studio"))])
 for _cbam_public in (cbam_public, cbam_workflow.public, cbam_operator.public):
     app.include_router(_cbam_public, tags=["CBAM public portals"])
 

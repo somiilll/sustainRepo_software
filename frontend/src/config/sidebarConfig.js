@@ -156,7 +156,12 @@ const sidebarConfig = [
     key: 'pcf_studio',
     label: 'PCF',
     icon: 'PackageSearch',
-    path: '/pcf-studio',
+    children: [
+      { key: 'pcf_studio.analytics', label: 'Analytics', icon: 'Gauge', path: '/pcf-studio' },
+      { key: 'pcf_studio.products', label: 'Products', icon: 'Package', path: '/pcf-studio/products' },
+      { key: 'pcf_studio.factors', label: 'Emission Factors', icon: 'Library', path: '/pcf-studio/factors' },
+      { key: 'pcf_studio.settings', label: 'Methodology', icon: 'Settings2', path: '/pcf-studio/settings' },
+    ],
   },
   {
     key: 'cbam',
