@@ -8,6 +8,7 @@ from fastapi import Depends, HTTPException, Request
 from pydantic import BaseModel
 
 from modules.auth.dependencies import get_current_user
+from modules.entitlements.service import resolve_entitlements
 from shared.database.mongo import db as host_db
 
 from .store import store
@@ -49,7 +50,9 @@ async def supplier_user(request: Request, host_user: dict = Depends(get_current_
     for s in links:
         rel = await host_db.supplier_relationships.find_one({"customer_org_id": s["customer_id"], "supplier_org_id": org_id}, {"is_active": 1})
         if rel and rel.get("is_active") is not False:
-            live.append(s)
+            ent = await resolve_entitlements(s["customer_id"])
+            if ent.get("supplier_assessment") and ent.get("value_chain"):
+                live.append(s)
     if not live:
         raise HTTPException(403, "No customer has set up PCF footprint requests for your company")
     wanted = request.headers.get("X-VC-Customer")
