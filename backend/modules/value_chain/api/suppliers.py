@@ -48,7 +48,7 @@ async def list_suppliers(p: Principal = Depends(customer_user)):
         s["users"] = [u for u in users if u["supplier_id"] == s["id"]]
         mine = [a for a in assigns if a["supplier_id"] == s["id"]]
         s["tasks"] = {"total": len(mine), "approved": sum(1 for a in mine if a["status"] == "Approved")}
-    return sups
+    return [{k: v for k, v in x.items() if k != "_id"} for x in sups]
 
 
 @router.post("/suppliers")
@@ -111,4 +111,4 @@ async def audit_list(targets: str = "", prefix: str = "", limit: int = 200, p: P
             names.setdefault(d.get("key", ""), d.get("name", ""))
     for r in rows:
         r["target_name"] = names.get(r.get("target", ""), "")
-    return rows
+    return [{k: v for k, v in x.items() if k != "_id"} for x in rows]

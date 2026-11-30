@@ -1238,3 +1238,10 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 - Frontend: `frontend/src/modules/pcf/{module,ui}` (TSX converted to JSX), route `pcf-studio/*`, sidebar children Analytics/Products/Emission Factors/Methodology.
 - New env vars: PCF_SEED_DEMO, PCF_AI_MODEL, PCF_CBAM_API_BASE (reuses existing ANTHROPIC_API_KEY, MONGO_URL, FRONTEND_URL).
 - Status: backend endpoints curl-checked; frontend UI not visually tested (user said dont test).
+
+## Value Chain module (uploaded sustainrepo-scope31 zip) - 2026-11-30
+- Added next to PCF (PCF kept). Backend `backend/modules/value_chain/` mounted at `/api/value-chain/{customer,supplier}/*` (entitlement `value_chain`, supplier routes and public `/verify/{code}` unguarded by entitlement). Host auth and Mongo (`vc_*` collections); customers = platform orgs, suppliers = existing supplier relationships (Supplier Assessment), supplier users = platform supplier users. Own login/invite flow and hourly reminder scheduler removed.
+- Frontend `frontend/src/modules/value-chain/{shared,customer,supplier}`; routes `/value-chain/*`, `/value-chain-supplier/*`, public `/vc-verify/:code`; sidebar "Value Chain"; entitlement toggle in Sustainability Config.
+- Env added: VC_AI_MODEL (reuses ANTHROPIC_API_KEY, FRONTEND_URL, MONGO_URL).
+- Status: backend curl-checked (me, suppliers, available, factors, products, dashboard); customer Suppliers screen screenshot-checked. NOT tested: supplier portal, task builder, review, CAPs, simulator, exports, AI invoice import. User asked not to test.
+- Known gap: auto-reminder scheduler not ported (reminders only manual); uploads stored on local disk `backend/storage/value_chain`.
