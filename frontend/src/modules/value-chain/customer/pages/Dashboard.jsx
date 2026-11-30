@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ClipboardCheck, Clock, FileDown, FileSpreadsheet, Layers, LayoutDashboard, ShieldAlert } from "lucide-react";
-import { useContext, useMemo, useRef, useState } from "react";
+import { createElement, useContext, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { AnalysisView } from "./Analysis";
 import { Bar, BarChart, CartesianGrid, Cell, ReferenceLine, ResponsiveContainer, Sankey, Tooltip, XAxis, YAxis } from "recharts";
@@ -183,7 +183,7 @@ function ItemCompare({
         </ResponsiveContainer>}
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs">
         {rows.some(r => r.outlier) ? <span className="text-red-700">Red: more than 25% above the median.</span> : <span />}
-        {rows.length > 1 && <Link className="font-medium text-brand-700 hover:underline" to={`/supplier-assessment/pcf/simulator?item=${iid}`}>What if we shift the shares? Open the simulator →</Link>}
+        {rows.length > 1 && <Link className="font-medium text-brand-700 hover:underline" to={`/supplier-assessment/pcf/simulator?item=${iid}`}>Open the simulator →</Link>}
       </div>
     </Card>;
 }
@@ -316,7 +316,14 @@ function Flow({
             cursor: "pointer"
           }} opacity={on ? 1 : 0.25} onClick={() => setSel(sel === index ? null : index)} onMouseMove={e => show(e, payload.name, nodeTotal(index))} onMouseLeave={() => setTip(null)}>
                   <rect x={x} y={y} width={width} height={h} fill={color} stroke={sel === index ? "#0f172a" : "none"} strokeWidth={2} />
-                  <text x={x + width + 6} y={y + h / 2} dy={4} fontSize={11} fontWeight={sel === index ? 700 : 400} fill="#334155">{cut(payload.name, 26)}</text>
+                  {createElement("text", {
+            x: x + width + 6,
+            y: y + h / 2,
+            dy: 4,
+            fontSize: 11,
+            fontWeight: sel === index ? 700 : 400,
+            fill: "#334155"
+          }, cut(payload.name, 26))}
                 </g>;
         }}>
           </Sankey>
@@ -403,12 +410,12 @@ export default function Dashboard() {
         </div>} />
       {!empty && <div className="mb-5 flex gap-1 border-b border-slate-200">
           {VIEWS.map(v => <button key={v.id} onClick={() => setView(v.id)} className={cx("-mb-px border-b-2 px-4 py-2 text-sm font-medium", view === v.id ? "border-brand-800 text-brand-800" : "border-transparent text-slate-500 hover:text-slate-800")}>{v.label}</button>)}
-          <span className="ml-auto self-center pb-1 text-xs text-slate-400">{view === "overview" ? "Headline figures" : view === "drill" ? "Click a row to go one level deeper" : "Put 2 to 4 side by side"}</span>
+          <span className="ml-auto self-center pb-1 text-xs text-slate-400">{view === "overview" ? "" : view === "drill" ? "Click a row to go one level deeper" : "Put 2 to 4 side by side"}</span>
         </div>}
       {empty ? <Empty title="No products yet">Create a product, split its items between suppliers and assign it.<DemoLoader /></Empty> : view !== "overview" ? <AnalysisView key={`${view}-${params.get("by") || ""}`} tab={view} year={year} start={params.get("by") || ""} /> : <div className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-            <Kpi label="Total footprint" value={fmt(d.scope3_t, 1)} unit="tCO₂e" icon={<Layers size={14} />} hint={d.coverage_pct < 99.9 ? `Counted part only. Full coverage: about ${fmt(d.extrapolated_t, 1)} t (estimate)` : "Full coverage"} />
-            <Kpi label="Coverage" value={fmt(d.coverage_pct, 0)} unit="%" accent={d.coverage_pct >= 80 ? GREEN : AMBER} hint="Product lines with an approved footprint" />
+            <Kpi label="Total footprint" value={fmt(d.scope3_t, 1)} unit="tCO₂e" icon={<Layers size={14} />} hint={d.coverage_pct < 99.9 ? "Counted part only" : undefined} />
+            <Kpi label="Coverage" value={fmt(d.coverage_pct, 0)} unit="%" accent={d.coverage_pct >= 80 ? GREEN : AMBER} />
             <Kpi label="Waiting for review" value={d.awaiting_review} accent={AMBER} icon={<ClipboardCheck size={14} />} hint={<Link className="underline" to="/supplier-assessment/pcf/assignments">Open assignments</Link>} />
             <Kpi label="Overdue tasks" value={d.overdue} accent={d.overdue ? RED : GREEN} icon={<Clock size={14} />} />
             <Kpi label="Open CAPs" value={d.caps.open} accent={d.caps.overdue ? RED : BLUE} icon={<ShieldAlert size={14} />} hint={<><Link className="underline" to="/supplier-assessment/pcf/suppliers?tab=caps">{d.caps.overdue} overdue</Link> · {fmt(d.caps.emissions_t, 1)} tCO₂e</>} />
@@ -429,7 +436,7 @@ export default function Dashboard() {
           <div className="grid items-stretch gap-4 lg:grid-cols-3">
             <div className="lg:col-span-2">{d.by_item.length > 0 && <ItemCompare items={d.by_item} />}</div>
             <Card className="h-full" title="Task progress" subtitle="Tasks by status">
-              <ResponsiveContainer width="100%" height={170}>
+              <div className="relative h-full min-h-[170px]"><div className="absolute inset-0"><ResponsiveContainer width="100%" height="100%">
                 <BarChart data={funnel} margin={{
               top: 4,
               left: -20,
@@ -447,7 +454,7 @@ export default function Dashboard() {
               }} />
                   <Bar dataKey="n" radius={[4, 4, 0, 0]}>{funnel.map(f => <Cell key={f.status} fill={funnelColor[f.status]} />)}</Bar>
                 </BarChart>
-              </ResponsiveContainer>
+              </ResponsiveContainer></div></div>
             </Card>
           </div>
 
