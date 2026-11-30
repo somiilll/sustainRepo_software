@@ -5,7 +5,6 @@ import { useAuth } from "../../../contexts/AuthContext";
 import Assignments from "./pages/Assignments";
 import Dashboard from "./pages/Dashboard";
 import Engagement from "./pages/Engagement";
-import Factors from "./pages/Factors";
 import ProductDetail from "./pages/ProductDetail";
 import Products from "./pages/Products";
 import Report from "./pages/Report";
@@ -37,7 +36,7 @@ export default function ValueChainCustomerModule() {
             <Route path="report" element={<Report />} />
             <Route path="workflow" element={<Navigate to={`${B}/suppliers?tab=workflow`} replace />} />
             <Route path="suppliers" element={<Engagement />} />
-            <Route path="factors" element={<Factors />} />
+            <Route path="factors" element={<Navigate to={`${B}/analysis`} replace />} />
             <Route path="outbox" element={<Navigate to={`${B}/suppliers?tab=outbox`} replace />} />
             <Route path="*" element={<Navigate to={`${B}/analysis`} replace />} />
           </Routes>

@@ -1,11 +1,10 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes } from "react-router-dom";
 import { useAuth } from "../../../contexts/AuthContext";
 import { ReadOnlyContext } from "../ui";
 import Analytics from "./pages/Analytics";
 import Products from "./pages/Products";
 import ProductDetail from "./pages/ProductDetail";
-import Factors from "./pages/Factors";
 import Methodology from "./pages/Methodology";
 
 const qc = new QueryClient({
@@ -27,7 +26,7 @@ export default function PcfModule() {
             <Route index element={<Analytics />} />
             <Route path="products" element={<Products />} />
             <Route path="products/:id" element={<ProductDetail />} />
-            <Route path="factors" element={<Factors />} />
+            <Route path="factors" element={<Navigate to="/pcf-studio" replace />} />
             <Route path="settings" element={<Methodology />} />
           </Routes>
         </div>

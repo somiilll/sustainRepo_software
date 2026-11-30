@@ -110,7 +110,7 @@ export default function ProductDetail() {
   return <div>
       {node}
       {/* header */}
-      <div className="border-b border-line bg-white px-7 pb-5 pt-4">
+      <div className="-mx-4 border-b border-line bg-white px-6 pb-5 pt-4 lg:-mx-5 lg:-mt-4 lg:px-8">
         <Link to="/pcf-studio/products" className="inline-flex items-center gap-1.5 text-sm text-ink-soft hover:text-ink"><ArrowLeft size={14} /> Back to products</Link>
         <div className="mt-3 flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">
@@ -212,7 +212,7 @@ export default function ProductDetail() {
         </div>
 
         {/* tabs */}
-        <div className="inline-flex flex-wrap rounded-full border border-line bg-white p-1">
+        <div className="mb-5 flex w-fit flex-wrap rounded-full border border-line bg-white p-1">
           {TABS.map(t => <button key={t.v} onClick={() => setTab(t.v)} className={`flex items-center gap-1.5 rounded-full px-4 py-1.5 text-sm ${tab === t.v ? "bg-brand text-white" : t.grave && !grave ? "text-gray-400 hover:bg-gray-50" : "text-ink hover:bg-gray-50"}`}>
               {t.icon} {t.label} {t.v in p && <span className={`ml-0.5 text-xs ${tab === t.v ? "text-white/80" : "text-ink-soft"}`}>{p[t.v].length}</span>}
             </button>)}

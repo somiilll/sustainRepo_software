@@ -44,7 +44,7 @@ export function DashboardHeader({
   onFilters,
   activeFilters = 0
 }) {
-  return <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-white px-7 py-4">
+  return <div className="-mx-4 flex flex-wrap items-center justify-between gap-3 border-b border-line bg-white px-6 py-4 lg:-mx-5 lg:-mt-4 lg:px-8">
       <div className="flex min-w-0 items-center gap-3">
         <div className="flex h-10 w-12 shrink-0 items-center justify-center rounded-md border border-line bg-black text-[9px] font-bold text-white">ORG1</div>
         <div className="min-w-0">
@@ -74,7 +74,7 @@ export function PageHeader({
   actions,
   subtitle
 }) {
-  return <div className="flex items-center justify-between border-b border-line px-7 py-5">
+  return <div className="-mx-4 flex items-center justify-between border-b border-line bg-white px-6 py-5 lg:-mx-5 lg:-mt-4 lg:px-8">
       <div className="flex items-center gap-4">
         <span className="inline-flex h-12 w-12 items-center justify-center rounded-xl border border-blue-100 bg-blue-50 text-blue-600">{icon}</span>
         <div>

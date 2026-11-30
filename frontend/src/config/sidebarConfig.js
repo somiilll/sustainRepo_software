@@ -159,7 +159,6 @@ const sidebarConfig = [
     children: [
       { key: 'pcf_studio.analytics', label: 'Analytics', icon: 'Gauge', path: '/pcf-studio' },
       { key: 'pcf_studio.products', label: 'Products', icon: 'Package', path: '/pcf-studio/products' },
-      { key: 'pcf_studio.factors', label: 'Emission Factors', icon: 'Library', path: '/pcf-studio/factors' },
       { key: 'pcf_studio.settings', label: 'Methodology', icon: 'Settings2', path: '/pcf-studio/settings' },
     ],
   },
@@ -198,7 +197,6 @@ const sidebarConfig = [
           { key: 'value_chain.assignments', label: 'Assignments', icon: 'ClipboardCheck', path: '/supplier-assessment/pcf/assignments' },
           { key: 'value_chain.simulator', label: 'Sourcing Simulator', icon: 'Shuffle', path: '/supplier-assessment/pcf/simulator' },
           { key: 'value_chain.suppliers', label: 'Supplier Engagement', icon: 'Handshake', path: '/supplier-assessment/pcf/suppliers' },
-          { key: 'value_chain.factors', label: 'Emission Factors', icon: 'FlaskConical', path: '/supplier-assessment/pcf/factors' },
           { key: 'value_chain.my_tasks', label: 'My Tasks', icon: 'ClipboardList', path: '/supplier-assessment/pcf-supplier', supplierOnly: true },
           { key: 'value_chain.my_compare', label: 'How You Compare', icon: 'BarChart3', path: '/supplier-assessment/pcf-supplier/compare', supplierOnly: true },
           { key: 'value_chain.my_history', label: 'History', icon: 'History', path: '/supplier-assessment/pcf-supplier/history', supplierOnly: true },
