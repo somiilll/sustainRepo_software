@@ -21,6 +21,21 @@ const STAGE_NAMES = {
 const fmt = (n, d = 2) => n == null ? "–" : Number(n).toLocaleString(undefined, {
   maximumFractionDigits: d
 });
+function NodeLabel({
+  x,
+  y,
+  bold,
+  name
+}) {
+  return createElement("text", {
+    x,
+    y,
+    dy: 4,
+    fontSize: 11,
+    fontWeight: bold ? 700 : 400,
+    fill: "#334155"
+  }, cut(name, 26));
+}
 const cut = (v, n = 22) => {
   const s = String(v);
   return s.length > n ? `${s.slice(0, n - 1)}…` : s;
@@ -316,14 +331,7 @@ function Flow({
             cursor: "pointer"
           }} opacity={on ? 1 : 0.25} onClick={() => setSel(sel === index ? null : index)} onMouseMove={e => show(e, payload.name, nodeTotal(index))} onMouseLeave={() => setTip(null)}>
                   <rect x={x} y={y} width={width} height={h} fill={color} stroke={sel === index ? "#0f172a" : "none"} strokeWidth={2} />
-                  {createElement("text", {
-            x: x + width + 6,
-            y: y + h / 2,
-            dy: 4,
-            fontSize: 11,
-            fontWeight: sel === index ? 700 : 400,
-            fill: "#334155"
-          }, cut(payload.name, 26))}
+                  <NodeLabel x={x + width + 6} y={y + h / 2} bold={sel === index} name={payload.name} />
                 </g>;
         }}>
           </Sankey>
