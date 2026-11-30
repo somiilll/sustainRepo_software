@@ -28,7 +28,7 @@ export function CapList() {
       <PageHeader icon={<ShieldAlert size={22} />} title="Action plans" subtitle="Things your customer asked you to improve" />
       {q.data?.length === 0 && <Empty title="Nothing to do here">When your customer asks for an improvement, it shows up on this page.</Empty>}
       <div className="space-y-3">
-        {q.data?.map(c => <Link key={c.id} to={`/value-chain-supplier/caps/${c.id}`} className="block rounded-xl bg-white p-4 shadow-card transition hover:shadow-md">
+        {q.data?.map(c => <Link key={c.id} to={`/supplier-assessment/pcf-supplier/caps/${c.id}`} className="block rounded-xl bg-white p-4 shadow-card transition hover:shadow-md">
             <div className="flex flex-wrap items-center gap-3">
               <div className="min-w-0 flex-1">
                 <div className="font-semibold text-slate-900">{c.title}</div>
@@ -110,7 +110,7 @@ export function CapDetail() {
     } : x));
   };
   return <>
-      <Link to="/value-chain-supplier/caps" className="mb-2 inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-800"><ArrowLeft size={14} /> Action plans</Link>
+      <Link to="/supplier-assessment/pcf-supplier/caps" className="mb-2 inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-800"><ArrowLeft size={14} /> Action plans</Link>
       <PageHeader icon={<ShieldAlert size={22} />} title={c.title} subtitle={`${c.item_name || "All your items"}${c.due_date ? " · due " + fmtDate(c.due_date) : ""}`} right={<Badge tone={CAP_TONE[c.status]}>{c.status}</Badge>} />
       <div className="grid gap-4 lg:grid-cols-3">
         <div className="space-y-4 lg:col-span-2">

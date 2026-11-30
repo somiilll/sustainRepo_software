@@ -34,7 +34,7 @@ export function ProductForm({
         queryKey: ["product", initial?.id]
       });
       onClose();
-      if (!initial) nav(`/value-chain/products/${r.id}`);
+      if (!initial) nav(`/supplier-assessment/pcf/products/${r.id}`);
     }
   });
   const submit = e => {
@@ -82,7 +82,7 @@ export default function Products() {
       <PageHeader icon={<Package size={22} />} title="Products" subtitle="What you make, the items inside, and who supplies them" right={<Button onClick={() => setAdding(true)}><Plus size={16} />New product</Button>} />
       {q.data?.length === 0 && <Empty title="No products yet">Create a product (for example a car), then add its items and suppliers.</Empty>}
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {q.data?.map(p => <Link key={p.id} to={`/value-chain/products/${p.id}`}>
+        {q.data?.map(p => <Link key={p.id} to={`/supplier-assessment/pcf/products/${p.id}`}>
             <Card accent="#10b981" className="transition hover:shadow-md">
               <div className="text-lg font-semibold text-slate-900">{p.name}</div>
               <div className="text-xs text-slate-500">{p.code || "no code"} · {p.reporting_year}</div>

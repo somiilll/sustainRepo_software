@@ -25,14 +25,14 @@ export default function Certificate() {
     queryFn: () => api.get(`/supplier/tasks/${id}/certificate`),
     retry: false
   });
-  if (q.error) return <><Link to="/value-chain-supplier/compare" className="mb-4 inline-flex items-center gap-1.5 text-sm text-slate-600 hover:underline"><ArrowLeft size={15} />Back</Link><ErrorNote error={q.error} /></>;
+  if (q.error) return <><Link to="/supplier-assessment/pcf-supplier/compare" className="mb-4 inline-flex items-center gap-1.5 text-sm text-slate-600 hover:underline"><ArrowLeft size={15} />Back</Link><ErrorNote error={q.error} /></>;
   if (!q.data) return <div className="text-slate-500">Loading...</div>;
   const c = q.data;
   const stages = Object.entries(c.stages).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
   const verifyUrl = `${window.location.origin}/vc-verify/${c.code}`;
   return <div className="mx-auto max-w-3xl [-webkit-print-color-adjust:exact] [print-color-adjust:exact]">
       <div className="mb-6 flex items-center justify-between print:hidden">
-        <Link to="/value-chain-supplier/compare" className="flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:underline"><ArrowLeft size={15} />Back</Link>
+        <Link to="/supplier-assessment/pcf-supplier/compare" className="flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:underline"><ArrowLeft size={15} />Back</Link>
         <Button onClick={() => window.print()}><Printer size={16} />Print or save as PDF</Button>
       </div>
       <div className="relative overflow-hidden rounded-2xl border-[6px] border-double border-brand-800 bg-white p-10 text-slate-900 print:rounded-none">

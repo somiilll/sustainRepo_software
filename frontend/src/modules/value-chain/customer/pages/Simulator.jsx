@@ -258,6 +258,6 @@ function ItemEditor({
       })}
       </div>
       {!it.simulatable && <p className="mt-3 text-xs text-slate-500">At least two suppliers need an approved footprint before shares can be moved.</p>}
-      {!it.priced && <p className="mt-3 text-xs text-slate-500">Add a price per {it.declared_unit} for each supplier to see the cost. <Link to="/value-chain/products" className="font-medium text-brand-700 hover:underline">Products</Link> → the item → suppliers.</p>}
+      {!it.priced && <p className="mt-3 text-xs text-slate-500">Add a price per {it.declared_unit} for each supplier to see the cost. <Link to="/supplier-assessment/pcf/products" className="font-medium text-brand-700 hover:underline">Products</Link> → the item → suppliers.</p>}
     </Card>;
 }

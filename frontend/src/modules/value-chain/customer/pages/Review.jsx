@@ -105,7 +105,7 @@ export default function Review() {
     }),
     onSuccess: () => {
       refresh();
-      nav("/value-chain/assignments");
+      nav("/supplier-assessment/pcf/assignments");
     }
   });
   const ret = useMutation({
@@ -114,7 +114,7 @@ export default function Review() {
     }),
     onSuccess: () => {
       refresh();
-      nav("/value-chain/assignments");
+      nav("/supplier-assessment/pcf/assignments");
     }
   });
   if (!q.data) return <div className="text-slate-500">{q.error ? <ErrorNote error={q.error} /> : "Loading..."}</div>;
@@ -126,7 +126,7 @@ export default function Review() {
   const maxStage = Math.max(1e-9, ...Object.values(r?.stages || {}));
   const evidence = d.files.find(f => f.id === inputs?.electricity_contract?.evidence_file_id);
   return <>
-      <Link to="/value-chain/assignments" className="mb-2 inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-800"><ArrowLeft size={14} /> Assignments</Link>
+      <Link to="/supplier-assessment/pcf/assignments" className="mb-2 inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-800"><ArrowLeft size={14} /> Assignments</Link>
       <PageHeader icon={<FileText size={22} />} title={`${d.item.name} · ${d.supplier.name}`} subtitle={`${d.item.part_number || "no part number"} · ${d.supplier.country || ""} · due ${fmtDate(d.due_date)}`} right={<Badge tone={STATUS_TONE[d.status]}>{d.status}</Badge>} />
       {!r && <Card>The supplier has not entered anything yet.</Card>}
       {r && <div className="grid gap-4 lg:grid-cols-3">

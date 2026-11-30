@@ -12,7 +12,7 @@ export default function Tasks() {
       <PageHeader icon={<ClipboardList size={22} />} title="My tasks" subtitle="Items your customer asks you to measure. Open one and answer step by step." />
       {q.data?.length === 0 && <Empty title="No tasks assigned yet">When your customer assigns an item to you, it will appear here.</Empty>}
       <div className="grid gap-4 md:grid-cols-2">
-        {q.data?.map(t => <Link key={t.id} to={`/value-chain-supplier/tasks/${t.id}`}>
+        {q.data?.map(t => <Link key={t.id} to={`/supplier-assessment/pcf-supplier/tasks/${t.id}`}>
             <Card accent={t.status === "Returned" ? "#ef4444" : t.status === "Approved" ? "#10b981" : "#3b82f6"} className="h-full transition hover:shadow-md">
               <div className="flex items-start justify-between gap-2">
                 <div>

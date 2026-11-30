@@ -51,7 +51,7 @@ export default function Compare() {
             <Kpi label="Among the highest" value={high} accent={high ? "#dc2626" : "#16a34a"} hint="Top quarter: room to improve" />
           </div>
           <div className="grid items-stretch gap-4 lg:grid-cols-2">
-            {rows.map(r => r.available ? <Item key={r.task_id} r={r} /> : <Card key={r.task_id} accent="#cbd5e1" title={r.item} subtitle={`${r.part_number || "no part number"} · per ${r.declared_unit}`} right={<Link to={`/value-chain-supplier/certificate/${r.task_id}`} className="text-sm font-medium text-brand-700 hover:underline">Certificate</Link>}>
+            {rows.map(r => r.available ? <Item key={r.task_id} r={r} /> : <Card key={r.task_id} accent="#cbd5e1" title={r.item} subtitle={`${r.part_number || "no part number"} · per ${r.declared_unit}`} right={<Link to={`/supplier-assessment/pcf-supplier/certificate/${r.task_id}`} className="text-sm font-medium text-brand-700 hover:underline">Certificate</Link>}>
                 <div className="flex items-start gap-2 text-sm text-slate-600">
                   <Lock size={16} className="mt-0.5 shrink-0 text-slate-400" />
                   <span>Not enough other suppliers yet. A comparison needs at least 2 other approved suppliers of this part, so no single company can be recognised.</span>
@@ -68,7 +68,7 @@ function Item({
   const max = Math.max(r.own_kg, r.peer_median_kg) * 1.15;
   const stageMax = Math.max(...r.stages.flatMap(s => [s.own_kg, s.peer_median_kg]), 1e-9);
   const pct = r.vs_median_pct;
-  return <Card accent={b.color} title={r.item} subtitle={`${r.part_number || "no part number"} · per ${r.declared_unit} · compared with ${r.peers} other suppliers`} right={<Link to={`/value-chain-supplier/certificate/${r.task_id}`} className="whitespace-nowrap text-sm font-medium text-brand-700 hover:underline">Certificate</Link>}>
+  return <Card accent={b.color} title={r.item} subtitle={`${r.part_number || "no part number"} · per ${r.declared_unit} · compared with ${r.peers} other suppliers`} right={<Link to={`/supplier-assessment/pcf-supplier/certificate/${r.task_id}`} className="whitespace-nowrap text-sm font-medium text-brand-700 hover:underline">Certificate</Link>}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span className="text-3xl font-bold tabular-nums" style={{
         color: b.color

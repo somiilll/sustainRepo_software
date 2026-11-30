@@ -30,7 +30,7 @@ const SUPPLIER_ALLOWED_ROUTES = [
   '/ghg/scope3',
   '/ghg/biogenic',
   '/ghg',
-  '/value-chain-supplier',
+  '/supplier-assessment/pcf-supplier',
 ];
 const SUPPLIER_MODULE_ROUTES = [
   { path: '/supplier-assessment/documents/review', module: 'documents' },

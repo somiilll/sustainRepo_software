@@ -392,8 +392,8 @@ const AppRoutes = () => {
           <Route path="peer-benchmarking" element={<PeerBenchmarking />} />
           <Route path="cbam/*" element={<EntitlementRoute entitlement="cbam" moduleName="CBAM"><CbamModule /></EntitlementRoute>} />
           <Route path="pcf-studio/*" element={<EntitlementRoute entitlement="pcf_studio" moduleName="PCF Studio"><PcfModule /></EntitlementRoute>} />
-          <Route path="value-chain/*" element={<EntitlementRoute entitlement="value_chain" moduleName="PCF"><ValueChainCustomerModule /></EntitlementRoute>} />
-          <Route path="value-chain-supplier/*" element={<ValueChainSupplierModule />} />
+          <Route path="supplier-assessment/pcf/*" element={<EntitlementRoute entitlement="value_chain" moduleName="PCF"><ValueChainCustomerModule /></EntitlementRoute>} />
+          <Route path="supplier-assessment/pcf-supplier/*" element={<ValueChainSupplierModule />} />
           
           {/* Supplier Assessment Routes (Customer Admin) */}
           <Route path="supplier-assessment" element={<AdminRoute><SupplierAssessmentPeriodProvider><SupplierAssessmentAdminLayout /></SupplierAssessmentPeriodProvider></AdminRoute>}>

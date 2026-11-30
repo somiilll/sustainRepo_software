@@ -99,7 +99,7 @@ export default function Assignments() {
                       </td>
                       <td className="space-x-3 whitespace-nowrap pr-5 text-right">
                         {open && <button className="text-xs font-medium text-slate-600 hover:underline" onClick={() => remind.mutate(a.id)}>Remind</button>}
-                        {["Submitted", "Approved", "Returned"].includes(a.status) && <Link to={`/value-chain/review/${a.id}`} className={a.status === "Submitted" ? "rounded-lg bg-brand-800 px-3 py-1 text-xs font-medium text-white" : "text-xs font-medium text-brand-700 hover:underline"}>
+                        {["Submitted", "Approved", "Returned"].includes(a.status) && <Link to={`/supplier-assessment/pcf/review/${a.id}`} className={a.status === "Submitted" ? "rounded-lg bg-brand-800 px-3 py-1 text-xs font-medium text-white" : "text-xs font-medium text-brand-700 hover:underline"}>
                             {a.status === "Submitted" ? "Review" : "View"}
                           </Link>}
                       </td>

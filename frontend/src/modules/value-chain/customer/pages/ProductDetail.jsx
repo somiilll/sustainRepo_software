@@ -234,7 +234,7 @@ export default function ProductDetail() {
       qc.invalidateQueries({
         queryKey: ["products"]
       });
-      nav("/value-chain/products");
+      nav("/supplier-assessment/pcf/products");
     }
   });
   const rmLine = useMutation({
@@ -247,12 +247,12 @@ export default function ProductDetail() {
     }),
     onSuccess: refresh
   });
-  if (q.error) return <Empty title="Product not found"><Link className="underline" to="/value-chain/products">Back to products</Link></Empty>;
+  if (q.error) return <Empty title="Product not found"><Link className="underline" to="/supplier-assessment/pcf/products">Back to products</Link></Empty>;
   if (!q.data) return <p className="text-slate-500">Loading...</p>;
   const p = q.data;
   const toAssign = p.lines.filter(l => l.item.alloc.complete && l.item.allocations.some(a => !a.assignment)).length;
   return <>
-      <Link to="/value-chain/products" className="mb-2 inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-800"><ArrowLeft size={14} />Products</Link>
+      <Link to="/supplier-assessment/pcf/products" className="mb-2 inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-800"><ArrowLeft size={14} />Products</Link>
       <PageHeader title={p.name} subtitle={`${p.code || "no code"} · ${p.reporting_year} · ${Number(p.volume).toLocaleString()} ${p.unit} per year`} right={<>
           <Button variant="outline" onClick={() => setModal("edit")}><Pencil size={16} />Edit</Button>
           <Button variant="danger" onClick={() => window.confirm(`Delete "${p.name}"? The items stay in the catalogue.`) && del.mutate()}><Trash2 size={16} />Delete</Button>

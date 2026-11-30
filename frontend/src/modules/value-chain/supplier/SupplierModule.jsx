@@ -9,7 +9,7 @@ import TaskBuilder from "./pages/TaskBuilder";
 import Tasks from "./pages/Tasks";
 import Verify from "./pages/Verify";
 
-const B = "/value-chain-supplier";
+const B = "/supplier-assessment/pcf-supplier";
 const qc = new QueryClient({ defaultOptions: { queries: { refetchOnWindowFocus: false, retry: 1 } } });
 
 function TaskBuilderFresh() {

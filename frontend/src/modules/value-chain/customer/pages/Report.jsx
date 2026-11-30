@@ -45,7 +45,7 @@ export default function Report() {
   const company = me.data?.customer_name || me.data?.customer?.name || "";
   return <div className="mx-auto max-w-4xl bg-white text-slate-900 print:max-w-none">
       <div className="mb-6 flex items-center justify-between print:hidden">
-        <Link to="/value-chain" className="flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:underline"><ArrowLeft size={15} />Back to PCF Footprint</Link>
+        <Link to="/supplier-assessment/pcf/analysis" className="flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:underline"><ArrowLeft size={15} />Back to PCF Footprint</Link>
         <Button onClick={() => window.print()}><Printer size={16} />Print or save as PDF</Button>
       </div>
       <div className="rounded-xl border border-slate-200 p-8 print:border-0 print:p-0">

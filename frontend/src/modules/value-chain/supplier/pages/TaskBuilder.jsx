@@ -194,7 +194,7 @@ export default function TaskBuilder() {
   });
   const cat = catq.data;
   const ctx = useMemo(() => inputs ? `${inputs.materials.length} materials, ${inputs.energy.length} energy lines` : "", [inputs]);
-  if (task.error) return <p className="text-slate-600">Task not found. <Link className="underline" to="/value-chain-supplier/">Back to my tasks</Link></p>;
+  if (task.error) return <p className="text-slate-600">Task not found. <Link className="underline" to="/supplier-assessment/pcf-supplier/">Back to my tasks</Link></p>;
   if (!task.data || !inputs || !cat) return <p className="text-slate-500">Loading...</p>;
   if (!cat.factors_loaded) return <p className="rounded-lg bg-amber-50 p-4 text-amber-900">Your customer has not finished the set-up yet. Please try again later.</p>;
   const t = task.data;
@@ -208,7 +208,7 @@ export default function TaskBuilder() {
   };
   const lastComment = [...t.history].reverse().find(h => h.comment);
   return <>
-      <Link to="/value-chain-supplier/" className="mb-2 inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-800"><ArrowLeft size={14} />My tasks</Link>
+      <Link to="/supplier-assessment/pcf-supplier/" className="mb-2 inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-800"><ArrowLeft size={14} />My tasks</Link>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <div><h1 className="text-2xl font-bold text-slate-900">{t.item.name}</h1><p className="text-sm text-slate-500">{t.item.part_number || "no part number"} · per {t.item.declared_unit} · due {fmtDate(t.due_date)}</p></div>
         <div className="flex items-center gap-3"><Badge tone={STATUS_TONE[t.status]}>{t.status}</Badge>{editable && <span className="text-xs text-slate-500">{saved === "saving" ? "Saving..." : saved === "saved" ? "Draft saved" : saved === "error" ? "Not saved" : ""}</span>}</div>

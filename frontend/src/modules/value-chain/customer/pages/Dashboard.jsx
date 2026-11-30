@@ -137,7 +137,7 @@ function Breakdown({
         <div className="min-h-0 flex-1"><HBar data={shown} x={c.x} label={c.label} color={c.color} fill /></div>
         <div className="mt-1 flex items-center justify-between text-xs font-medium">
           {sorted.length > LIMIT ? <button onClick={() => setAll(true)} className="text-brand-700 hover:underline">Show all {sorted.length}</button> : <span />}
-          <Link to={`/value-chain/?view=drill&by=${tab}`} className="text-brand-700 hover:underline">Analyse in depth →</Link>
+          <Link to={`/supplier-assessment/pcf/analysis?view=drill&by=${tab}`} className="text-brand-700 hover:underline">Analyse in depth →</Link>
         </div>
       </div>
       {all && <Modal wide title={`All ${tabLabel.toLowerCase()}s · tCO₂e`} onClose={() => setAll(false)}><div className="rounded-xl bg-white p-4"><HBar data={sorted} x={c.x} label={c.label} color={c.color} /></div></Modal>}
@@ -183,7 +183,7 @@ function ItemCompare({
         </ResponsiveContainer>}
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs">
         {rows.some(r => r.outlier) ? <span className="text-red-700">Red: more than 25% above the median.</span> : <span />}
-        {rows.length > 1 && <Link className="font-medium text-brand-700 hover:underline" to={`/value-chain/simulator?item=${iid}`}>What if we shift the shares? Open the simulator →</Link>}
+        {rows.length > 1 && <Link className="font-medium text-brand-700 hover:underline" to={`/supplier-assessment/pcf/simulator?item=${iid}`}>What if we shift the shares? Open the simulator →</Link>}
       </div>
     </Card>;
 }
@@ -338,7 +338,7 @@ function GapRows({
       <thead className="tbl-head"><tr><th className="pl-5">Product · item</th><th>Supplier</th><th className="pr-6 text-right">Share</th><th className="pr-5">Why</th></tr></thead>
       <tbody>
         {rows.map((g, i) => <tr key={i} className="border-t border-slate-100">
-            <td className="py-2 pl-5"><Link className="hover:underline" to={`/value-chain/products/${g.product_id}`}>{g.product} · {g.item}</Link></td>
+            <td className="py-2 pl-5"><Link className="hover:underline" to={`/supplier-assessment/pcf/products/${g.product_id}`}>{g.product} · {g.item}</Link></td>
             <td>{g.supplier}</td>
             <td className="pr-6 text-right tabular-nums">{fmt(g.share_pct, 0)}%</td>
             <td className="pr-5"><Badge tone={STATUS_TONE[g.status] || "slate"}>{g.reason}</Badge></td>
@@ -409,17 +409,17 @@ export default function Dashboard() {
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
             <Kpi label="Total footprint" value={fmt(d.scope3_t, 1)} unit="tCO₂e" icon={<Layers size={14} />} hint={d.coverage_pct < 99.9 ? `Counted part only. Full coverage: about ${fmt(d.extrapolated_t, 1)} t (estimate)` : "Full coverage"} />
             <Kpi label="Coverage" value={fmt(d.coverage_pct, 0)} unit="%" accent={d.coverage_pct >= 80 ? GREEN : AMBER} hint="Product lines with an approved footprint" />
-            <Kpi label="Waiting for review" value={d.awaiting_review} accent={AMBER} icon={<ClipboardCheck size={14} />} hint={<Link className="underline" to="/value-chain/assignments">Open assignments</Link>} />
+            <Kpi label="Waiting for review" value={d.awaiting_review} accent={AMBER} icon={<ClipboardCheck size={14} />} hint={<Link className="underline" to="/supplier-assessment/pcf/assignments">Open assignments</Link>} />
             <Kpi label="Overdue tasks" value={d.overdue} accent={d.overdue ? RED : GREEN} icon={<Clock size={14} />} />
-            <Kpi label="Open CAPs" value={d.caps.open} accent={d.caps.overdue ? RED : BLUE} icon={<ShieldAlert size={14} />} hint={<><Link className="underline" to="/value-chain/suppliers?tab=caps">{d.caps.overdue} overdue</Link> · {fmt(d.caps.emissions_t, 1)} tCO₂e</>} />
+            <Kpi label="Open CAPs" value={d.caps.open} accent={d.caps.overdue ? RED : BLUE} icon={<ShieldAlert size={14} />} hint={<><Link className="underline" to="/supplier-assessment/pcf/suppliers?tab=caps">{d.caps.overdue} overdue</Link> · {fmt(d.caps.emissions_t, 1)} tCO₂e</>} />
           </div>
 
           <div className="grid items-stretch gap-4 lg:grid-cols-3">
             <div className="lg:col-span-2"><Breakdown d={d} /></div>
-            <Card className="h-full" title="Products" subtitle="Top 5 by tCO₂e per year · coverage" right={<Link className="text-xs font-medium text-brand-700 hover:underline" to="/value-chain/products">View all</Link>}>
+            <Card className="h-full" title="Products" subtitle="Top 5 by tCO₂e per year · coverage" right={<Link className="text-xs font-medium text-brand-700 hover:underline" to="/supplier-assessment/pcf/products">View all</Link>}>
               <ul className="-my-2 divide-y divide-slate-100">
                 {[...d.products].sort((a, b) => b.total_t - a.total_t).slice(0, 5).map(p => <li key={p.id} className="flex items-center justify-between gap-2 py-2 text-sm">
-                    <div className="min-w-0"><Link className="block truncate font-medium text-brand-700 hover:underline" to={`/value-chain/products/${p.id}`}>{p.name}</Link><div className="text-xs text-slate-500">{fmt(p.per_unit_kg, 1)} kg per unit · {fmt(p.volume, 0)} {p.unit}</div></div>
+                    <div className="min-w-0"><Link className="block truncate font-medium text-brand-700 hover:underline" to={`/supplier-assessment/pcf/products/${p.id}`}>{p.name}</Link><div className="text-xs text-slate-500">{fmt(p.per_unit_kg, 1)} kg per unit · {fmt(p.volume, 0)} {p.unit}</div></div>
                     <div className="flex shrink-0 items-center gap-2"><span className="font-medium tabular-nums">{fmt(p.total_t, 1)}</span><Badge tone={p.coverage_pct >= 99.9 ? "green" : p.coverage_pct > 0 ? "amber" : "red"}>{fmt(p.coverage_pct, 0)}%</Badge></div>
                   </li>)}
               </ul>
@@ -477,6 +477,6 @@ function ExportButtons({
   return <>
       {err && <span className="text-xs text-red-600">{err}</span>}
       <Button variant="outline" disabled={busy} onClick={excel}><FileSpreadsheet size={15} />{busy ? "Preparing..." : "Excel"}</Button>
-      <Button variant="outline" onClick={() => nav(`/value-chain/report?print=1${year ? `&year=${year}` : ""}`)}><FileDown size={15} />PDF report</Button>
+      <Button variant="outline" onClick={() => nav(`/supplier-assessment/pcf/report?print=1${year ? `&year=${year}` : ""}`)}><FileDown size={15} />PDF report</Button>
     </>;
 }

@@ -126,7 +126,7 @@ export default function Workflow() {
           <div className="mt-6 border-t pt-4">
             <div className="mb-2 text-sm text-slate-600">The check runs every hour. You can run it now.</div>
             <Button variant="outline" onClick={() => run.mutate()} disabled={run.isPending}>Run reminders now</Button>
-            {ran && <div className="mt-2 text-sm text-slate-700">{ran.reminders} reminder(s) and {ran.escalations} escalation(s) written to the <Link className="underline" to="/value-chain/suppliers?tab=outbox">Outbox</Link>.</div>}
+            {ran && <div className="mt-2 text-sm text-slate-700">{ran.reminders} reminder(s) and {ran.escalations} escalation(s) written to the <Link className="underline" to="/supplier-assessment/pcf/suppliers?tab=outbox">Outbox</Link>.</div>}
           </div>
         </Card>
       </div>

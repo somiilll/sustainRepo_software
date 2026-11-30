@@ -129,7 +129,7 @@ export function CapList() {
             <thead className="tbl-head"><tr><th className="pb-2">Title</th><th>Supplier</th><th>Type</th><th>Status</th><th>Actions</th><th>Due</th></tr></thead>
             <tbody>
               {q.data.map(c => <tr key={c.id} className="border-t border-slate-100">
-                  <td className="py-2"><Link className="font-medium text-brand-700 hover:underline" to={`/value-chain/caps/${c.id}`}>{c.title}</Link><div className="text-xs text-slate-500">{c.item_name}</div></td>
+                  <td className="py-2"><Link className="font-medium text-brand-700 hover:underline" to={`/supplier-assessment/pcf/caps/${c.id}`}>{c.title}</Link><div className="text-xs text-slate-500">{c.item_name}</div></td>
                   <td>{c.supplier_name}</td>
                   <td><Badge tone={SEV_TONE[c.severity]}>{KIND_NAME[c.kind]}</Badge></td>
                   <td><Badge tone={CAP_TONE[c.status]}>{c.status}</Badge></td>
@@ -177,7 +177,7 @@ export function CapDetail() {
   };
   const delta = c.baseline_kg && c.result_kg != null ? (c.result_kg / c.baseline_kg - 1) * 100 : null;
   return <>
-      <Link to="/value-chain/suppliers?tab=caps" className="mb-2 inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-800"><ArrowLeft size={14} /> CAPs</Link>
+      <Link to="/supplier-assessment/pcf/suppliers?tab=caps" className="mb-2 inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-800"><ArrowLeft size={14} /> CAPs</Link>
       <PageHeader icon={<ShieldAlert size={22} />} title={c.title} subtitle={`${c.supplier_name}${c.item_name ? " · " + c.item_name : ""} · due ${c.due_date ? fmtDate(c.due_date) : "not set"}${c.overdue ? " · overdue" : ""}`} right={<Badge tone={CAP_TONE[c.status]}>{c.status}</Badge>} />
       <div className="grid gap-4 lg:grid-cols-3">
         <div className="space-y-4 lg:col-span-2">
