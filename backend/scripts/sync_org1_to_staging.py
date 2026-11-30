@@ -67,7 +67,10 @@ async def main(mode):
     print("user id remap:", len(rep) - 1, "of", len(lu))
 
     names = [c for c in await L.list_collection_names() if c not in SKIP and not c.startswith("supplier_") and c not in MIRROR]
-    kept_sup = set()
+    kept_sup = {d["id"] async for d in L.vc_suppliers.find({"customer_id": LO, "demo": True}, {"id": 1})}
+    only = tuple(sys.argv[2].split(",")) if len(sys.argv) > 2 else None
+    if only:
+        names = [c for c in names if c.startswith(only)]
     summary = []
     for c in sorted(names):
         docs = [d async for d in L[c].find({"$or": [{f: LO} for f in ALL_ORG]})]
@@ -93,6 +96,9 @@ async def main(mode):
     for c, a, b in summary:
         print(f"  {c}: {a} -> {b}")
 
+    if only:
+        print("done", mode, "(only", only, ") backup:", bdir if apply else "-")
+        return
     lo = await L.organizations.find_one({"id": LO})
     patch = {k: lo[k] for k in ORG_PROFILE if k in lo}
     so = await S.organizations.find_one({"id": SO})
