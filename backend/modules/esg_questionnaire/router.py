@@ -246,7 +246,7 @@ async def get_gri_disclosures(
 
 
 GRI_PROGRESS_STATUS = {"saved_approved": "approved", "approved": "approved", "completed": "completed", "saved": "completed", "pending_approval": "completed",
-                       "in_progress": "in_progress", "draft": "draft", "rejected": "rejected"}
+                       "in_progress": "in_progress", "draft": "draft", "rejected": "rejected", "omitted": "omitted"}
 
 
 @router.get("/gri-progress")
@@ -261,7 +261,9 @@ async def get_gri_progress(
         raise HTTPException(status_code=400, detail="No organization assigned")
     await refresh_resolved_status({"org_id": org_id})
     is_admin = current_user.get("role", "user") in ["admin", "super_admin"]
-    statuses = ("pending", "draft", "in_progress", "completed", "approved", "rejected")
+    statuses = ("pending", "draft", "in_progress", "completed", "approved", "rejected", "omitted")
+    from modules.esg_questionnaire.gri_omissions import get_omissions
+    omitted = await get_omissions(org_id, reporting_period)
     sections = {}
     for section in ("general", "environment", "social", "governance"):
         result = await esg_questionnaire_service.get_gri_disclosures(
@@ -269,15 +271,15 @@ async def get_gri_progress(
             filter_by_assignment=not is_admin, filter_by_materiality=material_only)
         counts, questions, groups = {k: 0 for k in statuses}, {}, {}
         for question in result["questions"]:
-            status = GRI_PROGRESS_STATUS.get(question.get("status"), "pending")
+            status = "omitted" if question.get("disclosure_id") in omitted else GRI_PROGRESS_STATUS.get(question.get("status"), "pending")
             questions[question["question_key"]] = status
             counts[status] += 1
             topic = question.get("material_topic") or "General disclosures"
             group = groups.setdefault(topic, {"id": re.sub(r"[^a-z0-9]+", "-", topic.lower()).strip("-"), "numeral": None, "label": topic, "total": 0, "answered": 0})
             group["total"] += 1
-            group["answered"] += status in ("completed", "approved")
+            group["answered"] += status in ("completed", "approved", "omitted")
         total = len(questions)
-        answered = counts["completed"] + counts["approved"]
+        answered = counts["completed"] + counts["approved"] + counts["omitted"]
         sections[section] = {"questions": questions, "counts": counts, "total": total, "answered": answered,
                              "percent": round(answered / total * 100) if total else 0, "groups": list(groups.values())}
     approval_enabled = await esg_questionnaire_service._has_approval_workflow_enabled(org_id)

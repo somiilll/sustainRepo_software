@@ -1251,3 +1251,9 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 - Demo data from the zip's scripts ported to `backend/modules/value_chain/demo_seed.py` (runs scripts in `value_chain/demo/` in-process through the module endpoints; demo suppliers have `demo: true`, no platform login). Admin endpoint `POST /api/value-chain/customer/demo/load?replace=true`, status `GET .../demo/status`; "Load demo data" button on empty PCF Analysis. Loaded for ORG1 (replaced earlier TEST_ products/assignments).
 - PageHeader restyled to match Supplier Assessment > Suppliers (border-b, emerald tile, text-3xl); Flow card spacing fixed.
 - Not ported: demo "ageing" step (demo.py), hourly reminder scheduler.
+
+## 2026-12-01 - GRI "Omit this disclosure" (GRI 1 reasons for omission)
+- Admin can omit a GRI disclosure with reason (Not applicable / Legal prohibitions / Confidentiality constraints / Information unavailable-incomplete) + justification (20-1000 chars). Legal needs law reference; Info unavailable needs steps (+ optional expected date).
+- Backend: `modules/esg_questionnaire/gri_omissions.py` (GET/PUT/DELETE `/api/esg-questionnaire/gri-omissions`, soft-delete via `removed_at`, history kept in `gri_omissions`); `gri-progress` adds `omitted` status (counts as addressed); GRI PDF/Word report shows omission note + "Omissions" table.
+- Frontend: `components/GRIOmissionPanel.jsx`, wired into `GRIQuestionnaire.js`; Omitted chip/segment in `BRSRProgress.js`.
+- Verified via curl + screenshot (no testing agent, per user preference).

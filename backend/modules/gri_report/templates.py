@@ -20,6 +20,10 @@ body { font-family: Arial, Helvetica, sans-serif; font-size: 10.5pt; line-height
 .gq-sub { padding-left: 24px; text-indent: -24px; margin: 8px 0 3px 28px; font-size: 10pt; font-weight: 500; color: #334155; page-break-after: avoid; }
 .gq-answer { margin: 2px 0 10px 28px; padding: 3px 0 3px 12px; border-left: 2px solid #CBD5E1; color: #1E293B; }
 .gq-answer.sub { margin-left: 48px; }
+.omitted { margin: 6px 0 12px 28px; padding: 8px 12px; background: #FFFBEB; border-left: 3px solid #D97706; color: #78350F; }
+.om-table { width: 100%; border-collapse: collapse; font-size: 9.5pt; margin-top: 8px; }
+.om-table th, .om-table td { border: 1px solid #CBD5E1; padding: 5px 7px; text-align: left; vertical-align: top; }
+.om-table th { background: #F1F5F9; color: #0F172A; }
 .empty { color: #64748B; font-style: italic; font-size: 10pt; }
 """
 
@@ -58,7 +62,26 @@ def _question_html(question: Dict[str, Any]) -> str:
     return out
 
 
-def build_gri_html(organization: Dict[str, Any], reporting_period: str, questions: List[Dict[str, Any]]) -> str:
+def _omission_details(omission: Dict[str, Any]) -> str:
+    parts = [_esc(omission.get("justification") or "")]
+    if omission.get("legal_reference"):
+        parts.append(f'Legal reference: {_esc(omission["legal_reference"])}')
+    if omission.get("action_plan"):
+        parts.append(f'Steps being taken: {_esc(omission["action_plan"])}')
+    if omission.get("expected_date"):
+        parts.append(f'Expected date: {_esc(omission["expected_date"])}')
+    return "<br>".join(parts)
+
+
+def _omissions_table(rows: List[Dict[str, Any]]) -> str:
+    body = "".join(f'<tr><td>{_esc(r["id"])}</td><td>{_esc(r["name"])}</td><td>{_esc(r["omission"].get("reason_label") or "")}</td><td>{_omission_details(r["omission"])}</td></tr>' for r in rows)
+    return ('<div class="std-header">Omissions (GRI 1, Requirement 6)</div>'
+            '<table class="om-table"><tr><th>Disclosure</th><th>Name</th><th>Reason for omission</th><th>Explanation</th></tr>' + body + '</table>')
+
+
+def build_gri_html(organization: Dict[str, Any], reporting_period: str, questions: List[Dict[str, Any]], omissions: Dict[str, Any] = None) -> str:
+    omissions = omissions or {}
+    omitted_rows: List[Dict[str, Any]] = []
     standards: Dict[str, Dict[str, Any]] = {}
     for question in questions:
         std = standards.setdefault(str(question.get("material_topic_id") or ""), {"topic": question.get("material_topic") or "", "disclosures": {}})
@@ -77,6 +100,13 @@ def build_gri_html(organization: Dict[str, Any], reporting_period: str, question
         for disclosure_id in sorted(std["disclosures"], key=_numeric):
             disc = std["disclosures"][disclosure_id]
             body.append(f'<div class="disc-header"><span class="rn">{_esc(disclosure_id)}</span><span class="rt">{_esc(disc["name"])}</span></div>')
+            omission = omissions.get(disclosure_id)
+            if omission:
+                omitted_rows.append({"id": disclosure_id, "name": disc["name"], "omission": omission})
+                body.append(f'<div class="omitted"><b>Omitted - {_esc(omission.get("reason_label") or "")}.</b><br>{_omission_details(omission)}</div>')
+                continue
             for question in sorted(disc["questions"], key=lambda q: q.get("question_order") or 0):
                 body.append(_question_html(question))
+    if omitted_rows:
+        body.append(_omissions_table(omitted_rows))
     return f'<!DOCTYPE html><html><head><meta charset="utf-8"><title>GRI Report</title><style>{CSS}</style></head><body>{"".join(body)}</body></html>'

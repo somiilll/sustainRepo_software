@@ -121,6 +121,7 @@ from modules.esg.router import router as esg_config_router
 from modules.frameworks.router import router as frameworks_router
 from modules.framework_details.router import router as framework_details_router
 from modules.esg_questionnaire.router import router as esg_questionnaire_router
+from modules.esg_questionnaire.gri_omissions import router as gri_omissions_router
 from modules.esg_records.router import router as esg_records_router
 from modules.hr_workforce.router import router as hr_workforce_router
 from modules.governance.router import router as governance_router
@@ -231,6 +232,7 @@ api_router.include_router(frameworks_router)
 api_router.include_router(framework_details_router)
 # ESG Questionnaire system (config-driven questions)
 api_router.include_router(esg_questionnaire_router)
+api_router.include_router(gri_omissions_router)
 # ESG Records system (Environment/Social/Governance records)
 api_router.include_router(esg_records_router)
 api_router.include_router(hr_workforce_router, dependencies=[Depends(require_entitlement("social"))])

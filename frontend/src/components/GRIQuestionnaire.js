@@ -47,12 +47,14 @@ import {
   Pencil,
   X,
   Send,
-  Trash2
+  Trash2,
+  Ban
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { QuestionVersionHistory } from './QuestionVersionHistory';
 import { StaticNoteBlock } from './StaticNoteBlock';
 import { GRITopicCard, topicSlug } from './GRITopicCard';
+import { GRIOmissionPanel } from './GRIOmissionPanel';
 import { getCurrentReportingYear, generateReportingYears } from '../utils/reportingYearUtils';
 
 const API = process.env.REACT_APP_BACKEND_URL;
@@ -99,6 +101,7 @@ export default function GRIQuestionnaire({ section, reportingPeriod: externalPer
   const [liveValues, setLiveValues] = useState({});
   const [reportingYears, setReportingYears] = useState([]);
   const [historyDialog, setHistoryDialog] = useState({ open: false, questionKey: null, history: [] });
+  const [omissions, setOmissions] = useState({});
   const [userDrafts, setUserDrafts] = useState({});  // Drafts keyed by disclosure_id
   const filterByMateriality = materialOnly ?? true;
 
@@ -139,6 +142,17 @@ export default function GRIQuestionnaire({ section, reportingPeriod: externalPer
       .then((res) => setLiveValues(res.data.values || {}))
       .catch(() => setLiveValues({}));
   }, [reportingPeriod, token, getAuthHeader]);
+
+  const loadOmissions = useCallback(() => {
+    if (!reportingPeriod || !token) return;
+    axios.get(`${API}/api/esg-questionnaire/gri-omissions`, { headers: getAuthHeader(), params: { reporting_period: reportingPeriod } })
+      .then((res) => setOmissions(res.data.omissions || {}))
+      .catch(() => setOmissions({}));
+  }, [reportingPeriod, token, getAuthHeader]);
+
+  useEffect(() => { loadOmissions(); }, [loadOmissions]);
+
+  const omissionChanged = () => { loadOmissions(); onSavedRef.current?.(); };
 
   useEffect(() => {
     if (externalPeriod) setReportingPeriod(externalPeriod);
@@ -889,7 +903,7 @@ export default function GRIQuestionnaire({ section, reportingPeriod: externalPer
         const topicQuestions = topic.disclosures.flatMap((d) => d.questions);
         const visibleCount = topic.disclosures.reduce((n, d) => n + (statusFilter === 'all' ? d.questions.length : d.questions.filter((q) => questionProgress[q.question_key] === statusFilter).length), 0);
         if (!visibleCount) return null;
-                const answered = topicQuestions.filter((q) => ['completed', 'approved'].includes(questionProgress[q.question_key])).length;
+                const answered = topicQuestions.filter((q) => ['completed', 'approved', 'omitted'].includes(questionProgress[q.question_key])).length;
         return (
           <GRITopicCard key={topic.slug} topic={topic} answered={answered} total={topicQuestions.length} showMaterial={filterByMateriality && section !== 'general'}
             open={openTopics[topic.slug] !== false} onToggle={() => setOpenTopics((prev) => ({ ...prev, [topic.slug]: prev[topic.slug] === false }))}>
@@ -898,6 +912,7 @@ export default function GRIQuestionnaire({ section, reportingPeriod: externalPer
         const isEditing = visibleQuestions.some((q) => editingQuestions[q.question_key]);
         if (!visibleQuestions.length) return null;
         const completion = getDisclosureCompletion(disclosure);
+        const omission = omissions[disclosure.disclosure_id];
         const isOpen = openDisclosures[disclosure.disclosure_id];
         
         return (
@@ -945,7 +960,12 @@ export default function GRIQuestionnaire({ section, reportingPeriod: externalPer
                     <span className="text-xs tabular-nums text-stone-500 w-16 text-right">
                       {completion.completed}/{completion.total}
                     </span>
-                    {completion.percentage === 100 ? (
+                    {omission ? (
+                      <Badge className="bg-amber-100 text-amber-800 hover:bg-amber-100" data-testid={`omitted-badge-${disclosure.disclosure_id}`}>
+                        <Ban className="w-3 h-3 mr-1" />
+                        Omitted
+                      </Badge>
+                    ) : completion.percentage === 100 ? (
                       <Badge className="bg-emerald-100 text-emerald-700 hover:bg-emerald-100">
                         <CheckCircle2 className="w-3 h-3 mr-1" />
                         Complete
@@ -982,9 +1002,11 @@ export default function GRIQuestionnaire({ section, reportingPeriod: externalPer
                     </div>
                   )}
                   
-                  <div className="flex flex-col gap-8">
+                  <GRIOmissionPanel disclosure={disclosure} omission={omission} canEdit={canEditNotes} reportingPeriod={reportingPeriod}
+                                    getAuthHeader={getAuthHeader} onChanged={omissionChanged} />
+                  {!omission && <div className="flex flex-col gap-8">
                     {visibleQuestions.map((question, qIndex) => renderQuestion(question, qIndex))}
-                  </div>
+                  </div>}
                 </div>
               </CollapsibleContent>
             </Card>
