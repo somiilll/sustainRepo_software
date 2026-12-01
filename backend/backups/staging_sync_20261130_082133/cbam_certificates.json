@@ -1,1 +1,0 @@
-[{"_id": {"$oid": "6ae9654753de4ef3814ba980"}, "id": "8446e0edb710", "kind": "purchase", "quantity": 1200, "price": 75.36, "date": "2027-02-15", "obligation_year": 2026, "note": "First platform purchase (planned)", "org_id": "d8c2f91c-98ec-4d57-bdd7-285107493414", "created_by": "seed", "created_at": "2026-11-03T04:38:31+00:00", "updated_at": "2026-11-03T04:38:31+00:00"}]

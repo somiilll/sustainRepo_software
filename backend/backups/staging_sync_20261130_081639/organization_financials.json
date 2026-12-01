@@ -1,1 +1,0 @@
-[{"_id": {"$oid": "6ac3be599d3cde5c1083b4ae"}, "org_id": "d8c2f91c-98ec-4d57-bdd7-285107493414", "created_at": {"$date": "2026-10-05T15:12:25.808Z"}, "currency": "INR", "frequency": "yearly", "monthly_data": null, "reporting_year": "FY 2026-2027", "turnover": "122231", "updated_at": {"$date": "2026-10-05T15:12:31.929Z"}, "updated_by": "6462e5fa-0ce3-4502-9eff-50cce842401e"}]

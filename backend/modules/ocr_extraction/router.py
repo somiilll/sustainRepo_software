@@ -135,11 +135,11 @@ def _save_job(org: str, job: dict) -> None:
                "skipped": job.get("skipped"), "documents": job.get("documents", []),
                "usage": {k: v for k, v in (job.get("usage") or {}).items() if k != "events"},
                "file_hashes": sorted({(i.get("source") or {}).get("file_hash") for i in job.get("items", [])} - {None})}
-    DB.ocr_ext_jobs.update_one({"job_id": job["job_id"], "org": org}, {"$set": summary})
+    DB.ocr_ext_jobs.update_one({"job_id": job["job_id"], "organization_id": org}, {"$set": summary})
 
 
 def _summary(org: str, job_id: str) -> dict:
-    d = DB.ocr_ext_jobs.find_one({"job_id": job_id, "org": org}, {"_id": 0})
+    d = DB.ocr_ext_jobs.find_one({"job_id": job_id, "organization_id": org}, {"_id": 0})
     if not d:
         raise HTTPException(404, "No such job")
     return d
@@ -167,8 +167,8 @@ def _record_spent(eng, org: str, job_id: str) -> None:
 
 
 def _runner(job: dict, cancel: threading.Event, set_credits) -> dict:
-    job_id, org, mode, names, created = job["job_id"], job["org"], job["mode"], job["names"], job["created"]
-    summary = DB.ocr_ext_jobs.find_one({"job_id": job_id, "org": org}, {"_id": 0}) or {}
+    job_id, org, mode, names, created = job["job_id"], job["organization_id"], job["mode"], job["names"], job["created"]
+    summary = DB.ocr_ext_jobs.find_one({"job_id": job_id, "organization_id": org}, {"_id": 0}) or {}
     choices = summary.get("facility_choices") or {}
     tmp = Path(tempfile.mkdtemp(prefix="ocrx_"))
     with _live_lock:
@@ -224,9 +224,9 @@ def start_queue() -> None:
     """Called once at server startup."""
     store.ensure_indexes()
     for j in QUEUE.recover():
-        if (j.get("credits") or 0) > 0 and not LEDGER.has_job(j["org"], j["job_id"]):
+        if (j.get("credits") or 0) > 0 and not LEDGER.has_job(j["organization_id"], j["job_id"]):
             c = j["credits"]
-            LEDGER.record(j["org"], j["job_id"], [{"step": "extract", "provider": "interrupted", "model": "unknown", "calls": 1, "ok": True,
+            LEDGER.record(j["organization_id"], j["job_id"], [{"step": "extract", "provider": "interrupted", "model": "unknown", "calls": 1, "ok": True,
                                                    "input_tokens": 0, "output_tokens": 0, "seconds": 0, "cost_usd": round(c * 0.001, 6),
                                                    "cost_basis": "reported", "estimated": True, "credits": c}])
     QUEUE.start()
@@ -289,7 +289,7 @@ def _find_earlier(org: str, hashes: set[str], choices: dict) -> dict | None:
     if not hashes:
         return None
     best = None
-    for d in DB.ocr_ext_jobs.find({"org": org, "status": "done"}, {"_id": 0, "job_id": 1, "created": 1, "file_hashes": 1, "facility_choices": 1}):
+    for d in DB.ocr_ext_jobs.find({"organization_id": org, "status": "done"}, {"_id": 0, "job_id": 1, "created": 1, "file_hashes": 1, "facility_choices": 1}):
         if set(d.get("file_hashes") or []) == hashes and (d.get("facility_choices") or {}) == choices and (best is None or d["created"] > best["created"]):
             best = {"job_id": d["job_id"], "created": d["created"]}
     return best
@@ -347,7 +347,7 @@ def create_job(files: list[UploadFile] = File(...), mode: str = Form("fast"), fo
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     now = time.time()
-    DB.ocr_ext_jobs.insert_one({"job_id": job_id, "org": org, "status": "queued", "created": now, "mode": mode, "names": names, "file_keys": keys,
+    DB.ocr_ext_jobs.insert_one({"job_id": job_id, "organization_id": org, "status": "queued", "created": now, "mode": mode, "names": names, "file_keys": keys,
                                 "facility_choices": choices, "file_hashes": sorted(hashes), "created_by": _actor(user), "created_by_id": user.get("id")})
     QUEUE.submit(job_id, org, mode, lane, names, keys, pages=pages, est_seconds=est, created=now)
     return {"job_id": job_id, "est_seconds": est, **QUEUE.wait_info(job_id)}
@@ -393,7 +393,7 @@ def list_jobs(user: dict = Depends(get_current_user)):
             out.append({**base, "status": "queued", **QUEUE.wait_info(q["job_id"])})
         else:
             out.append({**base, "status": q["status"], "error": q["error"], "credits": q["credits"]})
-    for j in DB.ocr_ext_jobs.find({"org": org, "status": "done"}, {"_id": 0}).sort("created", -1).limit(50):
+    for j in DB.ocr_ext_jobs.find({"organization_id": org, "status": "done"}, {"_id": 0}).sort("created", -1).limit(50):
         out.append({"job_id": j["job_id"], "status": "done", "created": j.get("created"), "mode": j.get("mode"), "names": j.get("names", []),
                     "error": j.get("error"), "metrics": j.get("metrics", {}), "review": j.get("review", {}), "linked": j.get("linked", 0),
                     "credits": j.get("credits"), "scopes": j.get("scopes", {}),
@@ -407,7 +407,7 @@ def get_job(job_id: str, user: dict = Depends(get_current_user)):
     org = _org(user)
     s = _summary(org, job_id)
     q = QUEUE.get(job_id)
-    if q and q["org"] == org and q["status"] != "done":
+    if q and q["organization_id"] == org and q["status"] != "done":
         with _live_lock:
             p = _live.get(job_id, {})
         return {"job_id": job_id, "status": q["status"], "error": q["error"], "names": q["names"], "created": q["created"],
@@ -431,8 +431,8 @@ def _remove_job(org: str, job_id: str) -> None:
     s = _summary(org, job_id)
     QUEUE.remove(job_id)
     JOBS.delete(job_id)
-    DB.ocr_ext_jobs.delete_one({"job_id": job_id, "org": org})
-    DB.ocr_ext_deleted.update_one({"job_id": job_id, "org": org}, {"$set": {"names": s.get("names", []), "rows": s.get("row_count", 0), "pages": sum(d.get("pages") or 0 for d in s.get("documents", [])),
+    DB.ocr_ext_jobs.delete_one({"job_id": job_id, "organization_id": org})
+    DB.ocr_ext_deleted.update_one({"job_id": job_id, "organization_id": org}, {"$set": {"names": s.get("names", []), "rows": s.get("row_count", 0), "pages": sum(d.get("pages") or 0 for d in s.get("documents", [])),
                                                                            "mode": s.get("mode"), "extract_credits": (s.get("usage") or {}).get("by_step", {}).get("extract", {}).get("credits", 0),
                                                                            "deleted_at": time.time()}}, upsert=True)
     for key in filter(None, s.get("file_keys", [])):
@@ -697,11 +697,11 @@ def usage_report(days: int = 30, user: dict = Depends(get_current_user)):
     days = max(1, min(days, 365))
     rep = LEDGER.report(org, time.time() - days * 86400)
     info = {}
-    for j in DB.ocr_ext_jobs.find({"org": org}, {"_id": 0, "job_id": 1, "names": 1, "row_count": 1, "documents": 1, "mode": 1, "usage": 1}):
+    for j in DB.ocr_ext_jobs.find({"organization_id": org}, {"_id": 0, "job_id": 1, "names": 1, "row_count": 1, "documents": 1, "mode": 1, "usage": 1}):
         info[j["job_id"]] = {"names": j.get("names", []), "rows": j.get("row_count", 0), "files": len(j.get("names", [])),
                              "pages": sum(d.get("pages") or 0 for d in j.get("documents", [])), "mode": j.get("mode"),
                              "extract_credits": (j.get("usage") or {}).get("by_step", {}).get("extract", {}).get("credits", 0)}
-    gone = {d["job_id"]: d for d in DB.ocr_ext_deleted.find({"org": org}, {"_id": 0})}
+    gone = {d["job_id"]: d for d in DB.ocr_ext_deleted.find({"organization_id": org}, {"_id": 0})}
     for jb in rep["by_job"]:
         d = gone.get(jb["job_id"])
         jb.update(info.get(jb["job_id"]) or ({"names": d["names"], "rows": d.get("rows", 0), "files": len(d["names"]), "pages": d.get("pages", 0), "mode": d.get("mode"),
@@ -956,7 +956,7 @@ SAVE_BUDGET_S = 70
 
 def _cleanup_files(org: str, job_id: str, job: dict, drop_empty: bool = False) -> None:
     """Delete an uploaded file from temporary storage once every line read from it is saved to GHG records or rejected."""
-    s = DB.ocr_ext_jobs.find_one({"job_id": job_id, "org": org}, {"_id": 0, "names": 1, "file_keys": 1})
+    s = DB.ocr_ext_jobs.find_one({"job_id": job_id, "organization_id": org}, {"_id": 0, "names": 1, "file_keys": 1})
     if not s:
         return
     names, keys = s.get("names", []), list(s.get("file_keys", []))
@@ -969,7 +969,7 @@ def _cleanup_files(org: str, job_id: str, job: dict, drop_empty: bool = False) -
         except Exception:  # noqa: BLE001
             logger.warning("Could not delete %s from storage", key)
             continue
-        DB.ocr_ext_jobs.update_one({"job_id": job_id, "org": org}, {"$set": {f"file_keys.{i}": None}, "$addToSet": {"files_removed": name}})
+        DB.ocr_ext_jobs.update_one({"job_id": job_id, "organization_id": org}, {"$set": {f"file_keys.{i}": None}, "$addToSet": {"files_removed": name}})
 
 
 async def _save_rows(org: str, user: dict, job_id: str, job: dict, only: set | None, pending_only: bool = False) -> dict:
