@@ -4101,6 +4101,11 @@ async def startup_event():
         await apply_bundle_once()
     except Exception:
         logging.getLogger(__name__).exception("Catalog bundle sync failed")
+    try:
+        from modules.esg_questionnaire.gri_foundation_seed import seed_gri_foundation
+        await seed_gri_foundation()
+    except Exception:
+        logging.getLogger(__name__).exception("GRI 1/3 seed failed")
     global mis_reports_scheduler_task
     mis_reports_scheduler_task = asyncio.create_task(run_mis_reports_scheduler())
 

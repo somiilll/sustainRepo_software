@@ -24,6 +24,9 @@ body { font-family: Arial, Helvetica, sans-serif; font-size: 10.5pt; line-height
 .om-table { width: 100%; border-collapse: collapse; font-size: 9.5pt; margin-top: 8px; }
 .om-table th, .om-table td { border: 1px solid #CBD5E1; padding: 5px 7px; text-align: left; vertical-align: top; }
 .om-table th { background: #F1F5F9; color: #0F172A; }
+.om-table td.ci-std { background: #EEF2FF; font-weight: bold; color: #1E3A8A; }
+.ci-statement { margin: 6px 0; }
+.ci-statement a, .om-table a { color: #1E3A8A; text-decoration: none; }
 .empty { color: #64748B; font-style: italic; font-size: 10pt; }
 """
 
@@ -73,15 +76,43 @@ def _omission_details(omission: Dict[str, Any]) -> str:
     return "<br>".join(parts)
 
 
-def _omissions_table(rows: List[Dict[str, Any]]) -> str:
-    body = "".join(f'<tr><td>{_esc(r["id"])}</td><td>{_esc(r["name"])}</td><td>{_esc(r["omission"].get("reason_label") or "")}</td><td>{_omission_details(r["omission"])}</td></tr>' for r in rows)
-    return ('<div class="std-header">Omissions (GRI 1, Requirement 6)</div>'
-            '<table class="om-table"><tr><th>Disclosure</th><th>Name</th><th>Reason for omission</th><th>Explanation</th></tr>' + body + '</table>')
+def _has(value: Any) -> bool:
+    return value not in (None, "") and str(value).strip() != ""
+
+
+def _disclosure_status(questions: List[Dict[str, Any]]) -> str:
+    parts = []
+    for question in questions:
+        subs = question.get("sub_questions") or []
+        parts += [s.get("response_value") for s in subs] if subs else [question.get("response_value")]
+    filled = [_has(p) for p in parts]
+    if filled and all(filled):
+        return "Reported"
+    return "Partially reported" if any(filled) else "Not reported"
+
+
+def _content_index(standards: Dict[str, Dict[str, Any]], omissions: Dict[str, Any], reporting_period: str, statement: str) -> str:
+    rows = []
+    for topic_id in sorted(standards, key=_numeric):
+        std = standards[topic_id]
+        title = _standard_title(topic_id, std["topic"])
+        rows.append(f'<tr><td class="ci-std" colspan="5">{_esc(title)}</td></tr>')
+        for disclosure_id in sorted(std["disclosures"], key=_numeric):
+            disc = std["disclosures"][disclosure_id]
+            omission = omissions.get(disclosure_id)
+            status = "Omitted" if omission else _disclosure_status(disc["questions"])
+            location = "-" if omission else f'<a href="#disc-{_esc(disclosure_id)}">{_esc(title)}, {_esc(disclosure_id)}</a>'
+            reason = f'<b>{_esc(omission.get("reason_label") or "")}</b><br>{_omission_details(omission)}' if omission else ""
+            rows.append(f'<tr><td>{_esc(disclosure_id)}</td><td>{_esc(disc["name"])}</td><td>{status}</td><td>{location}</td><td>{reason}</td></tr>')
+    return ('<div class="std-header" id="gri-content-index">GRI Content Index</div>'
+            f'<div class="ci-statement"><b>Statement of use:</b> {_esc(statement)}</div>'
+            '<div class="ci-statement"><b>GRI 1 used:</b> GRI 1: Foundation 2021</div>'
+            '<table class="om-table"><tr><th>Disclosure</th><th>Title</th><th>Status</th><th>Location</th><th>Omission (reason and explanation)</th></tr>'
+            + "".join(rows) + '</table>')
 
 
 def build_gri_html(organization: Dict[str, Any], reporting_period: str, questions: List[Dict[str, Any]], omissions: Dict[str, Any] = None) -> str:
     omissions = omissions or {}
-    omitted_rows: List[Dict[str, Any]] = []
     standards: Dict[str, Dict[str, Any]] = {}
     for question in questions:
         std = standards.setdefault(str(question.get("material_topic_id") or ""), {"topic": question.get("material_topic") or "", "disclosures": {}})
@@ -99,14 +130,14 @@ def build_gri_html(organization: Dict[str, Any], reporting_period: str, question
         body.append(f'<div class="std-header">{_esc(_standard_title(topic_id, std["topic"]))}</div>')
         for disclosure_id in sorted(std["disclosures"], key=_numeric):
             disc = std["disclosures"][disclosure_id]
-            body.append(f'<div class="disc-header"><span class="rn">{_esc(disclosure_id)}</span><span class="rt">{_esc(disc["name"])}</span></div>')
+            body.append(f'<div class="disc-header" id="disc-{_esc(disclosure_id)}"><span class="rn">{_esc(disclosure_id)}</span><span class="rt">{_esc(disc["name"])}</span></div>')
             omission = omissions.get(disclosure_id)
             if omission:
-                omitted_rows.append({"id": disclosure_id, "name": disc["name"], "omission": omission})
                 body.append(f'<div class="omitted"><b>Omitted - {_esc(omission.get("reason_label") or "")}.</b><br>{_omission_details(omission)}</div>')
                 continue
             for question in sorted(disc["questions"], key=lambda q: q.get("question_order") or 0):
                 body.append(_question_html(question))
-    if omitted_rows:
-        body.append(_omissions_table(omitted_rows))
+    stated = next((q.get("response_value") for q in questions if q.get("question_key") == "gri_1_8_a" and _has(q.get("response_value"))), None)
+    statement = stated or f"The organization has reported the information cited in this GRI content index for the period {reporting_period} with reference to the GRI Standards."
+    body.append(_content_index(standards, omissions, reporting_period, statement))
     return f'<!DOCTYPE html><html><head><meta charset="utf-8"><title>GRI Report</title><style>{CSS}</style></head><body>{"".join(body)}</body></html>'

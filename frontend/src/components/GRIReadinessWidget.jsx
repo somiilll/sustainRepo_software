@@ -1,10 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
-import { AlertCircle, CheckCircle2, FileText, FileType, Loader2, MinusCircle } from 'lucide-react';
-import { Button } from './ui/button';
+import { AlertCircle, CheckCircle2, MinusCircle } from 'lucide-react';
 import { MiniRing } from './GRIParts';
 import { useAuth } from '../contexts/AuthContext';
-import { useBRSRExport } from '../modules/brsr-export/useBRSRExport';
 
 const API = process.env.REACT_APP_BACKEND_URL;
 const ICONS = { ok: CheckCircle2, warn: AlertCircle, na: MinusCircle };
@@ -26,9 +24,7 @@ function Check({ state, title, detail, testId }) {
 }
 
 export function GRIReadinessWidget({ progress, reportingPeriod }) {
-  const { user, getAuthHeader } = useAuth();
-  const isAdmin = user?.role === 'admin' || user?.role === 'super_admin';
-  const { exportReport, isExporting, progress: exportStep } = useBRSRExport({ reportingPeriod, framework: 'gri' });
+  const { getAuthHeader } = useAuth();
   const [omittedCount, setOmittedCount] = useState(0);
   const [evidenceCount, setEvidenceCount] = useState(0);
 
@@ -78,19 +74,6 @@ export function GRIReadinessWidget({ progress, reportingPeriod }) {
         <Check testId="gri-readiness-approvals" state={!approvalOn ? 'na' : awaiting === 0 ? 'ok' : 'warn'} title="Approvals complete"
                detail={!approvalOn ? 'Approval workflow is off' : awaiting === 0 ? `${approved} approved` : `${awaiting} awaiting approval or rejected`} />
       </ul>
-      {isAdmin && (
-        <div className="mt-5 space-y-2">
-          <Button className="w-full gap-2 bg-[#1f7a4d] text-white transition-transform duration-150 hover:bg-[#186540] active:scale-95" disabled={isExporting}
-                  onClick={() => exportReport('pdf')} data-testid="gri-readiness-generate-btn">
-            {isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileText className="h-4 w-4" />}
-            {isExporting ? (exportStep || 'Generating...') : score >= 90 ? 'Generate report (PDF)' : 'Generate draft report (PDF)'}
-          </Button>
-          <Button variant="outline" className="w-full gap-2 transition-transform duration-150 active:scale-95" disabled={isExporting}
-                  onClick={() => exportReport('docx')} data-testid="gri-readiness-generate-word-btn">
-            <FileType className="h-4 w-4" /> Word (.docx)
-          </Button>
-        </div>
-      )}
     </div>
   );
 }

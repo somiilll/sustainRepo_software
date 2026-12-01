@@ -25,7 +25,7 @@ import { LinkedFrameworksProvider } from '../modules/framework-links';
 const API = process.env.REACT_APP_BACKEND_URL;
 
 const GRI_SECTIONS = [
-  { key: 'general', label: 'GRI 2: General Disclosure', subtitle: 'General disclosures', icon: BookOpen, testId: 'gri-general-tab' },
+  { key: 'general', label: 'GRI 1, 2 & 3: General', subtitle: 'Foundation, general and material topics', icon: BookOpen, testId: 'gri-general-tab' },
   { key: 'environment', label: 'Environment', subtitle: 'Environmental disclosures', icon: Leaf, testId: 'gri-environment-tab' },
   { key: 'social', label: 'Social', subtitle: 'Social disclosures', icon: Users, testId: 'gri-social-tab' },
   { key: 'governance', label: 'Governance', subtitle: 'Governance disclosures', icon: Shield, testId: 'gri-governance-tab' },

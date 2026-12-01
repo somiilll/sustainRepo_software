@@ -1263,3 +1263,9 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 - Per-question declutter: one status badge, compact evidence chip, edit/history revealed on hover, dashed "Add response" placeholder; sub-question Pending badges hidden.
 - Auto-fill cue: `LiveValueBlock` shows "Live calculated · <source>" (`/gri-live-emissions` now also returns `sources`).
 - Report-readiness widget (`GRIReadinessWidget.jsx`) in sticky right rail with PDF/Word generate. Skeleton loader, topic card polish.
+
+## 2026-12-01 - GRI 1 & 3, Content Index, readiness cleanup
+- Readiness widget: generate/draft report buttons removed (header Generate Report remains).
+- GRI report now ends with a GRI Content Index (statement of use, GRI 1 used, per-disclosure status, location link, omission reason/explanation). Replaces the separate omissions table.
+- Added GRI 1 (Requirements 1-9) and GRI 3 (3-1, 3-2, 3-3) to the GRI general tab via `modules/esg_questionnaire/gri_foundation_seed.py` (idempotent upsert on startup; does not touch catalog bundle). General tab renamed "GRI 1, 2 & 3: General".
+- User asked "dont test": no further testing after this change.
