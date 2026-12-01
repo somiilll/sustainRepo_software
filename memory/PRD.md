@@ -1257,3 +1257,9 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 - Backend: `modules/esg_questionnaire/gri_omissions.py` (GET/PUT/DELETE `/api/esg-questionnaire/gri-omissions`, soft-delete via `removed_at`, history kept in `gri_omissions`); `gri-progress` adds `omitted` status (counts as addressed); GRI PDF/Word report shows omission note + "Omissions" table.
 - Frontend: `components/GRIOmissionPanel.jsx`, wired into `GRIQuestionnaire.js`; Omitted chip/segment in `BRSRProgress.js`.
 - Verified via curl + screenshot (no testing agent, per user preference).
+
+## 2026-12-01 - GRI UI premium pass
+- Disclosure rows: left status accent bar, mono ID tag, meta line, animated mini progress ring; smooth expand animation (`gri-collapsible-content` in index.css).
+- Per-question declutter: one status badge, compact evidence chip, edit/history revealed on hover, dashed "Add response" placeholder; sub-question Pending badges hidden.
+- Auto-fill cue: `LiveValueBlock` shows "Live calculated · <source>" (`/gri-live-emissions` now also returns `sources`).
+- Report-readiness widget (`GRIReadinessWidget.jsx`) in sticky right rail with PDF/Word generate. Skeleton loader, topic card polish.

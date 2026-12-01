@@ -1,145 +1,191 @@
 {
-  "project_title": "Enterprise ESG & BRSR Reporting Analytics Platform — Modern Premium SaaS Design System Recommendations",
-  "document_type": "Executive UI/UX Architectural & Visual Review",
-  "review_mode": "ADVISORY_RECOMMENDATIONS_ONLY_NO_CODE_CHANGES",
-  "target_persona": "Indian Enterprise Sustainability Directors, ESG Heads, Chief Sustainability Officers, Auditors & Board Reviewers",
-  "design_principles": {
-    "principle_1": "Audit-First Precision: Data in ESG is legally and financially binding under SEBI BRSR Core. Visual design must inspire audit confidence through transparent lineage, tabular numerics, explicit boundary labels, and zero ambiguous decoration.",
-    "principle_2": "Tactile Modernity over Flat SaaS: Move beyond generic Vercel/Stripe clones into an authoritative 'Modern Swiss Enterprise' aesthetic pairing crisp micro-borders, deep forest and mineral jewel tones, subtle tactile surfaces, and generous asymmetric negative space.",
-    "principle_3": "Progressive Disclosure: High-level KPI velocity for executive scanning transitioning seamlessly to click-to-trace calculation audit trees, emission factor lineage, and facility-level diagnostics without page context switches.",
-    "principle_4": "Dual-Theme Cohesion: Seamlessly switchable Light (Warm Mineral Stone) and Dark (Deep Obsidian Carbon) modes engineered with APCA-compliant contrast ratios."
-  },
-  "prioritized_recommendations": [
-    {
-      "priority": "P0 - Immediate Visual Impact",
-      "category": "Design System Tokens & Surface Elevation",
-      "issue_analysis": "The current cards rely on a basic 'stone-200 border + 3px static gradient accent strip' on top. This looks templated and creates visual clutter when 10+ KPI cards are tiled together.",
-      "concrete_recommendation": "Adopt a 'Tactile Layered Elevation' system. Replace the flat colored top-strip with an integrated card architecture: 1px subtle inner border ('border-stone-200/80' light, 'border-white/[0.08]' dark), subtle inner-top highlight (1px inset box shadow 'rgba(255,255,255,0.8)' in light mode), and contextual micro-badges instead of full-width stripes.",
-      "token_specifications": {
-        "light_surface_base": "#FBFBF9 (Warm Off-white Canvas)",
-        "light_card_bg": "#FFFFFF",
-        "light_border_subtle": "rgba(28, 25, 23, 0.08)",
-        "light_shadow_ambient": "0 1px 3px 0 rgba(28, 25, 23, 0.04), 0 6px 16px -4px rgba(28, 25, 23, 0.06)",
-        "dark_surface_base": "#0C0F0E (Deep Obsidian Carbon)",
-        "dark_card_bg": "#141916 (Tinted Forest Obsidian)",
-        "dark_border_subtle": "rgba(255, 255, 255, 0.08)",
-        "dark_shadow_ambient": "0 1px 2px 0 rgba(0, 0, 0, 0.3), 0 8px 24px -6px rgba(0, 0, 0, 0.45)"
-      }
-    },
-    {
-      "priority": "P0 - Immediate Visual Impact",
-      "category": "Typography Hierarchy & Tabular Numerics",
-      "issue_analysis": "Dashboard numbers and headings currently mix font weights without strict proportional rules, causing visual fatigue across dense 10-KPI grids.",
-      "concrete_recommendation": "Enforce a distinct 3-tier font stack: 'Cabinet Grotesk' or 'Outfit' for Display/Hero headings, 'Inter' for crisp body copy and micro-labels, and 'JetBrains Mono' for all quantitative values, dates, and unit measures with 'font-variant-numeric: tabular-nums'.",
-      "token_specifications": {
-        "display_heading_font": "'Cabinet Grotesk', 'Outfit', sans-serif (tracking-tight, font-bold, text-3xl to text-4xl max for dashboards)",
-        "body_font": "'Inter', -apple-system, sans-serif (text-xs to text-sm, text-stone-600)",
-        "metric_value_font": "'JetBrains Mono', 'IBM Plex Mono', monospace (tabular-nums font-semibold tracking-tight text-2xl lg:text-3xl)",
-        "section_overline": "uppercase tracking-[0.18em] text-[10px] font-bold text-stone-400"
-      }
-    },
-    {
-      "priority": "P0 - Core Dashboard Feature",
-      "category": "KPI Card Row Architecture (Density & Hierarchy)",
-      "issue_analysis": "The Executive dashboard renders 10 KPI cards in an unranked 2x5 or 5-column grid. All metrics (Total Emissions vs AP Days vs LTIFR) are treated with equal visual weight, diluting executive focus.",
-      "concrete_recommendation": "Restructure the top deck into a 3-Tier Bento Hierarchy: Tier 1 (Hero Anchor: Total Carbon & Net Emissions with mini sparklines, 2-column span), Tier 2 (Operational Resource Intensities: GHG Intensity, Energy Mix, Water Recycled, Waste Recovery, 1-column spans), Tier 3 (Governance & Human Capital: Employees/Female %, LTIFR, AP Days grouped into a compact micro-metric strip).",
-      "layout_formula": "Grid 12-cols: Hero Card (col-span-4), Operational Intensity Cards (2 x col-span-4 or 4 x col-span-2), Workforce & Governance Strip (col-span-12 or docked sidebar widget)"
-    },
-    {
-      "priority": "P1 - Data Visualization & Charts",
-      "category": "Recharts Modernization & Semantic Palette",
-      "issue_analysis": "Default Recharts tooltips and harsh neon fills look outdated. Tooltips lack financial/audit metadata (variance percentage, reporting methodology, baseline comparisons).",
-      "concrete_recommendation": "Deploy a bespoke Recharts Theme: Custom Frosted Glass Tooltips ('backdrop-blur-md bg-stone-900/90 text-white rounded-xl shadow-2xl p-3 border border-stone-800'), subtle dot markers (radius 3 with 2px card-color ring on hover), soft rounded bar tops ('radius={[6, 6, 0, 0]}'), and subtle gradient fills with 15% opacity drop for area charts.",
-      "color_tokens": {
-        "scope1": "#702459 (Deep Mulberry Plum - authoritative, distinct from warnings)",
-        "scope2": "#0284C7 (Crisp Cyan Cerulean - grid electricity)",
-        "scope3": "#4F46E5 (Deep Indigo - value chain)",
-        "biogenic": "#854D0E (Warm Amber Sepia)",
-        "renewable": "#10B981 (Emerald Mint)",
-        "non_renewable": "#EA580C (Burnt Terracotta Orange)",
-        "water_withdrawn": "#0284C7",
-        "water_consumed": "#38BDF8",
-        "water_recycled": "#059669",
-        "waste_hazardous": "#E11D48 (Crimson Red)",
-        "waste_non_hazardous": "#78716C (Warm Pebble Slate)"
-      }
-    },
-    {
-      "priority": "P1 - User Interaction & Experience",
-      "category": "Sticky Filter Bar & Action Strip Refinement",
-      "issue_analysis": "The current filter bar is functional but feels heavy with separate dropdowns, plain borders, and an abrupt accordion toggle that pushes the dashboard content down.",
-      "concrete_recommendation": "Upgrade to a 'Floating Command Bar' with Crystal Glassmorphism ('bg-white/85 dark:bg-[#111613]/85 backdrop-blur-xl border-b border-stone-200/70 shadow-sm'). Integrate quick-preset pills ('FY25-26 YTD', 'Q3 Review', 'Full Year BRSR') alongside the custom date picker. Include a direct 'Audit Trail / Restatement' indicator next to the facility selector.",
-      "interaction_details": "Quick-filter segmented pills with smooth layout transition ('framer-motion' layoutId), facility badge counter (e.g. '4 of 12 Sites Selected' popover), and one-click 'Generate SEBI BRSR Core Export' button with state feedback."
-    },
-    {
-      "priority": "P1 - Auditability & Trust",
-      "category": "Evidence & Calculation Traceability",
-      "issue_analysis": "Executive viewers cannot immediately verify where a KPI figure came from without navigating away into the raw GHG forms or settings.",
-      "concrete_recommendation": "Add a micro 'Click-to-Inspect' hover action on all primary KPI cards. Clicking the card opens a slide-over 'Metric Lineage Sheet' displaying: Calculation formula, Emission factor dataset (e.g. CEA CO2 Database v20.0 / IPCC AR6), Data source completeness (e.g. 98.4% metered, 1.6% estimated), and Auditor sign-off stamp.",
-      "ux_pattern": "Shadcn Sheet sliding from right with zero dashboard refresh, preserving current filter context."
-    },
-    {
-      "priority": "P2 - Edge States & Transitions",
-      "category": "Skeleton Loading, Empty States & Micro-interactions",
-      "issue_analysis": "Currently uses full-screen spinners ('RefreshCw animate-spin') during data fetch, creating blank screen flickers during facility or year filter switching.",
-      "concrete_recommendation": "Implement Staggered Skeleton Placeholders that mirror the exact layout geometry of charts and KPI cards ('Skeleton' component with subtle pulse). Add rich SVG/illustrated empty states for upcoming periods or single-value metrics with actionable calls to action ('Upload Utility Bill' or 'Configure Target').",
-      "micro_interaction_spec": "Number counter animation on load with ease-out cubic-bezier, smooth 150ms transitions on hover without transforms on grid children, and distinct keyboard focus rings (:focus-visible ring-2 ring-emerald-600 ring-offset-2)."
-    },
-    {
-      "priority": "P2 - Modern Enterprise Feature",
-      "category": "Native Dark Mode ('Obsidian Sustainability')",
-      "issue_analysis": "Modern enterprise dashboards viewed on executive conference monitors or late-night reporting sessions benefit from high-contrast dark modes, which also represent energy consciousness.",
-      "concrete_recommendation": "Provide an integrated Theme Toggle in the header using Tailwind's 'dark:' class variant. Utilize rich charcoal and tinted obsidian surfaces ('#0A0D0C', '#121714') with emerald and cyan kinetic accents rather than flat washed-out grays.",
-      "contrast_standard": "All text and interactive controls verified to meet APCA and WCAG AAA (contrast ratio > 7:1 for data points, > 4.5:1 for labels)."
-    }
+  "project_name": "SustainRepo - GRI Reporting Modernization",
+  "archetype": "ARCHETYPE 1: ORGANIC & EARTHY paired with TACTICAL ESG PRECISION",
+  "theme_mode": "light",
+  "context": "Enterprise ESG Sustainability Reporting Dashboard (GRI Disclosures Hub)",
+  "instructions_to_main_agent": [
+    "Refactor GRI reporting UI (/reporting/gri) in /app/frontend/src/components/GRIModule.js, /app/frontend/src/components/GRIQuestionnaire.js, /app/frontend/src/components/GRITopicCard.js, and /app/frontend/src/components/GRIOmissionPanel.jsx without breaking data logic, APIs, or testIds.",
+    "Do NOT alter data fetching keys, payload structures, API endpoints, or test IDs. Maintain complete functional backward-compatibility.",
+    "Introduce sleek, high-precision UI components: redesigned disclosure rows with left status accent bar, circular mini-progress SVG, hover quick actions, smart auto-fill source chips, dashed 'Add response' quick placeholder, clean dropdown overflow menu for secondary actions (History, Evidence count, Match KPI), and a dedicated 'Report Readiness' sticky right-rail widget.",
+    "Ensure all interactive items have strict data-testid attributes (kebab-case, role-based).",
+    "Never use fully transparent overlays or backgrounds on dropdowns, modals, or headers. Ensure backdrop-blur-xl and solid white/stone backgrounds."
   ],
-  "component_guidelines": {
-    "kpi_card": {
-      "component_path": "/app/frontend/src/modules/dashboard/components/kpi/PremiumKpiCard.jsx",
-      "improvements": [
-        "Eliminate top color bar; use subtle colored icon backdrop (12% opacity) and 1px border hover glow.",
-        "Display metric values in JetBrains Mono with tabular-nums.",
-        "Add micro Sparkline SVG inside the card for 12-month trajectory.",
-        "Incorporate a subtle data health indicator pill: 'Verified', 'Estimated', or 'Audited'.",
-        "Add data-testid on every interactive slot and metric value."
-      ]
+  "typography": {
+    "font_family_headings": "Manrope, sans-serif",
+    "font_family_body": "Inter, -apple-system, BlinkMacSystemFont, sans-serif",
+    "font_family_numbers_code": "JetBrains Mono, monospace",
+    "scales": {
+      "page_title": "text-2xl sm:text-3xl font-bold tracking-tight text-stone-900",
+      "topic_heading": "text-lg font-semibold text-stone-900",
+      "disclosure_code": "font-mono text-xs font-semibold px-2 py-0.5 rounded-md",
+      "disclosure_title": "text-sm font-semibold text-stone-900",
+      "meta_line": "text-xs text-stone-500 font-medium",
+      "question_label": "text-sm font-medium text-stone-800 leading-relaxed",
+      "subquestion_label": "text-xs font-medium text-stone-700 leading-normal",
+      "body_response": "text-sm text-stone-800 font-normal leading-relaxed",
+      "numeric_kpis": "font-mono text-xs tabular-nums font-semibold"
+    }
+  },
+  "colors": {
+    "palette": {
+      "canvas": "#F5F7F5",
+      "surface_white": "#FFFFFF",
+      "surface_subtle": "#F9FAF9",
+      "surface_muted": "#F0F3F0",
+      "border_subtle": "#E5E7EB",
+      "border_active": "#D1D5DB",
+      "stone_dark": "#1C1917",
+      "stone_muted": "#78716C",
+      "brand_emerald": "#1A4D2E",
+      "brand_emerald_light": "#ECFDF5",
+      "brand_emerald_border": "#A7F3D0",
+      "emerald_accent": "#059669",
+      "emerald_fill": "#10B981"
     },
-    "section_card": {
-      "component_path": "/app/frontend/src/modules/dashboard/components/layout/SectionCard.jsx",
-      "improvements": [
-        "Replace raw gradient bar with clean header structure: Title + Subtitle + Action slot (Download CSV, Expand View, View Methodology).",
-        "Add subtle rounded borders (rounded-xl / 14px) and soft ambient shadow.",
-        "Ensure direct child compatibility for grid layout to prevent stretch distortion."
-      ]
+    "status_tokens": {
+      "completed": {
+        "text": "#065F46",
+        "bg": "#ECFDF5",
+        "border": "#A7F3D0",
+        "accent_bar": "#10B981",
+        "label": "Completed"
+      },
+      "approved": {
+        "text": "#064E3B",
+        "bg": "#D1FAE5",
+        "border": "#6EE7B7",
+        "accent_bar": "#059669",
+        "label": "Approved"
+      },
+      "in_progress": {
+        "text": "#92400E",
+        "bg": "#FEF3C7",
+        "border": "#FDE68A",
+        "accent_bar": "#F59E0B",
+        "label": "In Progress"
+      },
+      "draft": {
+        "text": "#B45309",
+        "bg": "#FFFBEB",
+        "border": "#FCD34D",
+        "accent_bar": "#D97706",
+        "label": "Draft"
+      },
+      "pending": {
+        "text": "#4B5563",
+        "bg": "#F3F4F6",
+        "border": "#E5E7EB",
+        "accent_bar": "#9CA3AF",
+        "label": "Pending"
+      },
+      "omitted": {
+        "text": "#9A3412",
+        "bg": "#FFEDD5",
+        "border": "#FED7AA",
+        "accent_bar": "#EA580C",
+        "label": "Omitted"
+      },
+      "rejected": {
+        "text": "#991B1B",
+        "bg": "#FEE2E2",
+        "border": "#FECACA",
+        "accent_bar": "#EF4444",
+        "label": "Rejected"
+      }
     },
-    "filter_bar": {
-      "component_path": "/app/frontend/src/modules/dashboard/components/filters/StickyFilterBar.jsx",
-      "improvements": [
-        "Use backdrop-blur-xl bg-white/80 dark:bg-stone-900/80 sticky top-0 z-40.",
-        "Display active filter summary chips (e.g. 'FY24-25', 'All Facilities', 'Scope 1-3').",
-        "Ensure all interactive dropdowns use shadcn popover/command primitives instead of native raw HTML selects."
-      ]
+    "source_badges": {
+      "ghg": {
+        "bg": "#EFF6FF",
+        "border": "#BFDBFE",
+        "text": "#1D4ED8",
+        "label": "Auto · GHG Scope 1/2/3"
+      },
+      "kpi": {
+        "bg": "#F5F3FF",
+        "border": "#DDD6FE",
+        "text": "#6D28D9",
+        "label": "Auto · ESG KPI Metric"
+      },
+      "brsr": {
+        "bg": "#FDF4FF",
+        "border": "#F5D0FE",
+        "text": "#86198F",
+        "label": "Linked · BRSR Core"
+      },
+      "manual": {
+        "bg": "#F4F4F5",
+        "border": "#E4E4E7",
+        "text": "#52525B",
+        "label": "Manual Entry"
+      }
+    }
+  },
+  "layout_and_grids": {
+    "structure": "2-column layout with flexible disclosure list on left and 310px sticky right-rail rail containing 'Report Readiness Widget' + 'On this page' nav.",
+    "page_grid": "grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px] gap-6 items-start",
+    "topic_container": "bg-white border border-stone-200/80 rounded-2xl shadow-sm hover:shadow-md transition-shadow overflow-hidden mb-5",
+    "disclosure_card": "group relative border border-stone-200/80 rounded-xl bg-white mb-3 transition-all hover:border-stone-300 hover:shadow-sm overflow-hidden"
+  },
+  "component_specifications": {
+    "disclosure_row": {
+      "description": "Premium disclosure row redesign featuring a 4px vertical status accent strip on the left edge, distinct ID tag badge, title, question progress counter, radial circular progress indicator, and hover quick-actions.",
+      "left_accent_bar": "w-1.5 self-stretch rounded-l transition-colors duration-200",
+      "header_layout": "flex items-center justify-between p-3.5 sm:px-4 sm:py-3 cursor-pointer select-none",
+      "id_badge": "font-mono font-semibold text-xs px-2 py-0.5 rounded-md bg-stone-100 text-stone-700 border border-stone-200/80 group-hover:bg-emerald-50 group-hover:text-emerald-800 group-hover:border-emerald-200 transition-colors",
+      "progress_pill": "flex items-center gap-2 text-xs font-mono tabular-nums text-stone-600",
+      "mini_progress_ring": "SVG 24x24 ring with r=9 and stroke=2.5 displaying radial percentage of answered questions in that disclosure.",
+      "quick_actions_hover": "hidden sm:flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity"
     },
-    "charts": {
-      "components": [
-        "/app/frontend/src/modules/dashboard/components/charts/ScopeTrendChart.jsx",
-        "/app/frontend/src/modules/dashboard/components/charts/EmissionsByScopeDonut.jsx",
-        "/app/frontend/src/modules/dashboard/components/charts/StackedMonthlyBars.jsx"
+    "question_item_redesign": {
+      "description": "Decluttered question view. Consolidates toolbar into a single status badge plus an intuitive Shadcn DropdownMenu for secondary actions (Version History, Evidence File Manager, Match KPI override).",
+      "badge_and_actions": "Single status chip (e.g., 'Completed', 'Draft', 'Pending') accompanied by an Evidence count chip (e.g., 📎 2 files), an Auto-fill source chip, and a '...' overflow button (data-testid='question-more-actions-{key}').",
+      "empty_state_response": "Instead of a barren 60px grey/white box saying 'No response provided', render an inviting dashed card: 'Add response...' button with a subtle plus icon that switches instantly into edit mode upon click.",
+      "subquestion_indent": "Clean border-l-2 border-stone-200 pl-4 ml-3 space-y-4"
+    },
+    "auto_filled_value_cue": {
+      "description": "Visual callout for auto-calculated/linked values (from GHG module, ESG KPIs, or BRSR links).",
+      "cue_banner": "bg-gradient-to-r from-emerald-50/80 to-teal-50/40 border border-emerald-200/80 rounded-lg p-3 text-sm text-stone-800",
+      "pill": "inline-flex items-center gap-1.5 px-2 py-0.5 text-xs font-medium rounded-full bg-emerald-100/80 text-emerald-800 border border-emerald-200",
+      "badge_text": "Live Calculated · GHG Inventory (Scope 1+2)"
+    },
+    "omission_panel_polish": {
+      "description": "Streamlined admin omission flow. Compact trigger badge in the disclosure header or dropdown, with a warm honey/amber border-l-4 card displaying reason, justification, and rapid undo/edit actions."
+    },
+    "report_readiness_widget": {
+      "description": "Right-rail sticky card summarizing audit and readiness status prior to export.",
+      "elements": [
+        "Readiness Score ring / gauge (e.g. 74% Ready)",
+        "Checklist item 1: All mandatory disclosures addressed (progress/status)",
+        "Checklist item 2: Omissions documented & justified (validity count)",
+        "Checklist item 3: Data evidence attached (files count)",
+        "Checklist item 4: Manager/Admin approvals completed",
+        "Primary CTA button: 'Generate Audit Report' / 'Export GRI Content Index' triggering BRSRExportButton"
       ],
-      "improvements": [
-        "Custom Tooltip with CSS glassmorphism, category color indicator dots, and formatted numeric delta vs prior period.",
-        "Animate stroke and bar grow on initial entry with ease-out timing (duration 800ms).",
-        "Interactive legend allowing clicking to mute/unmute individual series with visual feedback.",
-        "Subtle gridlines: stroke='#E5E7EB' strokeDasharray='3 3' with zero vertical grid clutter."
-      ]
+      "placement": "Sticky sidebar under or above 'On this page' navigation"
     }
   },
-  "implementation_roadmap_for_user": [
-    "Phase 1: Token & Typography Alignment — Add font tokens ('Cabinet Grotesk' / 'Outfit' for headers, 'JetBrains Mono' for numbers) and define Tailwind color semantic variables in tailwind.config.js.",
-    "Phase 2: Card & Surface Elevation — Refactor PremiumKpiCard and SectionCard to use the refined border, shadow, and tabular typography styles.",
-    "Phase 3: Chart Polish & Tooltip System — Build a shared Recharts tooltip component with glassmorphism and apply consistent border-radii on all bar and area charts.",
-    "Phase 4: Filter Bar & Layout Bento — Introduce Quick-Preset pills to StickyFilterBar and organize the Executive Dashboard KPI row into prioritized visual tiers.",
-    "Phase 5: Dark Mode & Audit Lineage — Enable the obsidian theme toggle and add slide-over methodology drawers for enterprise transparency."
-  ],
-  "testing_attributes_requirement": "All interactive buttons, selectors, filter pills, chart toggles, and metric containers must retain or include data-testid attributes conforming to role-based kebab-case (e.g. data-testid='kpi-total-emissions-value', data-testid='filter-financial-year-trigger')."
+  "motion_and_microinteractions": {
+    "collapsible_animation": "framer-motion AnimatePresence and layout spring animation on disclosure expansion (smooth height tween 0.22s cubic-bezier(0.16, 1, 0.3, 1)).",
+    "skeleton_loaders": "Shadcn Skeleton pulse with stone-200 shimmer for initial disclosure fetching.",
+    "button_hover": "transition-transform active:scale-95 duration-150 ease-out",
+    "status_chip_hover": "hover:scale-[1.02] transition-transform duration-150"
+  },
+  "accessibility": {
+    "wcag_level": "WCAG AA (APCA contrast compliant)",
+    "contrast_ratio": "4.5:1 min for body text, 3:1 for large headers and badges",
+    "focus_states": "focus-visible:ring-2 focus-visible:ring-emerald-700 focus-visible:ring-offset-2",
+    "aria_attributes": "aria-expanded on collapsible triggers, aria-label on icon-only buttons"
+  },
+  "test_id_conventions": {
+    "disclosure_trigger": "disclosure-trigger-{disclosure_id}",
+    "disclosure_accent": "disclosure-accent-{disclosure_id}",
+    "disclosure_radial_progress": "disclosure-progress-{disclosure_id}",
+    "question_row": "gri-question-row-{question_key}",
+    "question_add_response_btn": "add-response-btn-{question_key}",
+    "question_overflow_menu": "question-overflow-{question_key}",
+    "evidence_chip": "evidence-chip-{question_key}",
+    "autofill_source_badge": "autofill-source-{question_key}",
+    "readiness_widget": "gri-report-readiness-widget",
+    "readiness_generate_btn": "gri-readiness-generate-btn"
+  }
 }

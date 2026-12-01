@@ -182,11 +182,12 @@ async def get_gri_live_emissions(
     current_user: dict = Depends(get_current_user),
 ):
     """Read-only live GHG values for GRI 102-5/102-6/102-7 responses, keyed by question or response key."""
-    from modules.esg_questionnaire.gri_live_emissions import live_gri_emission_values
+    from modules.esg_questionnaire.gri_live_emissions import _compute_live_values
     org_id = current_user.get("organization_id") or current_user.get("org_id")
     if not org_id:
         raise HTTPException(status_code=400, detail="User not associated with an organization")
-    return {"values": await live_gri_emission_values(org_id, reporting_period)}
+    values, sources = await _compute_live_values(org_id, reporting_period)
+    return {"values": values, "sources": {key: sorted(src["source_tags"]) for key, src in sources.items()}}
 
 
 @router.post("/gri-live-kpi-autofill")

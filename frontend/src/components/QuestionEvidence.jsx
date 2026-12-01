@@ -13,7 +13,7 @@ const ACCEPT = '.pdf,.png,.jpg,.jpeg,.gif,.webp,.xls,.xlsx,.csv,.doc,.docx';
 const listeners = new Set();
 const sizeLabel = (bytes) => (bytes > 1048576 ? `${(bytes / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round((bytes || 0) / 1024))} KB`);
 
-export default function QuestionEvidence({ framework, questionKey, reportingPeriod, canEdit = true }) {
+export default function QuestionEvidence({ framework, questionKey, reportingPeriod, canEdit = true, compact = false }) {
   const fw = String(framework || '').toLowerCase();
   const [items, setItems] = useState([]);
   const [open, setOpen] = useState(false);
@@ -70,8 +70,12 @@ export default function QuestionEvidence({ framework, questionKey, reportingPeri
 
   return (
     <>
-      <Button type="button" variant="ghost" size="sm" onClick={() => setOpen(true)} className="h-7 px-2 text-xs text-stone-500 hover:text-blue-600" title="Evidence" data-testid={`evidence-btn-${questionKey}`}>
-        <Paperclip className="w-3.5 h-3.5 mr-1" />{items.length > 0 ? `Evidence (${items.length})` : 'Evidence'}
+      <Button type="button" variant="ghost" size="sm" onClick={() => setOpen(true)} title="Evidence" aria-label="Evidence" data-testid={`evidence-btn-${questionKey}`}
+              className={compact
+                ? (items.length > 0 ? 'h-7 gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 text-xs font-medium text-emerald-800 hover:bg-emerald-100 hover:text-emerald-900' : 'h-7 w-7 p-0 text-stone-400 hover:bg-stone-100 hover:text-stone-700')
+                : 'h-7 px-2 text-xs text-stone-500 hover:text-blue-600'}>
+        <Paperclip className={compact ? 'w-3.5 h-3.5' : 'w-3.5 h-3.5 mr-1'} />
+        {compact ? (items.length > 0 ? items.length : null) : (items.length > 0 ? `Evidence (${items.length})` : 'Evidence')}
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-w-xl" data-testid={`evidence-dialog-${questionKey}`}>
