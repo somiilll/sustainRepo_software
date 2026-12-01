@@ -3468,7 +3468,8 @@ async def get_audit_filter_options(
         {"value": "calculation_engine", "label": "Calculation Engine"},
         {"value": "file", "label": "File Operations"},
         {"value": "subscription", "label": "Subscription"},
-        {"value": "settings", "label": "Settings"}
+        {"value": "settings", "label": "Settings"},
+        {"value": "gri_omission", "label": "GRI Omissions"}
     ]
     
     # Get list of actions (excluding login/logout)

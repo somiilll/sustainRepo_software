@@ -329,6 +329,8 @@ async def save_gri_response(
     if not question_key or not reporting_period:
         raise HTTPException(status_code=400, detail="question_key and reporting_period are required")
     
+    from modules.esg_questionnaire.gri_omissions import assert_not_omitted
+    await assert_not_omitted(org_id, reporting_period, question_key=question_key)
     kpi_block = await kpi_source_guard(org_id, question_key, reporting_period, current_user, bool(data.get("confirm_override")))
     if kpi_block:
         return kpi_block
@@ -660,6 +662,9 @@ async def save_draft(
     draft_status = data.get("draft_status", "draft")
     assignment_id = data.get("assignment_id")
     
+    if str(framework_id).lower() == "gri" and disclosure_id and reporting_period:
+        from modules.esg_questionnaire.gri_omissions import assert_not_omitted
+        await assert_not_omitted(org_id, reporting_period, disclosure_id=disclosure_id)
     if not framework_id or not disclosure_id or not reporting_period:
         raise HTTPException(
             status_code=400, 

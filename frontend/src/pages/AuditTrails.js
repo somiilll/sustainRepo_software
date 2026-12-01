@@ -97,7 +97,8 @@ const MODULE_LABELS = {
   calculation_engine: 'Calculation Engine',
   file: 'File Operations',
   subscription: 'Subscription',
-  settings: 'Settings'
+  settings: 'Settings',
+  gri_omission: 'GRI Omissions'
 };
 
 const AUDIT_FIELD_LABELS = {

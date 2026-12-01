@@ -60,6 +60,8 @@ class SectionSummary(BaseModel):
     completion_percentage: float
     assigned_users: List[Dict[str, Any]] = Field(default_factory=list)
     last_updated: Optional[datetime] = None
+    omitted: bool = False
+    omission_reason: Optional[str] = None
 
 
 class DisclosureTrackingItem(BaseModel):

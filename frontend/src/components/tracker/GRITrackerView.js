@@ -10,9 +10,11 @@ const STATUS = {
   progress: { label: STATUS_TONE.in_progress.label, dot: STATUS_TONE.in_progress.dot, cls: STATUS_TONE.in_progress.pill },
   overdue: { label: STATUS_TONE.overdue.label, dot: STATUS_TONE.overdue.dot, cls: STATUS_TONE.overdue.pill },
   idle: { label: 'Not started', dot: STATUS_TONE.pending.dot, cls: STATUS_TONE.pending.pill },
+  omitted: { label: 'Omitted', dot: 'bg-orange-500', cls: 'border-orange-200 bg-orange-50 text-orange-800' },
 };
 
 const sectionStatus = (s) => {
+  if (s.omitted) return STATUS.omitted;
   if (s.total_disclosures > 0 && s.completed_disclosures >= s.total_disclosures) return STATUS.done;
   if (s.overdue_count > 0) return STATUS.overdue;
   if (s.completed_disclosures > 0 || s.in_progress_disclosures > 0) return STATUS.progress;
@@ -173,17 +175,17 @@ export function GRILedger({ sections, renderPanel, onAssign, onRemind, reminding
                     <Segments total={s.total_disclosures} done={s.completed_disclosures} />
                   </div>
                   <Owner users={s.assigned_users} />
-                  <span className={`inline-flex w-fit items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium ${status.cls}`} data-testid={`gri-status-${s.section_id}`}>
+                  <span className={`inline-flex w-fit items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium ${status.cls}`} title={s.omitted ? s.omission_reason : undefined} data-testid={`gri-status-${s.section_id}`}>
                     <span className={`h-1.5 w-1.5 rounded-full ${status.dot}`} />{status.label}
                   </span>
                   <div className="flex items-center justify-end gap-2" onClick={(e) => e.stopPropagation()}>
-                    {s.total_disclosures - s.unassigned_count > 0 && (
+                    {!s.omitted && s.total_disclosures - s.unassigned_count > 0 && (
                       <button type="button" title="Send reminder" aria-label="Send reminder" onClick={() => onRemind(s)} disabled={remindingSection === s.section_id}
                               className="rounded-lg border border-stone-200 p-1.5 text-stone-600 transition-colors hover:bg-stone-100 disabled:opacity-50" data-testid={`section-remind-${s.section_id}`}>
                         <Bell className="h-4 w-4" />
                       </button>
                     )}
-                    {s.unassigned_count > 0 && (
+                    {!s.omitted && s.unassigned_count > 0 && (
                       <button type="button" title="Assign" aria-label="Assign" onClick={() => onAssign(s)}
                               className="rounded-lg bg-stone-900 p-1.5 text-white transition-colors hover:bg-stone-700" data-testid={`section-assign-${s.section_id}`}>
                         <UserPlus className="h-4 w-4" />

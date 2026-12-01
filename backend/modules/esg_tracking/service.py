@@ -225,6 +225,8 @@ class TrackingService:
         stale_cutoff = now - timedelta(days=stale_threshold)
         
         summaries = []
+        from modules.esg_questionnaire.gri_omissions import get_omissions
+        gri_omitted = await get_omissions(organization_id, reporting_period)
         
         for fw_id, fw_configs in framework_configs.items():
             if fw_id not in enabled_frameworks:
@@ -247,12 +249,13 @@ class TrackingService:
                 # Check completion - value must be non-empty (not None, not "", not [], not {})
                 response_value = response.get("value") if response else None
                 value_is_empty = response_value is None or response_value == "" or response_value == [] or response_value == {}
-                is_completed = response is not None and not value_is_empty and not _unfinished_status(response, config)
+                is_omitted = fw_id == "gri" and config.get("disclosure_id") in gri_omitted
+                is_completed = is_omitted or (response is not None and not value_is_empty and not _unfinished_status(response, config))
                 if is_completed:
                     completed += 1
                     
                     # Check if stale
-                    resp_updated = response.get("updated_at")
+                    resp_updated = response.get("updated_at") if response else None
                     if resp_updated:
                         if isinstance(resp_updated, str):
                             try:
@@ -461,6 +464,8 @@ class TrackingService:
             section_configs[sec_id].append(config)
         
         summaries = []
+        from modules.esg_questionnaire.gri_omissions import get_omissions
+        gri_omitted = await get_omissions(organization_id, reporting_period) if framework_id and framework_id.upper() == "GRI" else {}
         
         for sec_id, sec_configs in section_configs.items():
             total = len(sec_configs)
@@ -484,13 +489,14 @@ class TrackingService:
                 response_value = response.get("value") if response else None
                 value_is_empty = response_value is None or response_value == "" or response_value == [] or response_value == {}
                 unfinished = _unfinished_status(response, config)
-                is_completed = response is not None and not value_is_empty and not unfinished
-                if unfinished in ("in_progress", "draft"):
+                is_omitted = sec_id in gri_omitted
+                is_completed = is_omitted or (response is not None and not value_is_empty and not unfinished)
+                if unfinished in ("in_progress", "draft") and not is_omitted:
                     in_progress += 1
                 if is_completed:
                     completed += 1
                     
-                    resp_updated = response.get("updated_at")
+                    resp_updated = response.get("updated_at") if response else None
                     if resp_updated:
                         if isinstance(resp_updated, str):
                             try:
@@ -573,6 +579,8 @@ class TrackingService:
                 completion_percentage=round(completion_pct, 1),
                 assigned_users=assigned_users,
                 last_updated=last_updated,
+                omitted=sec_id in gri_omitted,
+                omission_reason=(gri_omitted.get(sec_id) or {}).get("reason_label"),
             ))
         
         # Sort by section name

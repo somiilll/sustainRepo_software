@@ -1611,6 +1611,19 @@ async def get_my_tasks(
         ],
     })
     
+    from modules.esg_questionnaire.gri_omissions import disclosure_of, omitted_disclosures_any_period
+    omitted = await omitted_disclosures_any_period(org_id)
+    if omitted:
+        for task in tasks:
+            key = task.get("entity_id") or ""
+            if task.get("entity_type") != "question" or not key.startswith("gri_"):
+                continue
+            disclosure = await disclosure_of(key)
+            period = task.get("reporting_period") or task.get("reporting_year")
+            hit = omitted.get(f"{disclosure}|{period}") if period else next((v for k, v in omitted.items() if k.split("|")[0] == disclosure), None)
+            if hit:
+                task["omitted"] = True
+                task["omission_reason"] = hit["reason_label"]
     return {"tasks": tasks, "total": len(tasks), "assignment_count": assignment_count}
 
 

@@ -1269,3 +1269,8 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 - GRI report now ends with a GRI Content Index (statement of use, GRI 1 used, per-disclosure status, location link, omission reason/explanation). Replaces the separate omissions table.
 - Added GRI 1 (Requirements 1-9) and GRI 3 (3-1, 3-2, 3-3) to the GRI general tab via `modules/esg_questionnaire/gri_foundation_seed.py` (idempotent upsert on startup; does not touch catalog bundle). General tab renamed "GRI 1, 2 & 3: General".
 - User asked "dont test": no further testing after this change.
+
+## 2026-12-01 - Omission audit trail, blocking, tracker tag
+- Omission add/edit/remove now writes to the Audit Trails log (module `gri_omission`, "GRI Omissions" filter) with old/new reason and explanation.
+- Backend blocks saving answers/drafts for omitted GRI disclosures (409) for everyone; admin must "Report instead" first.
+- Workflow tracker (GRI) sections get `omitted` + `omission_reason`; ledger shows an Omitted status chip and hides assign/remind. Omitted disclosures count as done in tracker totals. My Tasks rows show an Omitted tag (matched by period when the task has one, otherwise any period).
