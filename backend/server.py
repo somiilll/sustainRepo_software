@@ -4039,7 +4039,7 @@ from modules.pcf.api.routes import router as pcf_router
 app.include_router(pcf_router, tags=["PCF Studio"], dependencies=[Depends(require_entitlement("pcf_studio"))])
 from modules.value_chain.api import auth as vc_auth, caps as vc_caps, demo as vc_demo, export as vc_export, factors as vc_factors, products as vc_products, review as vc_review, supplier_tasks as vc_tasks, suppliers as vc_suppliers, workflow as vc_workflow
 for _vc_router in (vc_auth.router, vc_demo.router, vc_suppliers.router, vc_factors.router, vc_products.router, vc_review.router, vc_export.router, vc_caps.router, vc_workflow.router):
-    app.include_router(_vc_router, tags=["Value Chain"], dependencies=[Depends(require_entitlement("value_chain"))])
+    app.include_router(_vc_router, tags=["Value Chain"], dependencies=[Depends(require_entitlement("supplier_assessment")), Depends(require_entitlement("value_chain"))])
 for _vc_sup in (vc_tasks.router, vc_caps.sup_router):
     app.include_router(_vc_sup, tags=["Value Chain supplier"])
 app.include_router(vc_tasks.verify_router, tags=["Value Chain public"])
