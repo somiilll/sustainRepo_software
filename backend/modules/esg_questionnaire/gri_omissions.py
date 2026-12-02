@@ -1,6 +1,7 @@
 """GRI 1 reasons for omission. Admins/approvers apply directly; assigned non-admins request, approvers decide when approval is on."""
 from datetime import datetime, timezone
 from typing import Dict, List, Optional
+import re
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -96,11 +97,32 @@ async def _question_keys(disclosure_id: str) -> List[str]:
     return [c["question_key"] for c in configs]
 
 
+async def _pending_response_key(org_id: str, disclosure_id: str, period: str) -> Optional[str]:
+    """First question of the disclosure that has an answer awaiting approval."""
+    keys = await _question_keys(disclosure_id)
+    if not keys:
+        return None
+    pattern = {"$regex": "^(" + "|".join(re.escape(k) for k in keys) + ")(_|$)"}
+    response = await db.organization_esg_responses.find_one(
+        {"org_id": org_id, "reporting_year": period, "question_key": pattern,
+         "$or": [{"approval_status": "pending_approval"}, {"status": "pending_approval"}]}, {"_id": 0, "question_key": 1})
+    if response:
+        return response["question_key"]
+    approval = await db.approval_requests.find_one(
+        {"organization_id": org_id, "entity_type": "esg_response", "status": "pending", "entity_id": pattern,
+         "entity_snapshot.reporting_year": period}, {"_id": 0, "entity_id": 1})
+    return approval["entity_id"] if approval else None
+
+
 async def assert_not_omitted(org_id: str, reporting_period: str, question_key: str = None, disclosure_id: str = None) -> None:
     if question_key is not None:
         if not question_key.startswith("gri_"):
             return
         disclosure_id = await disclosure_of(question_key)
+    if disclosure_id and await db.gri_omissions.find_one(
+            {"organization_id": org_id, "reporting_period": reporting_period, "disclosure_id": disclosure_id,
+             "request.status": "pending", "request.type": {"$in": ["omit", "edit"]}}, {"_id": 1}):
+        raise HTTPException(status_code=409, detail=f"Resolve the pending omission request for GRI {disclosure_id} first")
     if disclosure_id and disclosure_id in await get_omissions(org_id, reporting_period):
         raise HTTPException(status_code=409, detail=f"GRI {disclosure_id} is omitted for {reporting_period} and cannot be answered")
 
@@ -313,6 +335,9 @@ async def save_gri_omission(payload: OmissionPayload, current_user: dict = Depen
     org_id = _org(current_user)
     _validate(payload)
     keys = {"organization_id": org_id, "reporting_period": payload.reporting_period, "disclosure_id": payload.disclosure_id}
+    pending_key = await _pending_response_key(org_id, payload.disclosure_id, payload.reporting_period)
+    if pending_key:
+        raise HTTPException(status_code=409, detail=f"Resolve the pending approval for {pending_key} first")
     data = payload.model_dump()
     label = f"GRI {payload.disclosure_id} ({payload.reporting_period})"
     if await _needs_approval(org_id, current_user, payload.disclosure_id, payload.reporting_period):

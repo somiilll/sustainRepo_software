@@ -1293,3 +1293,8 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 ## 2026-12-02 - Omission queue/banner tweaks (UNTESTED beyond lint + backend startup)
 - Approver Queue card: removed "Level X of Y"; approver can Edit reason/justification (and law ref / steps / expected date) and "Save and approve" via new `PUT /esg-questionnaire/gri-omissions/requests/{request_id}` (current approver or admin; not for report-instead requests).
 - GRI page banner: no Approve/Reject; shows "Awaiting approval for omission" (or "omission change" / "to report this disclosure"). Rejected banner unchanged.
+
+## 2026-12-02 - Mutual blocks between omissions and pending answers
+- Omit/edit/request-omission is refused (409) while any question of the disclosure has an answer awaiting approval: "Resolve the pending approval for <question_key> first".
+- Saving an answer or draft is refused (409) while an omit/edit omission request is pending: "Resolve the pending omission request for GRI <id> first". A pending "report instead" request still unlocks answering.
+- Omitted answers stay in the database (hidden, not deleted) so removing the omission restores them and the audit trail remains intact.
