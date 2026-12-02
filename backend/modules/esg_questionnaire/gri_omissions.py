@@ -366,3 +366,32 @@ async def decide_gri_omission(payload: DecisionPayload, current_user: dict = Dep
     if not ok:
         raise HTTPException(status_code=403, detail=message)
     return {"success": True, "decision": payload.decision, "message": message}
+
+
+@router.put("/gri-omissions/requests/{request_id}")
+async def update_omission_request(request_id: str, payload: OmissionPayload, current_user: dict = Depends(get_current_user)):
+    """An approver (or admin) can correct the reason/explanation of a pending omission request before deciding."""
+    org_id = _org(current_user)
+    approval = await db.approval_requests.find_one(
+        {"id": request_id, "organization_id": org_id, "entity_type": "gri_omission", "status": "pending"}, {"_id": 0})
+    if not approval:
+        raise HTTPException(status_code=404, detail="No pending omission request")
+    if not (_is_admin(current_user) or current_user.get("id") in (approval.get("current_approvers") or [])):
+        raise HTTPException(status_code=403, detail="Only the current approver or an admin can edit this request")
+    if approval.get("request_type") == "remove":
+        raise HTTPException(status_code=400, detail="A request to report instead has no reason to edit")
+    _validate(payload)
+    snap = approval["entity_snapshot"]
+    data = {**payload.model_dump(), "disclosure_id": snap["disclosure_id"], "reporting_period": snap["reporting_year"]}
+    now = datetime.now(timezone.utc).isoformat()
+    await db.approval_requests.update_one({"id": request_id}, {"$set": {
+        "entity_snapshot.payload": data, "entity_snapshot.reason": REASONS[payload.reason],
+        "entity_snapshot.justification": payload.justification.strip(), "updated_at": now}})
+    keys = {"organization_id": org_id, "reporting_period": snap["reporting_year"], "disclosure_id": snap["disclosure_id"]}
+    await db.gri_omissions.update_one(keys, {"$set": {"request.payload": data}, "$push": {"history": {
+        "action": "requested", "at": now, "by": f"{_actor(current_user)} (edited the request)", "reason": payload.reason,
+        "justification": payload.justification.strip(), "request_type": approval["request_type"]}}})
+    await _audit(AuditAction.UPDATE, current_user, snap["disclosure_id"], snap["reporting_year"],
+                 f"Edited the omission request for GRI {snap['disclosure_id']} ({snap['reporting_year']}) before approval",
+                 _audit_values({**snap.get("payload", {}), "disclosure_id": snap["disclosure_id"], "reporting_period": snap["reporting_year"]}), _audit_values(data))
+    return {"success": True}

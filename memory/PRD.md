@@ -1289,3 +1289,7 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 
 ## 2026-12-02 - My Task GRI tab omitted tag (UNTESTED, user said "dont test")
 - GRI tab in My Task is fed by `/api/tracking/my-disclosures` -> `assignment_service.get_user_assignments`, not `/esg-records/tasks/my-tasks`. Questions in omitted disclosures now get `omitted` + `omission_reason` there and are excluded from pending/overdue counts. Frontend `calculateTaskStats` ignores omitted questions for awaiting/rejected; `TaskLedger` row shows Omitted tag/status.
+
+## 2026-12-02 - Omission queue/banner tweaks (UNTESTED beyond lint + backend startup)
+- Approver Queue card: removed "Level X of Y"; approver can Edit reason/justification (and law ref / steps / expected date) and "Save and approve" via new `PUT /esg-questionnaire/gri-omissions/requests/{request_id}` (current approver or admin; not for report-instead requests).
+- GRI page banner: no Approve/Reject; shows "Awaiting approval for omission" (or "omission change" / "to report this disclosure"). Rejected banner unchanged.
