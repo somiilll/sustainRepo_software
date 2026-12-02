@@ -1298,3 +1298,7 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 - Omit/edit/request-omission is refused (409) while any question of the disclosure has an answer awaiting approval: "Resolve the pending approval for <question_key> first".
 - Saving an answer or draft is refused (409) while an omit/edit omission request is pending: "Resolve the pending omission request for GRI <id> first". A pending "report instead" request still unlocks answering.
 - Omitted answers stay in the database (hidden, not deleted) so removing the omission restores them and the audit trail remains intact.
+
+## 2026-12-02 - Omitting deletes answers; Org1 local GRI data cleared
+- Omitting a disclosure now deletes its stored answers (`_delete_answers` in gri_omissions.py). The removed values are saved on the omission history event and shown as "Answer removed: ..." in each question's version history. Removing the omission does not restore them.
+- One-off: Org1 local GRI data cleared (omissions, responses, question audit log, GRI/omission approval requests + history, omission audit logs). No backup kept (per earlier data-leak instruction). GRI report versions, evidence, assignments and tasks left intact.

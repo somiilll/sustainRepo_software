@@ -60,7 +60,8 @@ class QuestionResponseTimelineService:
                 event_type=omission_types.get(entry.get("action"), "OMISSION_UPDATED"),
                 timestamp=cls._timestamp(entry.get("at")),
                 requester=cls._actor(entry.get("by"), None),
-                final_value=f"{reason}: {entry.get('justification')}" if reason and entry.get("justification") else None,
+                final_value=((f"{reason}: {entry.get('justification')}" if reason and entry.get("justification") else "")
+                             + (f"\nAnswer removed: {entry['removed_text']}" if entry.get("removed_text") else "")) or None,
                 rejection_reason=entry.get("rejection_reason"),
                 source="gri_omissions",
             ))
@@ -281,7 +282,11 @@ class QuestionResponseTimelineService:
             disclosure_id = await disclosure_of(question_key)
             omission_doc = disclosure_id and await db.gri_omissions.find_one(
                 {"organization_id": organization_id, "reporting_period": reporting_year, "disclosure_id": disclosure_id}, {"_id": 0, "history": 1})
-            omission_events = (omission_doc or {}).get("history") or []
+            omission_events = []
+            for entry in (omission_doc or {}).get("history") or []:
+                removed = [r["value"] for r in entry.get("removed_answers") or []
+                           if r["question_key"] == question_key or r["question_key"].startswith(question_key + "_")]
+                omission_events.append({**entry, "removed_text": "; ".join(removed)})
         unscoped_approval_events = await db.approval_history.count_documents(
             {"organization_id": organization_id, "entity_type": "esg_response", "entity_id": question_key, "reporting_year": {"$exists": False}}
         )

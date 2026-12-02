@@ -199,11 +199,26 @@ async def _cancel_pending_approvals(keys: dict) -> None:
         {"$set": {"status": "cancelled", "updated_at": datetime.now(timezone.utc).isoformat()}})
 
 
+async def _delete_answers(keys: dict) -> List[dict]:
+    """Omitting a disclosure removes its stored answers; the values are kept in the omission's history event."""
+    question_keys = await _question_keys(keys["disclosure_id"])
+    if not question_keys:
+        return []
+    query = {"org_id": keys["organization_id"], "reporting_year": keys["reporting_period"],
+             "question_key": {"$regex": "^(" + "|".join(re.escape(k) for k in question_keys) + ")(_|$)"}}
+    docs = await db.organization_esg_responses.find(query, {"_id": 0, "question_key": 1, "value": 1}).to_list(500)
+    if docs:
+        await db.organization_esg_responses.delete_many(query)
+    return [{"question_key": d["question_key"], "value": str(d.get("value"))[:500]} for d in docs if d.get("value") not in (None, "")]
+
+
 async def _apply_omission(keys: dict, payload: dict, actor: str, user_id: str, event_by: str = None) -> bool:
     await _cancel_pending_approvals(keys)
     now = datetime.now(timezone.utc).isoformat()
     previous = await db.gri_omissions.find_one({**keys, **ACTIVE}, {"_id": 0, "history": 0})
     event = {"action": "updated" if previous else "omitted", "at": now, "by": event_by or actor, "reason": payload["reason"], "justification": payload["justification"].strip()}
+    if not previous:
+        event["removed_answers"] = await _delete_answers(keys)
     await db.gri_omissions.update_one(
         keys, {"$set": {**_fields(payload, actor, user_id, now), "request": None}, "$setOnInsert": {"id": str(uuid.uuid4())}, "$push": {"history": event}}, upsert=True)
     return bool(previous)
