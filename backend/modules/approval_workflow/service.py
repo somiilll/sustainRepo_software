@@ -1054,6 +1054,9 @@ class ApprovalWorkflowService:
         if request.get("entity_type") == "gri_omission" and new_status == ApprovalStatus.APPROVED.value:
             from modules.esg_questionnaire.gri_omissions import apply_approved_request
             await apply_approved_request(request, approver)
+        elif request.get("entity_type") == "gri_omission":
+            from modules.esg_questionnaire.gri_omissions import record_level_approval
+            await record_level_approval(request, approver)
         
         if request.get("entity_type") == "emission_record" and request.get("request_type") == "delete":
             from .proposal_service import sync_emission_request_history

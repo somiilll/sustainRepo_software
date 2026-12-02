@@ -189,7 +189,11 @@ const EVENT_STYLES = {
   OMISSION_ADDED: { label: 'Disclosure omitted', icon: Ban, tone: 'text-orange-800 bg-orange-50 border-orange-200' },
   OMISSION_CHANGED: { label: 'Omission changed', icon: Ban, tone: 'text-orange-800 bg-orange-50 border-orange-200' },
   OMISSION_REMOVED: { label: 'Omission removed - disclosure will be reported', icon: Ban, tone: 'text-emerald-700 bg-emerald-50 border-emerald-200' },
-  OMISSION_REQUESTED: { label: 'Omission change requested (pending approval)', icon: Clock, tone: 'text-blue-700 bg-blue-50 border-blue-200' },
+  OMISSION_REQUESTED: { label: 'Omission requested (pending approval)', icon: Clock, tone: 'text-blue-700 bg-blue-50 border-blue-200' },
+  OMISSION_CHANGE_REQUESTED: { label: 'Omission change requested (pending approval)', icon: Clock, tone: 'text-blue-700 bg-blue-50 border-blue-200' },
+  OMISSION_REPORT_REQUESTED: { label: 'Updated from Omitted disclosure to report it', icon: Clock, tone: 'text-blue-700 bg-blue-50 border-blue-200' },
+  OMISSION_REPORTING_ACCEPTED: { label: 'Reporting accepted', icon: CheckCircle2, tone: 'text-emerald-700 bg-emerald-50 border-emerald-200' },
+  OMISSION_LEVEL_APPROVED: { label: 'Approved at an approval level', icon: CheckCircle2, tone: 'text-emerald-700 bg-emerald-50 border-emerald-200' },
   OMISSION_REQUEST_REJECTED: { label: 'Omission request rejected', icon: XCircle, tone: 'text-red-700 bg-red-50 border-red-200' },
 };
 

@@ -64,7 +64,6 @@ export default function GRIOmissionQueueCard({ item, getAuthHeader, onDone }) {
           {!editing && reasonLabel && editable && (
             <p className="text-sm text-stone-800" data-testid={`queue-omission-details-${item.entity_id}`}><span className="font-medium">{reasonLabel}:</span> {payload.justification || snap.justification}</p>
           )}
-          {item.request_type === 'remove' && <p className="text-xs text-stone-500">The assignee can answer the questions while this is pending.</p>}
         </div>
         {!rejecting && (
           <div className="flex gap-2 shrink-0">

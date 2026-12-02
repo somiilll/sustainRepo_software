@@ -224,13 +224,13 @@ async def _apply_omission(keys: dict, payload: dict, actor: str, user_id: str, e
     return bool(previous)
 
 
-async def _apply_removal(keys: dict, actor: str, event_by: str = None) -> Optional[dict]:
+async def _apply_removal(keys: dict, actor: str, event_by: str = None, via_request: bool = False) -> Optional[dict]:
     await _cancel_pending_approvals(keys)
     now = datetime.now(timezone.utc).isoformat()
     previous = await db.gri_omissions.find_one({**keys, **ACTIVE}, {"_id": 0, "history": 0})
     if previous:
         await db.gri_omissions.update_one(
-            keys, {"$set": {"removed_at": now, "removed_by": actor, "request": None}, "$push": {"history": {"action": "removed", "at": now, "by": event_by or actor}}})
+            keys, {"$set": {"removed_at": now, "removed_by": actor, "request": None}, "$push": {"history": {"action": "removed", "at": now, "by": event_by or actor, "via_request": via_request}}})
     return previous
 
 
@@ -305,12 +305,21 @@ async def apply_approved_request(request: dict, approver: dict) -> None:
     by = f"{actor} (approved request by {requester})"
     label = f"GRI {snap['disclosure_id']} ({snap['reporting_year']})"
     if snap["type"] == "remove":
-        previous = await _apply_removal(keys, requester, event_by=by)
+        previous = await _apply_removal(keys, requester, event_by=actor, via_request=True)
         await _audit(AuditAction.APPROVE, approver, snap["disclosure_id"], snap["reporting_year"], f"Approved request to report {label}; omission removed", _audit_values(previous) if previous else None)
     else:
         await _apply_omission(keys, snap["payload"], requester, request.get("submitted_by"), event_by=by)
         saved = (await get_omissions(request["organization_id"], snap["reporting_year"]))[snap["disclosure_id"]]
         await _audit(AuditAction.APPROVE, approver, snap["disclosure_id"], snap["reporting_year"], f"Approved omission request for {label}: {saved['reason_label']}", None, _audit_values(saved))
+
+
+async def record_level_approval(request: dict, approver: dict) -> None:
+    """History entry for an approval at a non-final level; the request then moves to the next level."""
+    snap = request["entity_snapshot"]
+    keys = {"organization_id": request["organization_id"], "reporting_period": snap["reporting_year"], "disclosure_id": snap["disclosure_id"]}
+    await db.gri_omissions.update_one(keys, {"$push": {"history": {
+        "action": "level_approved", "at": datetime.now(timezone.utc).isoformat(), "by": _actor(approver),
+        "level": request.get("current_level"), "request_type": request.get("request_type")}}})
 
 
 async def apply_rejected_request(request: dict, rejector: dict, comment: Optional[str]) -> None:
@@ -352,7 +361,7 @@ async def save_gri_omission(payload: OmissionPayload, current_user: dict = Depen
     keys = {"organization_id": org_id, "reporting_period": payload.reporting_period, "disclosure_id": payload.disclosure_id}
     pending_key = await _pending_response_key(org_id, payload.disclosure_id, payload.reporting_period)
     if pending_key:
-        raise HTTPException(status_code=409, detail=f"Resolve the pending approval for {pending_key} first")
+        raise HTTPException(status_code=409, detail="Cannot omit the disclosure as a response for this disclosure is awaiting approval")
     data = payload.model_dump()
     label = f"GRI {payload.disclosure_id} ({payload.reporting_period})"
     if await _needs_approval(org_id, current_user, payload.disclosure_id, payload.reporting_period):

@@ -56,11 +56,20 @@ class QuestionResponseTimelineService:
         omission_types = {"omitted": "OMISSION_ADDED", "updated": "OMISSION_CHANGED", "removed": "OMISSION_REMOVED", "requested": "OMISSION_REQUESTED", "request_rejected": "OMISSION_REQUEST_REJECTED"}
         for entry in omission_events or []:
             reason = REASONS.get(entry.get("reason"), entry.get("reason"))
+            action, request_type = entry.get("action"), entry.get("request_type")
+            if action == "requested":
+                event_type = {"remove": "OMISSION_REPORT_REQUESTED", "edit": "OMISSION_CHANGE_REQUESTED"}.get(request_type, "OMISSION_REQUESTED")
+            elif action == "removed" and entry.get("via_request"):
+                event_type = "OMISSION_REPORTING_ACCEPTED"
+            elif action == "level_approved":
+                event_type = "OMISSION_LEVEL_APPROVED"
+            else:
+                event_type = omission_types.get(action, "OMISSION_UPDATED")
             events.append(QuestionTimelineEvent(
-                event_type=omission_types.get(entry.get("action"), "OMISSION_UPDATED"),
+                event_type=event_type,
                 timestamp=cls._timestamp(entry.get("at")),
                 requester=cls._actor(entry.get("by"), None),
-                final_value=((f"{reason}: {entry.get('justification')}" if reason and entry.get("justification") else "")
+                final_value=(f"Approved at Level {entry.get('level')}" if action == "level_approved" else None) or ((f"{reason}: {entry.get('justification')}" if reason and entry.get("justification") else "")
                              + (f"\nAnswer removed: {entry['removed_text']}" if entry.get("removed_text") else "")) or None,
                 rejection_reason=entry.get("rejection_reason"),
                 source="gri_omissions",
