@@ -169,7 +169,16 @@ def _validate(payload: OmissionPayload) -> None:
         raise HTTPException(status_code=400, detail="Describe the steps being taken to obtain the information")
 
 
+async def _cancel_pending_approvals(keys: dict) -> None:
+    """A direct change by an admin/approver supersedes any open approval request for the disclosure."""
+    await db.approval_requests.update_many(
+        {"organization_id": keys["organization_id"], "entity_type": "gri_omission", "entity_id": keys["disclosure_id"],
+         "entity_snapshot.reporting_year": keys["reporting_period"], "status": "pending"},
+        {"$set": {"status": "cancelled", "updated_at": datetime.now(timezone.utc).isoformat()}})
+
+
 async def _apply_omission(keys: dict, payload: dict, actor: str, user_id: str, event_by: str = None) -> bool:
+    await _cancel_pending_approvals(keys)
     now = datetime.now(timezone.utc).isoformat()
     previous = await db.gri_omissions.find_one({**keys, **ACTIVE}, {"_id": 0, "history": 0})
     event = {"action": "updated" if previous else "omitted", "at": now, "by": event_by or actor, "reason": payload["reason"], "justification": payload["justification"].strip()}
@@ -179,6 +188,7 @@ async def _apply_omission(keys: dict, payload: dict, actor: str, user_id: str, e
 
 
 async def _apply_removal(keys: dict, actor: str, event_by: str = None) -> Optional[dict]:
+    await _cancel_pending_approvals(keys)
     now = datetime.now(timezone.utc).isoformat()
     previous = await db.gri_omissions.find_one({**keys, **ACTIVE}, {"_id": 0, "history": 0})
     if previous:
@@ -187,13 +197,102 @@ async def _apply_removal(keys: dict, actor: str, event_by: str = None) -> Option
     return previous
 
 
+async def _approval_chain(org_id: str, disclosure_id: str, period: str) -> List[str]:
+    from modules.approval_workflow.approver_chain import normalize_chain
+    from modules.esg_questionnaire.service import esg_questionnaire_service as svc
+    for key in await _question_keys(disclosure_id):
+        chain = normalize_chain(await svc._find_question_assignment(org_id, key, period))
+        if chain:
+            return chain
+    admins = await db.users.find({"organization_id": org_id, "role": {"$in": ["admin", "super_admin"]}, "is_deleted": {"$ne": True}}, {"_id": 0, "id": 1}).to_list(50)
+    return [a["id"] for a in admins][:1]
+
+
+async def _create_approval_request(keys: dict, kind: str, payload: dict, requester: dict) -> str:
+    """Creates the approver-queue request for an omission change; `requester` has id, name and email."""
+    from shared.notifications import create_notification
+    now = datetime.now(timezone.utc).isoformat()
+    org_id, period, disclosure_id = keys["organization_id"], keys["reporting_period"], keys["disclosure_id"]
+    await db.approval_requests.update_many(
+        {"organization_id": org_id, "entity_type": "gri_omission", "entity_id": disclosure_id, "entity_snapshot.reporting_year": period, "status": "pending"},
+        {"$set": {"status": "cancelled", "updated_at": now}})
+    chain = await _approval_chain(org_id, disclosure_id, period)
+    request_id = str(uuid.uuid4())
+    await db.approval_requests.insert_one({
+        "id": request_id, "organization_id": org_id, "workflow_id": f"gri_omission_{disclosure_id}",
+        "workflow_name": f"GRI Omission Approval - {disclosure_id}", "entity_type": "gri_omission", "entity_id": disclosure_id,
+        "entity_subtype": "general", "request_type": kind, "framework": "GRI", "section": "general",
+        "entity_snapshot": {"framework": "GRI", "reporting_year": period, "disclosure_id": disclosure_id, "type": kind, "payload": payload,
+                            "reason": REASONS.get(payload.get("reason"), payload.get("reason")), "justification": payload.get("justification")},
+        "status": "pending", "submitted_by": requester["id"], "submitted_by_name": requester["name"], "submitted_by_email": requester.get("email"),
+        "submitted_at": now, "current_approvers": chain[:1], "current_level": 1, "total_levels": max(len(chain), 1),
+        "approval_chain": chain, "created_at": now, "updated_at": now})
+    verb = {"omit": "omit", "edit": "change the omission of", "remove": "report instead of omitting"}[kind]
+    for approver_id in chain[:1]:
+        await create_notification(user_id=approver_id, org_id=org_id, title="Approval Required",
+                                  message=f"{requester['name']} asked to {verb} GRI {disclosure_id}", notification_type="approval",
+                                  link="/workflow/approver-queue", metadata={"entity_id": disclosure_id, "request_id": request_id})
+    return request_id
+
+
 async def _store_request(keys: dict, kind: str, payload: dict, current_user: dict) -> None:
     now = datetime.now(timezone.utc).isoformat()
+    actor = _actor(current_user)
+    request_id = await _create_approval_request(keys, kind, payload, {"id": current_user.get("id"), "name": actor, "email": current_user.get("email")})
     request = {"type": kind, "status": "pending", "payload": payload, "requested_by": current_user.get("id"),
-               "requested_by_name": _actor(current_user), "requested_at": now}
-    event = {"action": "requested", "at": now, "by": _actor(current_user), "reason": payload.get("reason"), "justification": payload.get("justification"), "request_type": kind}
+               "requested_by_name": actor, "requested_at": now, "approval_request_id": request_id}
+    event = {"action": "requested", "at": now, "by": actor, "reason": payload.get("reason"), "justification": payload.get("justification"), "request_type": kind}
     await db.gri_omissions.update_one(
         keys, {"$set": {"request": request}, "$setOnInsert": {"id": str(uuid.uuid4()), "active": False, "removed_at": None, "reason": payload.get("reason") or "", "justification": payload.get("justification") or ""}, "$push": {"history": event}}, upsert=True)
+
+
+async def _ensure_approval_request(doc: dict) -> dict:
+    """Requests made before approvals were routed through the approval engine get their queue entry on first read."""
+    request = doc["request"]
+    if request.get("status") != "pending" or request.get("approval_request_id"):
+        return request
+    keys = {"organization_id": doc["organization_id"], "reporting_period": doc["reporting_period"], "disclosure_id": doc["disclosure_id"]}
+    requester = await db.users.find_one({"id": request.get("requested_by")}, {"_id": 0, "email": 1})
+    request_id = await _create_approval_request(
+        keys, request["type"], request.get("payload") or {},
+        {"id": request.get("requested_by"), "name": request.get("requested_by_name") or "A user", "email": (requester or {}).get("email")})
+    await db.gri_omissions.update_one(keys, {"$set": {"request.approval_request_id": request_id}})
+    return {**request, "approval_request_id": request_id}
+
+
+async def apply_approved_request(request: dict, approver: dict) -> None:
+    """Called by the approval engine once the last level approves."""
+    snap = request["entity_snapshot"]
+    keys = {"organization_id": request["organization_id"], "reporting_period": snap["reporting_year"], "disclosure_id": snap["disclosure_id"]}
+    requester, actor = request.get("submitted_by_name") or "requester", _actor(approver)
+    by = f"{actor} (approved request by {requester})"
+    label = f"GRI {snap['disclosure_id']} ({snap['reporting_year']})"
+    if snap["type"] == "remove":
+        previous = await _apply_removal(keys, requester, event_by=by)
+        await _audit(AuditAction.APPROVE, approver, snap["disclosure_id"], snap["reporting_year"], f"Approved request to report {label}; omission removed", _audit_values(previous) if previous else None)
+    else:
+        await _apply_omission(keys, snap["payload"], requester, request.get("submitted_by"), event_by=by)
+        saved = (await get_omissions(request["organization_id"], snap["reporting_year"]))[snap["disclosure_id"]]
+        await _audit(AuditAction.APPROVE, approver, snap["disclosure_id"], snap["reporting_year"], f"Approved omission request for {label}: {saved['reason_label']}", None, _audit_values(saved))
+
+
+async def apply_rejected_request(request: dict, rejector: dict, comment: Optional[str]) -> None:
+    snap = request["entity_snapshot"]
+    keys = {"organization_id": request["organization_id"], "reporting_period": snap["reporting_year"], "disclosure_id": snap["disclosure_id"]}
+    now, actor = datetime.now(timezone.utc).isoformat(), _actor(rejector)
+    await db.gri_omissions.update_one(keys, {
+        "$set": {"request.status": "rejected", "request.decided_by_name": actor, "request.decided_at": now, "request.decision_reason": comment},
+        "$push": {"history": {"action": "request_rejected", "at": now, "by": actor, "reason": (snap.get("payload") or {}).get("reason"), "rejection_reason": comment}}})
+    await _audit(AuditAction.REJECT, rejector, snap["disclosure_id"], snap["reporting_year"], f"Rejected omission request for GRI {snap['disclosure_id']} ({snap['reporting_year']}): {comment}")
+
+
+async def _can_decide_request(request: dict, current_user: dict) -> bool:
+    if request.get("status") != "pending":
+        return False
+    approval = await db.approval_requests.find_one({"id": request.get("approval_request_id")}, {"_id": 0, "current_approvers": 1, "status": 1})
+    if not approval or approval.get("status") != "pending":
+        return _is_admin(current_user)
+    return _is_admin(current_user) or current_user.get("id") in (approval.get("current_approvers") or [])
 
 
 @router.get("/gri-omissions")
@@ -202,8 +301,10 @@ async def list_gri_omissions(reporting_period: str = Query(..., min_length=4), c
     docs = await db.gri_omissions.find({"organization_id": org_id, "reporting_period": reporting_period, "request": {"$ne": None}}, {"_id": 0, "history": 0}).to_list(500)
     requests = {}
     for doc in docs:
-        request = doc["request"]
-        requests[doc["disclosure_id"]] = {**request, "can_decide": request["status"] == "pending" and await _can_decide(org_id, current_user, doc["disclosure_id"], reporting_period)}
+        request = await _ensure_approval_request(doc)
+        approval = await db.approval_requests.find_one({"id": request.get("approval_request_id")}, {"_id": 0, "current_level": 1, "total_levels": 1}) or {}
+        requests[doc["disclosure_id"]] = {**request, "current_level": approval.get("current_level"), "total_levels": approval.get("total_levels"),
+                                          "can_decide": await _can_decide_request(request, current_user)}
     return {"reporting_period": reporting_period, "reasons": REASONS, "omissions": await get_omissions(org_id, reporting_period, include_unlocked=True), "requests": requests}
 
 
@@ -248,32 +349,20 @@ async def remove_gri_omission(disclosure_id: str = Query(...), reporting_period:
 
 @router.post("/gri-omissions/decision")
 async def decide_gri_omission(payload: DecisionPayload, current_user: dict = Depends(get_current_user)):
+    from modules.approval_workflow.models import ApprovalDecisionInput
+    from modules.approval_workflow.service import ApprovalWorkflowService
     org_id = _org(current_user)
     if payload.decision not in ("approve", "reject"):
         raise HTTPException(status_code=400, detail="Decision must be approve or reject")
-    if not await _can_decide(org_id, current_user, payload.disclosure_id, payload.reporting_period):
-        raise HTTPException(status_code=403, detail="Only an approver of this disclosure or an admin can decide")
-    keys = {"organization_id": org_id, "reporting_period": payload.reporting_period, "disclosure_id": payload.disclosure_id}
-    doc = await db.gri_omissions.find_one({**keys, "request.status": "pending"}, {"_id": 0, "history": 0})
+    doc = await db.gri_omissions.find_one(
+        {"organization_id": org_id, "reporting_period": payload.reporting_period, "disclosure_id": payload.disclosure_id, "request.status": "pending"}, {"_id": 0, "request": 1})
     if not doc:
         raise HTTPException(status_code=404, detail="No pending omission request")
-    request, actor = doc["request"], _actor(current_user)
-    label = f"GRI {payload.disclosure_id} ({payload.reporting_period})"
-    now = datetime.now(timezone.utc).isoformat()
-    if payload.decision == "reject":
-        if not (payload.reason or "").strip():
-            raise HTTPException(status_code=400, detail="A reason is required to reject")
-        await db.gri_omissions.update_one(keys, {
-            "$set": {"request.status": "rejected", "request.decided_by_name": actor, "request.decided_at": now, "request.decision_reason": payload.reason.strip()},
-            "$push": {"history": {"action": "request_rejected", "at": now, "by": actor, "reason": doc.get("reason"), "rejection_reason": payload.reason.strip()}}})
-        await _audit(AuditAction.REJECT, current_user, payload.disclosure_id, payload.reporting_period, f"Rejected omission request for {label}: {payload.reason.strip()}")
-        return {"success": True, "decision": "reject"}
-    requester = request.get("requested_by_name") or "requester"
-    if request["type"] == "remove":
-        previous = await _apply_removal(keys, requester, event_by=f"{actor} (approved request by {requester})")
-        await _audit(AuditAction.APPROVE, current_user, payload.disclosure_id, payload.reporting_period, f"Approved request to report {label}; omission removed", _audit_values(previous) if previous else None)
-    else:
-        await _apply_omission(keys, request["payload"], requester, request.get("requested_by"), event_by=f"{actor} (approved request by {requester})")
-        saved = (await get_omissions(org_id, payload.reporting_period))[payload.disclosure_id]
-        await _audit(AuditAction.APPROVE, current_user, payload.disclosure_id, payload.reporting_period, f"Approved omission request for {label}: {saved['reason_label']}", None, _audit_values(saved))
-    return {"success": True, "decision": "approve"}
+    doc["request"] = await _ensure_approval_request({**doc, "organization_id": org_id, "reporting_period": payload.reporting_period, "disclosure_id": payload.disclosure_id})
+    if payload.decision == "reject" and not (payload.reason or "").strip():
+        raise HTTPException(status_code=400, detail="A reason is required to reject")
+    ok, message, _ = await ApprovalWorkflowService.make_decision(
+        doc["request"]["approval_request_id"], ApprovalDecisionInput(action=payload.decision, comment=(payload.reason or "").strip() or None), current_user)
+    if not ok:
+        raise HTTPException(status_code=403, detail=message)
+    return {"success": True, "decision": payload.decision, "message": message}

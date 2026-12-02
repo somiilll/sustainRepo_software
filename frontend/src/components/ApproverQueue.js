@@ -1,3 +1,4 @@
+import GRIOmissionQueueCard from './GRIOmissionQueueCard';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import axios from 'axios';
 import { useAuth } from '../contexts/AuthContext';
@@ -188,7 +189,7 @@ export default function ApproverQueue() {
       ]);
       
       // Transform record approvals (GHG emissions, ESG records, BRSR responses)
-      const allowedEntityTypes = ['esg_record', 'emission_record', 'esg_response', 'esg_response_submission'];
+      const allowedEntityTypes = ['esg_record', 'emission_record', 'esg_response', 'esg_response_submission', 'gri_omission'];
       let recordApprovals = (recordApprovalsRes.data.requests || [])
         .filter(r => allowedEntityTypes.includes(r.entity_type))
         .map(r => {
@@ -219,6 +220,8 @@ export default function ApproverQueue() {
             workflow_name: r.workflow_name,
             entity_snapshot: r.entity_snapshot,
             request_type: r.request_type,
+            current_level: r.current_level,
+            total_levels: r.total_levels,
             framework: r.framework,
             _source: 'approval_workflow',
             _approval_request_id: r.id,
@@ -589,6 +592,9 @@ export default function ApproverQueue() {
           ) : (
             <div className="space-y-3">
               {visibleSubmissions.map((item) => {
+                if (item.entity_type === 'gri_omission') {
+                  return <GRIOmissionQueueCard key={item.id} item={item} getAuthHeader={getAuthHeader} onDone={() => fetchSubmissions(true)} />;
+                }
                 const isRecordApproval = item._source === 'approval_workflow';
                 const isEmissionRecord = item.entity_type === 'emission_record';
                 const isQuestionnaireApproval = item._source === 'questionnaire_approval_v2';

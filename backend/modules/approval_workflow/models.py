@@ -56,6 +56,7 @@ class ApprovalAction(str, Enum):
 class EntityType(str, Enum):
     """Types of entities that can require approval."""
     ESG_RESPONSE = "esg_response"           # ESG questionnaire responses
+    GRI_OMISSION = "gri_omission"           # GRI reasons for omission
     EMISSION_RECORD = "emission_record"     # GHG emission records
     ESG_RECORD = "esg_record"               # Generic ESG records
     FACILITY = "facility"                   # Facility data changes

@@ -999,6 +999,9 @@ class ApprovalWorkflowService:
                     (request.get("entity_snapshot") or {}).get("reporting_year"))
                 chain = normalize_chain(assignment)
                 next_approvers = [chain[next_level - 1]] if next_level <= len(chain) else []
+            elif request.get("entity_type") == "gri_omission":
+                chain = [c for c in request.get("approval_chain") or [] if c]
+                next_approvers = [chain[next_level - 1]] if next_level <= len(chain) else []
             elif request.get("request_type") == "delete" and request.get("approval_chain"):
                 chain = [c for c in request["approval_chain"] if c]
                 next_approvers = [chain[next_level - 1]] if next_level <= len(chain) else []
@@ -1048,6 +1051,9 @@ class ApprovalWorkflowService:
                 "$push": push_data,
             }
         )
+        if request.get("entity_type") == "gri_omission" and new_status == ApprovalStatus.APPROVED.value:
+            from modules.esg_questionnaire.gri_omissions import apply_approved_request
+            await apply_approved_request(request, approver)
         
         if request.get("entity_type") == "emission_record" and request.get("request_type") == "delete":
             from .proposal_service import sync_emission_request_history
@@ -1647,6 +1653,10 @@ class ApprovalWorkflowService:
             level=current_level,
         )
         
+        if request.get("entity_type") == "gri_omission":
+            from modules.esg_questionnaire.gri_omissions import apply_rejected_request
+            await apply_rejected_request(request, rejector, comment)
+
         # Update source entity status (task/assignment) to reopened
         await ApprovalWorkflowService._update_source_entity_on_rejection(
             request, rejector, comment

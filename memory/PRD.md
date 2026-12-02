@@ -1279,3 +1279,7 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 - Assigned non-admins can request omit/edit/un-omit; with approval workflow on it goes to the disclosure's approvers/admins (single decision, no per-level routing); rejected requests leave the disclosure reportable. Admins/approvers apply directly. Endpoints: PUT/DELETE `/gri-omissions`, POST `/gri-omissions/decision`.
 - Omitted disclosures never show Pending/Overdue (tracker, My Tasks); overdue emails and due reminders skip omitted assignments. Omitted disclosures can still be assigned.
 - Omission events appear in each question's version history (source `gri_omissions`) and in Audit Trails (approve/reject included).
+
+## 2026-12-02 - Omission requests via approval engine
+- Omission requests (omit/edit/remove) now create real `approval_requests` (entity_type `gri_omission`, added to approval EntityType enum): level-by-level routing along the disclosure's assignment chain (admin fallback), approver-queue card (`GRIOmissionQueueCard.jsx` in ApprovalModule), bell notification, audit trail. Hooks in approval_workflow/service.py call `apply_approved_request` / `apply_rejected_request` in gri_omissions.py.
+- Inline banner Approve/Reject on the GRI page delegates to `ApprovalWorkflowService.make_decision`. Legacy pending requests get a queue entry lazily (`_ensure_approval_request`).

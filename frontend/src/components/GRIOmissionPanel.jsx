@@ -135,7 +135,7 @@ const RequestBanner = ({ request, disclosure, reportingPeriod, getAuthHeader, on
   return (
     <div className="rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900 space-y-2" data-testid={`omission-request-pending-${id}`}>
       <p className="flex items-center gap-2 font-semibold"><Clock className="w-4 h-4" />
-        {request.requested_by_name || 'A user'} asked to {REQUEST_TEXT[request.type]}. Awaiting approval.</p>
+        {request.requested_by_name || 'A user'} asked to {REQUEST_TEXT[request.type]}. Awaiting approval{request.total_levels > 1 ? ` (Level ${request.current_level} of ${request.total_levels})` : ''}.</p>
       {request.payload?.reason && <p className="text-blue-800">{request.payload.justification}</p>}
       {request.type === 'remove' && <p className="text-blue-800" data-testid={`omission-unlocked-note-${id}`}>The questions are open: you can answer them now, and the answers follow the normal approval flow.</p>}
       {request.can_decide && !rejecting && (
