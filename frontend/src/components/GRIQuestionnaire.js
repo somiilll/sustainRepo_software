@@ -923,8 +923,9 @@ export default function GRIQuestionnaire({ section, reportingPeriod: externalPer
         if (!visibleQuestions.length) return null;
         const completion = getDisclosureCompletion(disclosure);
         const omission = omissions[disclosure.disclosure_id];
-        const accent = omission ? STATUS_ACCENT.omitted : completion.percentage === 100 ? STATUS_ACCENT.complete : completion.completed > 0 ? STATUS_ACCENT.partial : STATUS_ACCENT.none;
-        const ringPercent = omission ? 100 : completion.percentage;
+        const omissionLocked = !!omission && !omission.reporting_unlocked;
+        const accent = omissionLocked ? STATUS_ACCENT.omitted : completion.percentage === 100 ? STATUS_ACCENT.complete : completion.completed > 0 ? STATUS_ACCENT.partial : STATUS_ACCENT.none;
+        const ringPercent = omissionLocked ? 100 : completion.percentage;
         const isOpen = openDisclosures[disclosure.disclosure_id];
         
         return (
@@ -952,12 +953,12 @@ export default function GRIQuestionnaire({ section, reportingPeriod: externalPer
                     <div className="min-w-0">
                       <p className="font-heading text-sm font-semibold text-stone-900 truncate">{disclosure.disclosure_name}</p>
                       <p className="text-xs font-medium text-stone-500 truncate">
-                        {completion.total} question{completion.total === 1 ? '' : 's'} · {omission ? 'omitted' : `${completion.completed} answered`}
+                        {completion.total} question{completion.total === 1 ? '' : 's'} · {omissionLocked ? 'omitted' : `${completion.completed} answered`}
                       </p>
                     </div>
                   </div>
                   <div className="flex items-center gap-3 shrink-0">
-                    {omission ? (
+                    {omissionLocked ? (
                       <Badge className="bg-orange-100 text-orange-800 hover:bg-orange-100" data-testid={`omitted-badge-${disclosure.disclosure_id}`}>
                         <Ban className="w-3 h-3 mr-1" />
                         Omitted
@@ -991,7 +992,7 @@ export default function GRIQuestionnaire({ section, reportingPeriod: externalPer
                   
                   <GRIOmissionPanel disclosure={disclosure} omission={omission} request={omissionRequests[disclosure.disclosure_id]} canEdit={canEditNotes || !['viewer', 'auditor'].includes(user?.role)} reportingPeriod={reportingPeriod}
                                     getAuthHeader={getAuthHeader} onChanged={omissionChanged} />
-                  {!omission && <div className="flex flex-col gap-8">
+                  {!omissionLocked && <div className="flex flex-col gap-8">
                     {visibleQuestions.map((question, qIndex) => renderQuestion(question, qIndex))}
                   </div>}
                 </div>

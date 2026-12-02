@@ -75,7 +75,7 @@ const OmissionForm = ({ disclosure, reportingPeriod, existing, getAuthHeader, on
         <Textarea className="bg-white" rows={4} maxLength={MAX_LEN} value={justification} onChange={(e) => setJustification(e.target.value)}
                   placeholder={meta?.hint || 'Select a reason, then explain the omission.'} data-testid="omission-justification" />
         <p className={`text-xs ${justification.trim().length < MIN_LEN ? 'text-stone-500' : 'text-emerald-700'}`} data-testid="omission-char-count">
-          {justification.length} / {MAX_LEN} characters (minimum {MIN_LEN})
+          Minimum {MIN_LEN} characters
         </p>
       </div>
 
@@ -137,6 +137,7 @@ const RequestBanner = ({ request, disclosure, reportingPeriod, getAuthHeader, on
       <p className="flex items-center gap-2 font-semibold"><Clock className="w-4 h-4" />
         {request.requested_by_name || 'A user'} asked to {REQUEST_TEXT[request.type]}. Awaiting approval.</p>
       {request.payload?.reason && <p className="text-blue-800">{request.payload.justification}</p>}
+      {request.type === 'remove' && <p className="text-blue-800" data-testid={`omission-unlocked-note-${id}`}>The questions are open: you can answer them now, and the answers follow the normal approval flow.</p>}
       {request.can_decide && !rejecting && (
         <div className="flex gap-2">
           <Button size="sm" onClick={() => decide('approve')} disabled={busy} data-testid={`omission-approve-${id}`}><Check className="w-3 h-3 mr-1" />Approve</Button>
@@ -206,6 +207,7 @@ export const GRIOmissionPanel = ({ disclosure, omission, request, canEdit, repor
   const banner = request && (
     <RequestBanner request={request} disclosure={disclosure} reportingPeriod={reportingPeriod} getAuthHeader={getAuthHeader} onChanged={onChanged} />
   );
+  if (omission?.reporting_unlocked) return banner;
   if (omission) {
     return (
       <div className="space-y-3">

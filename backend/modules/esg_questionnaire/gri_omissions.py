@@ -57,10 +57,16 @@ def _label(doc: dict) -> dict:
     return {**doc, "reason_label": REASONS.get(doc.get("reason"), doc.get("reason"))}
 
 
-async def get_omissions(org_id: str, reporting_period: str) -> Dict[str, dict]:
+def _unlocked(doc: dict) -> bool:
+    request = doc.get("request") or {}
+    return request.get("type") == "remove" and request.get("status") == "pending"
+
+
+async def get_omissions(org_id: str, reporting_period: str, include_unlocked: bool = False) -> Dict[str, dict]:
+    """Active omissions. A pending request to report instead unlocks the disclosure for answering, so it is excluded by default."""
     docs = await db.gri_omissions.find(
         {"organization_id": org_id, "reporting_period": reporting_period, **ACTIVE}, {"_id": 0, "history": 0}).to_list(2000)
-    return {doc["disclosure_id"]: _label(doc) for doc in docs}
+    return {doc["disclosure_id"]: {**_label(doc), "reporting_unlocked": _unlocked(doc)} for doc in docs if include_unlocked or not _unlocked(doc)}
 
 
 def _audit_values(doc: dict) -> dict:
@@ -110,7 +116,7 @@ async def is_assignment_omitted(assignment: dict) -> bool:
 
 async def omitted_disclosures_any_period(org_id: str) -> Dict[str, dict]:
     docs = await db.gri_omissions.find({"organization_id": org_id, **ACTIVE}, {"_id": 0, "history": 0}).to_list(2000)
-    return {f"{d['disclosure_id']}|{d['reporting_period']}": _label(d) for d in docs}
+    return {f"{d['disclosure_id']}|{d['reporting_period']}": _label(d) for d in docs if not _unlocked(d)}
 
 
 async def _is_assignee(org_id: str, user_id: str, disclosure_id: str, period: str) -> bool:
@@ -198,7 +204,7 @@ async def list_gri_omissions(reporting_period: str = Query(..., min_length=4), c
     for doc in docs:
         request = doc["request"]
         requests[doc["disclosure_id"]] = {**request, "can_decide": request["status"] == "pending" and await _can_decide(org_id, current_user, doc["disclosure_id"], reporting_period)}
-    return {"reporting_period": reporting_period, "reasons": REASONS, "omissions": await get_omissions(org_id, reporting_period), "requests": requests}
+    return {"reporting_period": reporting_period, "reasons": REASONS, "omissions": await get_omissions(org_id, reporting_period, include_unlocked=True), "requests": requests}
 
 
 @router.put("/gri-omissions")
