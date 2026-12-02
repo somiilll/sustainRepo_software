@@ -191,7 +191,7 @@ export const calculateTaskStats = (tasks, questions = []) => {
     t.status === TASK_STATUS.COMPLETED && t.approval_status === 'pending_approval'
   ).length;
   const approved = tasks.filter(t => t.approval_status === 'approved').length;
-  const items = [...tasks, ...questions];
+  const items = [...tasks, ...questions.filter(q => !q.omitted)];
   const awaitingApproval = items.filter(x => x.approval_status === 'pending_approval').length;
   const rejected = items.filter(x =>
     ['rejected', 'rejected_create', 'rejected_update', 'rejected_delete'].includes(x.approval_status) || x.status === 'rejected'

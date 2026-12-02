@@ -1286,3 +1286,6 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 
 ## 2026-12-02 - My Tasks omitted tag fix (UNTESTED, user said "dont test")
 - Root cause: question tasks in `esg_reporting_tasks` have no `entity_type`/`entity_id`; the omitted lookup in `GET /tasks/my-tasks` never matched. Now matches via the task's assignment (`entity_id` + `reporting_period`).
+
+## 2026-12-02 - My Task GRI tab omitted tag (UNTESTED, user said "dont test")
+- GRI tab in My Task is fed by `/api/tracking/my-disclosures` -> `assignment_service.get_user_assignments`, not `/esg-records/tasks/my-tasks`. Questions in omitted disclosures now get `omitted` + `omission_reason` there and are excluded from pending/overdue counts. Frontend `calculateTaskStats` ignores omitted questions for awaiting/rejected; `TaskLedger` row shows Omitted tag/status.
