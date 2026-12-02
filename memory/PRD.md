@@ -1305,3 +1305,6 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 
 ## 2026-12-02 - Omission history wording (UNTESTED, user said "dont test")
 - Version history: intermediate-level approvals now recorded ("Approved at Level N"); report-instead requests read "Updated from Omitted disclosure to report it"; approved ones read "Reporting accepted" with By: approver. Omit-blocked message: "Cannot omit the disclosure as a response for this disclosure is awaiting approval". Queue card no longer shows the "assignee can answer" note.
+
+## 2026-12 GRI omission: drafts purge
+- Omitting a GRI disclosure now also deletes its rows in esg_response_drafts (org + period + disclosure), so old answers no longer reappear after "Report instead". Not tested per user request.

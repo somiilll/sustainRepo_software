@@ -201,6 +201,8 @@ async def _cancel_pending_approvals(keys: dict) -> None:
 
 async def _delete_answers(keys: dict) -> List[dict]:
     """Omitting a disclosure removes its stored answers; the values are kept in the omission's history event."""
+    await db.esg_response_drafts.delete_many(
+        {"organization_id": keys["organization_id"], "reporting_period": keys["reporting_period"], "disclosure_id": keys["disclosure_id"]})
     question_keys = await _question_keys(keys["disclosure_id"])
     if not question_keys:
         return []
