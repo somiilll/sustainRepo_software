@@ -150,24 +150,35 @@ async def _is_assignee(org_id: str, user_id: str, disclosure_id: str, period: st
     return bool(ids and await db.esg_assignment_assignees.find_one({"assignment_id": {"$in": ids}, "user_id": user_id, "removed_at": None}))
 
 
-async def _can_decide(org_id: str, current_user: dict, disclosure_id: str, period: str) -> bool:
+async def _approver_entry(org_id: str, current_user: dict, disclosure_id: str, period: str):
+    """None if not an approver of the disclosure; DIRECT for admins and final approvers; else the level a change enters approval at."""
+    from modules.approval_workflow.approver_chain import DIRECT
+    from modules.esg_questionnaire.service import esg_questionnaire_service as svc
     if _is_admin(current_user):
-        return True
-    from modules.esg_questionnaire.service import esg_questionnaire_service as svc
+        return DIRECT
+    best = None
     for key in await _question_keys(disclosure_id):
-        if await svc._approver_position(org_id, key, period, current_user.get("id")) is not None:
-            return True
-    return False
+        level = await svc._approver_position(org_id, key, period, current_user.get("id"))
+        if level == DIRECT:
+            return DIRECT
+        if isinstance(level, int) and (best is None or level < best):
+            best = level
+    return best
 
 
-async def _needs_approval(org_id: str, current_user: dict, disclosure_id: str, period: str) -> bool:
-    """Admins and the disclosure's approvers apply directly; assigned non-admins need approval when the workflow is on."""
+async def _needs_approval(org_id: str, current_user: dict, disclosure_id: str, period: str) -> Optional[int]:
+    """None when the change applies directly (admin or final approver); else the approval level it enters at.
+    Assigned non-admins enter at level 1 and lower-level approvers at the next level, when the workflow is on."""
+    from modules.approval_workflow.approver_chain import DIRECT
     from modules.esg_questionnaire.service import esg_questionnaire_service as svc
-    if await _can_decide(org_id, current_user, disclosure_id, period):
-        return False
+    entry = await _approver_entry(org_id, current_user, disclosure_id, period)
+    if entry == DIRECT:
+        return None
+    if isinstance(entry, int):
+        return entry
     if not await _is_assignee(org_id, current_user.get("id"), disclosure_id, period):
         raise HTTPException(status_code=403, detail="Only admins or users assigned to this disclosure can change its omission")
-    return await svc._has_approval_workflow_enabled(org_id)
+    return 1 if await svc._has_approval_workflow_enabled(org_id) else None
 
 
 def _fields(payload: dict, actor: str, user_id: str, now: str) -> dict:
@@ -247,7 +258,7 @@ async def _approval_chain(org_id: str, disclosure_id: str, period: str) -> List[
     return [a["id"] for a in admins][:1]
 
 
-async def _create_approval_request(keys: dict, kind: str, payload: dict, requester: dict) -> str:
+async def _create_approval_request(keys: dict, kind: str, payload: dict, requester: dict, start_level: int = 1) -> str:
     """Creates the approver-queue request for an omission change; `requester` has id, name and email."""
     from shared.notifications import create_notification
     now = datetime.now(timezone.utc).isoformat()
@@ -256,6 +267,12 @@ async def _create_approval_request(keys: dict, kind: str, payload: dict, request
         {"organization_id": org_id, "entity_type": "gri_omission", "entity_id": disclosure_id, "entity_snapshot.reporting_year": period, "status": "pending"},
         {"$set": {"status": "cancelled", "updated_at": now}})
     chain = await _approval_chain(org_id, disclosure_id, period)
+    start_level = max(1, min(start_level, len(chain) or 1))
+    approvers = chain[start_level - 1:start_level]
+    steps_completed = [] if start_level == 1 else [{
+        "id": str(uuid.uuid4()), "level": start_level - 1, "level_name": f"Level {start_level - 1}", "action": "approve",
+        "actor_id": requester["id"], "actor_email": requester.get("email"), "actor_name": requester["name"],
+        "comment": f"Requested by the Level {start_level - 1} approver (approved at that level)", "timestamp": now}]
     request_id = str(uuid.uuid4())
     await db.approval_requests.insert_one({
         "id": request_id, "organization_id": org_id, "workflow_id": f"gri_omission_{disclosure_id}",
@@ -264,20 +281,20 @@ async def _create_approval_request(keys: dict, kind: str, payload: dict, request
         "entity_snapshot": {"framework": "GRI", "reporting_year": period, "disclosure_id": disclosure_id, "type": kind, "payload": payload,
                             "reason": REASONS.get(payload.get("reason"), payload.get("reason")), "justification": payload.get("justification")},
         "status": "pending", "submitted_by": requester["id"], "submitted_by_name": requester["name"], "submitted_by_email": requester.get("email"),
-        "submitted_at": now, "current_approvers": chain[:1], "current_level": 1, "total_levels": max(len(chain), 1),
-        "approval_chain": chain, "created_at": now, "updated_at": now})
+        "submitted_at": now, "current_approvers": approvers, "current_level": start_level, "total_levels": max(len(chain), 1),
+        "approval_chain": chain, "steps_completed": steps_completed, "created_at": now, "updated_at": now})
     verb = {"omit": "omit", "edit": "change the omission of", "remove": "report instead of omitting"}[kind]
-    for approver_id in chain[:1]:
+    for approver_id in approvers:
         await create_notification(user_id=approver_id, org_id=org_id, title="Approval Required",
                                   message=f"{requester['name']} asked to {verb} GRI {disclosure_id}", notification_type="approval",
                                   link="/workflow/approver-queue", metadata={"entity_id": disclosure_id, "request_id": request_id})
     return request_id
 
 
-async def _store_request(keys: dict, kind: str, payload: dict, current_user: dict) -> None:
+async def _store_request(keys: dict, kind: str, payload: dict, current_user: dict, start_level: int = 1) -> None:
     now = datetime.now(timezone.utc).isoformat()
     actor = _actor(current_user)
-    request_id = await _create_approval_request(keys, kind, payload, {"id": current_user.get("id"), "name": actor, "email": current_user.get("email")})
+    request_id = await _create_approval_request(keys, kind, payload, {"id": current_user.get("id"), "name": actor, "email": current_user.get("email")}, start_level)
     request = {"type": kind, "status": "pending", "payload": payload, "requested_by": current_user.get("id"),
                "requested_by_name": actor, "requested_at": now, "approval_request_id": request_id}
     event = {"action": "requested", "at": now, "by": actor, "reason": payload.get("reason"), "justification": payload.get("justification"), "request_type": kind}
@@ -366,9 +383,10 @@ async def save_gri_omission(payload: OmissionPayload, current_user: dict = Depen
         raise HTTPException(status_code=409, detail="Cannot omit the disclosure as a response for this disclosure is awaiting approval")
     data = payload.model_dump()
     label = f"GRI {payload.disclosure_id} ({payload.reporting_period})"
-    if await _needs_approval(org_id, current_user, payload.disclosure_id, payload.reporting_period):
+    start_level = await _needs_approval(org_id, current_user, payload.disclosure_id, payload.reporting_period)
+    if start_level:
         previous = await db.gri_omissions.find_one({**keys, **ACTIVE}, {"_id": 0, "history": 0})
-        await _store_request(keys, "edit" if previous else "omit", data, current_user)
+        await _store_request(keys, "edit" if previous else "omit", data, current_user, start_level)
         await _audit(AuditAction.CREATE, current_user, payload.disclosure_id, payload.reporting_period,
                      f"Requested {'a change to the omission of' if previous else 'omission of'} {label} (pending approval)", None, _audit_values({**data, "disclosure_id": payload.disclosure_id}))
         return {"success": True, "pending_approval": True}
@@ -388,8 +406,9 @@ async def remove_gri_omission(disclosure_id: str = Query(...), reporting_period:
     org_id = _org(current_user)
     keys = {"organization_id": org_id, "reporting_period": reporting_period, "disclosure_id": disclosure_id}
     label = f"GRI {disclosure_id} ({reporting_period})"
-    if await _needs_approval(org_id, current_user, disclosure_id, reporting_period):
-        await _store_request(keys, "remove", {}, current_user)
+    start_level = await _needs_approval(org_id, current_user, disclosure_id, reporting_period)
+    if start_level:
+        await _store_request(keys, "remove", {}, current_user, start_level)
         await _audit(AuditAction.UPDATE, current_user, disclosure_id, reporting_period, f"Requested to report {label} instead of omitting it (pending approval)")
         return {"success": True, "pending_approval": True}
     previous = await _apply_removal(keys, _actor(current_user))
