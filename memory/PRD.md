@@ -1302,3 +1302,6 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 ## 2026-12-02 - Omitting deletes answers; Org1 local GRI data cleared
 - Omitting a disclosure now deletes its stored answers (`_delete_answers` in gri_omissions.py). The removed values are saved on the omission history event and shown as "Answer removed: ..." in each question's version history. Removing the omission does not restore them.
 - One-off: Org1 local GRI data cleared (omissions, responses, question audit log, GRI/omission approval requests + history, omission audit logs). No backup kept (per earlier data-leak instruction). GRI report versions, evidence, assignments and tasks left intact.
+
+## 2026-12-02 - Omission history wording (UNTESTED, user said "dont test")
+- Version history: intermediate-level approvals now recorded ("Approved at Level N"); report-instead requests read "Updated from Omitted disclosure to report it"; approved ones read "Reporting accepted" with By: approver. Omit-blocked message: "Cannot omit the disclosure as a response for this disclosure is awaiting approval". Queue card no longer shows the "assignee can answer" note.
