@@ -45,7 +45,8 @@ class ReminderScheduler:
         
         Returns summary of processed reminders.
         """
-        due_reminders = await assignment_service.get_due_reminders()
+        from modules.esg_questionnaire.gri_omissions import is_assignment_omitted
+        due_reminders = [a for a in await assignment_service.get_due_reminders() if not await is_assignment_omitted(a)]
         
         processed = 0
         failed = 0
@@ -234,7 +235,8 @@ class ReminderScheduler:
             {"_id": 0}
         ).sort("due_date", 1)
         
-        return await cursor.to_list(500)
+        from modules.esg_questionnaire.gri_omissions import is_assignment_omitted
+        return [a for a in await cursor.to_list(500) if not await is_assignment_omitted(a)]
     
     async def get_upcoming_deadlines(
         self,

@@ -185,7 +185,7 @@ export function GRILedger({ sections, renderPanel, onAssign, onRemind, reminding
                         <Bell className="h-4 w-4" />
                       </button>
                     )}
-                    {!s.omitted && s.unassigned_count > 0 && (
+                    {s.unassigned_count > 0 && (
                       <button type="button" title="Assign" aria-label="Assign" onClick={() => onAssign(s)}
                               className="rounded-lg bg-stone-900 p-1.5 text-white transition-colors hover:bg-stone-700" data-testid={`section-assign-${s.section_id}`}>
                         <UserPlus className="h-4 w-4" />

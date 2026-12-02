@@ -279,12 +279,12 @@ function TaskLedgerRow({ task, isQuestionsOnly, isMetricsOnly }) {
         {/* Due Date */}
         <div className="col-span-2">
           <span className={`text-sm ${
-            dueInfo.isOverdue ? 'text-red-600 font-medium' : 
+            task.omitted ? 'text-stone-500' : dueInfo.isOverdue ? 'text-red-600 font-medium' : 
             dueInfo.isUrgent ? 'text-orange-600' : 'text-text-primary'
           }`}>
             {formatTaskDueLabel(task, orgTimezone())}
           </span>
-          {dueInfo.isOverdue && (
+          {dueInfo.isOverdue && !task.omitted && (
             <Badge className="ml-1 bg-red-100 text-red-700 text-xs px-1.5 py-0">
               Overdue
             </Badge>
@@ -293,7 +293,7 @@ function TaskLedgerRow({ task, isQuestionsOnly, isMetricsOnly }) {
 
         {/* Status */}
         <div className="col-span-2">
-          <OperationalStatusBadge status={task.status} />
+          {task.omitted ? <Badge className="bg-orange-100 text-orange-800 text-xs px-1.5 py-0">Omitted</Badge> : <OperationalStatusBadge status={task.status} />}
         </div>
 
         {/* Approval Status */}

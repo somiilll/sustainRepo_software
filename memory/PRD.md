@@ -1274,3 +1274,8 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 - Omission add/edit/remove now writes to the Audit Trails log (module `gri_omission`, "GRI Omissions" filter) with old/new reason and explanation.
 - Backend blocks saving answers/drafts for omitted GRI disclosures (409) for everyone; admin must "Report instead" first.
 - Workflow tracker (GRI) sections get `omitted` + `omission_reason`; ledger shows an Omitted status chip and hides assign/remind. Omitted disclosures count as done in tracker totals. My Tasks rows show an Omitted tag (matched by period when the task has one, otherwise any period).
+
+## 2026-12-01 - Omission requests, approvals, history
+- Assigned non-admins can request omit/edit/un-omit; with approval workflow on it goes to the disclosure's approvers/admins (single decision, no per-level routing); rejected requests leave the disclosure reportable. Admins/approvers apply directly. Endpoints: PUT/DELETE `/gri-omissions`, POST `/gri-omissions/decision`.
+- Omitted disclosures never show Pending/Overdue (tracker, My Tasks); overdue emails and due reminders skip omitted assignments. Omitted disclosures can still be assigned.
+- Omission events appear in each question's version history (source `gri_omissions`) and in Audit Trails (approve/reject included).

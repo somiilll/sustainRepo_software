@@ -99,6 +99,7 @@ export default function GRIQuestionnaire({ section, reportingPeriod: externalPer
   const [reportingYears, setReportingYears] = useState([]);
   const [historyDialog, setHistoryDialog] = useState({ open: false, questionKey: null, history: [] });
   const [omissions, setOmissions] = useState({});
+  const [omissionRequests, setOmissionRequests] = useState({});
   const [userDrafts, setUserDrafts] = useState({});  // Drafts keyed by disclosure_id
   const filterByMateriality = materialOnly ?? true;
 
@@ -143,8 +144,8 @@ export default function GRIQuestionnaire({ section, reportingPeriod: externalPer
   const loadOmissions = useCallback(() => {
     if (!reportingPeriod || !token) return;
     axios.get(`${API}/api/esg-questionnaire/gri-omissions`, { headers: getAuthHeader(), params: { reporting_period: reportingPeriod } })
-      .then((res) => setOmissions(res.data.omissions || {}))
-      .catch(() => setOmissions({}));
+      .then((res) => { setOmissions(res.data.omissions || {}); setOmissionRequests(res.data.requests || {}); })
+      .catch(() => { setOmissions({}); setOmissionRequests({}); });
   }, [reportingPeriod, token, getAuthHeader]);
 
   useEffect(() => { loadOmissions(); }, [loadOmissions]);
@@ -988,7 +989,7 @@ export default function GRIQuestionnaire({ section, reportingPeriod: externalPer
                     </div>
                   )}
                   
-                  <GRIOmissionPanel disclosure={disclosure} omission={omission} canEdit={canEditNotes} reportingPeriod={reportingPeriod}
+                  <GRIOmissionPanel disclosure={disclosure} omission={omission} request={omissionRequests[disclosure.disclosure_id]} canEdit={canEditNotes || !['viewer', 'auditor'].includes(user?.role)} reportingPeriod={reportingPeriod}
                                     getAuthHeader={getAuthHeader} onChanged={omissionChanged} />
                   {!omission && <div className="flex flex-col gap-8">
                     {visibleQuestions.map((question, qIndex) => renderQuestion(question, qIndex))}

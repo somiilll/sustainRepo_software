@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import axios from 'axios';
 import { toast } from 'sonner';
-import { Ban, Loader2, Pencil, Undo2 } from 'lucide-react';
+import { Ban, Check, Clock, Loader2, Pencil, Undo2, X } from 'lucide-react';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { Label } from './ui/label';
@@ -34,11 +34,11 @@ const OmissionForm = ({ disclosure, reportingPeriod, existing, getAuthHeader, on
   const save = async () => {
     setSaving(true);
     try {
-      await axios.put(`${API}/api/esg-questionnaire/gri-omissions`, {
+      const res = await axios.put(`${API}/api/esg-questionnaire/gri-omissions`, {
         disclosure_id: disclosure.disclosure_id, reporting_period: reportingPeriod, reason, justification,
         legal_reference: legalReference || null, action_plan: actionPlan || null, expected_date: expectedDate || null,
       }, { headers: getAuthHeader() });
-      toast.success(`${disclosure.disclosure_id} marked as omitted`);
+      toast.success(res.data.pending_approval ? 'Omission request sent for approval' : `${disclosure.disclosure_id} marked as omitted`);
       onDone();
     } catch (error) {
       toast.error(error.response?.data?.detail || 'Failed to save omission');
@@ -103,6 +103,59 @@ const OmissionForm = ({ disclosure, reportingPeriod, existing, getAuthHeader, on
   );
 };
 
+const REQUEST_TEXT = { omit: 'omit this disclosure', edit: 'change this omission', remove: 'report this disclosure instead of omitting it' };
+
+const RequestBanner = ({ request, disclosure, reportingPeriod, getAuthHeader, onChanged }) => {
+  const [rejecting, setRejecting] = useState(false);
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const id = disclosure.disclosure_id;
+
+  const decide = async (decision) => {
+    setBusy(true);
+    try {
+      await axios.post(`${API}/api/esg-questionnaire/gri-omissions/decision`, { disclosure_id: id, reporting_period: reportingPeriod, decision, reason }, { headers: getAuthHeader() });
+      toast.success(decision === 'approve' ? 'Request approved' : 'Request rejected');
+      onChanged();
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Failed to record decision');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (request.status === 'rejected') {
+    return (
+      <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800" data-testid={`omission-request-rejected-${id}`}>
+        <p className="font-semibold">Request to {REQUEST_TEXT[request.type]} was rejected{request.decided_by_name ? ` by ${request.decided_by_name}` : ''}.</p>
+        {request.decision_reason && <p className="mt-1">Reason: {request.decision_reason}</p>}
+      </div>
+    );
+  }
+  return (
+    <div className="rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900 space-y-2" data-testid={`omission-request-pending-${id}`}>
+      <p className="flex items-center gap-2 font-semibold"><Clock className="w-4 h-4" />
+        {request.requested_by_name || 'A user'} asked to {REQUEST_TEXT[request.type]}. Awaiting approval.</p>
+      {request.payload?.reason && <p className="text-blue-800">{request.payload.justification}</p>}
+      {request.can_decide && !rejecting && (
+        <div className="flex gap-2">
+          <Button size="sm" onClick={() => decide('approve')} disabled={busy} data-testid={`omission-approve-${id}`}><Check className="w-3 h-3 mr-1" />Approve</Button>
+          <Button size="sm" variant="outline" onClick={() => setRejecting(true)} disabled={busy} data-testid={`omission-reject-${id}`}><X className="w-3 h-3 mr-1" />Reject</Button>
+        </div>
+      )}
+      {request.can_decide && rejecting && (
+        <div className="space-y-2">
+          <Textarea className="bg-white" rows={2} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Reason for rejecting" data-testid={`omission-reject-reason-${id}`} />
+          <div className="flex gap-2">
+            <Button size="sm" variant="destructive" disabled={busy || !reason.trim()} onClick={() => decide('reject')} data-testid={`omission-reject-confirm-${id}`}>Confirm rejection</Button>
+            <Button size="sm" variant="ghost" onClick={() => setRejecting(false)}>Cancel</Button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
 const OmissionSummary = ({ omission, canEdit, onEdit, onReport, busy }) => (
   <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 space-y-2" data-testid="omission-summary">
     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -126,17 +179,17 @@ const OmissionSummary = ({ omission, canEdit, onEdit, onReport, busy }) => (
   </div>
 );
 
-export const GRIOmissionPanel = ({ disclosure, omission, canEdit, reportingPeriod, getAuthHeader, onChanged }) => {
+export const GRIOmissionPanel = ({ disclosure, omission, request, canEdit, reportingPeriod, getAuthHeader, onChanged }) => {
   const [formOpen, setFormOpen] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const reportInstead = async () => {
     setBusy(true);
     try {
-      await axios.delete(`${API}/api/esg-questionnaire/gri-omissions`, {
+      const res = await axios.delete(`${API}/api/esg-questionnaire/gri-omissions`, {
         headers: getAuthHeader(), params: { disclosure_id: disclosure.disclosure_id, reporting_period: reportingPeriod },
       });
-      toast.success(`${disclosure.disclosure_id} will be reported`);
+      toast.success(res.data.pending_approval ? 'Request to report this disclosure sent for approval' : `${disclosure.disclosure_id} will be reported`);
       onChanged();
     } catch (error) {
       toast.error(error.response?.data?.detail || 'Failed to remove omission');
@@ -149,16 +202,29 @@ export const GRIOmissionPanel = ({ disclosure, omission, canEdit, reportingPerio
     return <OmissionForm disclosure={disclosure} reportingPeriod={reportingPeriod} existing={omission} getAuthHeader={getAuthHeader}
                          onDone={() => { setFormOpen(false); onChanged(); }} onCancel={() => setFormOpen(false)} />;
   }
+  const pending = request?.status === 'pending';
+  const banner = request && (
+    <RequestBanner request={request} disclosure={disclosure} reportingPeriod={reportingPeriod} getAuthHeader={getAuthHeader} onChanged={onChanged} />
+  );
   if (omission) {
-    return <OmissionSummary omission={omission} canEdit={canEdit} busy={busy} onEdit={() => setFormOpen(true)} onReport={reportInstead} />;
+    return (
+      <div className="space-y-3">
+        {banner}
+        <OmissionSummary omission={omission} canEdit={canEdit && !pending} busy={busy} onEdit={() => setFormOpen(true)} onReport={reportInstead} />
+      </div>
+    );
   }
-  if (!canEdit) return null;
+  if (pending) return banner;
+  if (!canEdit) return banner || null;
   return (
+    <div className="space-y-3">
+      {banner}
     <div className="flex justify-end">
       <Button variant="outline" size="sm" className="border-amber-300 text-amber-800 hover:bg-amber-50" onClick={() => setFormOpen(true)}
               data-testid={`omit-disclosure-${disclosure.disclosure_id}`}>
         <Ban className="w-3 h-3 mr-1" />Omit this disclosure
       </Button>
+    </div>
     </div>
   );
 };

@@ -1,13 +1,13 @@
-"""GRI 1 reasons for omission: an admin may omit a disclosure with a reason and an explanation."""
+"""GRI 1 reasons for omission. Admins/approvers apply directly; assigned non-admins request, approvers decide when approval is on."""
 from datetime import datetime, timezone
-from typing import Dict, Optional
+from typing import Dict, List, Optional
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from audit_logger import AuditAction, AuditModule, get_audit_logger
-from modules.auth.dependencies import get_admin_user, get_current_user
+from modules.auth.dependencies import get_current_user
 from shared.database.mongo import db
 
 router = APIRouter(prefix="/esg-questionnaire", tags=["GRI Omissions"])
@@ -18,6 +18,7 @@ REASONS = {
     "confidentiality_constraints": "Confidentiality constraints",
     "information_unavailable": "Information unavailable / incomplete",
 }
+ACTIVE = {"removed_at": None, "active": {"$ne": False}}
 
 
 class OmissionPayload(BaseModel):
@@ -30,6 +31,13 @@ class OmissionPayload(BaseModel):
     expected_date: Optional[str] = Field(default=None, max_length=20)
 
 
+class DecisionPayload(BaseModel):
+    disclosure_id: str
+    reporting_period: str
+    decision: str
+    reason: Optional[str] = Field(default=None, max_length=500)
+
+
 def _org(current_user: dict) -> str:
     org_id = current_user.get("organization_id")
     if not org_id:
@@ -37,10 +45,22 @@ def _org(current_user: dict) -> str:
     return org_id
 
 
+def _is_admin(current_user: dict) -> bool:
+    return current_user.get("role") in ("admin", "super_admin")
+
+
+def _actor(current_user: dict) -> str:
+    return current_user.get("full_name") or current_user.get("name") or current_user.get("email")
+
+
+def _label(doc: dict) -> dict:
+    return {**doc, "reason_label": REASONS.get(doc.get("reason"), doc.get("reason"))}
+
+
 async def get_omissions(org_id: str, reporting_period: str) -> Dict[str, dict]:
     docs = await db.gri_omissions.find(
-        {"organization_id": org_id, "reporting_period": reporting_period, "removed_at": None}, {"_id": 0, "history": 0}).to_list(2000)
-    return {doc["disclosure_id"]: {**doc, "reason_label": REASONS.get(doc["reason"], doc["reason"])} for doc in docs}
+        {"organization_id": org_id, "reporting_period": reporting_period, **ACTIVE}, {"_id": 0, "history": 0}).to_list(2000)
+    return {doc["disclosure_id"]: _label(doc) for doc in docs}
 
 
 def _audit_values(doc: dict) -> dict:
@@ -51,11 +71,11 @@ def _audit_values(doc: dict) -> dict:
     }
 
 
-async def _audit(action: AuditAction, current_user: dict, doc: dict, description: str, old: dict = None, new: dict = None) -> None:
+async def _audit(action: AuditAction, current_user: dict, disclosure_id: str, period: str, description: str, old: dict = None, new: dict = None) -> None:
     await get_audit_logger().log(
         action=action, module=AuditModule.GRI_OMISSION, user_id=current_user.get("id"), user_email=current_user.get("email"),
-        user_role=current_user.get("role"), organization_id=current_user.get("organization_id"), resource_id=doc["disclosure_id"],
-        resource_name=f"GRI {doc['disclosure_id']} ({doc['reporting_period']})", description=description, old_values=old, new_values=new)
+        user_role=current_user.get("role"), organization_id=current_user.get("organization_id"), resource_id=disclosure_id,
+        resource_name=f"GRI {disclosure_id} ({period})", description=description, old_values=old, new_values=new)
 
 
 async def disclosure_of(question_key: str) -> Optional[str]:
@@ -63,6 +83,11 @@ async def disclosure_of(question_key: str) -> Optional[str]:
     config = await db.esg_question_configs.find_one(
         {"framework": "GRI", "question_key": {"$in": [question_key, parent]}}, {"_id": 0, "disclosure_id": 1})
     return (config or {}).get("disclosure_id")
+
+
+async def _question_keys(disclosure_id: str) -> List[str]:
+    configs = await db.esg_question_configs.find({"framework": "GRI", "disclosure_id": disclosure_id}, {"_id": 0, "question_key": 1}).to_list(200)
+    return [c["question_key"] for c in configs]
 
 
 async def assert_not_omitted(org_id: str, reporting_period: str, question_key: str = None, disclosure_id: str = None) -> None:
@@ -74,63 +99,175 @@ async def assert_not_omitted(org_id: str, reporting_period: str, question_key: s
         raise HTTPException(status_code=409, detail=f"GRI {disclosure_id} is omitted for {reporting_period} and cannot be answered")
 
 
+async def is_assignment_omitted(assignment: dict) -> bool:
+    key = assignment.get("entity_id") or ""
+    if assignment.get("entity_type") != "question" or not key.startswith("gri_"):
+        return False
+    disclosure_id = await disclosure_of(key)
+    period, org_id = assignment.get("reporting_period"), assignment.get("organization_id")
+    return bool(disclosure_id and period and org_id and disclosure_id in await get_omissions(org_id, period))
+
+
 async def omitted_disclosures_any_period(org_id: str) -> Dict[str, dict]:
-    docs = await db.gri_omissions.find({"organization_id": org_id, "removed_at": None}, {"_id": 0, "history": 0}).to_list(2000)
-    return {f"{d['disclosure_id']}|{d['reporting_period']}": {**d, "reason_label": REASONS.get(d["reason"], d["reason"])} for d in docs}
+    docs = await db.gri_omissions.find({"organization_id": org_id, **ACTIVE}, {"_id": 0, "history": 0}).to_list(2000)
+    return {f"{d['disclosure_id']}|{d['reporting_period']}": _label(d) for d in docs}
 
 
-@router.get("/gri-omissions")
-async def list_gri_omissions(reporting_period: str = Query(..., min_length=4), current_user: dict = Depends(get_current_user)):
-    return {"reporting_period": reporting_period, "reasons": REASONS,
-            "omissions": await get_omissions(_org(current_user), reporting_period)}
+async def _is_assignee(org_id: str, user_id: str, disclosure_id: str, period: str) -> bool:
+    keys = await _question_keys(disclosure_id)
+    assignments = await db.esg_assignments.find(
+        {"organization_id": org_id, "entity_type": "question", "reporting_period": period, "entity_id": {"$in": keys + [k.rsplit("_", 1)[0] for k in keys]}},
+        {"_id": 0, "id": 1}).to_list(500)
+    ids = [a["id"] for a in assignments]
+    return bool(ids and await db.esg_assignment_assignees.find_one({"assignment_id": {"$in": ids}, "user_id": user_id, "removed_at": None}))
 
 
-@router.put("/gri-omissions")
-async def save_gri_omission(payload: OmissionPayload, current_user: dict = Depends(get_admin_user)):
-    org_id = _org(current_user)
+async def _can_decide(org_id: str, current_user: dict, disclosure_id: str, period: str) -> bool:
+    if _is_admin(current_user):
+        return True
+    from modules.esg_questionnaire.service import esg_questionnaire_service as svc
+    for key in await _question_keys(disclosure_id):
+        if await svc._approver_position(org_id, key, period, current_user.get("id")) is not None:
+            return True
+    return False
+
+
+async def _needs_approval(org_id: str, current_user: dict, disclosure_id: str, period: str) -> bool:
+    """Admins and the disclosure's approvers apply directly; assigned non-admins need approval when the workflow is on."""
+    from modules.esg_questionnaire.service import esg_questionnaire_service as svc
+    if await _can_decide(org_id, current_user, disclosure_id, period):
+        return False
+    if not await _is_assignee(org_id, current_user.get("id"), disclosure_id, period):
+        raise HTTPException(status_code=403, detail="Only admins or users assigned to this disclosure can change its omission")
+    return await svc._has_approval_workflow_enabled(org_id)
+
+
+def _fields(payload: dict, actor: str, user_id: str, now: str) -> dict:
+    return {
+        "reason": payload["reason"], "justification": payload["justification"].strip(),
+        "legal_reference": (payload.get("legal_reference") or "").strip() or None,
+        "action_plan": (payload.get("action_plan") or "").strip() or None,
+        "expected_date": (payload.get("expected_date") or "").strip() or None,
+        "omitted_by": user_id, "omitted_by_name": actor, "omitted_at": now, "removed_at": None, "active": True,
+    }
+
+
+def _validate(payload: OmissionPayload) -> None:
     if payload.reason not in REASONS:
         raise HTTPException(status_code=400, detail="Invalid reason for omission")
-    justification = payload.justification.strip()
-    if len(justification) < 20:
+    if len(payload.justification.strip()) < 20:
         raise HTTPException(status_code=400, detail="Justification must be at least 20 characters")
     if payload.reason == "legal_prohibitions" and not (payload.legal_reference or "").strip():
         raise HTTPException(status_code=400, detail="Name the specific law or regulation")
     if payload.reason == "information_unavailable" and not (payload.action_plan or "").strip():
         raise HTTPException(status_code=400, detail="Describe the steps being taken to obtain the information")
+
+
+async def _apply_omission(keys: dict, payload: dict, actor: str, user_id: str, event_by: str = None) -> bool:
     now = datetime.now(timezone.utc).isoformat()
-    actor = current_user.get("full_name") or current_user.get("name") or current_user.get("email")
-    keys = {"organization_id": org_id, "reporting_period": payload.reporting_period, "disclosure_id": payload.disclosure_id}
-    fields = {
-        "reason": payload.reason, "justification": justification,
-        "legal_reference": (payload.legal_reference or "").strip() or None,
-        "action_plan": (payload.action_plan or "").strip() or None,
-        "expected_date": (payload.expected_date or "").strip() or None,
-        "omitted_by": current_user.get("id"), "omitted_by_name": actor, "omitted_at": now, "removed_at": None,
-    }
-    previous = await db.gri_omissions.find_one({**keys, "removed_at": None}, {"_id": 0, "history": 0})
-    existing = previous
-    event = {"action": "updated" if existing else "omitted", "at": now, "by": actor, "reason": payload.reason, "justification": justification}
+    previous = await db.gri_omissions.find_one({**keys, **ACTIVE}, {"_id": 0, "history": 0})
+    event = {"action": "updated" if previous else "omitted", "at": now, "by": event_by or actor, "reason": payload["reason"], "justification": payload["justification"].strip()}
     await db.gri_omissions.update_one(
-        keys, {"$set": fields, "$setOnInsert": {"id": str(uuid.uuid4())}, "$push": {"history": event}}, upsert=True)
-    saved = (await get_omissions(org_id, payload.reporting_period))[payload.disclosure_id]
-    label = f"GRI {payload.disclosure_id} ({payload.reporting_period})"
+        keys, {"$set": {**_fields(payload, actor, user_id, now), "request": None}, "$setOnInsert": {"id": str(uuid.uuid4())}, "$push": {"history": event}}, upsert=True)
+    return bool(previous)
+
+
+async def _apply_removal(keys: dict, actor: str, event_by: str = None) -> Optional[dict]:
+    now = datetime.now(timezone.utc).isoformat()
+    previous = await db.gri_omissions.find_one({**keys, **ACTIVE}, {"_id": 0, "history": 0})
     if previous:
-        await _audit(AuditAction.UPDATE, current_user, saved, f"Changed omission of {label}", _audit_values(previous), _audit_values(saved))
+        await db.gri_omissions.update_one(
+            keys, {"$set": {"removed_at": now, "removed_by": actor, "request": None}, "$push": {"history": {"action": "removed", "at": now, "by": event_by or actor}}})
+    return previous
+
+
+async def _store_request(keys: dict, kind: str, payload: dict, current_user: dict) -> None:
+    now = datetime.now(timezone.utc).isoformat()
+    request = {"type": kind, "status": "pending", "payload": payload, "requested_by": current_user.get("id"),
+               "requested_by_name": _actor(current_user), "requested_at": now}
+    event = {"action": "requested", "at": now, "by": _actor(current_user), "reason": payload.get("reason"), "justification": payload.get("justification"), "request_type": kind}
+    await db.gri_omissions.update_one(
+        keys, {"$set": {"request": request}, "$setOnInsert": {"id": str(uuid.uuid4()), "active": False, "removed_at": None, "reason": payload.get("reason") or "", "justification": payload.get("justification") or ""}, "$push": {"history": event}}, upsert=True)
+
+
+@router.get("/gri-omissions")
+async def list_gri_omissions(reporting_period: str = Query(..., min_length=4), current_user: dict = Depends(get_current_user)):
+    org_id = _org(current_user)
+    docs = await db.gri_omissions.find({"organization_id": org_id, "reporting_period": reporting_period, "request": {"$ne": None}}, {"_id": 0, "history": 0}).to_list(500)
+    requests = {}
+    for doc in docs:
+        request = doc["request"]
+        requests[doc["disclosure_id"]] = {**request, "can_decide": request["status"] == "pending" and await _can_decide(org_id, current_user, doc["disclosure_id"], reporting_period)}
+    return {"reporting_period": reporting_period, "reasons": REASONS, "omissions": await get_omissions(org_id, reporting_period), "requests": requests}
+
+
+@router.put("/gri-omissions")
+async def save_gri_omission(payload: OmissionPayload, current_user: dict = Depends(get_current_user)):
+    org_id = _org(current_user)
+    _validate(payload)
+    keys = {"organization_id": org_id, "reporting_period": payload.reporting_period, "disclosure_id": payload.disclosure_id}
+    data = payload.model_dump()
+    label = f"GRI {payload.disclosure_id} ({payload.reporting_period})"
+    if await _needs_approval(org_id, current_user, payload.disclosure_id, payload.reporting_period):
+        previous = await db.gri_omissions.find_one({**keys, **ACTIVE}, {"_id": 0, "history": 0})
+        await _store_request(keys, "edit" if previous else "omit", data, current_user)
+        await _audit(AuditAction.CREATE, current_user, payload.disclosure_id, payload.reporting_period,
+                     f"Requested {'a change to the omission of' if previous else 'omission of'} {label} (pending approval)", None, _audit_values({**data, "disclosure_id": payload.disclosure_id}))
+        return {"success": True, "pending_approval": True}
+    previous = await db.gri_omissions.find_one({**keys, **ACTIVE}, {"_id": 0, "history": 0})
+    await _apply_omission(keys, data, _actor(current_user), current_user.get("id"))
+    saved = (await get_omissions(org_id, payload.reporting_period))[payload.disclosure_id]
+    if previous:
+        await _audit(AuditAction.UPDATE, current_user, payload.disclosure_id, payload.reporting_period, f"Changed omission of {label}", _audit_values(previous), _audit_values(saved))
     else:
-        await _audit(AuditAction.CREATE, current_user, saved, f"Omitted {label}: {saved['reason_label']}", None, _audit_values(saved))
-    return {"success": True, "omission": saved}
+        await _audit(AuditAction.CREATE, current_user, payload.disclosure_id, payload.reporting_period, f"Omitted {label}: {saved['reason_label']}", None, _audit_values(saved))
+    return {"success": True, "pending_approval": False, "omission": saved}
 
 
 @router.delete("/gri-omissions")
 async def remove_gri_omission(disclosure_id: str = Query(...), reporting_period: str = Query(..., min_length=4),
-                              current_user: dict = Depends(get_admin_user)):
+                              current_user: dict = Depends(get_current_user)):
     org_id = _org(current_user)
-    now = datetime.now(timezone.utc).isoformat()
-    actor = current_user.get("full_name") or current_user.get("name") or current_user.get("email")
-    match = {"organization_id": org_id, "reporting_period": reporting_period, "disclosure_id": disclosure_id, "removed_at": None}
-    previous = await db.gri_omissions.find_one(match, {"_id": 0, "history": 0})
-    result = await db.gri_omissions.update_one(
-        match, {"$set": {"removed_at": now, "removed_by": actor}, "$push": {"history": {"action": "removed", "at": now, "by": actor}}})
+    keys = {"organization_id": org_id, "reporting_period": reporting_period, "disclosure_id": disclosure_id}
+    label = f"GRI {disclosure_id} ({reporting_period})"
+    if await _needs_approval(org_id, current_user, disclosure_id, reporting_period):
+        await _store_request(keys, "remove", {}, current_user)
+        await _audit(AuditAction.UPDATE, current_user, disclosure_id, reporting_period, f"Requested to report {label} instead of omitting it (pending approval)")
+        return {"success": True, "pending_approval": True}
+    previous = await _apply_removal(keys, _actor(current_user))
     if previous:
-        await _audit(AuditAction.DELETE, current_user, previous, f"Removed omission of GRI {disclosure_id} ({reporting_period}); it will be reported", _audit_values(previous))
-    return {"success": True, "removed": result.modified_count}
+        await _audit(AuditAction.DELETE, current_user, disclosure_id, reporting_period, f"Removed omission of {label}; it will be reported", _audit_values(previous))
+    return {"success": True, "pending_approval": False, "removed": 1 if previous else 0}
+
+
+@router.post("/gri-omissions/decision")
+async def decide_gri_omission(payload: DecisionPayload, current_user: dict = Depends(get_current_user)):
+    org_id = _org(current_user)
+    if payload.decision not in ("approve", "reject"):
+        raise HTTPException(status_code=400, detail="Decision must be approve or reject")
+    if not await _can_decide(org_id, current_user, payload.disclosure_id, payload.reporting_period):
+        raise HTTPException(status_code=403, detail="Only an approver of this disclosure or an admin can decide")
+    keys = {"organization_id": org_id, "reporting_period": payload.reporting_period, "disclosure_id": payload.disclosure_id}
+    doc = await db.gri_omissions.find_one({**keys, "request.status": "pending"}, {"_id": 0, "history": 0})
+    if not doc:
+        raise HTTPException(status_code=404, detail="No pending omission request")
+    request, actor = doc["request"], _actor(current_user)
+    label = f"GRI {payload.disclosure_id} ({payload.reporting_period})"
+    now = datetime.now(timezone.utc).isoformat()
+    if payload.decision == "reject":
+        if not (payload.reason or "").strip():
+            raise HTTPException(status_code=400, detail="A reason is required to reject")
+        await db.gri_omissions.update_one(keys, {
+            "$set": {"request.status": "rejected", "request.decided_by_name": actor, "request.decided_at": now, "request.decision_reason": payload.reason.strip()},
+            "$push": {"history": {"action": "request_rejected", "at": now, "by": actor, "reason": doc.get("reason"), "rejection_reason": payload.reason.strip()}}})
+        await _audit(AuditAction.REJECT, current_user, payload.disclosure_id, payload.reporting_period, f"Rejected omission request for {label}: {payload.reason.strip()}")
+        return {"success": True, "decision": "reject"}
+    requester = request.get("requested_by_name") or "requester"
+    if request["type"] == "remove":
+        previous = await _apply_removal(keys, requester, event_by=f"{actor} (approved request by {requester})")
+        await _audit(AuditAction.APPROVE, current_user, payload.disclosure_id, payload.reporting_period, f"Approved request to report {label}; omission removed", _audit_values(previous) if previous else None)
+    else:
+        await _apply_omission(keys, request["payload"], requester, request.get("requested_by"), event_by=f"{actor} (approved request by {requester})")
+        saved = (await get_omissions(org_id, payload.reporting_period))[payload.disclosure_id]
+        await _audit(AuditAction.APPROVE, current_user, payload.disclosure_id, payload.reporting_period, f"Approved omission request for {label}: {saved['reason_label']}", None, _audit_values(saved))
+    return {"success": True, "decision": "approve"}
