@@ -1308,3 +1308,7 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 
 ## 2026-12 GRI omission: drafts purge
 - Omitting a GRI disclosure now also deletes its rows in esg_response_drafts (org + period + disclosure), so old answers no longer reappear after "Report instead". Not tested per user request.
+
+## Database schema doc (standing rule)
+- /app/docs/DATABASE_SCHEMA.md lists every MongoDB collection and its fields in ASD-STE100 English.
+- After ANY collection or field is added, removed or changed: update the sentence in /app/scripts/db_schema_descriptions.json, then run `cd /app/backend && python ../scripts/generate_db_schema_doc.py`.
