@@ -7,6 +7,7 @@ from shared.database.mongo import db as _app_db
 
 
 SHARED = {"documents", "passages", "audit"}   # used by every AI feature
+FEATURE_BY_COLLECTION = {"answers": "repo_pilot", "peer_companies": "peer_benchmarking", "peer_briefings": "peer_benchmarking"}   # `feature` column of feature-owned data
 
 
 def col(name: str):
@@ -42,7 +43,7 @@ async def get_doc(name: str, org_id: str, doc_id: str) -> dict | None:
 
 
 async def insert_doc(name: str, org_id: str, data: dict[str, Any], user: str = "system") -> dict:
-    doc = {"id": new_id(), **data, "org_id": org_id, "created_by": user, "created_at": now(), "updated_at": now()}
+    doc = {"id": new_id(), "feature": FEATURE_BY_COLLECTION.get(name), **data, "org_id": org_id, "created_by": user, "created_at": now(), "updated_at": now()}
     await col(name).insert_one(dict(doc))
     await audit(org_id, user, name, doc["id"], "create", None, doc)
     return clean(doc)
@@ -71,7 +72,7 @@ async def delete_doc(name: str, org_id: str, doc_id: str, user: str = "system") 
 
 async def audit(org_id: str, user: str, entity: str, entity_id: str, action: str, before, after):
     await col("audit").insert_one(
-        {"id": new_id(), "org_id": org_id, "user": user, "entity": entity, "entity_id": entity_id,
+        {"id": new_id(), "org_id": org_id, "feature": (after or before or {}).get("feature") or FEATURE_BY_COLLECTION.get(entity, "shared"), "user": user, "entity": entity, "entity_id": entity_id,
          "action": action, "before": before, "after": after,
          "at": datetime.now(timezone.utc).isoformat(timespec="microseconds")}  # sub-second so the log sorts in order
     )

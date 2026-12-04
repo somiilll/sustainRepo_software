@@ -26,6 +26,7 @@ router = APIRouter(prefix="/api/pilot")
 
 @router.post("/documents")
 async def upload_document(background: BackgroundTasks, file: UploadFile = File(...),
+                          feature: str = Query("repo_pilot", pattern="^(repo_pilot|peer_benchmarking)$"),
                           user: User = Depends(require_role("editor"))):
     await credits.require(user.org_id)
     data = await file.read()
@@ -38,7 +39,7 @@ async def upload_document(background: BackgroundTasks, file: UploadFile = File(.
     if same and same[0]["status"] != "failed":
         return {**same[0], "duplicate": True}     # same file again: no second read, no second charge
     doc = await db.insert_doc("documents", user.org_id, {
-        "title": (file.filename or "document.pdf").rsplit(".", 1)[0], "filename": file.filename,
+        "feature": feature, "title": (file.filename or "document.pdf").rsplit(".", 1)[0], "filename": file.filename,
         "sha256": digest, "size_bytes": len(data), "status": "processing",
         "reader": "llamaparse" if settings.llama_cloud_api_key else "text_layer", "reader_tier": settings.reader_tier,
     }, user.email)

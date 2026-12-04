@@ -125,7 +125,7 @@ async def ingest(org_id: str, doc_id: str, user: str) -> None:
     await db.col("passages").delete_many({"org_id": org_id, "doc_id": doc_id})
     if made:
         await db.col("passages").insert_many(
-            [{**p, "org_id": org_id, "doc_id": doc_id, "id": f"d:{doc_id}:{p['n']}"} for p in made])
+            [{**p, "feature": doc.get("feature") or "repo_pilot", "org_id": org_id, "doc_id": doc_id, "id": f"d:{doc_id}:{p['n']}"} for p in made])
     flagged = sum(1 for p in made if p.get("unverified_numbers"))
     row = await db.update_doc("documents", org_id, doc_id, {
         "status": "ready", **result, "passage_count": len(made),

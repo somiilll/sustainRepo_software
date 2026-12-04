@@ -28,7 +28,7 @@ export function UploadModal({ mode, fy, onClose, onDone }) {
             let id = docId;
             let duplicate = false;
             if (uploading) {
-                const doc = await api.upload("/documents", file);
+                const doc = await api.upload(isPeer || mode === "peers" ? "/documents?feature=peer_benchmarking" : "/documents", file);
                 id = doc.id;
                 duplicate = !!doc.duplicate;
             }

@@ -1,7 +1,7 @@
 {
-  "ai_audit": "Stores the audit log of the AI features (Repo-Pilot AI and Peer Benchmarking AI): who changed what and when.",
-  "ai_documents": "Stores the documents that users upload to the AI features (Repo-Pilot AI and Peer Benchmarking AI): the title, the number of pages, the reading status, and the credits spent. The PDF file itself is in object storage.",
-  "ai_passages": "Stores the passages that the system cuts from a document so that the AI features can find them. Each passage keeps the page and the position it came from.",
+  "ai_audit": "Stores the audit log of the AI features (Repo-Pilot AI and Peer Benchmarking AI): who changed what and when. The feature field shows which AI feature the record belongs to: repo_pilot, peer_benchmarking, or shared.",
+  "ai_documents": "Stores the documents that users upload to the AI features (Repo-Pilot AI and Peer Benchmarking AI): the title, the number of pages, the reading status, and the credits spent. The PDF file itself is in object storage. The feature field shows which AI feature the record belongs to: repo_pilot, peer_benchmarking, or shared.",
+  "ai_passages": "Stores the passages that the system cuts from a document so that the AI features can find them. Each passage keeps the page and the position it came from. The feature field shows which AI feature the record belongs to: repo_pilot, peer_benchmarking, or shared.",
   "airports": "Stores airports with their codes and locations. The system uses it to find flight distances.",
   "approval_history": "Stores one entry for each approve, reject or edit action on an approval request.",
   "approval_requests": "Stores each item that waits for approval, for example an ESG answer, a record or a GRI omission. Shows the approval chain and the current level.",
@@ -245,7 +245,8 @@
       "entity": "string",
       "entity_id": "string",
       "org_id": "string",
-      "user": "string"
+      "user": "string",
+      "feature": "string"
     },
     "ai_documents": {
       "id": "string",
@@ -269,7 +270,8 @@
       "status": "string",
       "table_count": "integer",
       "title": "string",
-      "updated_at": "string"
+      "updated_at": "string",
+      "feature": "string"
     },
     "ai_passages": {
       "id": "string",
@@ -286,7 +288,8 @@
       "rows": "list",
       "source": "string",
       "text": "string",
-      "unverified_numbers": "list"
+      "unverified_numbers": "list",
+      "feature": "string"
     },
     "esg_response_drafts": {
       "id": "string",
@@ -619,7 +622,8 @@
       "mode": "string",
       "generated_by": "string",
       "generated_at": "string",
-      "credits": "number"
+      "credits": "number",
+      "feature": "string"
     },
     "peers_companies": {
       "id": "string",
@@ -641,7 +645,8 @@
       "source_type": "string",
       "status": "string",
       "updated_at": "string",
-      "values": "object (changing keys)"
+      "values": "object (changing keys)",
+      "feature": "string"
     },
     "pilot_answers": {
       "id": "string",
@@ -668,7 +673,8 @@
       "summary": "string",
       "summary_unverified_numbers": "list",
       "title": "string",
-      "updated_at": "string"
+      "updated_at": "string",
+      "feature": "string"
     }
   }
 }
