@@ -238,7 +238,7 @@ const timelineLabel = (event, style) => {
   if (event.event_type === 'LEVEL_APPROVED') return `Level ${event.level} of ${event.total_levels} Approved${modified}`;
   if (event.event_type === 'APPROVER_SUBMITTED') {
     const hadValue = event.submitted_value !== null && event.submitted_value !== undefined;
-    return `${hadValue ? 'Value updated' : 'Response created'} - submitted for Level ${event.level + 1} of ${event.total_levels} approval`;
+    return `${hadValue ? 'Value updated' : 'Response created'} - submitted for approval`;
   }
   if (event.event_type === 'APPROVED') return `${style.label}${modified}${event.level ? ` (Level ${event.level} of ${event.total_levels})` : ''}`;
   return event.level ? `${style.label} (Level ${event.level} of ${event.total_levels})` : style.label;
