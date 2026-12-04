@@ -11,7 +11,7 @@ import { Textarea } from './ui/textarea';
 import { OMISSION_REASONS } from './GRIOmissionPanel';
 
 const API = process.env.REACT_APP_BACKEND_URL;
-const ASKS = { omit: 'omit this disclosure', edit: 'change the omission of this disclosure', remove: 'report this disclosure instead of omitting it' };
+const HEADINGS = { omit: 'Omission request for', edit: 'Omission change request for', remove: 'Request to report instead of omitting' };
 const MIN_LEN = 20;
 
 export default function GRIOmissionQueueCard({ item, getAuthHeader, onDone }) {
@@ -57,10 +57,12 @@ export default function GRIOmissionQueueCard({ item, getAuthHeader, onDone }) {
         <div className="space-y-1 min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <Ban className="w-4 h-4 text-orange-600" />
-            <span className="text-sm font-medium text-text-primary">GRI {snap.disclosure_id}: omission request</span>
+            <span className="text-sm font-medium text-text-primary" data-testid={`queue-omission-title-${item.entity_id}`}>
+              {HEADINGS[item.request_type] || HEADINGS.omit} GRI {snap.disclosure_id}{snap.disclosure_title ? `: ${snap.disclosure_title}` : ''}
+            </span>
             <Badge className="bg-orange-100 text-orange-800">GRI</Badge>
           </div>
-          <p className="text-sm text-text-muted">{item.submitted_by_name || 'A user'} asked to {ASKS[item.request_type] || 'change this omission'} ({snap.reporting_year}).</p>
+          <p className="text-sm text-text-muted" data-testid={`queue-omission-requester-${item.entity_id}`}>Requested By: {item.submitted_by_name || 'A user'}</p>
           {!editing && reasonLabel && editable && (
             <p className="text-sm text-stone-800" data-testid={`queue-omission-details-${item.entity_id}`}><span className="font-medium">{reasonLabel}:</span> {payload.justification || snap.justification}</p>
           )}

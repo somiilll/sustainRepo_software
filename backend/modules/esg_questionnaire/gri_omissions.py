@@ -97,6 +97,12 @@ async def _question_keys(disclosure_id: str) -> List[str]:
     return [c["question_key"] for c in configs]
 
 
+async def disclosure_title(disclosure_id: str) -> str:
+    config = await db.esg_question_configs.find_one(
+        {"framework": "GRI", "disclosure_id": disclosure_id, "disclosure_name": {"$exists": True}}, {"_id": 0, "material_topic": 1, "disclosure_name": 1})
+    return " - ".join(part for part in ((config or {}).get("material_topic"), (config or {}).get("disclosure_name")) if part)
+
+
 async def _pending_response_key(org_id: str, disclosure_id: str, period: str) -> Optional[str]:
     """First question of the disclosure that has an answer awaiting approval."""
     keys = await _question_keys(disclosure_id)
@@ -278,7 +284,7 @@ async def _create_approval_request(keys: dict, kind: str, payload: dict, request
         "id": request_id, "organization_id": org_id, "workflow_id": f"gri_omission_{disclosure_id}",
         "workflow_name": f"GRI Omission Approval - {disclosure_id}", "entity_type": "gri_omission", "entity_id": disclosure_id,
         "entity_subtype": "general", "request_type": kind, "framework": "GRI", "section": "general",
-        "entity_snapshot": {"framework": "GRI", "reporting_year": period, "disclosure_id": disclosure_id, "type": kind, "payload": payload,
+        "entity_snapshot": {"framework": "GRI", "reporting_year": period, "disclosure_id": disclosure_id, "disclosure_title": await disclosure_title(disclosure_id), "type": kind, "payload": payload,
                             "reason": REASONS.get(payload.get("reason"), payload.get("reason")), "justification": payload.get("justification")},
         "status": "pending", "submitted_by": requester["id"], "submitted_by_name": requester["name"], "submitted_by_email": requester.get("email"),
         "submitted_at": now, "current_approvers": approvers, "current_level": start_level, "total_levels": max(len(chain), 1),
