@@ -10,7 +10,6 @@ import { setTokenProvider } from "./api";
 export { clearPilotSession } from "./lib/session";
 import Ask from "./pages/Ask";
 import Documents from "./pages/Documents";
-import Credits from "./pages/Credits";
 import Peers from "./pages/Peers";
 const qc = new QueryClient({ defaultOptions: { queries: { refetchOnWindowFocus: false, retry: 1 } } });
 /** Second mount point, same data layer: <Route path="/peers/*" element={<PeersModule getToken={...} />} /> */
@@ -33,7 +32,6 @@ export default function PilotModule({ getToken }) {
         <Route path="a/:answerId" element={<Ask />}/>
         <Route path="documents" element={<Documents />}/>
         <Route path="history" element={<Navigate to="/pilot" replace/>}/>
-        <Route path="credits" element={<Credits />}/>
       </Routes>
       </div>
     </QueryClientProvider>);

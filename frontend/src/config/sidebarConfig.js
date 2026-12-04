@@ -41,7 +41,6 @@ const sidebarConfig = [
     children: [
       { key: 'repo_pilot.ai.ask', label: 'Ask', icon: 'MessageSquareText', path: '/pilot' },
       { key: 'repo_pilot.ai.documents', label: 'Documents', icon: 'Files', path: '/pilot/documents' },
-      { key: 'repo_pilot.ai.credits', label: 'Credits', icon: 'Coins', path: '/pilot/credits' },
     ],
   },
   {

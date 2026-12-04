@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, ArrowDown, ArrowUp, Calculator, Check, Database, FileSpreadsheet, FileText, Handshake, Loader2, Pencil, Plus, RefreshCw, RotateCcw, Trash2, Trophy } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, Cell, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { downloadFile, peersApi, useAuthedImage } from "../api";
-import { UploadModal, fyOptions } from "../components/UploadModal";
+import { UploadModal, currentFy as getCurrentFy, fyOptions } from "../components/UploadModal";
 import { RadarCard } from "../components/RadarCard";
 import { ModePicker } from "../components/ModePicker";
 import { getMode } from "../lib/mode";
@@ -40,7 +40,7 @@ function ChangeMark({ k, c, fy }) {
 export default function Peers() {
     const qc = useQueryClient();
     const { toast, node } = useToast();
-    const [fy, setFy] = useState("FY 2024-25");
+    const [fy, setFy] = useState(getCurrentFy);
     const [adding, setAdding] = useState(false);
     const [picked, setPicked] = useState(null);
     const [toDelete, setToDelete] = useState(null);

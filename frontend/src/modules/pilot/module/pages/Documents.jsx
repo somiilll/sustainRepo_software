@@ -4,7 +4,7 @@ import { AlertTriangle, Building2, Coins, FileText, Files, Handshake, Info, Load
 import { api, fmt } from "../api";
 import { Badge, Empty, ErrorNote, Loading, Modal, PageHeader, Segmented, statusTone, useToast } from "../../ui";
 import { Link } from "react-router-dom";
-import { UploadModal } from "../components/UploadModal";
+import { UploadModal, currentFy as getCurrentFy } from "../components/UploadModal";
 const STATUS = { processing: "Reading", ready: "Ready", failed: "Failed" };
 export default function Documents() {
     const qc = useQueryClient();
@@ -30,7 +30,7 @@ export default function Documents() {
     const counts = { all: all.length, own: all.filter((d) => !isPeer(d)).length, peer: all.filter(isPeer).length };
     return (<div className="h-full overflow-y-auto">
       <PageHeader icon={<Files size={22}/>} title="Documents" subtitle="Everything Repo-Pilot and Peer Benchmarking read from, in one place." actions={<>
-          <Link to="/pilot/credits" className="btn-outline"><Coins size={15}/> Credits</Link>
+          <Link to="/credits-usage" className="btn-outline"><Coins size={15}/> Credits</Link>
           <button className="btn-primary" onClick={() => setUploading(true)}><Plus size={15}/> Upload</button>
         </>}/>
 
@@ -97,7 +97,7 @@ export default function Documents() {
         </p>
       </div>
 
-      {uploading && <UploadModal mode="documents" fy="FY 2024-25" onClose={() => setUploading(false)} onDone={(msg) => { setUploading(false); toast(msg); refresh(); }}/>}
+      {uploading && <UploadModal mode="documents" fy={getCurrentFy()} onClose={() => setUploading(false)} onDone={(msg) => { setUploading(false); toast(msg); refresh(); }}/>}
       {toDelete && (<Modal title="Delete this document?" onClose={() => setToDelete(null)} wide={false}>
           <div className="card p-5 text-sm">
             <p><b>{toDelete.title}</b> will be removed and can no longer be searched. Past answers keep their text and sources, but their page screenshots will no longer load.

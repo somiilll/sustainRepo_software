@@ -690,12 +690,24 @@ def page_image(job_id: str, file: str, page: int = 1, q: str = "", user: dict = 
 
 
 # ------------------------------------------------------------------ credits
+OTHER_MODULES = {"REPO_PILOT": "Repo-Pilot AI", "PEERS": "Peer Benchmarking AI"}   # modules that spend from the same credit balance
+
+
+def _other_label(e: dict) -> str:
+    detail = e.get("detail") or ""
+    return {"repo_pilot.ask": f"Question: {detail}", "peers.briefing": f"Briefing {detail}"}.get(e.get("step"), detail) or "-"
+
+
 @router.get("/usage")
 def usage_report(days: int = 30, user: dict = Depends(get_current_user)):
     org = _org(user)
     _ensure_trial(org)
     days = max(1, min(days, 365))
-    rep = LEDGER.report(org, time.time() - days * 86400)
+    since = time.time() - days * 86400
+    rep = LEDGER.report(org, since)
+    others = list(DB.ocr_ext_usage_events.find({"organization_id": org, "source": {"$in": list(OTHER_MODULES)}, "ts": {"$gte": since}}, {"_id": 0}).sort("ts", -1))
+    other_ids = {e["job_id"] for e in others}
+    rep["by_job"] = [j for j in rep["by_job"] if j["job_id"] not in other_ids]
     info = {}
     for j in DB.ocr_ext_jobs.find({"organization_id": org}, {"_id": 0, "job_id": 1, "names": 1, "row_count": 1, "documents": 1, "mode": 1, "usage": 1}):
         info[j["job_id"]] = {"names": j.get("names", []), "rows": j.get("row_count", 0), "files": len(j.get("names", [])),
@@ -706,6 +718,11 @@ def usage_report(days: int = 30, user: dict = Depends(get_current_user)):
         d = gone.get(jb["job_id"])
         jb.update(info.get(jb["job_id"]) or ({"names": d["names"], "rows": d.get("rows", 0), "files": len(d["names"]), "pages": d.get("pages", 0), "mode": d.get("mode"),
                                               "extract_credits": d.get("extract_credits", 0), "deleted": True} if d else {"names": ["(deleted job)"], "rows": 0, "files": 0, "pages": 0, "mode": None, "deleted": True}))
+    rep["usage_rows"] = sorted(
+        [{"id": j["job_id"], "module": "OCR Extraction", "document": ", ".join(j.get("names") or []) if j.get("names", [""])[0] != "(deleted job)" else "(deleted)",
+          "who": j.get("user"), "ts": j.get("ts"), "credits": j.get("credits")} for j in rep["by_job"]]
+        + [{"id": f"{e['job_id']}-{e['ts']}", "module": OTHER_MODULES[e["source"]], "document": _other_label(e), "who": e.get("user_name"), "ts": e["ts"], "credits": e["credits"]} for e in others],
+        key=lambda r: r["ts"] or 0, reverse=True)
     st = rep["summary"]["by_step"]
     pages = sum(j["pages"] for j in rep["by_job"] if j.get("mode") == "fast")
     models = load().policy["models"]

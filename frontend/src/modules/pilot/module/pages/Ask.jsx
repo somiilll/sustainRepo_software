@@ -9,7 +9,7 @@ import { AnswerCard } from "../components/AnswerCard";
 import { SourcePanel } from "../components/SourcePanel";
 import { HistoryRail } from "../components/HistoryRail";
 import { useSessionState } from "../lib/session";
-import { UploadModal } from "../components/UploadModal";
+import { UploadModal, currentFy as getCurrentFy } from "../components/UploadModal";
 import { ErrorNote, PageHeader } from "../../ui";
 const STARTERS = [
     "What were total Scope 1 and Scope 2 emissions in the latest year and the year before?",
@@ -176,7 +176,7 @@ export default function Ask() {
                 </button>
                 <span className="flex-1"/>
                 <ModePicker />
-                {balance !== undefined && (<Link to="/pilot/credits" title="Credits left. Open usage." className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[12px] ${noCredits ? "bg-red-50 text-red-700" : "text-ink-soft hover:bg-gray-100"}`}>
+                {balance !== undefined && (<Link to="/credits-usage" title="Credits left. Open usage." className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[12px] ${noCredits ? "bg-red-50 text-red-700" : "text-ink-soft hover:bg-gray-100"}`}>
                     <Coins size={13}/> {Math.floor(balance).toLocaleString("en-IN")} credits
                   </Link>)}
                 <button type="submit" disabled={question.trim().length < 3 || ask.isPending || nothingToSearch || noCredits} title="Ask" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand text-white transition hover:bg-brand-600 disabled:opacity-40">
@@ -190,7 +190,7 @@ export default function Ask() {
           </div>
         </form>
       </div>
-      {uploading && <UploadModal mode="documents" fy="FY 2024-25" onClose={() => setUploading(false)} onDone={() => { setUploading(false); qc.invalidateQueries({ queryKey: ["docs"] }); qc.invalidateQueries({ queryKey: ["peer-companies"] }); qc.invalidateQueries({ queryKey: ["compare"] }); qc.invalidateQueries({ queryKey: ["usage"] }); }}/>}
+      {uploading && <UploadModal mode="documents" fy={getCurrentFy()} onClose={() => setUploading(false)} onDone={() => { setUploading(false); qc.invalidateQueries({ queryKey: ["docs"] }); qc.invalidateQueries({ queryKey: ["peer-companies"] }); qc.invalidateQueries({ queryKey: ["compare"] }); qc.invalidateQueries({ queryKey: ["usage"] }); }}/>}
       {picked && pickedAnswer && (<SourcePanel answer={pickedAnswer} n={picked.n} onPick={(n) => setPicked({ id: pickedAnswer.id, n })} onClose={() => setPicked(null)}/>)}
     </div>);
 }
