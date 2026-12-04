@@ -1,4 +1,4 @@
-"""MongoDB access. All add-on data lives in `pilot_*` collections and is scoped by org_id."""
+"""MongoDB access, scoped by org_id. Shared AI collections are `ai_*`, Repo-Pilot AI is `pilot_*`, Peer Benchmarking AI is `peers_*`."""
 import uuid
 from datetime import datetime, timezone
 from typing import Any
@@ -6,7 +6,14 @@ from typing import Any
 from shared.database.mongo import db as _app_db
 
 
+SHARED = {"documents", "passages", "audit"}   # used by every AI feature
+
+
 def col(name: str):
+    if name in SHARED:
+        return _app_db[f"ai_{name}"]
+    if name.startswith("peer_"):
+        return _app_db[f"peers_{name[5:]}"]
     return _app_db[f"pilot_{name}"]
 
 

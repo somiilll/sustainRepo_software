@@ -10,8 +10,8 @@ from botocore.exceptions import ClientError
 from .config import settings
 
 log = logging.getLogger("pilot.blobs")
-BUCKET_TYPE = "repo_pilot"
-PREFIX = "pilot_ai/"
+BUCKET_TYPE = "ai_documents"
+PREFIX = "ai_docs/"
 
 
 def _r2():
