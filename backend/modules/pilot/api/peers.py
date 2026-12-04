@@ -266,7 +266,7 @@ async def write_briefing(body: BriefingIn, user: User = Depends(require_role("ed
     cmp = await _comparison(user, body.fy)
     snap = {"companies": [c["name"] for c in cmp["companies"]], "rows": briefing_pdf.snapshot_rows(cmp, briefing_mod.value_of),
             "sources": briefing_pdf.snapshot_sources(cmp)}
-    doc = {"org_id": user.org_id, "feature": "peer_benchmarking", "fy": body.fy, "snapshot": snap, "headline": parts["headline"].strip(), "strengths": [s.strip() for s in parts["strengths"]][:5],
+    doc = {"org_id": user.org_id, "fy": body.fy, "snapshot": snap, "headline": parts["headline"].strip(), "strengths": [s.strip() for s in parts["strengths"]][:5],
            "gaps": [s.strip() for s in parts["gaps"]][:5], "actions": [s.strip() for s in parts["actions"]][:3],
            "unmatched": briefing_mod.unmatched(parts, handed), "fingerprint": briefing_mod.fingerprint(handed),
            "mode": body.mode, "generated_by": user.email, "generated_at": db.now(), "credits": event["credits"] if event else 0}

@@ -25,9 +25,9 @@ Collections: 197. Last made: 2026-12-04.
 
 | Collection | Use |
 | --- | --- |
-| [`ai_audit`](#ai_audit) | Stores the audit log of the AI features (Repo-Pilot AI and Peer Benchmarking AI): who changed what and when. The feature field shows which AI feature the record belongs to: repo_pilot, peer_benchmarking, or shared. |
-| [`ai_documents`](#ai_documents) | Stores the documents that users upload to the AI features (Repo-Pilot AI and Peer Benchmarking AI): the title, the number of pages, the reading status, and the credits spent. The PDF file itself is in object storage. The feature field shows which AI feature the record belongs to: repo_pilot, peer_benchmarking, or shared. |
-| [`ai_passages`](#ai_passages) | Stores the passages that the system cuts from a document so that the AI features can find them. Each passage keeps the page and the position it came from. The feature field shows which AI feature the record belongs to: repo_pilot, peer_benchmarking, or shared. |
+| [`ai_audit`](#ai_audit) | Stores the audit log of the AI features (Repo-Pilot AI and Peer Benchmarking AI): who changed what and when. The feature field shows which AI feature the changed record belongs to: repo_pilot or peer_benchmarking. |
+| [`ai_documents`](#ai_documents) | Stores the documents that users upload to the AI features (Repo-Pilot AI and Peer Benchmarking AI): the title, the number of pages, the reading status, and the credits spent. The PDF file itself is in object storage. The feature field shows which AI feature the document was uploaded from: repo_pilot or peer_benchmarking. |
+| [`ai_passages`](#ai_passages) | Stores the passages that the system cuts from a document so that the AI features can find them. Each passage keeps the page and the position it came from. The feature field shows which AI feature the document of the passage was uploaded from: repo_pilot or peer_benchmarking. |
 | [`airports`](#airports) | Stores airports with their codes and locations. The system uses it to find flight distances. |
 | [`approval_history`](#approval_history) | Stores one entry for each approve, reject or edit action on an approval request. |
 | [`approval_requests`](#approval_requests) | Stores each item that waits for approval, for example an ESG answer, a record or a GRI omission. Shows the approval chain and the current level. |
@@ -227,7 +227,7 @@ Collections: 197. Last made: 2026-12-04.
 
 ### ai_audit
 
-Stores the audit log of the AI features (Repo-Pilot AI and Peer Benchmarking AI): who changed what and when. The feature field shows which AI feature the record belongs to: repo_pilot, peer_benchmarking, or shared.
+Stores the audit log of the AI features (Repo-Pilot AI and Peer Benchmarking AI): who changed what and when. The feature field shows which AI feature the changed record belongs to: repo_pilot or peer_benchmarking.
 
 | Field | Type | Present |
 | --- | --- | --- |
@@ -283,7 +283,7 @@ Stores the audit log of the AI features (Repo-Pilot AI and Peer Benchmarking AI)
 
 ### ai_documents
 
-Stores the documents that users upload to the AI features (Repo-Pilot AI and Peer Benchmarking AI): the title, the number of pages, the reading status, and the credits spent. The PDF file itself is in object storage. The feature field shows which AI feature the record belongs to: repo_pilot, peer_benchmarking, or shared.
+Stores the documents that users upload to the AI features (Repo-Pilot AI and Peer Benchmarking AI): the title, the number of pages, the reading status, and the credits spent. The PDF file itself is in object storage. The feature field shows which AI feature the document was uploaded from: repo_pilot or peer_benchmarking.
 
 | Field | Type | Present |
 | --- | --- | --- |
@@ -313,7 +313,7 @@ Stores the documents that users upload to the AI features (Repo-Pilot AI and Pee
 
 ### ai_passages
 
-Stores the passages that the system cuts from a document so that the AI features can find them. Each passage keeps the page and the position it came from. The feature field shows which AI feature the record belongs to: repo_pilot, peer_benchmarking, or shared.
+Stores the passages that the system cuts from a document so that the AI features can find them. Each passage keeps the page and the position it came from. The feature field shows which AI feature the document of the passage was uploaded from: repo_pilot or peer_benchmarking.
 
 | Field | Type | Present |
 | --- | --- | --- |
@@ -4011,7 +4011,6 @@ Stores the executive briefing that the system writes for a financial year of Pee
 | `generated_by` | string | expected |
 | `generated_at` | string | expected |
 | `credits` | number | expected |
-| `feature` | string | expected |
 
 ### peers_companies
 
@@ -4039,7 +4038,6 @@ Stores the peer companies for Peer Benchmarking AI. Each record is one peer for 
 | `status` | string | expected |
 | `updated_at` | string | expected |
 | `values` | object (changing keys) | expected |
-| `feature` | string | expected |
 
 ### pending_records
 
@@ -4078,7 +4076,6 @@ Stores the questions that users ask in Repo-Pilot AI, the answers, and the sourc
 | `summary_unverified_numbers` | list | expected |
 | `title` | string | expected |
 | `updated_at` | string | expected |
-| `feature` | string | expected |
 
 ### production_quantities
 
