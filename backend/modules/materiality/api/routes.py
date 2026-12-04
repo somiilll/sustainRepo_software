@@ -122,8 +122,25 @@ def _results(a: dict, d: dict) -> dict:
 
 
 async def logo_for(org_id: str) -> str | None:
-    """Organisation logo as a data URL, or None (callers fall back to the SustainRepo logo)."""
-    return (await _org_settings(org_id)).get("logo")
+    """The organisation's profile logo as a data URL, or None (callers fall back to the SustainRepo logo)."""
+    import base64
+    import re as _re
+
+    from r2_storage import get_r2_storage
+    from shared.database.mongo import db as app_db
+
+    org = await app_db.organizations.find_one({"id": org_id}, {"_id": 0, "logo": 1}) or {}
+    m = _re.search(r"/files/([^/?#]+)", org.get("logo") or "")
+    rec = m and await app_db.uploaded_files.find_one({"id": m.group(1), "organization_id": org_id}, {"_id": 0, "bucket_type": 1, "r2_key": 1})
+    if not rec or not rec.get("r2_key"):
+        return None
+    try:
+        content, content_type = await get_r2_storage().get_file(rec["bucket_type"], rec["r2_key"])
+    except Exception:  # noqa: BLE001 - a missing logo must never break a page or report
+        return None
+    if not (content_type or "").startswith("image/") or len(content) > 1_500_000:
+        return None
+    return f"data:{content_type};base64,{base64.b64encode(content).decode()}"
 
 
 def _logo_bytes(data_url: str | None) -> bytes | None:

@@ -19,7 +19,7 @@ The text is in Simplified Technical English (ASD-STE100).
 - **Type**: the data type in MongoDB. A name with a dot, for example `address.city`, is a field inside an object.
 - **Present**: `always` means all sampled documents have the field. `some` means only a part of them have it.
 
-Collections: 177. Last made: 2026-12-04.
+Collections: 193. Last made: 2026-12-04.
 
 ## Collection list
 
@@ -111,6 +111,22 @@ Collections: 177. Last made: 2026-12-04.
 | [`kpi_framework_mappings`](#kpi_framework_mappings) | Stores how each KPI maps to a framework question. |
 | [`kpi_source_decisions`](#kpi_source_decisions) | Stores the choice of a user on the source of a KPI value. |
 | [`login_attempts`](#login_attempts) | Stores sign-in attempts. The system uses it to find repeated failed attempts. |
+| [`ma_assessments`](#ma_assessments) | Stores the materiality assessments of organizations. Each assessment has a type (traditional, double, or financial), a financial year, its settings, and its approval status. |
+| [`ma_audit`](#ma_audit) | Stores the audit log of changes in the materiality module. |
+| [`ma_files`](#ma_files) | Stores the details of evidence files that users attach to an impact, risk, or opportunity. The files are in object storage. |
+| [`ma_groups`](#ma_groups) | Stores the stakeholder groups and business groups of an assessment, with their weights. |
+| [`ma_iro_scores`](#ma_iro_scores) | Stores the scores that people give to the impacts, risks, and opportunities of an assessment. |
+| [`ma_iros`](#ma_iros) | Stores the impacts, risks, and opportunities of a topic in a double materiality assessment, with their scores and evidence files. |
+| [`ma_outbox`](#ma_outbox) | Stores a record of each survey invitation email: the recipient, the subject, and whether the email was sent. |
+| [`ma_participants`](#ma_participants) | Stores the people who give scores to an assessment: survey respondents, business reviewers, and scoring panel members. Each person has a personal link token. |
+| [`ma_scope_overrides`](#ma_scope_overrides) | Stores the disclosures that an admin adds to or removes from the reporting scope, with the reason. |
+| [`ma_scopes`](#ma_scopes) | Stores the reporting scope that an approved assessment publishes. The scope is the list of GRI disclosures that the organization must report for a financial year. |
+| [`ma_scores`](#ma_scores) | Stores the scores that stakeholders give to the topics of an assessment. |
+| [`ma_settings`](#ma_settings) | Stores the materiality settings of an organization, such as its logo, always-on disclosures, and the BRSR Core option. |
+| [`ma_tokens`](#ma_tokens) | Stores the survey link tokens of an assessment. |
+| [`ma_topic_suggestions`](#ma_topic_suggestions) | Stores the topics that stakeholders suggest in a survey. A user can accept or reject each suggestion. |
+| [`ma_topics`](#ma_topics) | Stores the topics that an assessment evaluates, such as GRI topics or custom topics. |
+| [`ma_versions`](#ma_versions) | Stores saved copies of an assessment at key points, such as submission and approval. The system uses them for the history and to compare versions. |
 | [`material_topics`](#material_topics) | Stores the material topics. |
 | [`materiality_assessments`](#materiality_assessments) | Stores the materiality assessments of the previous materiality module. The system no longer uses it. |
 | [`materiality_scores`](#materiality_scores) | Stores the topic scores of the previous materiality module. The system no longer uses it. |
@@ -2671,6 +2687,386 @@ Stores sign-in attempts. The system uses it to find repeated failed attempts.
 | `locked_until` | null, string | always |
 | `updated_at` | string | always |
 
+### ma_assessments
+
+Stores the materiality assessments of organizations. Each assessment has a type (traditional, double, or financial), a financial year, its settings, and its approval status.
+
+| Field | Type | Present |
+| --- | --- | --- |
+| `id` | string | expected |
+| `approval_note` | string | expected |
+| `approved_at` | string | expected |
+| `approved_by` | string | expected |
+| `approved_seq` | integer | expected |
+| `created_at` | string | expected |
+| `created_by` | string | expected |
+| `fy` | string | expected |
+| `name` | string | expected |
+| `org_id` | string | expected |
+| `sector` | string | expected |
+| `settings` | object, object (changing keys) | expected |
+| `settings.business_mode` | string | expected |
+| `settings.criteria_weights` | object | expected |
+| `settings.cutoff_rationale` | string | expected |
+| `settings.material_rule` | string | expected |
+| `settings.modes` | list | expected |
+| `settings.scale` | integer | expected |
+| `settings.survey_about` | string | expected |
+| `settings.survey_contact` | string | expected |
+| `settings.survey_deadline` | string | expected |
+| `settings.survey_instructions` | string | expected |
+| `settings.x_threshold` | number | expected |
+| `settings.y_threshold` | number | expected |
+| `status` | string | expected |
+| `step` | integer | expected |
+| `submitted_by` | string | expected |
+| `subsector` | string | expected |
+| `survey_token` | string | expected |
+| `type` | string | expected |
+| `updated_at` | string | expected |
+
+### ma_audit
+
+Stores the audit log of changes in the materiality module.
+
+| Field | Type | Present |
+| --- | --- | --- |
+| `id` | string | expected |
+| `action` | string | expected |
+| `after` | object, object (changing keys) | expected |
+| `after.action` | string | expected |
+| `after.always_on` | list | expected |
+| `after.approved_at` | string | expected |
+| `after.approved_by` | string | expected |
+| `after.ask` | string | expected |
+| `after.ask_financial` | boolean | expected |
+| `after.assessment_id` | string | expected |
+| `after.assessment_name` | string | expected |
+| `after.audience` | string | expected |
+| `after.brsr_core` | boolean | expected |
+| `after.by` | string | expected |
+| `after.count` | integer | expected |
+| `after.created_at` | string | expected |
+| `after.created_by` | string | expected |
+| `after.disclosure` | string | expected |
+| `after.disclosures` | list | expected |
+| `after.email` | string | expected |
+| `after.email_count` | integer | expected |
+| `after.entered_by` | string | expected |
+| `after.esrs` | list | expected |
+| `after.family` | string | expected |
+| `after.fy` | string | expected |
+| `after.group_id` | string | expected |
+| `after.id` | string | expected |
+| `after.kind` | string | expected |
+| `after.label` | string | expected |
+| `after.last_email_at` | null | expected |
+| `after.last_email_status` | null | expected |
+| `after.material_topics` | list of objects | expected |
+| `after.name` | string | expected |
+| `after.org_id` | string | expected |
+| `after.reason` | string | expected |
+| `after.reasons` | list | expected |
+| `after.responded_at` | null | expected |
+| `after.scope_id` | string | expected |
+| `after.sector` | string | expected |
+| `after.seq` | integer | expected |
+| `after.settings` | object, object (changing keys) | expected |
+| `after.snapshot` | object | expected |
+| `after.source` | string | expected |
+| `after.status` | string | expected |
+| `after.step` | integer | expected |
+| `after.submitted_by` | string | expected |
+| `after.subsector` | string | expected |
+| `after.survey_token` | string | expected |
+| `after.theme` | string | expected |
+| `after.token` | string | expected |
+| `after.type` | string | expected |
+| `after.updated_at` | string | expected |
+| `after.weight` | number | expected |
+| `at` | string | expected |
+| `before` | null, object | expected |
+| `before.created_at` | string | expected |
+| `before.created_by` | string | expected |
+| `before.fy` | string | expected |
+| `before.id` | string | expected |
+| `before.name` | string | expected |
+| `before.org_id` | string | expected |
+| `before.sector` | string | expected |
+| `before.settings` | object | expected |
+| `before.status` | string | expected |
+| `before.step` | integer | expected |
+| `before.submitted_by` | string | expected |
+| `before.subsector` | string | expected |
+| `before.survey_token` | string | expected |
+| `before.type` | string | expected |
+| `before.updated_at` | string | expected |
+| `entity` | string | expected |
+| `entity_id` | string | expected |
+| `org_id` | string | expected |
+| `user` | string | expected |
+
+### ma_files
+
+Stores the details of evidence files that users attach to an impact, risk, or opportunity. The files are in object storage.
+
+| Field | Type | Present |
+| --- | --- | --- |
+| `id` | string | expected |
+| `assessment_id` | string | expected |
+| `at` | string | expected |
+| `bucket_type` | string | expected |
+| `by` | string | expected |
+| `iro_id` | string | expected |
+| `name` | string | expected |
+| `org_id` | string | expected |
+| `r2_key` | string | expected |
+| `size` | integer | expected |
+| `type` | string | expected |
+
+### ma_groups
+
+Stores the stakeholder groups and business groups of an assessment, with their weights.
+
+| Field | Type | Present |
+| --- | --- | --- |
+| `id` | string | expected |
+| `ask` | string | expected |
+| `ask_financial` | boolean | expected |
+| `assessment_id` | string | expected |
+| `audience` | string | expected |
+| `created_at` | string | expected |
+| `created_by` | string | expected |
+| `name` | string | expected |
+| `org_id` | string | expected |
+| `updated_at` | string | expected |
+| `weight` | number | expected |
+
+### ma_iro_scores
+
+Stores the scores that people give to the impacts, risks, and opportunities of an assessment.
+
+| Field | Type | Present |
+| --- | --- | --- |
+| `id` | string | expected |
+| `assessment_id` | string | expected |
+| `iro_id` | string | expected |
+| `note` | string | expected |
+| `org_id` | string | expected |
+| `rater` | string | expected |
+| `updated_at` | string | expected |
+| `values` | object | expected |
+| `values.magnitude` | number | expected |
+
+### ma_iros
+
+Stores the impacts, risks, and opportunities of a topic in a double materiality assessment, with their scores and evidence files.
+
+| Field | Type | Present |
+| --- | --- | --- |
+| `id` | string | expected |
+| `assessment_id` | string | expected |
+| `created_at` | string | expected |
+| `created_by` | string | expected |
+| `description` | string | expected |
+| `human_rights` | boolean | expected |
+| `kind` | string | expected |
+| `likelihood` | integer | expected |
+| `location` | string | expected |
+| `locations` | list | expected |
+| `magnitude` | integer | expected |
+| `nature` | string | expected |
+| `org_id` | string | expected |
+| `scale` | integer | expected |
+| `scope` | integer | expected |
+| `scored_by` | string | expected |
+| `topic_id` | string | expected |
+| `updated_at` | string | expected |
+
+### ma_outbox
+
+Stores a record of each survey invitation email: the recipient, the subject, and whether the email was sent.
+
+| Field | Type | Present |
+| --- | --- | --- |
+| `id` | string | expected |
+| `assessment_id` | string | expected |
+| `at` | string | expected |
+| `body` | string | expected |
+| `by` | string | expected |
+| `error` | null | expected |
+| `org_id` | string | expected |
+| `participant_id` | string | expected |
+| `status` | string | expected |
+| `subject` | string | expected |
+| `to` | string | expected |
+
+### ma_participants
+
+Stores the people who give scores to an assessment: survey respondents, business reviewers, and scoring panel members. Each person has a personal link token.
+
+| Field | Type | Present |
+| --- | --- | --- |
+| `id` | string | expected |
+| `assessment_id` | string | expected |
+| `audience` | string | expected |
+| `created_at` | string | expected |
+| `created_by` | string | expected |
+| `email` | string | expected |
+| `email_count` | integer | expected |
+| `group_id` | string | expected |
+| `last_email_at` | null, string | expected |
+| `last_email_status` | null, string | expected |
+| `name` | string | expected |
+| `org_id` | string | expected |
+| `responded_at` | null, string | expected |
+| `role` | string | expected |
+| `token` | string | expected |
+| `updated_at` | string | expected |
+
+### ma_scope_overrides
+
+Stores the disclosures that an admin adds to or removes from the reporting scope, with the reason.
+
+| Field | Type | Present |
+| --- | --- | --- |
+| `id` | string | expected |
+| `action` | string | expected |
+| `created_at` | string | expected |
+| `created_by` | string | expected |
+| `disclosure` | string | expected |
+| `fy` | string | expected |
+| `org_id` | string | expected |
+| `reason` | string | expected |
+| `updated_at` | string | expected |
+
+### ma_scopes
+
+Stores the reporting scope that an approved assessment publishes. The scope is the list of GRI disclosures that the organization must report for a financial year.
+
+| Field | Type | Present |
+| --- | --- | --- |
+| `id` | string | expected |
+| `approved_at` | string | expected |
+| `approved_by` | string | expected |
+| `assessment_id` | string | expected |
+| `assessment_name` | string | expected |
+| `created_at` | string | expected |
+| `created_by` | string | expected |
+| `fy` | string | expected |
+| `material_topics` | list of objects | expected |
+| `org_id` | string | expected |
+| `seq` | integer | expected |
+| `status` | string | expected |
+| `type` | string | expected |
+| `updated_at` | string | expected |
+
+### ma_scores
+
+Stores the scores that stakeholders give to the topics of an assessment.
+
+| Field | Type | Present |
+| --- | --- | --- |
+| `id` | string | expected |
+| `assessment_id` | string | expected |
+| `comment` | string | expected |
+| `created_at` | string | expected |
+| `created_by` | string | expected |
+| `criterion` | null, string | expected |
+| `entered_by` | string | expected |
+| `group_id` | null, string | expected |
+| `kind` | string | expected |
+| `org_id` | string | expected |
+| `rater` | string | expected |
+| `source` | string | expected |
+| `topic_id` | string | expected |
+| `updated_at` | string | expected |
+| `value` | number | expected |
+
+### ma_settings
+
+Stores the materiality settings of an organization, such as its logo, always-on disclosures, and the BRSR Core option.
+
+| Field | Type | Present |
+| --- | --- | --- |
+| `always_on` | list | expected |
+| `brsr_core` | boolean | expected |
+| `org_id` | string | expected |
+| `updated_at` | string | expected |
+
+### ma_tokens
+
+Stores the survey link tokens of an assessment.
+
+| Field | Type | Present |
+| --- | --- | --- |
+| `assessment_id` | string | expected |
+| `org_id` | string | expected |
+| `participant_id` | string | expected |
+| `token` | string | expected |
+
+### ma_topic_suggestions
+
+Stores the topics that stakeholders suggest in a survey. A user can accept or reject each suggestion.
+
+| Field | Type | Present |
+| --- | --- | --- |
+| `id` | string | expected |
+| `assessment_id` | string | expected |
+| `audience` | string | expected |
+| `created_at` | string | expected |
+| `group_id` | string | expected |
+| `org_id` | string | expected |
+| `participant_id` | string | expected |
+| `status` | string | expected |
+| `text` | string | expected |
+
+### ma_topics
+
+Stores the topics that an assessment evaluates, such as GRI topics or custom topics.
+
+| Field | Type | Present |
+| --- | --- | --- |
+| `id` | string | expected |
+| `assessment_id` | string | expected |
+| `created_at` | string | expected |
+| `created_by` | string | expected |
+| `disclosures` | list | expected |
+| `esrs` | list | expected |
+| `family` | string | expected |
+| `name` | string | expected |
+| `org_id` | string | expected |
+| `reasons` | list | expected |
+| `source` | string | expected |
+| `theme` | string | expected |
+| `updated_at` | string | expected |
+
+### ma_versions
+
+Stores saved copies of an assessment at key points, such as submission and approval. The system uses them for the history and to compare versions.
+
+| Field | Type | Present |
+| --- | --- | --- |
+| `id` | string | expected |
+| `assessment_id` | string | expected |
+| `by` | string | expected |
+| `created_at` | string | expected |
+| `created_by` | string | expected |
+| `kind` | string | expected |
+| `label` | string | expected |
+| `org_id` | string | expected |
+| `scope_id` | string | expected |
+| `snapshot` | object | expected |
+| `snapshot.assessment` | object | expected |
+| `snapshot.bgroups` | list | expected |
+| `snapshot.groups` | list of objects | expected |
+| `snapshot.iros` | list | expected |
+| `snapshot.participants` | list of objects | expected |
+| `snapshot.results` | object | expected |
+| `snapshot.scores` | list, list of objects | expected |
+| `snapshot.topics` | list of objects | expected |
+| `updated_at` | string | expected |
+
 ### material_topics
 
 Stores the material topics.
@@ -4802,22 +5198,3 @@ Stores the suppliers of the value chain module.
 | `status` | string | always |
 | `supplier_org_id` | string | some |
 | `updated_at` | string | some |
-
-## Descriptions without a collection
-
-- `ma_assessments`: remove this entry or create the collection.
-- `ma_audit`: remove this entry or create the collection.
-- `ma_files`: remove this entry or create the collection.
-- `ma_groups`: remove this entry or create the collection.
-- `ma_iro_scores`: remove this entry or create the collection.
-- `ma_iros`: remove this entry or create the collection.
-- `ma_outbox`: remove this entry or create the collection.
-- `ma_participants`: remove this entry or create the collection.
-- `ma_scope_overrides`: remove this entry or create the collection.
-- `ma_scopes`: remove this entry or create the collection.
-- `ma_scores`: remove this entry or create the collection.
-- `ma_settings`: remove this entry or create the collection.
-- `ma_tokens`: remove this entry or create the collection.
-- `ma_topic_suggestions`: remove this entry or create the collection.
-- `ma_topics`: remove this entry or create the collection.
-- `ma_versions`: remove this entry or create the collection.

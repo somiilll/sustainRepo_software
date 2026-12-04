@@ -65,16 +65,3 @@ export const fmt = {
 };
 /** SustainRepo's own mark, served from the add-on's public folder. */
 export const SUSTAINREPO_LOGO = "/sustainrepo-logo.png";
-/** Read an image file as a data URL (for the organisation logo). */
-export function readImage(file, maxBytes = 1_500_000) {
-    return new Promise((resolve, reject) => {
-        if (!/^image\/(png|jpeg|webp|svg\+xml)$/.test(file.type))
-            return reject(new Error("Upload a PNG, JPEG, WebP or SVG image"));
-        if (file.size > maxBytes)
-            return reject(new Error("The logo is larger than 1.5 MB - please upload a smaller file"));
-        const r = new FileReader();
-        r.onload = () => resolve(String(r.result));
-        r.onerror = () => reject(new Error("The image could not be read"));
-        r.readAsDataURL(file);
-    });
-}

@@ -833,3 +833,8 @@
 - Frontend: `frontend/src/modules/materiality/` (TS converted to JSX, own look kept via `.ma-root`), sidebar group with 5 pages, public routes `/materiality/survey/a/:stoken`, `/materiality/survey/:token`, `/materiality/panel/:token`.
 - NOT TESTED (user said don't test): only a login + Analysis page screenshot and API health/me/library/scope calls were run. Assessment creation, surveys, emails, scoring panel, approval/scope gating, PDF/Excel export, file upload, and the public pages are unverified.
 - DB docs: `ma_*` descriptions added to `scripts/db_schema_descriptions.json`; re-run `python ../scripts/generate_db_schema_doc.py` once the collections have data.
+
+## 2026-12-04 — Materiality: logo from organisation profile, schema doc
+- Removed the logo upload banner/modal and the `PUT/DELETE /api/materiality/org/logo` endpoints. Report covers, survey pages and the Analysis header now use the organisation profile logo (`organizations.logo` file in R2, read in `logo_for`); falls back to the SustainRepo mark. Logos saved as an external URL are not used. Positive path (org with a real stored logo) not verified locally: the dev DB's logo file is missing from storage.
+- `scripts/generate_db_schema_doc.py` now also lists collections that only have `empty_collection_fields`; all 16 `ma_*` collections documented (193 collections).
+- Old materiality module code, page and tests are deleted. Old `materiality_assessments` (2 docs) and `materiality_scores` (7 docs) remain in the dev DB and any staging/prod DB; not dropped.

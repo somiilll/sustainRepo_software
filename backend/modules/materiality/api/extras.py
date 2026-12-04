@@ -1,4 +1,4 @@
-"""History, snapshots (view and compare only), analysis overview and organisation logo."""
+"""History, snapshots (view and compare only), analysis overview and the organisation logo (read from the organisation profile)."""
 from __future__ import annotations
 
 import base64
@@ -262,33 +262,6 @@ async def analysis(fy: str | None = None, user: User = Depends(current_user)):
 
 
 # ---------------------------------------------------------------- organisation logo
-MAX_LOGO = 1_500_000
-LOGO_RE = re.compile(r"^data:image/(png|jpeg|jpg|webp|svg\+xml);base64,([A-Za-z0-9+/=\r\n]+)$")
-
-
 @router.get("/org/logo")
 async def get_logo(user: User = Depends(current_user)):
     return {"logo": await R.logo_for(user.org_id)}
-
-
-@router.put("/org/logo")
-async def put_logo(body: dict, user: User = Depends(R.ADMIN)):
-    data = str(body.get("data_url") or "")
-    m = LOGO_RE.match(data)
-    if not m:
-        raise HTTPException(400, "Upload a PNG, JPEG, WebP or SVG image")
-    try:
-        raw = base64.b64decode(m.group(2), validate=False)
-    except Exception:  # noqa: BLE001
-        raise HTTPException(400, "The image could not be read")
-    if len(raw) > MAX_LOGO:
-        raise HTTPException(413, "The logo is larger than 1.5 MB - please upload a smaller file")
-    await db.col("settings").update_one({"org_id": user.org_id}, {"$set": {"org_id": user.org_id, "logo": data, "updated_at": db.now()}}, upsert=True)
-    await db.audit(user.org_id, user.email, "settings", "org", "logo", None, {"bytes": len(raw)})
-    return {"logo": data}
-
-
-@router.delete("/org/logo")
-async def delete_logo(user: User = Depends(R.ADMIN)):
-    await db.col("settings").update_one({"org_id": user.org_id}, {"$unset": {"logo": ""}})
-    return {"logo": None}

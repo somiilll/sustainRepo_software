@@ -2,17 +2,16 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router-dom";
 import { CartesianGrid, ReferenceArea, ReferenceLine, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis, ZAxis } from "recharts";
-import { ArrowDownRight, ArrowUpRight, BarChart3, Filter, ImagePlus, Layers, Plus, Target, Users } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, BarChart3, Filter, Layers, Plus, Target, Users } from "lucide-react";
 import { api, fmt } from "../api";
 import { Badge, ChartCard, Empty, ErrorNote, KpiCard, Loading } from "../../ui";
 import { CodeLegend, CodedBubble, topicCodes } from "../components/IroViews";
 import { FY_OPTIONS, StatusBadge, ThemeDot, TypeBadge, typeLabel } from "../shared";
-import LogoModal, { LogoTile, useOrgLogo } from "../components/LogoModal";
+import { LogoTile, useOrgLogo } from "../components/LogoModal";
 import NewAssessment from "../components/NewAssessment";
 export default function Analysis() {
     const nav = useNavigate();
     const [fy, setFy] = useState("");
-    const [logo, setLogo] = useState(false);
     const [creating, setCreating] = useState(false);
     const q = useQuery({ queryKey: ["analysis", fy], queryFn: () => api.get(`/analysis${fy ? `?fy=${fy}` : ""}`) });
     const org = useOrgLogo();
@@ -30,7 +29,7 @@ export default function Analysis() {
     return (<div>
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-white px-7 py-4">
         <div className="flex min-w-0 items-center gap-3">
-          <button title={org.data?.logo ? "Change logo" : "Upload your logo"} onClick={() => setLogo(true)}><LogoTile logo={org.data?.logo} size={48}/></button>
+          <LogoTile logo={org.data?.logo} size={48}/>
           <div className="min-w-0">
             <h1 className="text-[22px] font-semibold text-ink">Materiality Analysis</h1>
             <p className="truncate text-xs text-ink-soft">{cur ? `${cur.name} · ${cur.fy} · ${typeLabel(cur.type)}` : "Which topics matter - and which KPIs follow"}</p>
@@ -43,10 +42,6 @@ export default function Analysis() {
         </div>
       </div>
       <div className="space-y-5 p-6">
-        {d && !d.has_logo && (<div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-brand/40 bg-brand-50 px-4 py-3">
-            <div className="flex items-center gap-3 text-sm"><ImagePlus size={18} className="text-brand"/><span><b>Add your organisation's logo.</b> It appears on report covers and on the stakeholder survey page.</span></div>
-            <button className="btn-primary" onClick={() => setLogo(true)}>Upload logo</button>
-          </div>)}
         {q.isLoading ? <Loading /> : q.error ? <ErrorNote error={q.error}/> : !cur ? (<div className="card"><Empty icon={<BarChart3 size={22}/>} title="No assessment yet" body="Run a materiality assessment to decide which topics matter. Once it is approved, only the KPIs and reports for those topics are asked." action={<button className="btn-primary" onClick={() => setCreating(true)}><Plus size={16}/> Start an assessment</button>}/></div>) : (<>
             {cur.status !== "approved" && (<div className="flex items-center justify-between rounded-lg border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-800">
                 <span>Showing the assessment in progress - nothing is approved yet{fy ? ` for ${fy}` : ""}, so no KPIs are hidden.</span>
@@ -109,7 +104,6 @@ export default function Analysis() {
               </div>)}
           </>)}
       </div>
-      {logo && <LogoModal onClose={() => setLogo(false)}/>}
       {creating && <NewAssessment onClose={() => setCreating(false)}/>}
     </div>);
 }

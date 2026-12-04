@@ -91,7 +91,7 @@ async def build():
     db = AsyncIOMotorClient(os.environ["MONGO_URL"])[os.environ["DB_NAME"]]
     config = json.loads(DESCRIPTIONS.read_text())
     empty_fields = config.pop("empty_collection_fields", {})
-    names = sorted(await db.list_collection_names())
+    names = sorted(set(await db.list_collection_names()) | set(empty_fields))
     lines = [HEADER, f"Collections: {len(names)}. Last made: {datetime.now(timezone.utc).strftime('%Y-%m-%d')}.", "", "## Collection list", "",
              "| Collection | Use |", "| --- | --- |"]
     for name in names:
