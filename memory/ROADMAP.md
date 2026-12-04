@@ -79,6 +79,8 @@
 
 ## P1 — Upcoming
 
+- **P1 — Verify the new Materiality module end to end:** create each assessment type, run a survey and invitation email, scoring panel, approval, reporting-scope gating of GRI questionnaire/tracker, exports, evidence upload, public pages. Not tested yet.
+
 - **P1 planned — Multi-level location hierarchy (Org → Facility → Warehouse → Department):** Make `facilities` a tree (keep the collection and `facility_id` field; add `parent_id`, `level_type`, `ancestor_ids`), with org-configurable level names and a depth cap (~4–5). Add one descendant-expansion resolver used by KPI engine, dashboards, reports, targets, and Internal AI queries so a node's totals = own + descendants (no overlap). Scope user access, assignments, and approvers to subtrees; replace facility dropdowns with a cascading/tree picker; update bulk upload, OCR facility aliases, and cascade delete. Existing data needs no migration (missing `parent_id` = top-level; existing `facility_id` values stay valid). Open decisions: equity-share inheritance per node; whether org-level (null facility) stays the root; moved nodes keep records at their original path. Estimate: Phase 1 (tree model, UI, resolver, access, core roll-ups) ~1.5–2.5 weeks; Phase 2 (reports, bulk upload, OCR, targets, base year, PCF, AI queries) ~1–2 weeks. Update `db_schema_descriptions.json` and regenerate `DATABASE_SCHEMA.md` when fields are added. No application behavior changed.
 ### Tenant-Scoped Metadata & Policy Architecture Consolidation
 - Consolidate ESG, GHG, KPI Definitions, Organization Config, BRSR/GRI reporting, dashboards, targets, and Supplier Assessment around one versioned, tenant-scoped metadata and policy engine.

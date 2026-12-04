@@ -19,7 +19,7 @@ The text is in Simplified Technical English (ASD-STE100).
 - **Type**: the data type in MongoDB. A name with a dot, for example `address.city`, is a field inside an object.
 - **Present**: `always` means all sampled documents have the field. `some` means only a part of them have it.
 
-Collections: 177. Last made: 2026-12-03.
+Collections: 177. Last made: 2026-12-04.
 
 ## Collection list
 
@@ -112,8 +112,8 @@ Collections: 177. Last made: 2026-12-03.
 | [`kpi_source_decisions`](#kpi_source_decisions) | Stores the choice of a user on the source of a KPI value. |
 | [`login_attempts`](#login_attempts) | Stores sign-in attempts. The system uses it to find repeated failed attempts. |
 | [`material_topics`](#material_topics) | Stores the material topics. |
-| [`materiality_assessments`](#materiality_assessments) | Stores the materiality assessments of organizations. |
-| [`materiality_scores`](#materiality_scores) | Stores the scores that each assessment gives to each topic. |
+| [`materiality_assessments`](#materiality_assessments) | Stores the materiality assessments of the previous materiality module. The system no longer uses it. |
+| [`materiality_scores`](#materiality_scores) | Stores the topic scores of the previous materiality module. The system no longer uses it. |
 | [`mis_report_deliveries`](#mis_report_deliveries) | Stores the delivery settings of scheduled MIS reports. |
 | [`mis_report_delivery_runs`](#mis_report_delivery_runs) | Stores each run that delivers an MIS report. |
 | [`mis_report_history`](#mis_report_history) | Stores each MIS report that the system creates. |
@@ -275,19 +275,20 @@ Stores each item that waits for approval, for example an ESG answer, a record or
 | `entity_snapshot.changes_summary` | list of objects | some |
 | `entity_snapshot.current_record_data` | object (changing keys) | some |
 | `entity_snapshot.disclosure_id` | string | some |
+| `entity_snapshot.disclosure_title` | string | some |
 | `entity_snapshot.evidence_files` | list, list of objects | some |
 | `entity_snapshot.facility_id` | null, string | some |
 | `entity_snapshot.field_definitions` | list of objects | some |
 | `entity_snapshot.field_values` | object, object (changing keys) | some |
 | `entity_snapshot.framework` | string | some |
 | `entity_snapshot.is_proposal` | boolean | some |
-| `entity_snapshot.justification` | null | some |
+| `entity_snapshot.justification` | null, string | some |
 | `entity_snapshot.notes` | string | some |
 | `entity_snapshot.payload` | object | some |
 | `entity_snapshot.previous_approval_status` | string | some |
 | `entity_snapshot.previous_value` | integer, list of objects, null | some |
 | `entity_snapshot.question_key` | string | some |
-| `entity_snapshot.reason` | null | some |
+| `entity_snapshot.reason` | null, string | some |
 | `entity_snapshot.reporting_period` | object, string | some |
 | `entity_snapshot.reporting_year` | string | some |
 | `entity_snapshot.scope` | string | some |
@@ -316,7 +317,7 @@ Stores each item that waits for approval, for example an ESG answer, a record or
 | `resolution_comment` | null, string | some |
 | `resolved_at` | string | some |
 | `resolved_by` | string | some |
-| `section` | string | some |
+| `section` | null, string | some |
 | `status` | string | always |
 | `steps_completed` | list, list of objects | always |
 | `submission_comment` | null, string | some |
@@ -324,6 +325,7 @@ Stores each item that waits for approval, for example an ESG answer, a record or
 | `submitted_by` | string | always |
 | `submitted_by_email` | string | always |
 | `submitted_by_name` | string | always |
+| `superseded_by` | string | some |
 | `total_levels` | integer | always |
 | `updated_at` | string | always |
 | `workflow_id` | string | always |
@@ -2172,14 +2174,14 @@ Stores each answer that a user sends for approval.
 | `question_key` | string | always |
 | `rejection_reason` | null, string | always |
 | `reporting_period` | string | always |
-| `section` | string | always |
+| `section` | null, string | always |
 | `status` | string | always |
 | `submitted_at` | datetime | always |
 | `submitted_by_user_email` | string | always |
 | `submitted_by_user_id` | string | always |
 | `submitted_by_user_name` | string | always |
 | `submitted_value` | integer, list of objects, string | always |
-| `updated_at` | string | always |
+| `updated_at` | datetime, string | always |
 | `value` | integer, list of objects, string | always |
 
 ### esg_responses_versions
@@ -2459,22 +2461,32 @@ Stores the GRI disclosures that an organization omits. Each document holds the r
 | Field | Type | Present |
 | --- | --- | --- |
 | `id` | string | always |
-| `action_plan` | null | always |
+| `action_plan` | null | some |
 | `active` | boolean | always |
 | `disclosure_id` | string | always |
-| `expected_date` | null | always |
+| `expected_date` | null | some |
 | `history` | list of objects | always |
 | `justification` | string | always |
-| `legal_reference` | null | always |
-| `omitted_at` | string | always |
-| `omitted_by` | string | always |
-| `omitted_by_name` | string | always |
+| `legal_reference` | null | some |
+| `omitted_at` | string | some |
+| `omitted_by` | string | some |
+| `omitted_by_name` | string | some |
 | `organization_id` | string | always |
 | `reason` | string | always |
 | `removed_at` | null, string | always |
-| `removed_by` | string | always |
+| `removed_by` | string | some |
 | `reporting_period` | string | always |
-| `request` | null | always |
+| `request` | null, object | always |
+| `request.approval_request_id` | string | some |
+| `request.decided_at` | string | some |
+| `request.decided_by_name` | string | some |
+| `request.decision_reason` | string | some |
+| `request.payload` | object | some |
+| `request.requested_at` | string | some |
+| `request.requested_by` | string | some |
+| `request.requested_by_name` | string | some |
+| `request.status` | string | some |
+| `request.type` | string | some |
 
 ### gri_report_version_counters
 
@@ -2680,7 +2692,7 @@ Stores the material topics.
 
 ### materiality_assessments
 
-Stores the materiality assessments of organizations.
+Stores the materiality assessments of the previous materiality module. The system no longer uses it.
 
 | Field | Type | Present |
 | --- | --- | --- |
@@ -2703,7 +2715,7 @@ Stores the materiality assessments of organizations.
 
 ### materiality_scores
 
-Stores the scores that each assessment gives to each topic.
+Stores the topic scores of the previous materiality module. The system no longer uses it.
 
 | Field | Type | Present |
 | --- | --- | --- |
@@ -2763,11 +2775,13 @@ Stores the notifications that users see in the application.
 | `message` | string | always |
 | `metadata` | object | always |
 | `metadata.category` | string | some |
-| `metadata.entity_id` | string | always |
+| `metadata.entity_id` | string | some |
 | `metadata.framework` | string | some |
+| `metadata.kind` | string | some |
 | `metadata.proposal_id` | string | some |
 | `metadata.reason` | string | some |
 | `metadata.request_id` | string | some |
+| `metadata.section` | string | some |
 | `organization_id` | string | always |
 | `read` | boolean | always |
 | `title` | string | always |
@@ -4788,3 +4802,22 @@ Stores the suppliers of the value chain module.
 | `status` | string | always |
 | `supplier_org_id` | string | some |
 | `updated_at` | string | some |
+
+## Descriptions without a collection
+
+- `ma_assessments`: remove this entry or create the collection.
+- `ma_audit`: remove this entry or create the collection.
+- `ma_files`: remove this entry or create the collection.
+- `ma_groups`: remove this entry or create the collection.
+- `ma_iro_scores`: remove this entry or create the collection.
+- `ma_iros`: remove this entry or create the collection.
+- `ma_outbox`: remove this entry or create the collection.
+- `ma_participants`: remove this entry or create the collection.
+- `ma_scope_overrides`: remove this entry or create the collection.
+- `ma_scopes`: remove this entry or create the collection.
+- `ma_scores`: remove this entry or create the collection.
+- `ma_settings`: remove this entry or create the collection.
+- `ma_tokens`: remove this entry or create the collection.
+- `ma_topic_suggestions`: remove this entry or create the collection.
+- `ma_topics`: remove this entry or create the collection.
+- `ma_versions`: remove this entry or create the collection.
