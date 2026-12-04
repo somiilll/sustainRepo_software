@@ -49,18 +49,18 @@ h1, h2, h3, h4, h5, h6 {
     }
 }
 @layer components {
-    :where(.cbam-root, .ma-root) { @apply text-ink font-sans antialiased; }
-    :where(.cbam-root, .ma-root) .card { @apply bg-white rounded-card shadow-card border border-line/70; }
-    :where(.cbam-root, .ma-root) .btn { @apply inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition disabled:opacity-50; }
-    :is(.cbam-root, .ma-root) .btn-primary { @apply inline-flex items-center gap-2 whitespace-nowrap rounded-full bg-brand px-5 py-2 text-sm font-medium text-white shadow-none transition hover:bg-brand-600 disabled:opacity-50; background-image: none; }
-    :where(.cbam-root, .ma-root) .btn-outline { @apply inline-flex items-center gap-2 whitespace-nowrap rounded-lg border border-line bg-white px-3.5 py-2 text-sm font-medium text-ink transition hover:bg-gray-50 disabled:opacity-50; }
-    :where(.cbam-root, .ma-root) .btn-ghost { @apply inline-flex items-center gap-2 whitespace-nowrap rounded-lg px-3.5 py-2 text-sm font-medium text-ink-soft transition hover:bg-gray-100 disabled:opacity-50; }
-    :where(.cbam-root, .ma-root) .input { @apply w-full rounded-lg border border-line bg-white px-3 py-2 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-mint; }
-    :where(.cbam-root, .ma-root) .input-muted { @apply w-full rounded-lg border border-line bg-gray-50 px-3 py-2 text-sm text-ink-soft outline-none focus:border-brand focus:ring-2 focus:ring-mint; }
-    :where(.cbam-root, .ma-root) .label { @apply mb-1.5 block text-sm font-medium text-ink; }
-    :where(.cbam-root, .ma-root) .th { @apply px-4 py-3 text-left text-[13px] font-semibold text-ink whitespace-nowrap; }
-    :where(.cbam-root, .ma-root) .td { @apply px-4 py-3.5 text-sm text-ink border-t border-line/70 whitespace-nowrap; }
-    :where(.cbam-root, .ma-root) .kpi-label { @apply text-[12px] font-semibold uppercase tracking-wider text-ink-soft; }
+    :where(.cbam-root, .ma-root, .pilot-root) { @apply text-ink font-sans antialiased; }
+    :where(.cbam-root, .ma-root, .pilot-root) .card { @apply bg-white rounded-card shadow-card border border-line/70; }
+    :where(.cbam-root, .ma-root, .pilot-root) .btn { @apply inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition disabled:opacity-50; }
+    :is(.cbam-root, .ma-root, .pilot-root) .btn-primary { @apply inline-flex items-center gap-2 whitespace-nowrap rounded-full bg-brand px-5 py-2 text-sm font-medium text-white shadow-none transition hover:bg-brand-600 disabled:opacity-50; background-image: none; }
+    :where(.cbam-root, .ma-root, .pilot-root) .btn-outline { @apply inline-flex items-center gap-2 whitespace-nowrap rounded-lg border border-line bg-white px-3.5 py-2 text-sm font-medium text-ink transition hover:bg-gray-50 disabled:opacity-50; }
+    :where(.cbam-root, .ma-root, .pilot-root) .btn-ghost { @apply inline-flex items-center gap-2 whitespace-nowrap rounded-lg px-3.5 py-2 text-sm font-medium text-ink-soft transition hover:bg-gray-100 disabled:opacity-50; }
+    :where(.cbam-root, .ma-root, .pilot-root) .input { @apply w-full rounded-lg border border-line bg-white px-3 py-2 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-mint; }
+    :where(.cbam-root, .ma-root, .pilot-root) .input-muted { @apply w-full rounded-lg border border-line bg-gray-50 px-3 py-2 text-sm text-ink-soft outline-none focus:border-brand focus:ring-2 focus:ring-mint; }
+    :where(.cbam-root, .ma-root, .pilot-root) .label { @apply mb-1.5 block text-sm font-medium text-ink; }
+    :where(.cbam-root, .ma-root, .pilot-root) .th { @apply px-4 py-3 text-left text-[13px] font-semibold text-ink whitespace-nowrap; }
+    :where(.cbam-root, .ma-root, .pilot-root) .td { @apply px-4 py-3.5 text-sm text-ink border-t border-line/70 whitespace-nowrap; }
+    :where(.cbam-root, .ma-root, .pilot-root) .kpi-label { @apply text-[12px] font-semibold uppercase tracking-wider text-ink-soft; }
 }
 
 

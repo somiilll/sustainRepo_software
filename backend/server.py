@@ -129,6 +129,9 @@ from modules.esg_records.admin_router import admin_router as esg_records_admin_r
 from modules.esg_assignments.router import router as esg_assignments_router
 from modules.esg_targets.router import router as esg_targets_router
 from modules.esg_kpi_definitions.router import router as esg_kpi_definitions_router
+from modules.pilot.api.routes import router as pilot_router
+from modules.pilot.api.access import router as pilot_access_router
+from modules.pilot.api.peers import router as pilot_peers_router
 from modules.materiality.api.routes import router as materiality_router, public as materiality_survey_public
 from modules.materiality.api.extras import router as materiality_extras_router
 from modules.materiality.api.panel import router as materiality_panel_router, public as materiality_panel_public
@@ -4041,6 +4044,11 @@ for _materiality_router in (materiality_router, materiality_extras_router, mater
     app.include_router(_materiality_router, tags=["Materiality Assessment"], dependencies=[Depends(require_entitlement("materiality"))])
 for _materiality_public in (materiality_survey_public, materiality_panel_public):
     app.include_router(_materiality_public, tags=["Materiality public links"])
+
+# Repo-Pilot AI and Peer Benchmarking AI (own /api/pilot and /api/peers prefixes)
+for _pilot_router in (pilot_router, pilot_access_router):
+    app.include_router(_pilot_router, tags=["Repo-Pilot AI"], dependencies=[Depends(require_entitlement("repo_pilot"))])
+app.include_router(pilot_peers_router, tags=["Peer Benchmarking AI"], dependencies=[Depends(require_entitlement("peer_benchmarking"))])
 from modules.cron_jobs.router import router as cron_jobs_router
 app.include_router(cron_jobs_router)
 from modules.pcf.api.routes import router as pcf_router

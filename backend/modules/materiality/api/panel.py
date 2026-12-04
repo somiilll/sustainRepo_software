@@ -295,6 +295,8 @@ async def add_file(iid: str, body: dict, user: User = Depends(R.EDITOR)):
         raise HTTPException(409, "An IRO can carry up to 5 files")
     fid = db.new_id()
     stored = await get_r2_storage().upload_file(blob, name, "esg_reporting_evidence", FILE_TYPES[ext], organization_id=user.org_id, subfolder=f"materiality/{i['assessment_id']}")
+    if "key" not in stored:
+        raise HTTPException(400, stored.get("error") or "The file could not be stored")
     await db.col("files").insert_one({"id": fid, "org_id": user.org_id, "assessment_id": i["assessment_id"], "iro_id": iid, "name": name, "type": FILE_TYPES[ext],
                                       "size": len(blob), "r2_key": stored["key"], "bucket_type": "esg_reporting_evidence", "by": user.email, "at": db.now()})
     files.append({"id": fid, "name": name, "size": len(blob), "by": user.email, "at": db.now()})

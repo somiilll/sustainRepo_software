@@ -20,7 +20,7 @@ async function parse(r) {
         let msg = r.statusText;
         try {
             const j = await r.json();
-            const d = j.detail ?? msg;
+            const d = j.message ?? j.detail ?? msg;
             msg = typeof d === "string" ? d : d?.message ? `${d.message}${d.incomplete ? ": " + d.incomplete.join(", ") : ""}` : Array.isArray(d) ? d.map((x) => x.msg).join("; ") : JSON.stringify(d);
         }
         catch { }
