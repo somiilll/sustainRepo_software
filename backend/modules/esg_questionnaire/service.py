@@ -5,6 +5,7 @@ Business logic for config-driven ESG questionnaire system.
 """
 
 import re
+from collections import Counter
 import uuid
 from modules.evidence.snapshot import report_evidence_snapshot
 from modules.approval_workflow.approver_chain import DIRECT, entry_level, normalize_chain
@@ -283,6 +284,8 @@ class ESGQuestionnaireService:
                 "filtered_by_materiality": filter_by_materiality,
             }
         
+        disclosure_question_counts = Counter(c.get("disclosure_id") for c in configs)
+
         # If filtering by assignment, get user's assigned disclosure/question IDs
         # Using V2 architecture: query esg_assignment_assignees junction table
         assigned_disclosure_ids = None
@@ -434,6 +437,7 @@ class ESGQuestionnaireService:
                 "validation_rules": config.get("validation_rules"),
                 "visibility_conditions": config.get("visibility_conditions"),
                 "static_note": config.get("static_note"),
+                "disclosure_question_count": disclosure_question_counts[config.get("disclosure_id")],
             }
             
             if sub_questions:

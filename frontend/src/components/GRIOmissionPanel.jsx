@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import axios from 'axios';
 import { toast } from 'sonner';
-import { Ban, Clock, Loader2, Pencil, Undo2 } from 'lucide-react';
+import { Ban, Loader2, Pencil, Undo2 } from 'lucide-react';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { Label } from './ui/label';
@@ -103,26 +103,11 @@ const OmissionForm = ({ disclosure, reportingPeriod, existing, getAuthHeader, on
   );
 };
 
-const REQUEST_TEXT = { omit: 'omit this disclosure', edit: 'change this omission', remove: 'report this disclosure instead of omitting it' };
-const PENDING_TITLE = { omit: 'Awaiting approval for omission', edit: 'Awaiting approval for omission change', remove: 'Awaiting approval to report this disclosure' };
-
-const RequestBanner = ({ request, disclosure }) => {
-  const id = disclosure.disclosure_id;
-  if (request.status === 'rejected') {
-    return (
-      <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800" data-testid={`omission-request-rejected-${id}`}>
-        <p className="font-semibold">Request to {REQUEST_TEXT[request.type]} was rejected{request.decided_by_name ? ` by ${request.decided_by_name}` : ''}.</p>
-        {request.decision_reason && <p className="mt-1">Reason: {request.decision_reason}</p>}
-      </div>
-    );
-  }
-  return (
-    <div className="rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900 space-y-1" data-testid={`omission-request-pending-${id}`}>
-      <p className="flex items-center gap-2 font-semibold"><Clock className="w-4 h-4" />{PENDING_TITLE[request.type]}</p>
-      {request.type === 'remove' && <p className="text-blue-800" data-testid={`omission-unlocked-note-${id}`}>The questions are open: you can answer them now, and the answers follow the normal approval flow.</p>}
-    </div>
-  );
-};
+const RequestBanner = ({ disclosure }) => (
+  <div className="rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm text-blue-800" data-testid={`omission-unlocked-note-${disclosure.disclosure_id}`}>
+    The questions are open: you can answer them now, and the answers follow the normal approval flow.
+  </div>
+);
 
 const OmissionSummary = ({ omission, canEdit, onEdit, onReport, busy }) => (
   <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 space-y-2" data-testid="omission-summary">
@@ -171,9 +156,7 @@ export const GRIOmissionPanel = ({ disclosure, omission, request, canEdit, repor
                          onDone={() => { setFormOpen(false); onChanged(); }} onCancel={() => setFormOpen(false)} />;
   }
   const pending = request?.status === 'pending';
-  const banner = request && (
-    <RequestBanner request={request} disclosure={disclosure} />
-  );
+  const banner = pending && request.type === 'remove' ? <RequestBanner disclosure={disclosure} /> : null;
   if (omission?.reporting_unlocked) return banner;
   if (omission) {
     return (

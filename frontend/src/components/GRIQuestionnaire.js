@@ -55,6 +55,7 @@ import { QuestionVersionHistory } from './QuestionVersionHistory';
 import { StaticNoteBlock } from './StaticNoteBlock';
 import { GRITopicCard, topicSlug } from './GRITopicCard';
 import { GRIOmissionPanel } from './GRIOmissionPanel';
+import { GRIDisclosureTag } from './GRIDisclosureTag';
 import { MiniRing, LiveValueBlock, AddResponseButton, STATUS_ACCENT } from './GRIParts';
 import { Skeleton } from './ui/skeleton';
 import { getCurrentReportingYear, generateReportingYears } from '../utils/reportingYearUtils';
@@ -967,9 +968,10 @@ export default function GRIQuestionnaire({ section, reportingPeriod: externalPer
                         <Ban className="w-3 h-3 mr-1" />
                         Omitted
                       </Badge>
-                    ) : (
+                    ) : (<>
+                      <GRIDisclosureTag disclosure={disclosure} request={omissionRequests[disclosure.disclosure_id]} isAdmin={['admin', 'super_admin'].includes(user?.role)} />
                       <span className="hidden sm:inline font-mono text-xs tabular-nums font-semibold text-stone-600">{completion.completed}/{completion.total}</span>
-                    )}
+                    </>)}
                     <MiniRing percent={ringPercent} color={accent} testId={`disclosure-progress-${disclosure.disclosure_id}`} />
                   </div>
                 </button>
