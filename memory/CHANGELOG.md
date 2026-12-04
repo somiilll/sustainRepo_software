@@ -847,3 +847,9 @@
 - Tested live: PDF upload → reader (REST) → verified answer with proof → peer extraction (3 verified values) → page image restored from object storage after deleting the local cache; both pages render. Not tested: briefing generation, Excel/PDF exports, deep mode, scanned documents, the old-vs-new coexistence for non-admin roles.
 - Also: materiality evidence upload now returns the storage error instead of a crash; materiality/pilot front-end API clients read the app's `message` error field.
 - DB docs: 6 `pilot_*` collections documented (197 collections).
+
+## 2026-12-04 — Credits usage page shows all modules; Peer Benchmarking AI default FY
+- Removed the Credits page and sidebar entry from Repo-Pilot AI; its "Credits" links and the credit badge now open `/credits-usage`.
+- `/credits-usage` (`GET /api/ocr-invoice/usage`) now returns `usage_rows`; the "Per extraction" table is replaced by a "Usage" table: Module (OCR Extraction / Repo-Pilot AI / Peer Benchmarking AI), Document, Who, When, Credits used. Repo-Pilot and peer events no longer appear as "(deleted job)" rows. The OCR per-document and per-record KPIs now use OCR credits only.
+- Peer Benchmarking AI opens on the current financial year (April–March; December 2026 = FY 2026-27). The year list and upload dialogs use the same calculation (the old list used calendar years).
+- NOT TESTED (user said don't test): the Usage table, the removed pages and the default year are unverified. Orgs with Repo-Pilot but without the Uploads entitlement cannot load `/credits-usage` because the usage endpoint sits behind that entitlement.
