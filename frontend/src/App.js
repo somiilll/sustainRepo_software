@@ -71,7 +71,9 @@ import WaterAnalysis from './pages/WaterAnalysis';
 import WasteAnalysis from './pages/WasteAnalysis';
 import SocialAnalysis from './pages/SocialAnalysis';
 import GovernanceAnalysis from './pages/GovernanceAnalysis';
-import MaterialityAssessment from './pages/MaterialityAssessment';
+import MaterialityModule, { MaterialityPublicPage } from './modules/materiality/module/MaterialityModule';
+import SurveyPage, { SharedSurveyPage } from './modules/materiality/module/pages/SurveyPage';
+import PanelPage from './modules/materiality/module/pages/PanelPage';
 import ESGTargetsTab from './components/ESGTargetsTab';
 import WorkflowApproverQueue from './pages/WorkflowApproverQueue';
 import WorkflowTracker from './pages/WorkflowTracker';
@@ -193,6 +195,9 @@ const AppRoutes = () => {
         <Route path="/login" element={user ? <Navigate to={defaultRoute} replace /> : <Login />} />
         <Route path="/cbam/supplier/:token" element={<CbamPublicPage><SupplierPortal /></CbamPublicPage>} />
         <Route path="/cbam/verifier/:token" element={<CbamPublicPage><VerifierPortal /></CbamPublicPage>} />
+        <Route path="/materiality/survey/a/:stoken" element={<MaterialityPublicPage><SharedSurveyPage /></MaterialityPublicPage>} />
+        <Route path="/materiality/survey/:token" element={<MaterialityPublicPage><SurveyPage /></MaterialityPublicPage>} />
+        <Route path="/materiality/panel/:token" element={<MaterialityPublicPage><PanelPage /></MaterialityPublicPage>} />
         <Route path="/vc-verify/:code" element={<ValueChainPublicPage />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/reset-password" element={<ResetPassword />} />
@@ -368,7 +373,7 @@ const AppRoutes = () => {
           <Route path="reporting/brsr" element={<BRSRModule />} />
           <Route path="reporting/gri" element={<GRIModule />} />
           <Route path="reporting/materiality" element={<PlaceholderPage title="Materiality Assessment" />} />
-          <Route path="materiality" element={<MaterialityAssessment />} />
+          <Route path="materiality/*" element={<EntitlementRoute entitlement="materiality" moduleName="Materiality Assessment"><MaterialityModule /></EntitlementRoute>} />
           <Route path="workflow/tracker" element={<AdminRoute><WorkflowTracker /></AdminRoute>} />
           <Route path="workflow/my-task" element={<WorkflowMyTask />} />
           <Route path="workflow/approver-queue" element={<WorkflowApproverQueue />} />

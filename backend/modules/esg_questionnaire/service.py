@@ -264,16 +264,10 @@ class ESGQuestionnaireService:
         
         # General disclosures (GRI 2) apply to every organization, so materiality never filters them
         if filter_by_materiality and section != "general":
-            from modules.materiality.service import materiality_service
-            material_codes = await materiality_service.get_material_topic_codes_for_org(org_id)
-            if material_codes:
-                # Filter configs to only include disclosures from material topics
-                # disclosure_id format is "302-1", topic code is the first part
-                configs = [
-                    c for c in configs
-                    if c.get("disclosure_id", "").split("-")[0] in material_codes
-                ]
-            # If no material topics defined, show all (fallback behavior)
+            from modules.materiality.scope_service import approved_disclosure_ids, in_scope
+            scope_ids = await approved_disclosure_ids(org_id, reporting_period)
+            if scope_ids is not None:
+                configs = [c for c in configs if in_scope(c, scope_ids)]
         
         if not configs:
             return {

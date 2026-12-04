@@ -86,7 +86,13 @@ const sidebarConfig = [
     key: 'materiality',
     label: 'Materiality Assessment',
     icon: 'BarChart3',
-    path: '/materiality',
+    children: [
+      { key: 'materiality.analysis', label: 'Analysis', icon: 'LineChart', path: '/materiality' },
+      { key: 'materiality.assessments', label: 'Assessments', icon: 'ListChecks', path: '/materiality/assessments' },
+      { key: 'materiality.scope', label: 'Reporting Scope', icon: 'Filter', path: '/materiality/scope' },
+      { key: 'materiality.library', label: 'GRI Topic Library', icon: 'Library', path: '/materiality/library' },
+      { key: 'materiality.method', label: 'Methodology', icon: 'Settings2', path: '/materiality/method' },
+    ],
   },
   {
     key: 'reporting',

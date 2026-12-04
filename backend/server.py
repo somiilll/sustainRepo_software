@@ -129,7 +129,9 @@ from modules.esg_records.admin_router import admin_router as esg_records_admin_r
 from modules.esg_assignments.router import router as esg_assignments_router
 from modules.esg_targets.router import router as esg_targets_router
 from modules.esg_kpi_definitions.router import router as esg_kpi_definitions_router
-from modules.materiality.router import router as materiality_router
+from modules.materiality.api.routes import router as materiality_router, public as materiality_survey_public
+from modules.materiality.api.extras import router as materiality_extras_router
+from modules.materiality.api.panel import router as materiality_panel_router, public as materiality_panel_public
 from modules.airports.router import router as airports_router
 
 # Set Playwright browsers path BEFORE any playwright imports
@@ -266,9 +268,6 @@ api_router.include_router(internal_ai_router, tags=["Internal Data AI"])
 # Peer Benchmarking Module
 from modules.benchmarking.router import router as benchmarking_router
 api_router.include_router(benchmarking_router, tags=["Peer Benchmarking"], dependencies=[Depends(require_entitlement("peer_benchmarking"))])
-
-# Materiality Assessment Module
-api_router.include_router(materiality_router, tags=["Materiality Assessment"], dependencies=[Depends(require_entitlement("materiality"))])
 
 # Supplier Assessment Module
 from modules.supplier_assessment.router import router as supplier_assessment_router
@@ -4036,6 +4035,12 @@ from modules.cbam.api import operator as cbam_operator, workflow as cbam_workflo
 from modules.cbam.api.routes import public as cbam_public, router as cbam_router
 for _cbam_router in (cbam_router, cbam_workflow.router, cbam_operator.router):
     app.include_router(_cbam_router, tags=["CBAM"], dependencies=[Depends(require_entitlement("cbam"))])
+
+# Materiality Assessment (own /api/materiality prefix; survey and scoring-panel links are public)
+for _materiality_router in (materiality_router, materiality_extras_router, materiality_panel_router):
+    app.include_router(_materiality_router, tags=["Materiality Assessment"], dependencies=[Depends(require_entitlement("materiality"))])
+for _materiality_public in (materiality_survey_public, materiality_panel_public):
+    app.include_router(_materiality_public, tags=["Materiality public links"])
 from modules.cron_jobs.router import router as cron_jobs_router
 app.include_router(cron_jobs_router)
 from modules.pcf.api.routes import router as pcf_router
