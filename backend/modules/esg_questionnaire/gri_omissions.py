@@ -412,11 +412,8 @@ async def remove_gri_omission(disclosure_id: str = Query(...), reporting_period:
     org_id = _org(current_user)
     keys = {"organization_id": org_id, "reporting_period": reporting_period, "disclosure_id": disclosure_id}
     label = f"GRI {disclosure_id} ({reporting_period})"
-    start_level = await _needs_approval(org_id, current_user, disclosure_id, reporting_period)
-    if start_level:
-        await _store_request(keys, "remove", {}, current_user, start_level)
-        await _audit(AuditAction.UPDATE, current_user, disclosure_id, reporting_period, f"Requested to report {label} instead of omitting it (pending approval)")
-        return {"success": True, "pending_approval": True}
+    if await _approver_entry(org_id, current_user, disclosure_id, reporting_period) is None and not await _is_assignee(org_id, current_user.get("id"), disclosure_id, reporting_period):
+        raise HTTPException(status_code=403, detail="Only admins or users assigned to this disclosure can change its omission")
     previous = await _apply_removal(keys, _actor(current_user))
     if previous:
         await _audit(AuditAction.DELETE, current_user, disclosure_id, reporting_period, f"Removed omission of {label}; it will be reported", _audit_values(previous))
