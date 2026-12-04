@@ -420,8 +420,6 @@
   "ma_topics": "Stores the topics that an assessment evaluates, such as GRI topics or custom topics.",
   "ma_versions": "Stores saved copies of an assessment at key points, such as submission and approval. The system uses them for the history and to compare versions.",
   "material_topics": "Stores the material topics.",
-  "materiality_assessments": "Stores the materiality assessments of the previous materiality module. The system no longer uses it.",
-  "materiality_scores": "Stores the topic scores of the previous materiality module. The system no longer uses it.",
   "mis_report_deliveries": "Stores the delivery settings of scheduled MIS reports.",
   "mis_report_delivery_runs": "Stores each run that delivers an MIS report.",
   "mis_report_history": "Stores each MIS report that the system creates.",

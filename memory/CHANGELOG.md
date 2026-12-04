@@ -838,3 +838,4 @@
 - Removed the logo upload banner/modal and the `PUT/DELETE /api/materiality/org/logo` endpoints. Report covers, survey pages and the Analysis header now use the organisation profile logo (`organizations.logo` file in R2, read in `logo_for`); falls back to the SustainRepo mark. Logos saved as an external URL are not used. Positive path (org with a real stored logo) not verified locally: the dev DB's logo file is missing from storage.
 - `scripts/generate_db_schema_doc.py` now also lists collections that only have `empty_collection_fields`; all 16 `ma_*` collections documented (193 collections).
 - Old materiality module code, page and tests are deleted. Old `materiality_assessments` (2 docs) and `materiality_scores` (7 docs) remain in the dev DB and any staging/prod DB; not dropped.
+- Dropped the old `materiality_assessments` and `materiality_scores` collections from the dev DB (user confirmed unused in prod) and removed their schema entries.

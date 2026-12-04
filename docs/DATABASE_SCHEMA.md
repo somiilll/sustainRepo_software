@@ -19,7 +19,7 @@ The text is in Simplified Technical English (ASD-STE100).
 - **Type**: the data type in MongoDB. A name with a dot, for example `address.city`, is a field inside an object.
 - **Present**: `always` means all sampled documents have the field. `some` means only a part of them have it.
 
-Collections: 193. Last made: 2026-12-04.
+Collections: 191. Last made: 2026-12-04.
 
 ## Collection list
 
@@ -128,8 +128,6 @@ Collections: 193. Last made: 2026-12-04.
 | [`ma_topics`](#ma_topics) | Stores the topics that an assessment evaluates, such as GRI topics or custom topics. |
 | [`ma_versions`](#ma_versions) | Stores saved copies of an assessment at key points, such as submission and approval. The system uses them for the history and to compare versions. |
 | [`material_topics`](#material_topics) | Stores the material topics. |
-| [`materiality_assessments`](#materiality_assessments) | Stores the materiality assessments of the previous materiality module. The system no longer uses it. |
-| [`materiality_scores`](#materiality_scores) | Stores the topic scores of the previous materiality module. The system no longer uses it. |
 | [`mis_report_deliveries`](#mis_report_deliveries) | Stores the delivery settings of scheduled MIS reports. |
 | [`mis_report_delivery_runs`](#mis_report_delivery_runs) | Stores each run that delivers an MIS report. |
 | [`mis_report_history`](#mis_report_history) | Stores each MIS report that the system creates. |
@@ -3085,55 +3083,6 @@ Stores the material topics.
 | `topic_code` | string | always |
 | `topic_name` | string | always |
 | `updated_at` | null | always |
-
-### materiality_assessments
-
-Stores the materiality assessments of the previous materiality module. The system no longer uses it.
-
-| Field | Type | Present |
-| --- | --- | --- |
-| `id` | string | always |
-| `assessment_type` | string | always |
-| `business_cutoff` | number | always |
-| `created_at` | string | always |
-| `created_by` | string | always |
-| `description` | null | always |
-| `name` | string | always |
-| `organization_id` | string | always |
-| `reporting_year` | string | always |
-| `scale_max` | number | always |
-| `scale_min` | number | always |
-| `stakeholder_cutoff` | number | always |
-| `status` | string | always |
-| `updated_at` | null | always |
-| `x_axis_label` | string | always |
-| `y_axis_label` | string | always |
-
-### materiality_scores
-
-Stores the topic scores of the previous materiality module. The system no longer uses it.
-
-| Field | Type | Present |
-| --- | --- | --- |
-| `id` | string | always |
-| `assessment_id` | string | always |
-| `auto_status` | null | always |
-| `business_score` | null | always |
-| `category` | string | always |
-| `created_at` | string | always |
-| `description` | string | always |
-| `final_status` | null | always |
-| `has_override` | boolean | always |
-| `is_material` | boolean | always |
-| `override_is_material` | null | always |
-| `override_reason` | null | always |
-| `score_source` | string | always |
-| `stakeholder_score` | null | always |
-| `topic_code` | string | always |
-| `topic_id` | string | always |
-| `topic_name` | string | always |
-| `updated_at` | null | always |
-| `updated_by` | null | always |
 
 ### mis_report_deliveries
 
