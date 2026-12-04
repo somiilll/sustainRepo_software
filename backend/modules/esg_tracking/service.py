@@ -33,12 +33,38 @@ DUE_SOON_DAYS = 7
 
 
 
+def rollup_gri_subparts(response_map: dict, configs: list) -> None:
+    """GRI answers are stored per sub-part; give each parent question one response so summaries count them."""
+    for config in configs:
+        subs = config.get("sub_questions") or []
+        if not subs or str(config.get("framework") or "").upper() != "GRI":
+            continue
+        key = config["question_key"]
+        found = [p for p in (response_map.get(f"{key}_{sub.get('sub_key', '')}") for sub in subs) if p]
+        if not found:
+            continue
+        filled = sum(1 for p in found if p.get("value") not in (None, "", [], {}))
+        states = {p.get("approval_status") for p in found}
+        approval = next((st for st in ("rejected", "pending_approval") if st in states), None)
+        if approval is None and filled == len(subs) and "approved" in states and states <= {"approved", None}:
+            approval = "approved"
+        stamps = [p["updated_at"] for p in found if p.get("updated_at")]
+        response_map[key] = {
+            "question_key": key, "status": "completed", "approval_status": approval,
+            "value": {"subparts_completed": filled, "total_subparts": len(subs)} if filled == len(subs) else None,
+            "progress": {"filled": filled, "total": len(subs)},
+            "updated_at": max(stamps, key=str) if stamps else None,
+        }
+
+
 def _unfinished_status(response: Optional[dict], config: Optional[dict]) -> Optional[str]:
     """Answers the reporting module counts as in progress (BRSR also draft or still pending) are not complete."""
     progress = (response or {}).get("progress")
     if progress and 0 < progress.get("filled", 0) < progress.get("total", 0):
         return "in_progress"
     frameworks = {str(f).upper() for f in ([config.get("framework")] + list(config.get("frameworks") or [])) if f} if config else set()
+    if frameworks == {"GRI"} and (response or {}).get("approval_status") in ("pending_approval", "rejected"):
+        return "in_progress"
     if not response or not response.get("value") or (frameworks and not frameworks & {"BRSR", "GRI"}):
         return None
     status = response.get("resolved_status") or resolved_status({"question_key": (config or {}).get("question_key"), **response}, (config or {}).get("table_config"))
@@ -208,6 +234,7 @@ class TrackingService:
         response_map = {r["question_key"]: r for r in responses if r.get("question_key")}
         mirror_hidden_dependents(response_map, configs)
         merge_tracker_children(response_map)
+        rollup_gri_subparts(response_map, configs)
         
         # Get all assignments for this org and period
         assignments = await self._assignments.find(
@@ -434,6 +461,7 @@ class TrackingService:
         
         mirror_hidden_dependents(response_map, configs)
         merge_tracker_children(response_map)
+        rollup_gri_subparts(response_map, configs)
         configs = [c for c in configs if c["question_key"] not in TRACKER_EXCLUDED]
 
         # Get assignments
