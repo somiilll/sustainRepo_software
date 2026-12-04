@@ -122,7 +122,7 @@ async def assert_not_omitted(org_id: str, reporting_period: str, question_key: s
     if disclosure_id and await db.gri_omissions.find_one(
             {"organization_id": org_id, "reporting_period": reporting_period, "disclosure_id": disclosure_id,
              "request.status": "pending", "request.type": {"$in": ["omit", "edit"]}}, {"_id": 1}):
-        raise HTTPException(status_code=409, detail=f"Resolve the pending omission request for GRI {disclosure_id} first")
+        raise HTTPException(status_code=409, detail="Cannot save the response as this disclosure is awaiting approval for omission")
     if disclosure_id and disclosure_id in await get_omissions(org_id, reporting_period):
         raise HTTPException(status_code=409, detail=f"GRI {disclosure_id} is omitted for {reporting_period} and cannot be answered")
 

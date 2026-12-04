@@ -316,7 +316,7 @@ export default function GRIQuestionnaire({ section, reportingPeriod: externalPer
       if (status === 'completed') promptAfterSave([responseKey]);
     } catch (error) {
       console.error('Failed to save response:', error);
-      toast.error('Failed to save response');
+      toast.error(error.response?.data?.message || 'Failed to save response');
     } finally {
       setSaving(prev => ({ ...prev, [responseKey]: false }));
     }
@@ -351,7 +351,7 @@ export default function GRIQuestionnaire({ section, reportingPeriod: externalPer
       await fetchDisclosures();
     } catch (error) {
       console.error('Failed to save draft:', error);
-      toast.error('Failed to save draft');
+      toast.error(error.response?.data?.message || 'Failed to save draft');
     } finally {
       setSaving(prev => ({ ...prev, [draftKey]: false }));
     }
@@ -423,7 +423,7 @@ export default function GRIQuestionnaire({ section, reportingPeriod: externalPer
       await fetchDisclosures();
     } catch (error) {
       console.error('Failed to save draft:', error);
-      toast.error('Failed to save draft');
+      toast.error(error.response?.data?.message || 'Failed to save draft');
     } finally {
       setSaving(prev => ({ ...prev, [disclosure.disclosure_id]: false }));
     }
@@ -490,6 +490,10 @@ export default function GRIQuestionnaire({ section, reportingPeriod: externalPer
         r => r.value?.data?.submitted_for_approval
       );
       
+      const failure = results.find(r => r.status === 'rejected');
+      if (failure) {
+        toast.error(failure.reason?.response?.data?.message || 'Failed to save some responses');
+      }
       if (approvalSubmissions.length > 0) {
         toast.info(`${approvalSubmissions.length} response(s) submitted for approval`);
       } else if (successes.length > 0) {
@@ -506,7 +510,7 @@ export default function GRIQuestionnaire({ section, reportingPeriod: externalPer
       }
     } catch (error) {
       console.error('Failed to save disclosure:', error);
-      toast.error('Failed to save responses');
+      toast.error(error.response?.data?.message || 'Failed to save responses');
     } finally {
       setSaving(prev => ({ ...prev, [disclosure.disclosure_id]: false }));
     }
