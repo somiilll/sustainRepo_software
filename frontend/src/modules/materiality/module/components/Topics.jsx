@@ -3,7 +3,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { Library, Plus, Trash2 } from "lucide-react";
 import { api } from "../api";
 import { Badge, ErrorNote, Field, FormSection, Loading, Modal, Segmented } from "../../ui";
-import { EsrsTags, Hint, ThemeDot } from "../shared";
+import { EsrsTags, ThemeDot } from "../shared";
 export default function Topics({ a, reload, canEdit, go }) {
     const [tab, setTab] = useState("suggested");
     const [picked, setPicked] = useState(new Set());
@@ -34,7 +34,7 @@ export default function Topics({ a, reload, canEdit, go }) {
                       <div className="flex flex-wrap items-center gap-2"><ThemeDot theme={s.theme}/><span className="font-medium">{s.title}</span><span className="text-xs text-ink-soft">{s.standard}{s.gri?.length ? ` · GRI ${s.gri.join(", ")}` : ""}</span></div>
                       <p className="mt-0.5 text-[13px] leading-snug text-ink-soft">{s.description}</p>
                       {s.typicality && s.why && <p className="mt-1 text-[13px] leading-snug"><b>{s.typicality === "core" ? "Core for your sector" : s.typicality === "subsector" ? "Typical for your sub-sector" : "Common in your sector"}:</b> {s.why}</p>}
-                      {s.typicality && <p className="mt-0.5 text-[11px] text-ink-soft" title={(s.evidence_sources ?? []).join("\n")}>{s.published ? `Source: ${(s.evidence_sources ?? []).filter((x) => /^(GRI|SASB)/.test(x)).join("; ")}` : "Basis: SustainRepo sector profile (own judgement, not published guidance)"}</p>}
+                      {s.typicality && !s.published && <p className="mt-0.5 text-[11px] text-ink-soft" title={(s.evidence_sources ?? []).join("\n")}>Basis: SustainRepo sector profile (own judgement, not published guidance)</p>}
                       {s.reasons.filter((x) => !/^(Core topic|Common topic|Typical for|GRI |Applies to most)/.test(x)).length > 0 && <p className="mt-0.5 text-[11px] text-ink-soft">Your data: {s.reasons.filter((x) => !/^(Core topic|Common topic|Typical for|GRI |Applies to most)/.test(x)).join("; ")}</p>}
                     </div>
                   </label>))}
@@ -60,7 +60,6 @@ export default function Topics({ a, reload, canEdit, go }) {
             </div>
           </div>)}
         {tab === "custom" && (<div className="flex flex-col gap-3">
-            <Hint>A custom topic must map to at least one GRI disclosure (so its KPIs can be switched on after approval), or be marked narrative-only.</Hint>
             <button className="btn-primary" disabled={!canEdit} onClick={() => setCustom(true)}><Plus size={15}/> New custom topic</button>
           </div>)}
         <div className="mt-3"><ErrorNote error={addMany.error ?? addOne.error}/></div>
@@ -85,20 +84,14 @@ export default function Topics({ a, reload, canEdit, go }) {
 }
 function CustomTopic({ aid, onClose, onDone }) {
     const [name, setName] = useState("");
-    const [ids, setIds] = useState("");
-    const [narr, setNarr] = useState(false);
     const m = useMutation({
-        mutationFn: () => api.post(`/assessments/${aid}/topics`, { name, narrative_only: narr, disclosures: ids.split(/[,\n]/).map((s) => s.trim()).filter(Boolean) }),
+        mutationFn: () => api.post(`/assessments/${aid}/topics`, { name, narrative_only: true, disclosures: [] }),
         onSuccess: onDone,
     });
     return (<Modal title="New custom topic" onClose={onClose} wide={false}>
       <FormSection title="Topic">
         <div className="flex flex-col gap-4">
           <Field label="Name" required><input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Product stewardship"/></Field>
-          <Field label="GRI disclosures to switch on if material" hint='Use the KPI ids, comma separated - e.g. "416-1: 2016, 417-1: 2016"'>
-            <textarea className="input" rows={2} disabled={narr} value={ids} onChange={(e) => setIds(e.target.value)}/>
-          </Field>
-          <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="accent-green-800" checked={narr} onChange={(e) => setNarr(e.target.checked)}/> Narrative only (no KPIs attached)</label>
         </div>
       </FormSection>
       <ErrorNote error={m.error}/>
