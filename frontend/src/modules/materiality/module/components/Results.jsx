@@ -104,7 +104,7 @@ export default function Results({ a, reload, canEdit }) {
           <thead><tr>{(single ? ["Topic", "Magnitude", "Likelihood", "Score", "Outcome", ""] : dbl ? ["Topic", "Impact", "Financial", "Perspective", "Stakeholders (impact / financial)", "Outcome", ""] : ["Topic", "Stakeholders (Y)", "Business (X)", "Priority", "Outcome", ""]).map((h) => <th key={h} className="th">{h}</th>)}</tr></thead>
           <tbody>
             {res.rows.map((r) => (<tr key={r.topic_id} className="cursor-pointer hover:bg-gray-50/70" onClick={() => setSel(r)}>
-                <td className="td"><span className="flex flex-wrap items-center gap-2 font-medium"><span className="flex h-5 min-w-[1.6rem] items-center justify-center rounded-full bg-gray-100 px-1 text-[10px] font-semibold text-ink-soft">{codes[r.topic_id]}</span><ThemeDot theme={r.theme}/>{r.name}<GriTag family={r.family} esrsCode={r.esrs_code} families={r.families}/><SdgTags sdgs={r.sdgs}/></span></td>
+                <td className="td"><span className="flex flex-wrap items-center gap-2 font-medium"><span className="flex h-5 min-w-[1.6rem] items-center justify-center rounded-full bg-gray-100 px-1 text-[10px] font-semibold text-ink-soft">{codes[r.topic_id]}</span><ThemeDot theme={r.theme}/>{r.name}<GriTag family={r.family} gri={r.gri_no} esrsCode={r.esrs_code} families={r.families}/><SdgTags sdgs={r.sdgs}/></span></td>
                 {single ? <>
                   <td className="td tabular-nums">{r.y?.toFixed(2) ?? "–"}</td><td className="td tabular-nums">{r.x?.toFixed(2) ?? "–"}</td><td className="td tabular-nums">{r.financial?.toFixed(2) ?? "–"}</td>
                 </> : dbl ? <>
@@ -150,7 +150,7 @@ function Explain({ row, groups, dbl, single, canEdit, onClose, onChanged }) {
     const set = useMutation({ mutationFn: () => api.put(`/topics/${row.topic_id}`, { override: { material: mat, justification: why } }), onSuccess: () => { onChanged(); onClose(); } });
     const clear = useMutation({ mutationFn: () => api.put(`/topics/${row.topic_id}`, { override: null }), onSuccess: () => { onChanged(); onClose(); } });
     const d = row.detail;
-    return (<Drawer title={<span className="flex flex-wrap items-center gap-2"><ThemeDot theme={row.theme}/>{row.name}<GriTag family={row.family} esrsCode={row.esrs_code} families={row.families}/><SdgTags sdgs={row.sdgs}/></span>} onClose={onClose}>
+    return (<Drawer title={<span className="flex flex-wrap items-center gap-2"><ThemeDot theme={row.theme}/>{row.name}<GriTag family={row.family} gri={row.gri_no} esrsCode={row.esrs_code} families={row.families}/><SdgTags sdgs={row.sdgs}/></span>} onClose={onClose}>
       <div className="flex flex-col gap-5">
         <div className="flex flex-wrap gap-2">
           {row.complete ? <Badge tone={row.material ? "green" : "gray"}>{row.material ? "Material" : "Not material"}</Badge> : <Badge tone="gray">Not scored</Badge>}

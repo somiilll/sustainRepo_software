@@ -106,7 +106,7 @@ function TraditionalGrid({ a, reload, canEdit, go, refresh, refreshing, updatedA
           </thead>
           <tbody>
             {a.topics.map((t) => (<tr key={t.id}>
-                <td className="td"><span className="flex flex-wrap items-center gap-2 font-medium"><ThemeDot theme={t.theme}/>{t.name}<GriTag family={t.family} esrsCode={t.esrs_code} families={t.families}/></span></td>
+                <td className="td"><span className="flex flex-wrap items-center gap-2 font-medium"><ThemeDot theme={t.theme}/>{t.name}<GriTag family={t.family} gri={t.gri_no} esrsCode={t.esrs_code} families={t.families}/></span></td>
                 {a.groups.map((g, i) => {
                 const k = key(t.id, "stakeholder", g.id);
                 const sv = survey(t.id, g.id);
@@ -184,7 +184,7 @@ function FinancialGrid({ a, reload, canEdit, go, refresh, refreshing, updatedAt 
             const c = cur(t);
             const sc = typeof c.m === "number" && typeof c.l === "number" ? (c.m * c.l) / 5 : rows[t.id]?.financial ?? null;
             return (<tr key={t.id}>
-                  <td className="td"><span className="flex flex-wrap items-center gap-2 font-medium"><ThemeDot theme={t.theme}/>{t.name}<GriTag family={t.family} esrsCode={t.esrs_code} families={t.families}/></span></td>
+                  <td className="td"><span className="flex flex-wrap items-center gap-2 font-medium"><ThemeDot theme={t.theme}/>{t.name}<GriTag family={t.family} gri={t.gri_no} esrsCode={t.esrs_code} families={t.families}/></span></td>
                   <td className="td"><select className="input w-36 py-1.5" disabled={!canEdit} value={c.d} onChange={(e) => set(t.id, { d: e.target.value })}><option value="">–</option><option value="risk">Risk</option><option value="opportunity">Opportunity</option></select></td>
                   <td className="td"><NumberCell disabled={!canEdit} value={c.m} onChange={(v) => set(t.id, { m: v })}/></td>
                   <td className="td"><NumberCell disabled={!canEdit} value={c.l} onChange={(v) => set(t.id, { l: v })}/></td>
@@ -235,7 +235,7 @@ function IroRegister({ a, reload, canEdit, go, refresh, refreshing, updatedAt })
             return (<div key={t.id} className="card">
             <div className="flex flex-wrap items-center gap-3 rounded-t-xl border-b border-line bg-gray-50/60 px-5 py-3">
               <ThemeDot theme={t.theme}/><h3 className="text-[16px] font-semibold">{t.name}</h3>
-              <GriTag family={t.family} esrsCode={t.esrs_code} families={t.families}/><SdgTags sdgs={r?.sdgs}/>
+              <GriTag family={t.family} gri={t.gri_no} esrsCode={t.esrs_code} families={t.families}/><SdgTags sdgs={r?.sdgs}/>
               <div className="ml-auto flex items-center gap-2">
                 {r?.stakeholder_impact != null && <Badge tone="blue">Stakeholders · impact {r.stakeholder_impact.toFixed(1)}</Badge>}
                 {r?.stakeholder_financial != null && <Badge tone="blue">financial {r.stakeholder_financial.toFixed(1)}</Badge>}

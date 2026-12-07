@@ -14,7 +14,7 @@ def compute(assessment: dict, topics: list[dict], iros: list[dict], groups: list
     for t in topics:
         tid = t["id"]
         ts = [s for s in scores if s["topic_id"] == tid]
-        row: dict = {"topic_id": tid, "name": t["name"], "family": t.get("family"), "esrs_code": t.get("esrs_code"), "families": t.get("families"), "sdgs": sdgs_for(t.get("families") or t.get("family")), "theme": t.get("theme"), "esrs": t.get("esrs", []),
+        row: dict = {"topic_id": tid, "name": t["name"], "family": t.get("family"), "gri_no": t.get("gri_no"), "esrs_code": t.get("esrs_code"), "families": t.get("families"), "sdgs": sdgs_for(t.get("families") or t.get("family")), "theme": t.get("theme"), "esrs": t.get("esrs", []),
                      "override": t.get("override")}
         if assessment["type"] == "financial":
             calc = sc.financial_topic(t)

@@ -394,7 +394,7 @@ def build(a: dict, d: dict, r: dict, text: dict, org_name: str, scope: dict | No
     data, extra = [[P(h, "hdr") for h in head]], []
     for i, x in enumerate(rows, 1):
         outcome = "Not scored" if not x["complete"] else ("Material" if x["material"] else "Not material") + (" · override" if x["overridden"] else "")
-        name = P(f"<b>{_esc(x['name'])}</b>" + (f"<br/><font size=7 color='#64748b'>GRI {x['family']}</font>" if x.get("family") and "." not in str(x["family"]) else "")
+        name = P(f"<b>{_esc(x['name'])}</b>" + (f"<br/><font size=7 color='#64748b'>GRI {x.get('gri_no') or x['family']}</font>" if x.get("family") and "." not in str(x["family"]) else "")
                  + (f"<br/><font size=7 color='#64748b'>SDG {', '.join(str(n) for n in x['sdgs'])}</font>" if x.get("sdgs") else ""), "cell")
         if fin:
             data.append([name, _fmt(x["y"]), _fmt(x["x"]), _fmt(x["financial"]), outcome])
@@ -487,7 +487,7 @@ def build(a: dict, d: dict, r: dict, text: dict, org_name: str, scope: dict | No
             S.append(PX(f"Topics that are typical for {_esc(chk['sector'])} but are not material in this assessment, with the organisation's explanation. The basis for calling each one typical is shown under it.", "small"))
             data = [[P(h, "hdr") for h in ("Typical topic", "In this assessment", "Why it is typical for the sector", "Organisation's explanation")]]
             for i in chk["items"]:
-                data.append([P(f"<b>{_esc(i['title'])}</b><br/><font size=7 color='#64748b'>GRI {i['family']}</font>", "cell"), P({"not_material": "Assessed, not material", "unscored": "Not scored yet"}.get(i["status"], "Not assessed"), "cell"),
+                data.append([P(f"<b>{_esc(i['title'])}</b><br/><font size=7 color='#64748b'>GRI {i.get('gri_no') or i['family']}</font>", "cell"), P({"not_material": "Assessed, not material", "unscored": "Not scored yet"}.get(i["status"], "Not assessed"), "cell"),
                              P(_esc(i["why"]) + f"<br/><font size=7 color='#64748b'>Basis: {_esc('; '.join(i['sources']))}</font>", "cell"), P(_esc(i["note"]) if i["note"] else "<font color='#b45309'>No explanation recorded</font>", "cell")])
             S += [Spacer(1, 2), _table(data, [34 * mm, 26 * mm, 62 * mm, CONTENT_W - 122 * mm])]
         else:

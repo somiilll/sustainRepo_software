@@ -143,12 +143,19 @@ def active_standard(family: str, today: date | None = None) -> dict:
     return standard_for(family, today or date.today())
 
 
-def library() -> list[dict]:
-    """All topic families for the topic picker, showing only the standard that is active today: GRI topic standards first,
-    then sector-specific topics."""
+def std_no(family: str | None, fy: str | None = None) -> str | None:
+    """Number shown for a topic: the standard in force for the FY ('102' for family 305 in FY 2026-27); sector topics keep their own id."""
+    if not family or family not in FAMILIES or "." in str(family):
+        return family
+    return standard_for(family, fy_end(fy) if fy else date.today())["standard"].replace("GRI ", "")
+
+
+def library(fy: str | None = None) -> list[dict]:
+    """All topic families for the topic picker, showing the standard in force for the FY (today when no FY is given): GRI topic
+    standards first, then sector-specific topics."""
     out = []
     for f in FAMILIES.values():
-        v = active_standard(f["family"])
+        v = standard_for(f["family"], fy_end(fy) if fy else date.today())
         out.append({"family": f["family"], "kind": f["kind"], "title": f["title"], "theme": f["theme"], "esrs": f["esrs"],
                     "standard": v["standard"], "year": v["year"], "disclosure_count": len(v["disclosures"])})
     return sorted(out, key=lambda x: (x["kind"] != "gri", [int(p) for p in x["family"].split(".")]))

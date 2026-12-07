@@ -28,12 +28,12 @@ export function SdgTags({ sdgs }) {
         return null;
     return <span className="inline-flex flex-wrap gap-0.5">{sdgs.map((n) => <span key={n} title={`SDG ${n} · ${SDG_NAMES[n]}`} className="flex h-[18px] min-w-[18px] items-center justify-center rounded-[3px] px-1 text-[10px] font-bold text-white" style={{ background: SDG_COLOURS[n] }}>{n}</span>)}</span>;
 }
-export function GriTag({ family, esrsCode, families }) {
+export function GriTag({ family, gri, esrsCode, families }) {
     if (esrsCode)
         return <span title={families?.length ? `Covers GRI ${families.join(", ")}` : undefined} className="whitespace-nowrap rounded bg-gray-100 px-1.5 py-0.5 text-[11px] font-normal text-ink-soft">ESRS {esrsCode}{families?.length ? ` · GRI ${families.join(", ")}` : ""}</span>;
     if (!family)
         return null;
-    const label = family.includes(".") ? `GRI ${family.split(".")[0]} · ${family}` : `GRI ${family}`;
+    const label = family.includes(".") ? `GRI ${family.split(".")[0]} · ${family}` : `GRI ${gri ?? family}`;
     return <span className="whitespace-nowrap rounded bg-gray-100 px-1.5 py-0.5 text-[11px] font-normal text-ink-soft">{label}</span>;
 }
 export function ThemeDot({ theme }) {

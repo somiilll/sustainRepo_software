@@ -107,6 +107,8 @@ async def _load(user: User, a: dict) -> dict:
     topics = await db.list_docs("topics", user.org_id, q, sort="created_at")
     topics.sort(key=lambda t: t["created_at"])
     allg = await db.list_docs("groups", user.org_id, q, sort="created_at")
+    for t in topics:
+        t["gri_no"] = gri.std_no(t.get("family"), a.get("fy"))
     return {
         "topics": topics,
         "iros": await db.list_docs("iros", user.org_id, q, sort="created_at"),
@@ -202,9 +204,9 @@ async def me(user: User = Depends(current_user)):
 
 
 @router.get("/library")
-async def library(user: User = Depends(current_user)):
+async def library(fy: str | None = None, user: User = Depends(current_user)):
     allowed = await reportable_families()
-    return {"families": [f for f in gri.library() if f["family"] in allowed], "sectors": sector_rules.sectors(), "esrs_topics": esrs_topics.TOPICS,
+    return {"families": [f for f in gri.library(fy) if f["family"] in allowed], "sectors": sector_rules.sectors(), "esrs_topics": esrs_topics.TOPICS,
             "scales": {"dimensions": scale_ref.DIMENSIONS, "defaults": scale_ref.DEFAULTS},
             "general": {k: {"year": v["year"], "disclosures": v["disclosures"]} for k, v in gri.GENERAL.items()}}
 
@@ -234,14 +236,14 @@ def _suggestion_summary(sector: str | None, subsector: str | None, out: list[dic
 
 
 @router.get("/suggestions")
-async def suggestions(sector: str | None = None, subsector: str | None = None, topic_list: str = "gri", user: User = Depends(current_user)):
+async def suggestions(sector: str | None = None, subsector: str | None = None, topic_list: str = "gri", fy: str | None = None, user: User = Depends(current_user)):
     ad = get_adapter()
     profile = await ad.get_profile(user.org_id)
     allowed = await reportable_families()
     out = [e for e in sector_rules.suggest(sector, profile, subsector) if e["family"] in allowed]
     for e in out:
         f = gri.FAMILIES[e["family"]]
-        e.update(title=f["title"], theme=f["theme"], standard=gri.active_standard(e["family"])["standard"], esrs=f["esrs"], description=describe_topic(e["family"], f["title"]))
+        e.update(title=f["title"], theme=f["theme"], standard=gri.standard_for(e["family"], gri.fy_end(fy) if fy else date.today())["standard"], esrs=f["esrs"], description=describe_topic(e["family"], f["title"]))
     if topic_list == "esrs":
         out = esrs_topics.suggest(out)
     for e in out:
@@ -455,7 +457,7 @@ async def add_suggested(aid: str, body: dict, user: User = Depends(EDITOR)):
     esrs = a["settings"].get("topic_list") == "esrs"
     have = {(t.get("esrs_code") if esrs else t.get("family")) for t in await db.list_docs("topics", user.org_id, {"assessment_id": aid})}
     allowed_families = await reportable_families()
-    sug = {s["family"]: s for s in (await suggestions(a.get("sector"), a.get("subsector"), "esrs" if esrs else "gri", user))["suggestions"]}
+    sug = {s["family"]: s for s in (await suggestions(a.get("sector"), a.get("subsector"), "esrs" if esrs else "gri", a["fy"], user=user))["suggestions"]}
     added = []
     for fam in body.get("families", []):
         if fam in have or fam not in (esrs_topics.BY_CODE if esrs else allowed_families):
@@ -1316,7 +1318,7 @@ async def survey_get(token: str):
         vals = {q["key"]: next((s["value"] for s in mine if s["topic_id"] == t["id"] and s["kind"] == q["kind"] and s.get("criterion") == q.get("criterion")), None) for q in qs}
         cm = next((s.get("comment", "") for s in mine if s["topic_id"] == t["id"] and s.get("comment")), "")
         fam = t.get("family")
-        out.append({"id": t["id"], "name": t["name"], "theme": t.get("theme"), "values": vals, "comment": cm, "gri": f"GRI {fam}" if fam and "." not in str(fam) else (f"ESRS {t['esrs_code']}" if t.get("esrs_code") else None),
+        out.append({"id": t["id"], "name": t["name"], "theme": t.get("theme"), "values": vals, "comment": cm, "gri": f"GRI {gri.std_no(fam, a.get('fy'))}" if fam and "." not in str(fam) else (f"ESRS {t['esrs_code']}" if t.get("esrs_code") else None),
                     "description": describe_topic(fam, t["name"]) if fam else (t.get("description") or t.get("notes") or "A topic specific to this organisation.")})
     mine_sug = [x["text"] async for x in db.col("topic_suggestions").find({"org_id": org, "assessment_id": a["id"], "participant_id": p["id"], "status": "new"})]
     intro = survey_intro({**a, "_topic_count": topics}, org_name, aud)

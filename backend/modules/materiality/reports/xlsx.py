@@ -37,15 +37,15 @@ def build(a: dict, d: dict, r: dict, scope: dict, show_names: bool = False, sugg
     ws.column_dimensions["A"].width, ws.column_dimensions["B"].width = 26, 60
     if a["type"] == "financial":
         _sheet(wb, "Results", ["Topic", "GRI", "SDGs", "Magnitude", "Likelihood", "Financial score", "Direction", "Material", "Overridden", "Justification"],
-               [[x["name"], x.get("family") or "custom", ", ".join(str(n) for n in x.get("sdgs") or []), x["y"], x["x"], x["financial"], x.get("direction") or "", "Yes" if x["material"] else "No",
+               [[x["name"], x.get("gri_no") or x.get("family") or "custom", ", ".join(str(n) for n in x.get("sdgs") or []), x["y"], x["x"], x["financial"], x.get("direction") or "", "Yes" if x["material"] else "No",
                  "Yes" if x["overridden"] else "", (x["override"] or {}).get("justification", "")] for x in r["rows"]])
     elif a["type"] == "traditional":
         _sheet(wb, "Results", ["Topic", "GRI", "SDGs", "Stakeholder importance (Y)", "Business importance (X)", "Priority", "Material", "Overridden", "Justification"],
-               [[x["name"], x.get("family") or "custom", ", ".join(str(n) for n in x.get("sdgs") or []), x["y"], x["x"], x["priority"], "Yes" if x["material"] else "No",
+               [[x["name"], x.get("gri_no") or x.get("family") or "custom", ", ".join(str(n) for n in x.get("sdgs") or []), x["y"], x["x"], x["priority"], "Yes" if x["material"] else "No",
                  "Yes" if x["overridden"] else "", (x["override"] or {}).get("justification", "")] for x in r["rows"]])
     else:
         _sheet(wb, "Results", ["Topic", "GRI", "SDGs", "Impact score", "Financial score", "Perspective", "Material", "Overridden", "Justification"],
-               [[x["name"], x.get("family") or "custom", ", ".join(str(n) for n in x.get("sdgs") or []), x["impact"], x["financial"], x["perspective"] or "", "Yes" if x["material"] else "No",
+               [[x["name"], x.get("gri_no") or x.get("family") or "custom", ", ".join(str(n) for n in x.get("sdgs") or []), x["impact"], x["financial"], x["perspective"] or "", "Yes" if x["material"] else "No",
                  "Yes" if x["overridden"] else "", (x["override"] or {}).get("justification", "")] for x in r["rows"]])
         names = {t["id"]: t["name"] for t in d["topics"]}
         det = {i["id"]: i for x in r["rows"] for i in x["detail"]["iros"] if "score" in i}
@@ -73,7 +73,7 @@ def build(a: dict, d: dict, r: dict, scope: dict, show_names: bool = False, sugg
     chk = sector_check(a, d, r)
     if chk["items"]:
         _sheet(wb, "Sector cross-check", ["Typical topic", "GRI", "In this assessment", "Why it is typical for the sector", "Basis / source", "Organisation's explanation"],
-               [[i["title"], i["family"], {"not_material": "Assessed, not material", "unscored": "Not scored yet"}.get(i["status"], "Not assessed"), i["why"], "; ".join(i["sources"]), i["note"]] for i in chk["items"]])
+               [[i["title"], i.get("gri_no") or i["family"], {"not_material": "Assessed, not material", "unscored": "Not scored yet"}.get(i["status"], "Not assessed"), i["why"], "; ".join(i["sources"]), i["note"]] for i in chk["items"]])
     panel_rows = [[names.get(i["topic_id"]), i.get("title", ""), dim, v["median"], v["min"], v["max"], i["panel"]["n"], "Yes" if i["panel"].get("divergent") else "",
                    "Team value" if i.get("manual_lock") else "Panel median", i.get(dim)]
                   for i in d["iros"] if i.get("panel") for dim, v in i["panel"]["dims"].items()]

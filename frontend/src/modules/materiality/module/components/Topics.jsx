@@ -9,8 +9,8 @@ export default function Topics({ a, reload, canEdit, go }) {
     const [picked, setPicked] = useState(new Set());
     const [custom, setCustom] = useState(false);
     const esrs = a.settings.topic_list === "esrs";
-    const sug = useQuery({ queryKey: ["suggestions", a.sector, a.subsector, esrs], queryFn: () => api.get(`/suggestions?sector=${a.sector ?? ""}&subsector=${a.subsector ?? ""}&topic_list=${esrs ? "esrs" : "gri"}`) });
-    const lib = useQuery({ queryKey: ["library"], queryFn: () => api.get("/library") });
+    const sug = useQuery({ queryKey: ["suggestions", a.sector, a.subsector, esrs, a.fy], queryFn: () => api.get(`/suggestions?sector=${a.sector ?? ""}&subsector=${a.subsector ?? ""}&topic_list=${esrs ? "esrs" : "gri"}&fy=${encodeURIComponent(a.fy)}`) });
+    const lib = useQuery({ queryKey: ["library", a.fy], queryFn: () => api.get(`/library?fy=${encodeURIComponent(a.fy)}`) });
     const have = new Set(a.topics.map((t) => (esrs ? t.esrs_code : t.family)));
     const addMany = useMutation({ mutationFn: (families) => api.post(`/assessments/${a.id}/topics/from-suggestions`, { families }), onSuccess: () => { setPicked(new Set()); reload(); } });
     const addOne = useMutation({ mutationFn: (family) => api.post(`/assessments/${a.id}/topics`, esrs ? { esrs_code: family } : { family }), onSuccess: reload });
@@ -72,7 +72,7 @@ export default function Topics({ a, reload, canEdit, go }) {
                 <ThemeDot theme={t.theme}/>
                 <div className="min-w-0 flex-1">
                   <div className="font-medium">{t.name}</div>
-                  <div className="text-xs text-ink-soft">{t.esrs_code ? `ESRS ${t.esrs_code} · GRI ${(t.families ?? []).join(", ")}` : t.family ? `GRI ${t.family}` : t.narrative_only ? "Narrative only" : t.disclosures.join(", ")} {t.source === "suggested" && "· suggested"}</div>
+                  <div className="text-xs text-ink-soft">{t.esrs_code ? `ESRS ${t.esrs_code} · GRI ${(t.families ?? []).join(", ")}` : t.family ? `GRI ${t.gri_no ?? t.family}` : t.narrative_only ? "Narrative only" : t.disclosures.join(", ")} {t.source === "suggested" && "· suggested"}</div>
                 </div>
                 <EsrsTags tags={t.esrs}/>
                 {canEdit && <button className="rounded p-1 text-ink-soft hover:bg-red-50 hover:text-red-600" title="Remove" onClick={() => confirm(`Remove "${t.name}" and its scores?`) && del.mutate(t.id)}><Trash2 size={15}/></button>}

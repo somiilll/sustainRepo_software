@@ -22,7 +22,7 @@ export default function SectorCheck({ a, canEdit }) {
                 const val = draft[i.family] ?? i.note;
                 return (<div key={i.family} className="px-3 py-2.5">
                 <button className="flex w-full items-center gap-2 text-left" onClick={() => setOpen(open === i.family ? null : i.family)}>
-                  <ThemeDot theme={i.theme}/><span className="font-medium">{i.title}</span><span className="text-xs text-ink-soft">GRI {i.family}</span>
+                  <ThemeDot theme={i.theme}/><span className="font-medium">{i.title}</span><span className="text-xs text-ink-soft">GRI {i.gri_no ?? i.family}</span>
                   <Badge tone={i.status === "not_material" ? "blue" : "gray"} tiny>{i.status === "missing" ? "Not in this assessment" : i.status === "unscored" ? "Not scored yet" : "Assessed, not material"}</Badge>
                   {i.note ? <Badge tone="green" tiny>Explained</Badge> : <Badge tone="amber" tiny>No reason yet</Badge>}
                   <ChevronDown size={15} className={`ml-auto shrink-0 text-ink-soft transition ${open === i.family ? "rotate-180" : ""}`}/>

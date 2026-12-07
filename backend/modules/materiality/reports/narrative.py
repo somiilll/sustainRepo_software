@@ -198,7 +198,7 @@ def topic_profiles(a: dict, d: dict, r: dict, scope: dict | None, suggested: dic
             seen = {x for i in iros for x in (i.get("locations") or [i.get("location", "own operations")])}
             bound = ", ".join(x for x in ("upstream", "own operations", "downstream") if x in seen)
         out.append({
-            "name": x["name"], "gri": (f"ESRS {t['esrs_code']} (GRI {', '.join(t.get('families') or [])})" if t.get("esrs_code") else f"GRI {fam}" if fam and "." not in str(fam) else (f"GRI {str(fam).split('.')[0]} sector topic {fam}" if fam else "Custom topic")),
+            "name": x["name"], "gri": (f"ESRS {t['esrs_code']} (GRI {', '.join(t.get('families') or [])})" if t.get("esrs_code") else f"GRI {t.get('gri_no') or fam}" if fam and "." not in str(fam) else (f"GRI {str(fam).split('.')[0]} sector topic {fam}" if fam else "Custom topic")),
             "family": fam or t.get("esrs_code"), "material": x["material"], "description": describe(fam, x["name"]) if fam else (t.get("description") or t.get("notes") or "Organisation-specific topic."),
             "why": why, "basis": _reasons(t, suggested), "sector": sector_evidence.for_topic(a.get("sector"), a.get("subsector"), t.get("families") or fam) if (fam or t.get("families")) else None, "iros": [(i["kind"], i.get("nature"), i.get("title") or "(untitled)") for i in iros][:4],
             "boundary": bound, "kpis": list(dict.fromkeys(kpis.get(x["name"], []))), "comments": comments.get(x["topic_id"], []),
