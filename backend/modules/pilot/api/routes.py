@@ -101,7 +101,7 @@ class Ask(BaseModel):
     include_peers: bool = False               # with no doc_ids: also search peer reports, not only the organisation's own
 
 
-async def _candidates(user: User, body: Ask, token: str | None = None) -> list[dict]:
+async def _candidates(user: User, body: Ask, token: str | None = None) -> tuple[list[dict], dict]:
     docs = {d["id"]: d for d in await _with_peers(user.org_id, await db.list_docs("documents", user.org_id, {"status": "ready"}))}
     if body.doc_ids:
         wanted = [i for i in body.doc_ids if i in docs]
@@ -113,9 +113,18 @@ async def _candidates(user: User, body: Ask, token: str | None = None) -> list[d
         found = [db.clean(p) async for p in cur]
         for p in found:
             p["doc_title"] = docs[p["doc_id"]]["title"]
+    plan = {"domains": [], "fy": None, "wants_evidence": False}
     if body.include_app_data:
-        found += appdata.ghg_facts(await get_adapter().ghg_records(user.org_id, token))
-    return found
+        plan = appdata.route(body.question)
+        fy = plan["fy"] or appdata.current_fy()
+        facts = []
+        if "ghg" in plan["domains"]:
+            facts += [f for f in appdata.ghg_facts(await get_adapter().ghg_records(user.org_id, token)) if not plan["fy"] or f["filters"]["fy"] == plan["fy"]]
+        facts += await appdata.kpi_facts(get_adapter(), user.org_id, plan["domains"], fy, token)
+        for f in facts:
+            f["wants_evidence"] = plan["wants_evidence"]
+        found += facts
+    return found, plan
 
 
 async def _store_answer(org_id: str, data: dict, user: str) -> dict:
@@ -164,10 +173,10 @@ def pick_passages(ranked: list[tuple[dict, float]], top_k: int) -> list[dict]:
 @router.post("/ask")
 async def ask(body: Ask, user: User = Depends(current_user)):
     await credits.require(user.org_id)
-    candidates = await _candidates(user, body)
+    candidates, plan = await _candidates(user, body)
     shown = pick_passages(Index(candidates).search(body.question, 60), settings.top_k)
     base = {"question": body.question, "title": body.question[:120], "doc_ids": body.doc_ids,
-            "include_app_data": body.include_app_data, "include_peers": body.include_peers, "mode": body.mode, "passages_shown": [p["id"] for p in shown]}
+            "include_app_data": body.include_app_data, "internal_data": plan, "include_peers": body.include_peers, "mode": body.mode, "passages_shown": [p["id"] for p in shown]}
     if not shown:
         result = {"found": False, "status": "not_found", "blocks": [], "sources": [], "summary_unverified_numbers": [],
                   "summary": "Nothing in your documents or SustainRepo data matches this question."}

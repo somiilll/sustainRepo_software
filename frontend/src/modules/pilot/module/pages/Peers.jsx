@@ -247,7 +247,7 @@ function KpiRows({ type, d, onPick }) {
                 <button onClick={() => onPick(c, k)} title={type === "derived" ? (c.derived[k.id]?.waiting_on.length ? "Waiting for values to be reviewed" : k.formula) : `${STATUS_TEXT[status]}${value === null && v?.text ? `: ${v.text}` : ""}`} className={`-mr-1.5 inline-flex min-w-[96px] items-center justify-end rounded-lg px-2 py-1.5 text-[13.5px] transition hover:ring-1 hover:ring-line ${best ? "bg-green-50 font-semibold text-green-700" : status === "check" ? "bg-amber-50 text-amber-900" : status === "missing" ? "text-ink-soft" : "text-ink"}`}>
                   <span className="inline-flex items-center gap-1.5">
                     <span className="mr-1"><ChangeMark k={k} c={c.changes?.[k.id]} fy={c.previous_fy}/></span>
-                    {best && <Trophy size={12}/>}<span className="max-w-[118px] truncate tabular-nums">{shown}</span>
+                    {best && <Trophy size={12}/>}<span className="max-w-[118px] truncate tabular-nums">{shown}</span>{type === "derived" && c.derived[k.id]?.as_printed && <span className="rounded bg-sky-50 px-1 text-[9.5px] font-semibold uppercase text-sky-700" title="Not calculated: this is the figure the report prints itself" data-testid="as-printed-tag">printed</span>}
                     <span className="flex w-1.5 justify-center">{type === "extracted" && !c.own && <span className={`h-1.5 w-1.5 rounded-full ${DOT[status]}`}/>}</span>
                   </span>
                 </button>
@@ -288,7 +288,8 @@ function ValueDrawer({ picked, onClose, onChanged }) {
                   <ChangeMark k={kpi} c={company.changes[kpi.id]} fy={company.previous_fy}/>
                 </div>)}
             </div>
-            {company.derived[kpi.id]?.waiting_on.length > 0 && (<Note tone="amber" icon={<AlertTriangle size={15}/>}>Not calculated yet. These inputs are missing or need review: {company.derived[kpi.id].waiting_on.join(", ")}.</Note>)}
+            {company.derived[kpi.id]?.as_printed && (<Note tone="blue" icon={<AlertTriangle size={15}/>}>Shown as printed: the report prints this ratio itself, so it was taken from the report, not calculated.</Note>)}
+            {!company.derived[kpi.id]?.as_printed && company.derived[kpi.id]?.waiting_on.length > 0 && (<Note tone="amber" icon={<AlertTriangle size={15}/>}>Not calculated yet. These inputs are missing or need review: {company.derived[kpi.id].waiting_on.join(", ")}.</Note>)}
             <p className="text-ink-soft">Each input is a published figure in the table below this ratio. Click one to see its page.</p>
           </>) : (<>
             <div className="flex items-center gap-2"><span className={`h-2 w-2 rounded-full ${DOT[status]}`}/><span className="font-medium">{STATUS_TEXT[status]}</span></div>

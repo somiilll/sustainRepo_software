@@ -46,13 +46,29 @@ def previous_canonical(company: dict) -> dict[str, float]:
     return out
 
 
+PRINTED = {"ghg_intensity": "ghg_intensity_printed", "energy_intensity": "energy_intensity_printed",
+           "renewable_share": "renewable_share_printed", "water_intensity": "water_intensity_printed"}
+
+
+def with_printed(derived: dict, inputs: dict) -> set[str]:
+    """Where a ratio cannot be calculated, use the one the report prints. Returns the ratios that came from print."""
+    used = set()
+    for ratio, printed in PRINTED.items():
+        if derived.get(ratio) is None and inputs.get(printed) is not None:
+            derived[ratio] = inputs[printed]
+            used.add(ratio)
+    return used
+
+
 def company_row(company: dict) -> dict:
     """A company with its extracted values plus derived KPIs (derived only from usable inputs)."""
     values = company.get("values") or {}
     current = usable_canonical(values)
     derived = derive(current)
+    as_printed = with_printed(derived, current)
     prev = previous_canonical(company)
     prev_derived = derive(prev)
+    with_printed(prev_derived, prev)
     moves: dict[str, dict] = {}
     for d in DERIVED:
         c = change(derived[d["id"]], prev_derived[d["id"]], d["unit"])
@@ -67,7 +83,7 @@ def company_row(company: dict) -> dict:
         "id": company["id"], "name": company["name"], "fy": company["fy"], "own": bool(company.get("own")),
         "status": company.get("status", "ready"), "doc_id": company.get("doc_id"), "doc_title": company.get("doc_title"),
         "values": values,
-        "derived": {k: {"value": v, "waiting_on": waiting[k]} for k, v in derived.items()},
+        "derived": {k: {"value": v, "waiting_on": waiting[k], "as_printed": k in as_printed} for k, v in derived.items()},
         "previous_fy": previous_fy(company["fy"]), "changes": moves,
     }
 
@@ -106,6 +122,8 @@ def build(companies: list[dict]) -> dict:
         kpis.append({**d, "type": "derived", "ranked": d["better"] is not None,
                      "stats": _stats(d["better"], entries, own_id, d["unit"]) if d["better"] else None})
     for e in EXTRACTED:
+        if e["id"].endswith("_printed"):
+            continue
         better = RANKED_DIRECT.get(e["id"])
         entries = [(r["id"], r["values"][e["id"]]["canonical"]) for r in rows
                    if (r["values"].get(e["id"]) or {}).get("status") in USABLE and r["values"][e["id"]].get("canonical") is not None]

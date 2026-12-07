@@ -1329,3 +1329,7 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 ## 2026-12-07 Materiality collections merged + audit policy
 - Merged ma_tokens->ma_participants (token field), ma_scope_overrides->ma_scopes.overrides, ma_outbox->ma_audit (entity outbox), ma_files->ma_iros.attachments. 12 ma_* collections now.
 - ma_audit starts at first publish (assessments.first_published_at): nothing before is logged (outbox emails excepted); first publish logs a Created entry, later changes log exact field diffs and who.
+
+## 2026-12-07 Peers + Repo-Pilot
+- Peers: consolidated-first prompts; printed-ratio fallback (units ghg_int/energy_int/water_int, *_printed KPIs, as_printed flag); wider retry pass for blank KPIs.
+- Repo-Pilot: appdata.route() picks internal data sets (ghg, water, waste, safety) + FY + evidence request from the question; GHG evidence_url surfaced in sources; internal_data stored on each saved answer (pilot_answers in Mongo).

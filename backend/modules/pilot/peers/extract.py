@@ -15,6 +15,7 @@ from .catalog import BY_ID, EXTRACTED, GROUPS, JUMP, PARTS
 from .units import CANONICAL, MEANINGS, UNIT_KINDS, meaning_factor, parse_value, read_cell, tidy, unit_factor
 
 PER_KPI = 4      # passages searched per KPI
+WIDE_MAX = 36    # most passages sent in the second, wider pass
 
 SYSTEM = """You locate standard sustainability KPIs in an Indian company's BRSR (Business Responsibility and \
 Sustainability Report). Your output is used as audit evidence, so you only point at cells; you never type a \
@@ -50,9 +51,15 @@ When the same KPI is printed in more than one table, prefer the table that follo
 areas or water-stressed locations are subsets, not the company total: do not use them for a company-wide KPI.
 
 Leave a KPI out when the passages do not hold it, when you cannot tell which row or column is right, or when \
-the only candidate is a different measure (for example an intensity instead of a total, or consolidated \
-figures when the row says so and a standalone row exists). A missing KPI is filled in by a person; a wrong \
-one misleads the comparison."""
+the only candidate is a different measure (for example an intensity instead of a total). A missing KPI is \
+filled in by a person; a wrong one misleads the comparison.
+
+Consolidated or standalone: when a report prints both, always use the consolidated figures (the whole group). \
+Use standalone figures only when no consolidated ones are printed for that KPI.
+
+Printed ratios: the KPIs marked "as printed" (intensities and the renewable share) are only used when the \
+report prints that ratio itself. Point at the printed row; never work one out. Copy the unit exactly as printed, \
+including what it is per (per rupee, per ₹ crore, per million ₹)."""
 
 SCHEMA = {
     "type": "object", "additionalProperties": False, "required": ["picks"],
@@ -68,7 +75,7 @@ SCHEMA = {
 }
 
 
-def candidates(passages: list[dict], group: str, only: set[str] | None = None) -> list[dict]:
+def candidates(passages: list[dict], group: str, only: set[str] | None = None, wide: bool = False) -> list[dict]:
     """Passages most likely to hold the group's KPIs, best first, without repeats.
 
     Tables for most KPIs; KPIs marked in_text (printed as a sentence, like turnover) also search running text.
@@ -76,15 +83,20 @@ def candidates(passages: list[dict], group: str, only: set[str] | None = None) -
     tables, everything = Index([p for p in passages if p["kind"] == "table"]), Index(passages)
     out, seen = [], set()
     for kpi in (k for k in EXTRACTED if k["group"] == group and (only is None or k["id"] in only)):
-        index = everything if kpi.get("in_text") else tables
-        found = list(index.search(f"{kpi['label']} {kpi['hint']}", PER_KPI))
+        index = everything if (kpi.get("in_text") or wide) else tables
+        found = list(index.search(f"{kpi['label']} {kpi['hint']}", PER_KPI * 3 if wide else PER_KPI))
         if kpi.get("aka"):       # other names for the same figure add a few passages, they never push the usual ones out
             found += list(index.search(f"{kpi['label']} {kpi['aka']}", 2))
         for p, _ in found:
-            if p["id"] not in seen:
-                seen.add(p["id"])
-                out.append(p)
-    return out
+            near = [p]
+            if wide:        # the passages just before and after: a table's unit or heading often sits beside it
+                at = next((i for i, x in enumerate(passages) if x["id"] == p["id"]), None)
+                near += [passages[j] for j in (at - 1, at + 1) if at is not None and 0 <= j < len(passages)] if at is not None else []
+            for q in near:
+                if q["id"] not in seen:
+                    seen.add(q["id"])
+                    out.append(q)
+    return out[:WIDE_MAX] if wide else out
 
 
 def present(group: str, fy: str, company: str, shown: list[dict], only: set[str] | None = None) -> str:
@@ -261,26 +273,34 @@ async def extract(passages: list[dict], company: str, fy: str, page_words: Calla
     """
     values: dict[str, dict] = {}
     usage = {"calls": 0, "input_tokens": 0, "output_tokens": 0, "errors": []}
-    for group in GROUPS:
-        if only is not None and not any(k["group"] == group and k["id"] in only for k in EXTRACTED):
-            continue
-        shown = candidates(passages, group, only)
+    async def run(group: str, wanted: set[str], wide: bool) -> None:
+        shown = candidates(passages, group, wanted, wide)
         if not shown:
-            continue
+            return
         try:
-            raw, u = await call_json(SYSTEM, present(group, fy, company, shown, only), SCHEMA)
+            raw, u = await call_json(SYSTEM, present(group, fy, company, shown, wanted), SCHEMA)
         except Exception as exc:   # the AI wrapper raises AIUnavailable; any failure leaves the group for a person
             usage["errors"].append(f"{group}: {exc}")
-            continue
+            return
         usage["calls"] += 1
         usage["input_tokens"] += u.get("input_tokens", 0)
         usage["output_tokens"] += u.get("output_tokens", 0)
-        wanted = {k["id"] for k in EXTRACTED if k["group"] == group and (only is None or k["id"] in only)}
         for pick in raw.get("picks") or []:
             if pick.get("kpi") in wanted and pick["kpi"] not in values:
                 rec = check_pick(pick, shown, fy, page_words)
                 if rec:
+                    if wide:
+                        rec["wider_search"] = True
                     values[rec["kpi"]] = rec
+
+    for group in GROUPS:
+        wanted = {k["id"] for k in EXTRACTED if k["group"] == group and (only is None or k["id"] in only)}
+        if wanted:
+            await run(group, wanted, False)
+    for group in GROUPS:     # second chance for what the first pass left blank: more passages, text too, and each one's neighbours
+        left = {k["id"] for k in EXTRACTED if k["group"] == group and (only is None or k["id"] in only) and k["id"] not in values and not k["id"].endswith("_printed")}
+        if left:
+            await run(group, left, True)
     for k in (k for k in EXTRACTED if only is None or k["id"] in only):
         values.setdefault(k["id"], {"kpi": k["id"], "status": "missing", "reason": "Not found in the report",
                                     "text": "", "value": None, "unit_text": "", "canonical": None,

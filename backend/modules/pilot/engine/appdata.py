@@ -5,7 +5,9 @@ records behind it. The AI may quote the sentence; it may not calculate.
 """
 from __future__ import annotations
 
+import re
 from collections import defaultdict
+from datetime import date
 
 
 def fmt(value: float) -> str:
@@ -31,5 +33,51 @@ def ghg_facts(records: list[dict]) -> list[dict]:
             "filters": {"fy": fy, "scope": scope, "facility": fac, "category": cat},
             "record_ids": [r["id"] for r in rows],
             "link": "/environment/ghg/logs",
+            "evidence_count": sum(1 for r in rows if r.get("evidence_url")),
+            "evidence": [{"record_id": r["id"], "url": r["evidence_url"]} for r in rows if r.get("evidence_url")][:25],
         })
+    return facts
+
+
+DOMAINS = {
+    "ghg": {"label": "GHG emissions", "words": ["ghg", "emission", "carbon", "co2", "tco2", "scope 1", "scope 2", "scope 3", "scope1", "scope2", "scope3", "footprint", "greenhouse"]},
+    "water": {"label": "Water", "words": ["water", "withdrawal", "kilolitre", "kl "]},
+    "waste": {"label": "Waste", "words": ["waste", "recycl", "recovered", "landfill", "hazardous"]},
+    "safety": {"label": "Safety", "words": ["ltifr", "injur", "safety", "accident", "lost time"]},
+}
+EVIDENCE_WORDS = ("evidence", "proof", "prove", "bill", "invoice", "supporting", "support document", "audit trail", "source file", "receipt", "backup", "verify")
+_FY = re.compile(r"(?:fy|financial year)?\s*(20\d{2})\s*[-–/]\s*(\d{2,4})", re.I)
+_KPI_BY_DOMAIN = {"water": [("water_withdrawal", "Water withdrawal"), ("water_consumption", "Water consumption")],
+                  "waste": [("waste_generated", "Waste generated"), ("waste_recovered", "Waste recovered")],
+                  "safety": [("ltifr", "LTIFR (lost time injury frequency rate), employees")]}
+
+
+def current_fy() -> str:
+    today = date.today()
+    start = today.year if today.month >= 4 else today.year - 1
+    return f"FY {start}-{str(start + 1)[2:]}"
+
+
+def route(question: str) -> dict:
+    """Which of SustainRepo's own data sets a question is about, for which year, and whether it asks for evidence. Words only, no AI."""
+    q = question.lower() + " "
+    m = _FY.search(q)
+    fy = f"FY {m.group(1)}-{m.group(2)[-2:]}" if m else None
+    return {"domains": [k for k, d in DOMAINS.items() if any(w in q for w in d["words"])], "fy": fy,
+            "wants_evidence": any(w in q for w in EVIDENCE_WORDS)}
+
+
+async def kpi_facts(adapter, org_id: str, domains: list[str], fy: str, token: str | None) -> list[dict]:
+    """Water, waste and safety totals for one year, from the same services as the dashboards."""
+    wanted = [(k, label) for d in domains for k, label in _KPI_BY_DOMAIN.get(d, [])]
+    if not wanted:
+        return []
+    kpis = await adapter.own_kpis(org_id, fy, token)
+    facts = []
+    for k, label in wanted:
+        v = kpis.get(k)
+        if v:
+            facts.append({"kind": "record", "id": f"r:kpi:{fy}:{k}", "title": "SustainRepo data", "text": f"{label} in SustainRepo, {fy}: {v['text']} {v['canonical_unit']}.".replace("  ", " "),
+                          "value": v["text"], "unit": v["canonical_unit"], "filters": {"fy": fy, "kpi": k}, "record_ids": [], "link": "/dashboard",
+                          "evidence_count": 0, "evidence": []})
     return facts

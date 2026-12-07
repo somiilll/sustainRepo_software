@@ -301,7 +301,7 @@ def build(b: dict, org_name: str, generated_by: str, generated_at: str) -> bytes
     method = [
         "Ratios are worked out from each company's own published totals and its own turnover, so every company is measured the same way. Totals are not ranked, because they depend on company size.",
         "The peer median is taken over the peers only and does not include your company. Rank counts all companies.",
-        "Peers report standalone figures; a difference can partly reflect what each company includes in its reporting boundary.",
+        "Peer figures are consolidated where the report prints them; a difference can partly reflect what each company includes in its reporting boundary.",
         "The sentences were written by an AI assistant using only the figures in the comparison, and every figure in them was checked against it. The charts and tables are drawn by code from the same comparison.",
     ]
     story += [_p("About this briefing", st["h2"])] + [Paragraph(esc(m), ParagraphStyle("m", parent=st["small"], leftIndent=9, bulletIndent=0, spaceAfter=2), bulletText="•") for m in method]

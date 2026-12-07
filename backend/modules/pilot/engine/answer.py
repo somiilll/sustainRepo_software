@@ -120,7 +120,8 @@ def check_source(src: dict, shown: list[dict], page_words: Callable[[str, int], 
     out.update({"kind": p["kind"], "passage_id": p["id"]})
     if p["kind"] == "record":
         out.update({"title": p["title"], "evidence": p["text"], "link": p["link"], "filters": p["filters"],
-                    "record_count": len(p["record_ids"])})
+                    "record_count": len(p["record_ids"]), "evidence_count": p.get("evidence_count", 0),
+                    "evidence_files": p.get("evidence", []) if p.get("wants_evidence") else []})
         if quote_fits(out["quote"], p["text"]):
             out["status"] = "verified"
         else:

@@ -20,7 +20,8 @@ class AppAdapter:
             start = year if month >= 4 else year - 1
             rows.append({"id": r["id"], "facility": names.get(r.get("facility_id"), "Organization-level"), "fy": f"FY {start}-{str(start + 1)[2:]}",
                          "period": r["reporting_period"][:7], "scope": {"scope1": "Scope 1", "scope2": "Scope 2", "scope3": "Scope 3"}.get(r.get("scope"), str(r.get("scope"))),
-                         "category": r.get("category") or "", "sub_category": r.get("sub_category") or "", "tco2e": tco2e, "status": str(r.get("status") or "")})
+                         "category": r.get("category") or "", "sub_category": r.get("sub_category") or "", "tco2e": tco2e, "status": str(r.get("status") or ""),
+                         "evidence_url": r.get("evidence_url") or None})
         return rows
 
     async def own_kpis(self, org_id: str, fy: str, token: str | None = None) -> dict[str, dict]:

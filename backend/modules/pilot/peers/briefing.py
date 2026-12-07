@@ -22,7 +22,7 @@ convert, round or estimate anything: a figure you work out yourself cannot be ch
 by your own sense of size.
 - Do not explain causes you cannot see in the facts. If a reason is a guess, leave it out.
 - The figures were already checked against the source reports. Do not question whether they are correct or on the same scale. \nWhere a company has no value for a KPI, say only that the comparison covers fewer companies.
-- Peers report standalone figures and each ratio uses the company's own turnover, so say once, briefly, that a \
+- Peer figures are the consolidated ones (the whole group) where the report prints them, and each ratio uses the company's own turnover, so say once, briefly, that a \
 difference can partly reflect what is in each company's reporting boundary. Do not repeat it elsewhere.
 - Suggest at most three actions, each tied to a KPI where the company trails, and phrased as something to look into, \
 not a promise of what will happen.

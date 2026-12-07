@@ -16,6 +16,13 @@ function Row({ n, s, active, onPick }) {
         {s.kind === "record" && s.filters && (<span className="mt-1 flex flex-wrap gap-1">
             {Object.entries(s.filters).filter(([, v]) => v).map(([k, v]) => <span key={k} className="rounded bg-gray-100 px-1.5 py-0.5 text-[11px] text-ink-soft">{k}: <b className="text-ink">{v}</b></span>)}
           </span>)}
+        {s.kind === "record" && s.record_count > 0 && (<span className="mt-1 block text-[11.5px] text-ink-soft" data-testid="evidence-summary">
+            {s.evidence_count > 0 ? `Evidence attached to ${s.evidence_count} of ${s.record_count} records.` : "No evidence file is attached to these records."}
+            {s.evidence_files?.length > 0 && (<span className="mt-1 flex flex-col gap-0.5">
+                {s.evidence_files.map((f) => <a key={f.record_id} href={f.url} target="_blank" rel="noreferrer" className="truncate text-brand-700 underline" onClick={(e) => e.stopPropagation()}>Evidence for record {f.record_id.slice(0, 8)}</a>)}
+              </span>)}
+            {s.evidence_count > 0 && !s.evidence_files?.length && " Ask for the evidence or proof to list the files."}
+          </span>)}
         {s.status !== "verified" && <span className={`mt-1 block text-[12px] ${s.status === "unverified" ? "text-red-700" : "text-amber-700"}`}>{lab.label}: {s.reason}</span>}
       </span>
     </button>);
