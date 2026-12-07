@@ -27,7 +27,7 @@ export default function Workspace() {
     if (q.isLoading || me.isLoading)
         return <Loading />;
     if (q.error || !q.data)
-        return <div className="p-6"><ErrorNote error={q.error}/></div>;
+        return <div><ErrorNote error={q.error}/></div>;
     const a = q.data;
     const role = me.data?.user.role ?? "viewer";
     const locked = a.status === "approved";
@@ -47,7 +47,7 @@ export default function Workspace() {
     ];
     return (<div>
       <PageHeader icon={<BarChart3 size={22}/>} title={a.name} subtitle={`${a.fy} · ${a.type === "double" ? `Double materiality · ${a.settings.framework}` : a.type === "financial" ? "Financial materiality · magnitude and likelihood" : "Traditional matrix"}`} actions={<><TypeBadge t={a.type}/><StatusBadge s={a.status}/><Link to="/materiality/assessments" className="btn-outline"><ArrowLeft size={15}/> All assessments</Link><button className="btn-outline" onClick={() => setHist(true)}><HistoryIcon size={15}/> Version history</button></>}/>
-      <div className="space-y-5 p-6">
+      <div className="space-y-7 pt-7">
         {locked && (<div className="flex items-center gap-2 rounded-lg border border-green-200 bg-mint px-4 py-2.5 text-sm text-green-800">
             <Lock size={15}/> Approved{a.approved_by ? ` by ${a.approved_by}` : ""} - the assessment is locked and its reporting scope is live for {a.fy}. An admin can reopen it from the Approval step.
           </div>)}

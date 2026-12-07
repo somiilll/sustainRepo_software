@@ -40,7 +40,7 @@ export function DashboardHeader({ title, subtitle, onExport, right, onFilters, a
 }
 /** Page header: the same look as the app's other pages (ModulePageHeader): icon tile, 3xl title, grey subtitle, actions on the right. */
 export function PageHeader({ icon, title, actions, subtitle }) {
-    return (<header className="mx-6 mt-6 flex flex-wrap items-start justify-between gap-4 border-b border-stone-200 pb-5" data-testid="materiality-page-header">
+    return (<header className="flex flex-wrap items-start justify-between gap-4 border-b border-stone-200 pb-5" data-testid="materiality-page-header">
       <div className="flex min-w-0 flex-1 basis-64 items-center gap-3">
         <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg border border-teal-200 bg-teal-50 text-teal-700 shadow-sm">{icon}</span>
         <div className="min-w-0">

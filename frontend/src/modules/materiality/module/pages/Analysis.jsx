@@ -42,7 +42,7 @@ export default function Analysis() {
           <button className="btn-primary" onClick={() => setCreating(true)}><Plus size={16}/> New assessment</button>
         </div>
       </div>
-      <div className="space-y-5 p-6">
+      <div className="space-y-7 pt-7">
         {q.isLoading ? <Loading /> : q.error ? <ErrorNote error={q.error}/> : !cur ? (<div className="card"><Empty icon={<BarChart3 size={22}/>} title="No assessment yet" body="Run a materiality assessment to decide which topics matter. Once it is approved, only the KPIs and reports for those topics are asked." action={<button className="btn-primary" onClick={() => setCreating(true)}><Plus size={16}/> Start an assessment</button>}/></div>) : (<>
             {cur.status !== "approved" && (<div className="flex items-center justify-between rounded-lg border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-800">
                 <span>Showing the assessment in progress - nothing is approved yet{fy ? ` for ${fy}` : ""}, so no KPIs are hidden.</span>
