@@ -10,6 +10,7 @@ from modules.kpi_source.guard import apply_decision
 from typing import Optional, List, Dict, Any, Tuple
 from datetime import datetime, timezone, timedelta
 from shared.database.mongo import db
+from modules.materiality.custom_questions import visible_to, scoped
 from modules.esg_questionnaire.status_rules import mirror_hidden_dependents, merge_tracker_children, resolved_status, TRACKER_EXCLUDED
 from shared.helpers.email import send_email
 
@@ -194,13 +195,13 @@ class TrackingService:
         if domain == TrackingDomain.ALL:
             # Fetch all sections including BRSR section_b/section_c
             configs = await self._configs.find(
-                {"section": {"$in": ["environment", "social", "governance", "section_a", "section_b", "section_c"]}},
+                {"section": {"$in": ["environment", "social", "governance", "section_a", "section_b", "section_c"]}, **visible_to(organization_id)},
                 {"_id": 0}
             ).to_list(5000)
         else:
             section = domain_section_map.get(domain)
             configs = await self._configs.find(
-                {"section": section},
+                {"section": section, **visible_to(organization_id)},
                 {"_id": 0}
             ).to_list(1000)
         
@@ -412,7 +413,7 @@ class TrackingService:
                 ]
             }
         
-        configs = await self._configs.find(config_query, {"_id": 0}).to_list(5000)
+        configs = await self._configs.find(scoped(config_query, organization_id), {"_id": 0}).to_list(5000)
         
         # Filter by materiality for GRI
         if filter_by_materiality and framework_id.upper() == "GRI":
@@ -703,7 +704,7 @@ class TrackingService:
                 ]
             }
         
-        configs = await self._configs.find(config_query, {"_id": 0}).to_list(500)
+        configs = await self._configs.find(scoped(config_query, organization_id), {"_id": 0}).to_list(500)
         if framework_id.lower() == "brsr":
             configs.sort(key=lambda c: c.get("order") or 0)
         
@@ -1312,7 +1313,7 @@ class TrackingService:
                     {"disclosure_id": request.section_id},  # For GRI which uses disclosure_id
                 ]
         
-        configs = await self._configs.find(config_query, {"_id": 0, "question_key": 1, "disclosure_id": 1}).to_list(500)
+        configs = await self._configs.find(scoped(config_query, organization_id), {"_id": 0, "question_key": 1, "disclosure_id": 1}).to_list(500)
         
         # Filter to specific disclosure IDs if provided
         # Support both question_key and disclosure_id matching
@@ -1326,6 +1327,16 @@ class TrackingService:
                     filtered_configs.append(c)
             configs = filtered_configs
         
+        if request.framework_id.lower() == "gri" and configs:
+            from modules.materiality.scope_service import approved_disclosure_ids, in_scope
+            scope_ids = await approved_disclosure_ids(organization_id, reporting_period)
+            if scope_ids is not None:
+                before = len(configs)
+                configs = [c for c in configs if in_scope(c, scope_ids)]
+                if before and not configs:
+                    return {"success": False, "error": "Only material topics can be assigned. This topic is not material for the reporting period.",
+                            "created_count": 0, "updated_count": 0, "skipped_count": before}
+
         # Get user IDs - support both legacy single user and new multiple users
         user_ids = request.assigned_user_ids or []
         if request.assigned_to_user_id and request.assigned_to_user_id not in user_ids:
@@ -1715,6 +1726,7 @@ class TrackingService:
             {
                 "section": domain_section,
                 "framework": {"$regex": f"^{framework_id}$", "$options": "i"},
+                **visible_to(organization_id),
             },
             {"_id": 0}
         ).to_list(1000)

@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Library, Plus, Trash2 } from "lucide-react";
+import { Library, Pencil, Plus, Trash2 } from "lucide-react";
 import { api } from "../api";
 import { Badge, ErrorNote, Field, FormSection, Loading, Modal, Segmented } from "../../ui";
 import { EsrsTags, ThemeDot } from "../shared";
@@ -8,6 +8,7 @@ export default function Topics({ a, reload, canEdit, go }) {
     const [tab, setTab] = useState("suggested");
     const [picked, setPicked] = useState(new Set());
     const [custom, setCustom] = useState(false);
+    const [editing, setEditing] = useState(null);
     const esrs = a.settings.topic_list === "esrs";
     const sug = useQuery({ queryKey: ["suggestions", a.sector, a.subsector, esrs, a.fy], queryFn: () => api.get(`/suggestions?sector=${a.sector ?? ""}&subsector=${a.subsector ?? ""}&topic_list=${esrs ? "esrs" : "gri"}&fy=${encodeURIComponent(a.fy)}`) });
     const lib = useQuery({ queryKey: ["library", a.fy], queryFn: () => api.get(`/library?fy=${encodeURIComponent(a.fy)}`) });
@@ -71,30 +72,59 @@ export default function Topics({ a, reload, canEdit, go }) {
                 <ThemeDot theme={t.theme}/>
                 <div className="min-w-0 flex-1">
                   <div className="font-medium">{t.name}</div>
-                  <div className="text-xs text-ink-soft">{t.esrs_code ? `ESRS ${t.esrs_code} · GRI ${(t.families ?? []).join(", ")}` : t.family ? `GRI ${t.gri_no ?? t.family}` : t.narrative_only ? "Narrative only" : t.disclosures.join(", ")} {t.source === "suggested" && "· suggested"}</div>
+                  <div className="text-xs text-ink-soft">{t.esrs_code ? `ESRS ${t.esrs_code} · GRI ${(t.families ?? []).join(", ")}` : t.family ? `GRI ${t.gri_no ?? t.family}` : t.source === "custom" ? `Custom${t.section ? ` · ${t.section}` : ""}${t.questions?.length ? ` · ${t.questions.length} question${t.questions.length > 1 ? "s" : ""}` : " · no questions"}` : t.narrative_only ? "Narrative only" : t.disclosures.join(", ")} {t.source === "suggested" && "· suggested"}</div>
                 </div>
                 <EsrsTags tags={t.esrs}/>
+                {canEdit && t.source === "custom" && <button className="rounded p-1 text-ink-soft hover:bg-gray-100" title="Edit" onClick={() => setEditing(t)}><Pencil size={15}/></button>}
                 {canEdit && <button className="rounded p-1 text-ink-soft hover:bg-red-50 hover:text-red-600" title="Remove" onClick={() => confirm(`Remove "${t.name}" and its scores?`) && del.mutate(t.id)}><Trash2 size={15}/></button>}
               </div>))}
           </div>)}
         <ErrorNote error={del.error}/>
       </FormSection>
-      {custom && <CustomTopic aid={a.id} onClose={() => setCustom(false)} onDone={() => { setCustom(false); reload(); }}/>}
+      {(custom || editing) && <CustomTopic aid={a.id} topic={editing} onClose={() => { setCustom(false); setEditing(null); }} onDone={() => { setCustom(false); setEditing(null); reload(); }}/>}
     </div>);
 }
-function CustomTopic({ aid, onClose, onDone }) {
-    const [name, setName] = useState("");
+const SECTIONS = [["environment", "Environment"], ["social", "Social"], ["governance", "Governance"]];
+function CustomTopic({ aid, topic, onClose, onDone }) {
+    const [name, setName] = useState(topic?.name ?? "");
+    const [section, setSection] = useState(topic?.section ?? "");
+    const [description, setDescription] = useState(topic?.description ?? "");
+    const [qs, setQs] = useState(topic?.questions?.length ? topic.questions : []);
+    const setQ = (i, patch) => setQs((l) => l.map((q, j) => (j === i ? { ...q, ...patch } : q)));
+    const body = { name, section, description, questions: qs.filter((q) => q.text.trim()) };
     const m = useMutation({
-        mutationFn: () => api.post(`/assessments/${aid}/topics`, { name, narrative_only: true, disclosures: [] }),
+        mutationFn: () => (topic ? api.put(`/topics/${topic.id}`, body) : api.post(`/assessments/${aid}/topics`, body)),
         onSuccess: onDone,
     });
-    return (<Modal title="New custom topic" onClose={onClose} wide={false}>
+    return (<Modal title={topic ? "Edit custom topic" : "New custom topic"} onClose={onClose} wide={false}>
       <FormSection title="Topic">
         <div className="flex flex-col gap-4">
           <Field label="Name" required><input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Product stewardship"/></Field>
+          <Field label="Shown in GRI Reporting under" required>
+            <select className="input" value={section} onChange={(e) => setSection(e.target.value)} data-testid="custom-topic-section">
+              <option value="">Choose…</option>
+              {SECTIONS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+            </select>
+          </Field>
+          <Field label="Description" hint="What this topic covers - shown to the people who answer its questions.">
+            <textarea className="input" rows={3} value={description} onChange={(e) => setDescription(e.target.value)} data-testid="custom-topic-description"/>
+          </Field>
+        </div>
+      </FormSection>
+      <FormSection title="Questions" subtitle="Optional. If this topic turns out material, these questions are asked in GRI Reporting and can be assigned like any other GRI question.">
+        <div className="flex flex-col gap-3">
+          {qs.map((q, i) => (<div key={q.id ?? i} className="flex flex-col gap-2 rounded-lg border border-line p-3" data-testid={`custom-question-${i}`}>
+              <textarea className="input" rows={2} placeholder="Question" value={q.text} onChange={(e) => setQ(i, { text: e.target.value })}/>
+              <div className="flex flex-wrap items-center gap-2">
+                <select className="input w-auto" value={q.type ?? "text"} onChange={(e) => setQ(i, { type: e.target.value })}><option value="text">Answer: text</option><option value="number">Answer: number</option></select>
+                {q.type === "number" && <input className="input w-32" placeholder="Unit (optional)" value={q.unit ?? ""} onChange={(e) => setQ(i, { unit: e.target.value })}/>}
+                <button className="ml-auto rounded p-1 text-ink-soft hover:bg-red-50 hover:text-red-600" title="Remove question" onClick={() => setQs((l) => l.filter((_, j) => j !== i))}><Trash2 size={15}/></button>
+              </div>
+            </div>))}
+          <button className="btn-outline w-fit rounded-full" onClick={() => setQs((l) => [...l, { text: "", type: "text", unit: "" }])} data-testid="custom-topic-add-question"><Plus size={15}/> Add question</button>
         </div>
       </FormSection>
       <ErrorNote error={m.error}/>
-      <div className="flex justify-end gap-3"><button className="btn-outline" onClick={onClose}>Cancel</button><button className="btn-primary" disabled={!name || m.isPending} onClick={() => m.mutate()}>Add topic</button></div>
+      <div className="flex justify-end gap-3 pt-2"><button className="btn-outline rounded-full" onClick={onClose}>Cancel</button><button className="btn-primary" disabled={!name || !section || m.isPending} onClick={() => m.mutate()}>{topic ? "Save topic" : "Add topic"}</button></div>
     </Modal>);
 }

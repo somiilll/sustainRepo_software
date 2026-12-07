@@ -783,6 +783,20 @@ export default function GRIQuestionnaire({ section, reportingPeriod: externalPer
             <StaticNoteBlock questionKey={question.question_key} text={question.static_note} editing={isEditing} onClose={() => toggleQuestionEdit(question.question_key)} getAuthHeader={getAuthHeader} onSaved={fetchDisclosures} />
           ) : isEditing ? (
             <div className="space-y-2">
+              {question.input_type === 'number' ? (
+                <div className="flex items-center gap-2">
+                  <input
+                    type="number"
+                    step="any"
+                    value={responses[question.question_key] || ''}
+                    onChange={(e) => handleResponseChange(question.question_key, e.target.value)}
+                    placeholder="Enter a number..."
+                    className="h-10 w-56 rounded-md border border-stone-200 bg-white px-3 text-sm"
+                    data-testid={`input-${question.question_key}`}
+                  />
+                  {question.unit && <span className="text-sm text-text-muted">{question.unit}</span>}
+                </div>
+              ) : (
               <Textarea
                 value={responses[question.question_key] || ''}
                 onChange={(e) => handleResponseChange(question.question_key, e.target.value)}
@@ -791,11 +805,14 @@ export default function GRIQuestionnaire({ section, reportingPeriod: externalPer
                 className="bg-white"
                 data-testid={`input-${question.question_key}`}
               />
+              )}
               <div className="flex justify-between items-center">
                 <div className="flex items-center gap-2">
+                  {question.input_type !== 'number' && (
                   <span className="text-xs text-text-muted">
                     {(responses[question.question_key] || '').length} / {question.validation_rules?.max_length || 10000} characters
                   </span>
+                  )}
                   {/* Show if user has a draft (different from saved value) */}
                   {question.has_user_draft && question.saved_status === 'completed' && (
                     <Badge className="text-xs bg-yellow-100 text-yellow-700">

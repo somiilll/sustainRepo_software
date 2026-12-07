@@ -60,6 +60,6 @@ export function CutoffReasonModal({ busy, error, onClose, onSave }) {
       <p className="mb-3 text-sm text-ink-soft">Scoring has already started, so this change is recorded with your reason and printed in the report.</p>
       <textarea className="input" rows={3} autoFocus placeholder="e.g. The committee agreed a lower impact cut-off so that severe but unlikely impacts stay in view." value={reason} onChange={(e) => setReason(e.target.value)}/>
       <div className="mt-2"><ErrorNote error={error}/></div>
-      <div className="mt-4 flex justify-end gap-3"><button className="btn-outline" onClick={onClose}>Cancel</button><button className="btn-primary" disabled={!reason.trim() || busy} onClick={() => onSave(reason)}>Save cut-offs</button></div>
+      <div className="mt-4 flex justify-end gap-3"><button className="btn-outline rounded-full" onClick={onClose}>Cancel</button><button className="btn-primary" disabled={!reason.trim() || busy} onClick={() => onSave(reason)}>Save cut-offs</button></div>
     </Modal>);
 }

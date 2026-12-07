@@ -14,10 +14,32 @@ def disclosure_key(disclosure_id: str) -> str:
     return re.split(r"[:( ]", (disclosure_id or "").strip(), maxsplit=1)[0]
 
 
+async def find_scope(org_id: str, fy: Optional[str]):
+    """(scope doc, carried) for a year: the scope approved for that year, else the latest earlier approved scope (carried forward)."""
+    if not fy:
+        return None, False
+    exact = await db.col("scopes").find_one({"org_id": org_id, "fy": fy, "status": "active"})
+    if exact:
+        return exact, False
+    from .reference import gri_catalog as gri
+    try:
+        end = gri.fy_end(fy)
+    except Exception:
+        return None, False
+    best = None
+    async for s in db.col("scopes").find({"org_id": org_id, "status": "active"}):
+        try:
+            e = gri.fy_end(s["fy"])
+        except Exception:
+            continue
+        if e < end and (best is None or (e, s.get("seq", 0)) > best[0]):
+            best = ((e, s.get("seq", 0)), s)
+    return (best[1], True) if best else (None, False)
+
+
 async def approved_disclosure_ids(org_id: str, reporting_period: str) -> Optional[Set[str]]:
-    """GRI disclosure numbers (e.g. '305-1') in scope, or None when no assessment is approved for that year (show everything)."""
-    fy = fy_label(reporting_period)
-    sdoc = fy and await db.col("scopes").find_one({"org_id": org_id, "fy": fy, "status": "active"})
+    """GRI disclosure numbers (e.g. '305-1') in scope, or None when no assessment is approved for that year or earlier (show everything)."""
+    sdoc, _ = await find_scope(org_id, fy_label(reporting_period))
     if not sdoc:
         return None
     from .api.routes import _scope_payload

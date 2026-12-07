@@ -217,7 +217,7 @@ export function EditParticipant({ x, a, onClose, onDone }) {
         </div>
       </FormSection>
       <ErrorNote error={m.error}/>
-      <div className="flex justify-end gap-3"><button className="btn-outline" onClick={onClose}>Cancel</button><button className="btn-primary" disabled={!f.email || m.isPending} onClick={() => m.mutate()}>Save</button></div>
+      <div className="flex justify-end gap-3"><button className="btn-outline rounded-full" onClick={onClose}>Cancel</button><button className="btn-primary" disabled={!f.email || m.isPending} onClick={() => m.mutate()}>Save</button></div>
     </Modal>);
 }
 function BulkUpload({ a, onClose, onDone }) {

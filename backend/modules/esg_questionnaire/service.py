@@ -6,6 +6,7 @@ Business logic for config-driven ESG questionnaire system.
 
 import re
 from collections import Counter
+from modules.materiality.custom_questions import visible_to
 import uuid
 from modules.evidence.snapshot import report_evidence_snapshot
 from modules.approval_workflow.approver_chain import DIRECT, entry_level, normalize_chain
@@ -249,6 +250,7 @@ class ESGQuestionnaireService:
             {
                 "framework": "GRI",
                 "section": section,
+                **visible_to(org_id),
             },
             {"_id": 0}
         ).sort([("disclosure_id", 1), ("question_order", 1)]).to_list(500)
@@ -426,6 +428,7 @@ class ESGQuestionnaireService:
                 "question_order": config.get("question_order", 0),
                 "description": config.get("description"),
                 "input_type": config.get("input_type", "textarea"),
+                "unit": config.get("unit"),
                 "response_mode": config.get("response_mode", "single"),
                 "is_required": config.get("is_required", False),
                 "validation_rules": config.get("validation_rules"),

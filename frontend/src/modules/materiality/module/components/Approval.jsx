@@ -91,7 +91,7 @@ export default function Approval({ a, reload, canEdit, role }) {
             <textarea className="input" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. New facility acquired - re-assess water and biodiversity"/>
           </FormSection>
           <ErrorNote error={reopenM.error}/>
-          <div className="flex justify-end gap-3"><button className="btn-outline" onClick={() => setReopen(false)}>Cancel</button><button className="btn-primary" disabled={!reason.trim() || reopenM.isPending} onClick={() => reopenM.mutate()}>Reopen</button></div>
+          <div className="flex justify-end gap-3"><button className="btn-outline rounded-full" onClick={() => setReopen(false)}>Cancel</button><button className="btn-primary" disabled={!reason.trim() || reopenM.isPending} onClick={() => reopenM.mutate()}>Reopen</button></div>
         </Modal>)}
     </div>);
 }

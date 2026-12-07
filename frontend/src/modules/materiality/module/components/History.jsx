@@ -79,7 +79,7 @@ export function VersionHistory({ a, canEdit, onClose }) {
       {snap && (<Modal title="Save version" onClose={() => setSnap(false)} wide={false}>
           <FormSection title="Name this version" subtitle="A frozen copy of the topics, scores and settings as they are now, which you can compare against later."><Field label="Label"><input className="input" autoFocus placeholder="e.g. Before the board review" value={label} onChange={(e) => setLabel(e.target.value)}/></Field></FormSection>
           <ErrorNote error={save.error}/>
-          <div className="flex justify-end gap-3"><button className="btn-outline" onClick={() => setSnap(false)}>Cancel</button><button className="btn-primary" disabled={save.isPending} onClick={() => save.mutate()}>Save</button></div>
+          <div className="flex justify-end gap-3"><button className="btn-outline rounded-full" onClick={() => setSnap(false)}>Cancel</button><button className="btn-primary" disabled={save.isPending} onClick={() => save.mutate()}>Save</button></div>
         </Modal>)}
       {cmp && <CompareDrawer aid={a.id} v={cmp} onClose={() => setCmp(null)}/>}
     </Modal>);

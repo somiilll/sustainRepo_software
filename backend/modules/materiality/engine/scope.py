@@ -51,6 +51,8 @@ def build_scope(material_topics: list[dict], fy: str, always_on: list[str] | Non
         if did in items and items[did]["reason"] == "material":
             return
         t, std = titles.get(did, (did, "Custom"))
+        if did.startswith("MA-") and topic:
+            t, std = topic, "Custom topic"
         items[did] = {"id": did, "title": t, "standard": std, "topic": topic, "reason": reason, "why": why, "legacy": legacy}
 
     for did, why in mandatory_ids(always_on, brsr_core):

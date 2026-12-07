@@ -19,7 +19,7 @@ The text is in Simplified Technical English (ASD-STE100).
 - **Type**: the data type in MongoDB. A name with a dot, for example `address.city`, is a field inside an object.
 - **Present**: `always` means all sampled documents have the field. `some` means only a part of them have it.
 
-Collections: 197. Last made: 2026-12-04.
+Collections: 197. Last made: 2026-12-07.
 
 ## Collection list
 
@@ -85,7 +85,7 @@ Collections: 197. Last made: 2026-12-04.
 | [`esg_frameworks`](#esg_frameworks) | Stores the reporting frameworks, for example GRI and BRSR. |
 | [`esg_kpi_definitions`](#esg_kpi_definitions) | Stores the definitions of KPIs and how the system calculates them. |
 | [`esg_org_configs`](#esg_org_configs) | Stores the ESG settings of each organization, for example the enabled frameworks and the approval workflow. |
-| [`esg_question_configs`](#esg_question_configs) | Stores the questions of the frameworks, with their sub-questions and settings. |
+| [`esg_question_configs`](#esg_question_configs) | Stores the questions of the frameworks, with their sub-questions and settings. Questions of custom materiality topics are stored here too, with the organization_id of the organization that owns them. |
 | [`esg_questionnaire_responses`](#esg_questionnaire_responses) | Stores older answers of questionnaires, grouped by section. |
 | [`esg_record_assignment_history`](#esg_record_assignment_history) | Stores each change to an assignment of a record category. |
 | [`esg_record_categories`](#esg_record_categories) | Stores the categories and subcategories of ESG records. |
@@ -128,7 +128,7 @@ Collections: 197. Last made: 2026-12-04.
 | [`ma_settings`](#ma_settings) | Stores the materiality settings of an organization, such as its logo, always-on disclosures, and the BRSR Core option. |
 | [`ma_tokens`](#ma_tokens) | Stores the survey link tokens of an assessment. |
 | [`ma_topic_suggestions`](#ma_topic_suggestions) | Stores the topics that stakeholders suggest in a survey. A user can accept or reject each suggestion. |
-| [`ma_topics`](#ma_topics) | Stores the topics that an assessment evaluates, such as GRI topics or custom topics. |
+| [`ma_topics`](#ma_topics) | Stores the topics that an assessment evaluates, such as GRI topics or custom topics. A custom topic also keeps its description, its place in GRI Reporting, and its questions. |
 | [`ma_versions`](#ma_versions) | Stores saved copies of an assessment at key points, such as submission and approval. The system uses them for the history and to compare versions. |
 | [`material_topics`](#material_topics) | Stores the material topics. |
 | [`mis_report_deliveries`](#mis_report_deliveries) | Stores the delivery settings of scheduled MIS reports. |
@@ -231,55 +231,60 @@ Stores the audit log of the AI features (Repo-Pilot AI and Peer Benchmarking AI)
 
 | Field | Type | Present |
 | --- | --- | --- |
-| `id` | string | expected |
-| `action` | string | expected |
-| `after` | object, object (changing keys) | expected |
-| `after.ai` | object | expected |
-| `after.created_at` | string | expected |
-| `after.created_by` | string | expected |
-| `after.credits` | number | expected |
-| `after.doc_id` | string | expected |
-| `after.doc_title` | string | expected |
-| `after.error` | null | expected |
-| `after.filename` | string | expected |
-| `after.fy` | string | expected |
-| `after.id` | string | expected |
-| `after.name` | string | expected |
-| `after.org_id` | string | expected |
-| `after.reader` | string | expected |
-| `after.reader_tier` | string | expected |
-| `after.sha256` | string | expected |
-| `after.size_bytes` | integer | expected |
-| `after.source_type` | string | expected |
-| `after.status` | string | expected |
-| `after.title` | string | expected |
-| `after.updated_at` | string | expected |
-| `after.values` | object, object (changing keys) | expected |
-| `at` | string | expected |
-| `before` | null, object | expected |
-| `before.created_at` | string | expected |
-| `before.created_by` | string | expected |
-| `before.doc_id` | string | expected |
-| `before.doc_title` | string | expected |
-| `before.filename` | string | expected |
-| `before.fy` | string | expected |
-| `before.id` | string | expected |
-| `before.name` | string | expected |
-| `before.org_id` | string | expected |
-| `before.reader` | string | expected |
-| `before.reader_tier` | string | expected |
-| `before.sha256` | string | expected |
-| `before.size_bytes` | integer | expected |
-| `before.source_type` | string | expected |
-| `before.status` | string | expected |
-| `before.title` | string | expected |
-| `before.updated_at` | string | expected |
-| `before.values` | object | expected |
-| `entity` | string | expected |
-| `entity_id` | string | expected |
-| `org_id` | string | expected |
-| `user` | string | expected |
-| `feature` | string | expected |
+| `id` | string | always |
+| `action` | string | always |
+| `after` | null, object, object (changing keys) | always |
+| `after.ai` | object | some |
+| `after.created_at` | string | some |
+| `after.created_by` | string | some |
+| `after.credits` | number | some |
+| `after.doc_id` | string | some |
+| `after.doc_title` | string | some |
+| `after.error` | null | some |
+| `after.feature` | string | some |
+| `after.filename` | string | some |
+| `after.fy` | string | some |
+| `after.id` | string | some |
+| `after.name` | string | some |
+| `after.org_id` | string | some |
+| `after.reader` | string | some |
+| `after.reader_tier` | string | some |
+| `after.sha256` | string | some |
+| `after.size_bytes` | integer | some |
+| `after.source_type` | string | some |
+| `after.status` | string | some |
+| `after.title` | string | some |
+| `after.updated_at` | string | some |
+| `after.values` | object, object (changing keys) | some |
+| `at` | string | always |
+| `before` | null, object, object (changing keys) | always |
+| `before.ai` | object | some |
+| `before.created_at` | string | some |
+| `before.created_by` | string | some |
+| `before.credits` | number | some |
+| `before.doc_id` | string | some |
+| `before.doc_title` | string | some |
+| `before.error` | null | some |
+| `before.feature` | string | some |
+| `before.filename` | string | some |
+| `before.fy` | string | some |
+| `before.id` | string | some |
+| `before.name` | string | some |
+| `before.org_id` | string | some |
+| `before.reader` | string | some |
+| `before.reader_tier` | string | some |
+| `before.sha256` | string | some |
+| `before.size_bytes` | integer | some |
+| `before.source_type` | string | some |
+| `before.status` | string | some |
+| `before.title` | string | some |
+| `before.updated_at` | string | some |
+| `before.values` | object, object (changing keys) | some |
+| `entity` | string | always |
+| `entity_id` | string | always |
+| `feature` | string | always |
+| `org_id` | string | always |
+| `user` | string | always |
 
 ### ai_documents
 
@@ -287,29 +292,29 @@ Stores the documents that users upload to the AI features (Repo-Pilot AI and Pee
 
 | Field | Type | Present |
 | --- | --- | --- |
-| `id` | string | expected |
-| `created_at` | string | expected |
-| `created_by` | string | expected |
-| `credits` | number | expected |
-| `filename` | string | expected |
-| `image_only_pages` | list | expected |
-| `note` | string | expected |
-| `org_id` | string | expected |
-| `pages` | integer | expected |
-| `passage_count` | integer | expected |
-| `passages_with_unverified_numbers` | integer | expected |
-| `reader` | string | expected |
-| `reader_pages` | integer | expected |
-| `reader_pages_billed` | integer | expected |
-| `reader_pages_wanted` | integer | expected |
-| `reader_tier` | string | expected |
-| `sha256` | string | expected |
-| `size_bytes` | integer | expected |
-| `status` | string | expected |
-| `table_count` | integer | expected |
-| `title` | string | expected |
-| `updated_at` | string | expected |
-| `feature` | string | expected |
+| `id` | string | always |
+| `created_at` | string | always |
+| `created_by` | string | always |
+| `credits` | integer | always |
+| `feature` | string | always |
+| `filename` | string | always |
+| `image_only_pages` | list | always |
+| `note` | string | always |
+| `org_id` | string | always |
+| `pages` | integer | always |
+| `passage_count` | integer | always |
+| `passages_with_unverified_numbers` | integer | always |
+| `reader` | string | always |
+| `reader_pages` | integer | always |
+| `reader_pages_billed` | integer | always |
+| `reader_pages_wanted` | integer | always |
+| `reader_tier` | string | always |
+| `sha256` | string | always |
+| `size_bytes` | integer | always |
+| `status` | string | always |
+| `table_count` | integer | always |
+| `title` | string | always |
+| `updated_at` | string | always |
 
 ### ai_passages
 
@@ -317,22 +322,22 @@ Stores the passages that the system cuts from a document so that the AI features
 
 | Field | Type | Present |
 | --- | --- | --- |
-| `id` | string | expected |
-| `boxes` | list of objects | expected |
-| `cells` | list | expected |
-| `checked` | boolean | expected |
-| `context` | string | expected |
-| `doc_id` | string | expected |
-| `kind` | string | expected |
-| `n` | integer | expected |
-| `org_id` | string | expected |
-| `page` | integer | expected |
-| `row_index` | list | expected |
-| `rows` | list | expected |
-| `source` | string | expected |
-| `text` | string | expected |
-| `unverified_numbers` | list | expected |
-| `feature` | string | expected |
+| `id` | string | always |
+| `boxes` | list of objects | always |
+| `cells` | list | some |
+| `checked` | boolean | always |
+| `context` | string | some |
+| `doc_id` | string | always |
+| `feature` | string | always |
+| `kind` | string | always |
+| `n` | integer | always |
+| `org_id` | string | always |
+| `page` | integer | always |
+| `row_index` | list | some |
+| `rows` | list | some |
+| `source` | string | always |
+| `text` | string | always |
+| `unverified_numbers` | list | some |
 
 ### airports
 
@@ -2068,7 +2073,7 @@ Stores the ESG settings of each organization, for example the enabled frameworks
 
 ### esg_question_configs
 
-Stores the questions of the frameworks, with their sub-questions and settings.
+Stores the questions of the frameworks, with their sub-questions and settings. Questions of custom materiality topics are stored here too, with the organization_id of the organization that owns them.
 
 | Field | Type | Present |
 | --- | --- | --- |
@@ -2806,37 +2811,33 @@ Stores the materiality assessments of organizations. Each assessment has a type 
 
 | Field | Type | Present |
 | --- | --- | --- |
-| `id` | string | expected |
-| `approval_note` | string | expected |
-| `approved_at` | string | expected |
-| `approved_by` | string | expected |
-| `approved_seq` | integer | expected |
-| `created_at` | string | expected |
-| `created_by` | string | expected |
-| `fy` | string | expected |
-| `name` | string | expected |
-| `org_id` | string | expected |
-| `sector` | string | expected |
-| `settings` | object, object (changing keys) | expected |
-| `settings.business_mode` | string | expected |
-| `settings.criteria_weights` | object | expected |
-| `settings.cutoff_rationale` | string | expected |
-| `settings.material_rule` | string | expected |
-| `settings.modes` | list | expected |
-| `settings.scale` | integer | expected |
-| `settings.survey_about` | string | expected |
-| `settings.survey_contact` | string | expected |
-| `settings.survey_deadline` | string | expected |
-| `settings.survey_instructions` | string | expected |
-| `settings.x_threshold` | number | expected |
-| `settings.y_threshold` | number | expected |
-| `status` | string | expected |
-| `step` | integer | expected |
-| `submitted_by` | string | expected |
-| `subsector` | string | expected |
-| `survey_token` | string | expected |
-| `type` | string | expected |
-| `updated_at` | string | expected |
+| `id` | string | always |
+| `business_token` | string | always |
+| `created_at` | string | always |
+| `created_by` | string | always |
+| `fy` | string | always |
+| `name` | string | always |
+| `org_id` | string | always |
+| `sector` | string | always |
+| `settings` | object | always |
+| `settings.business_mode` | string | always |
+| `settings.criteria_weights` | object | always |
+| `settings.cutoff_rationale` | string | always |
+| `settings.material_rule` | string | always |
+| `settings.modes` | list | always |
+| `settings.scale` | integer | always |
+| `settings.survey_about` | string | always |
+| `settings.survey_contact` | string | always |
+| `settings.survey_deadline` | string | always |
+| `settings.survey_instructions` | string | always |
+| `settings.x_threshold` | number | always |
+| `settings.y_threshold` | number | always |
+| `status` | string | always |
+| `step` | integer | always |
+| `subsector` | string | always |
+| `survey_token` | string | always |
+| `type` | string | always |
+| `updated_at` | string | always |
 
 ### ma_audit
 
@@ -2844,80 +2845,44 @@ Stores the audit log of changes in the materiality module.
 
 | Field | Type | Present |
 | --- | --- | --- |
-| `id` | string | expected |
-| `action` | string | expected |
-| `after` | object, object (changing keys) | expected |
-| `after.action` | string | expected |
-| `after.always_on` | list | expected |
-| `after.approved_at` | string | expected |
-| `after.approved_by` | string | expected |
-| `after.ask` | string | expected |
-| `after.ask_financial` | boolean | expected |
-| `after.assessment_id` | string | expected |
-| `after.assessment_name` | string | expected |
-| `after.audience` | string | expected |
-| `after.brsr_core` | boolean | expected |
-| `after.by` | string | expected |
-| `after.count` | integer | expected |
-| `after.created_at` | string | expected |
-| `after.created_by` | string | expected |
-| `after.disclosure` | string | expected |
-| `after.disclosures` | list | expected |
-| `after.email` | string | expected |
-| `after.email_count` | integer | expected |
-| `after.entered_by` | string | expected |
-| `after.esrs` | list | expected |
-| `after.family` | string | expected |
-| `after.fy` | string | expected |
-| `after.group_id` | string | expected |
-| `after.id` | string | expected |
-| `after.kind` | string | expected |
-| `after.label` | string | expected |
-| `after.last_email_at` | null | expected |
-| `after.last_email_status` | null | expected |
-| `after.material_topics` | list of objects | expected |
-| `after.name` | string | expected |
-| `after.org_id` | string | expected |
-| `after.reason` | string | expected |
-| `after.reasons` | list | expected |
-| `after.responded_at` | null | expected |
-| `after.scope_id` | string | expected |
-| `after.sector` | string | expected |
-| `after.seq` | integer | expected |
-| `after.settings` | object, object (changing keys) | expected |
-| `after.snapshot` | object | expected |
-| `after.source` | string | expected |
-| `after.status` | string | expected |
-| `after.step` | integer | expected |
-| `after.submitted_by` | string | expected |
-| `after.subsector` | string | expected |
-| `after.survey_token` | string | expected |
-| `after.theme` | string | expected |
-| `after.token` | string | expected |
-| `after.type` | string | expected |
-| `after.updated_at` | string | expected |
-| `after.weight` | number | expected |
-| `at` | string | expected |
-| `before` | null, object | expected |
-| `before.created_at` | string | expected |
-| `before.created_by` | string | expected |
-| `before.fy` | string | expected |
-| `before.id` | string | expected |
-| `before.name` | string | expected |
-| `before.org_id` | string | expected |
-| `before.sector` | string | expected |
-| `before.settings` | object | expected |
-| `before.status` | string | expected |
-| `before.step` | integer | expected |
-| `before.submitted_by` | string | expected |
-| `before.subsector` | string | expected |
-| `before.survey_token` | string | expected |
-| `before.type` | string | expected |
-| `before.updated_at` | string | expected |
-| `entity` | string | expected |
-| `entity_id` | string | expected |
-| `org_id` | string | expected |
-| `user` | string | expected |
+| `id` | string | always |
+| `action` | string | always |
+| `after` | object, object (changing keys) | always |
+| `after.approved_at` | string | some |
+| `after.approved_by` | string | some |
+| `after.assessment_id` | string | some |
+| `after.assessment_name` | string | some |
+| `after.created_at` | string | some |
+| `after.created_by` | string | some |
+| `after.disclosures` | list | some |
+| `after.esrs` | list | some |
+| `after.family` | null | some |
+| `after.from` | string | some |
+| `after.fy` | string | some |
+| `after.id` | string | some |
+| `after.material_topics` | list of objects | some |
+| `after.name` | string | some |
+| `after.narrative_only` | boolean | some |
+| `after.org_id` | string | some |
+| `after.reasons` | list | some |
+| `after.reconfirmed_from` | string | some |
+| `after.sector` | string | some |
+| `after.seq` | integer | some |
+| `after.settings` | object | some |
+| `after.source` | string | some |
+| `after.status` | string | some |
+| `after.step` | integer | some |
+| `after.subsector` | string | some |
+| `after.survey_token` | string | some |
+| `after.theme` | string | some |
+| `after.type` | string | some |
+| `after.updated_at` | string | some |
+| `at` | string | always |
+| `before` | null | always |
+| `entity` | string | always |
+| `entity_id` | string | always |
+| `org_id` | string | always |
+| `user` | string | always |
 
 ### ma_files
 
@@ -3069,6 +3034,7 @@ Stores the reporting scope that an approved assessment publishes. The scope is t
 | `fy` | string | expected |
 | `material_topics` | list of objects | expected |
 | `org_id` | string | expected |
+| `reconfirmed_from` | string | expected |
 | `seq` | integer | expected |
 | `status` | string | expected |
 | `type` | string | expected |
@@ -3136,23 +3102,24 @@ Stores the topics that stakeholders suggest in a survey. A user can accept or re
 
 ### ma_topics
 
-Stores the topics that an assessment evaluates, such as GRI topics or custom topics.
+Stores the topics that an assessment evaluates, such as GRI topics or custom topics. A custom topic also keeps its description, its place in GRI Reporting, and its questions.
 
 | Field | Type | Present |
 | --- | --- | --- |
-| `id` | string | expected |
-| `assessment_id` | string | expected |
-| `created_at` | string | expected |
-| `created_by` | string | expected |
-| `disclosures` | list | expected |
-| `esrs` | list | expected |
-| `family` | string | expected |
-| `name` | string | expected |
-| `org_id` | string | expected |
-| `reasons` | list | expected |
-| `source` | string | expected |
-| `theme` | string | expected |
-| `updated_at` | string | expected |
+| `id` | string | always |
+| `assessment_id` | string | always |
+| `created_at` | string | always |
+| `created_by` | string | always |
+| `disclosures` | list | always |
+| `esrs` | list | always |
+| `family` | null | always |
+| `name` | string | always |
+| `narrative_only` | boolean | always |
+| `org_id` | string | always |
+| `reasons` | list | always |
+| `source` | string | always |
+| `theme` | string | always |
+| `updated_at` | string | always |
 
 ### ma_versions
 
@@ -4018,26 +3985,26 @@ Stores the peer companies for Peer Benchmarking AI. Each record is one peer for 
 
 | Field | Type | Present |
 | --- | --- | --- |
-| `id` | string | expected |
-| `ai` | object | expected |
-| `ai.calls` | integer | expected |
-| `ai.errors` | list | expected |
-| `ai.input_tokens` | integer | expected |
-| `ai.mode` | string | expected |
-| `ai.output_tokens` | integer | expected |
-| `created_at` | string | expected |
-| `created_by` | string | expected |
-| `credits` | number | expected |
-| `doc_id` | string | expected |
-| `doc_title` | string | expected |
-| `error` | null | expected |
-| `fy` | string | expected |
-| `name` | string | expected |
-| `org_id` | string | expected |
-| `source_type` | string | expected |
-| `status` | string | expected |
-| `updated_at` | string | expected |
-| `values` | object (changing keys) | expected |
+| `id` | string | always |
+| `ai` | object | always |
+| `ai.calls` | integer | always |
+| `ai.errors` | list | always |
+| `ai.input_tokens` | integer | always |
+| `ai.mode` | string | always |
+| `ai.output_tokens` | integer | always |
+| `created_at` | string | always |
+| `created_by` | string | always |
+| `credits` | number | always |
+| `doc_id` | string | always |
+| `doc_title` | string | always |
+| `error` | null | always |
+| `fy` | string | always |
+| `name` | string | always |
+| `org_id` | string | always |
+| `source_type` | string | always |
+| `status` | string | always |
+| `updated_at` | string | always |
+| `values` | object (changing keys) | always |
 
 ### pending_records
 

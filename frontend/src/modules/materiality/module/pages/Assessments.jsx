@@ -1,11 +1,29 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
-import { BarChart3, ClipboardList, Layers, Plus, Target, Users } from "lucide-react";
+import { BarChart3, ClipboardList, Layers, Plus, RefreshCw, Target, Users } from "lucide-react";
 import { api, fmt } from "../api";
 import { Empty, ErrorNote, KpiCard, Loading, PageHeader } from "../../ui";
 import NewAssessment from "../components/NewAssessment";
 import { StatusBadge, TypeBadge, usePeriods } from "../shared";
+function CarriedScope({ onNew }) {
+    const qc = useQueryClient();
+    const periods = usePeriods();
+    const me = useQuery({ queryKey: ["me"], queryFn: () => api.get("/me") });
+    const fy = periods.current;
+    const scope = useQuery({ queryKey: ["scope", fy], queryFn: () => api.get(`/scope?fy=${encodeURIComponent(fy)}`), enabled: !!fy });
+    const reconfirm = useMutation({ mutationFn: () => api.post("/scope/reconfirm", { fy }), onSuccess: () => { qc.invalidateQueries({ queryKey: ["scope"] }); qc.invalidateQueries({ queryKey: ["assessments"] }); } });
+    const from = scope.data?.carried_from;
+    if (!from)
+        return null;
+    return (<div className="flex flex-wrap items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900" data-testid="materiality-carried-scope">
+      <RefreshCw size={16} className="shrink-0"/>
+      <p className="min-w-0 flex-1">The reporting scope for <b>{fy}</b> is carried forward from <b>{from}</b>. If your material topics have not changed, reconfirm it; otherwise start a new assessment.</p>
+      {me.data?.user?.role === "admin" && <button className="btn-primary rounded-full" disabled={reconfirm.isPending} onClick={() => reconfirm.mutate()} data-testid="materiality-reconfirm-btn">Reconfirm for {fy}</button>}
+      <button className="btn-outline rounded-full" onClick={onNew}>Start new assessment</button>
+      <ErrorNote error={reconfirm.error}/>
+    </div>);
+}
 export default function Assessments() {
     const periodLabel = usePeriods().label;
     const nav = useNavigate();
@@ -19,6 +37,7 @@ export default function Assessments() {
     return (<div>
       <PageHeader icon={<BarChart3 size={22}/>} title="Assessments" actions={<button className="btn-primary" onClick={() => setOpen(true)}><Plus size={16}/> New assessment</button>}/>
       <div className="flex flex-col gap-7 pt-7">
+        <CarriedScope onNew={() => setOpen(true)}/>
         <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
           <KpiCard label="Assessments" value={all.length} icon={<ClipboardList size={18}/>} accent="green" delta={`${approved.length} approved`}/>
           <KpiCard label="Material topics (latest approved)" value={latest ? latest.summary.material : "–"} unit={latest ? `of ${latest.summary.topics}` : ""} icon={<Target size={18}/>} accent="teal" delta={latest ? `${latest.fy} · ${latest.name}` : "No approved assessment yet"} bar={latest ? latest.summary.material / Math.max(1, latest.summary.topics) : undefined}/>

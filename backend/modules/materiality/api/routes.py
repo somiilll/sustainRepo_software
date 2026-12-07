@@ -10,7 +10,8 @@ from datetime import date
 from fastapi import APIRouter, Depends, HTTPException, Response
 
 from ..adapters.base import get_adapter
-from ..scope_service import reportable_families
+from ..custom_questions import topic_disclosure_id
+from ..scope_service import find_scope, reportable_families
 from ..core import db
 from ..core.auth import User, current_user, require_role
 from ..core import mailer
@@ -166,7 +167,8 @@ async def _org_settings(org_id: str) -> dict:
 def _material_topics(rows: list[dict], topics: list[dict]) -> list[dict]:
     by = {t["id"]: t for t in topics}
     return [{"id": r["topic_id"], "family": by[r["topic_id"]].get("family"), "families": by[r["topic_id"]].get("families"), "name": r["name"],
-             "disclosures": by[r["topic_id"]].get("disclosures", [])} for r in rows if r["material"]]
+             "disclosures": by[r["topic_id"]].get("disclosures", []) + ([topic_disclosure_id(r["topic_id"])] if by[r["topic_id"]].get("questions") else [])}
+            for r in rows if r["material"]]
 
 
 async def _scope_overrides(org_id: str, fy: str) -> list[dict]:
@@ -442,11 +444,41 @@ def _topic_doc(aid: str, family: str | None, body: dict) -> dict:
                 "disclosures": [], "source": body.get("source", "library"), "reasons": body.get("reasons", [])}
     if not body.get("name"):
         raise HTTPException(400, "A custom topic needs a name")
-    ids = [str(x) for x in body.get("disclosures", [])]
-    if not ids and not body.get("narrative_only"):
-        raise HTTPException(400, "Map the custom topic to at least one GRI disclosure (e.g. '305-1: 2016'), or mark it narrative-only")
-    return {"assessment_id": aid, "family": None, "name": body["name"], "theme": body.get("theme", "Custom"), "esrs": [],
-            "disclosures": ids, "narrative_only": bool(body.get("narrative_only")), "source": "custom", "reasons": []}
+    section = body.get("section")
+    if section not in CUSTOM_SECTIONS:
+        raise HTTPException(400, "Choose where the topic belongs in GRI Reporting: Environment, Social or Governance")
+    qs = _clean_questions(body.get("questions"))
+    return {"assessment_id": aid, "family": None, "name": body["name"], "theme": CUSTOM_SECTIONS[section], "esrs": [], "description": str(body.get("description") or "").strip(),
+            "section": section, "questions": qs, "disclosures": [], "narrative_only": not qs, "source": "custom", "reasons": []}
+
+
+CUSTOM_SECTIONS = {"environment": "Environment", "social": "Social", "governance": "Governance"}
+
+
+def _clean_questions(raw) -> list[dict]:
+    out = []
+    for q in raw or []:
+        text = str((q or {}).get("text") or "").strip()
+        if not text:
+            continue
+        if (q.get("type") or "text") not in ("text", "number"):
+            raise HTTPException(400, "A question's answer must be text or a number")
+        out.append({"id": q.get("id") or db.new_id()[:6], "text": text[:500], "type": q.get("type") or "text", "unit": str(q.get("unit") or "").strip()[:30]})
+    if len(out) > 20:
+        raise HTTPException(400, "A custom topic can have up to 20 questions")
+    return out
+
+
+async def _sync_custom_configs(org_id: str) -> None:
+    """Make the questions of custom topics available in GRI Reporting (only this organization sees them)."""
+    from shared.database.mongo import db as app_db
+    from ..custom_questions import config_docs
+
+    docs = [c for t in await db.list_docs("topics", org_id) if t.get("source") == "custom" for c in config_docs(org_id, t)]
+    keys = [d["question_key"] for d in docs]
+    for d in docs:
+        await app_db.esg_question_configs.update_one({"question_key": d["question_key"]}, {"$set": d}, upsert=True)
+    await app_db.esg_question_configs.delete_many({"organization_id": org_id, "custom_topic": True, "question_key": {"$nin": keys}})
 
 
 @router.post("/assessments/{aid}/topics")
@@ -493,6 +525,16 @@ async def update_topic(tid: str, body: dict, user: User = Depends(EDITOR)):
         raise HTTPException(404, "Topic not found")
     _unlocked(await _assessment(user, t["assessment_id"]))
     data = {k: body[k] for k in ("name", "td_impact", "td_financial", "fin_magnitude", "fin_likelihood", "fin_direction", "notes", "disclosures") if k in body}
+    if t.get("source") == "custom":
+        if "description" in body:
+            data["description"] = str(body["description"] or "").strip()
+        if "section" in body:
+            if body["section"] not in CUSTOM_SECTIONS:
+                raise HTTPException(400, "Choose Environment, Social or Governance")
+            data.update(section=body["section"], theme=CUSTOM_SECTIONS[body["section"]])
+        if "questions" in body:
+            data["questions"] = _clean_questions(body["questions"])
+            data["narrative_only"] = not data["questions"]
     for k in ("none_impact", "none_financial"):  # "we considered this side and found nothing significant"
         if k in body:
             data[k] = bool(body[k])
@@ -1070,6 +1112,7 @@ async def approve(aid: str, body: dict | None = None, user: User = Depends(APPRO
     await db.col("scopes").update_many({"org_id": user.org_id, "fy": a["fy"], "status": "active"}, {"$set": {"status": "superseded"}})
     sdoc = await db.insert_doc("scopes", user.org_id, {"fy": a["fy"], "assessment_id": aid, "assessment_name": a["name"], "type": a["type"], "status": "active",
                                                        "material_topics": mats, "approved_at": db.now(), "approved_by": user.email, "seq": time.time_ns()}, user.email)
+    await _sync_custom_configs(user.org_id)
     await db.insert_doc("versions", user.org_id, {"assessment_id": aid, "label": f"Approved {db.now()[:10]}", "by": user.email,
                                                   "kind": "approval", "snapshot": {"assessment": a, **d, "results": r}, "scope_id": sdoc["id"]}, user.email)
     updated = await db.update_doc("assessments", user.org_id, aid, {"status": "approved", "approved_by": user.email, "approved_at": db.now(), "approved_seq": time.time_ns(),
@@ -1100,10 +1143,24 @@ async def versions(aid: str, user: User = Depends(current_user)):
 @router.get("/scope")
 async def get_scope(fy: str, user: User = Depends(current_user)):
     """Disclosures SustainRepo should ask for in `fy`. approved=false means: show everything (no gating yet)."""
-    s = await db.col("scopes").find_one({"org_id": user.org_id, "fy": fy, "status": "active"})
+    s, carried = await find_scope(user.org_id, fy)
     if not s:
         return {"approved": False, "fy": fy, "items": [], "match_ids": [], "message": "Materiality not yet approved for this financial year"}
-    return await _scope_payload(user.org_id, db.clean(s))
+    return {**await _scope_payload(user.org_id, db.clean(s)), "fy": fy, "carried_from": s["fy"] if carried else None}
+
+
+@router.post("/scope/reconfirm")
+async def reconfirm_scope(body: dict, user: User = Depends(ADMIN)):
+    """The material topics were reviewed and still hold for this year: the last approved scope is approved again for it."""
+    fy = body.get("fy")
+    s, carried = await find_scope(user.org_id, fy)
+    if not s or not carried:
+        raise HTTPException(409, "There is no earlier approved scope to reconfirm for this year")
+    await db.insert_doc("scopes", user.org_id, {"fy": fy, "assessment_id": s["assessment_id"], "assessment_name": s["assessment_name"], "type": s["type"], "status": "active",
+                                                "material_topics": s["material_topics"], "approved_at": db.now(), "approved_by": user.email, "seq": time.time_ns(),
+                                                "reconfirmed_from": s["fy"]}, user.email)
+    await db.audit(user.org_id, user.email, "scope", fy, "reconfirm", None, {"from": s["fy"]})
+    return await get_scope(fy, user)
 
 
 @router.get("/scope/check")
