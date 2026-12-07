@@ -88,8 +88,9 @@ export default function GRIQuestionnaire({ section, reportingPeriod: externalPer
     const byName = new Map();
     disclosures.forEach((disclosure) => {
       const name = disclosure.material_topic || 'General disclosures';
-      if (!byName.has(name)) byName.set(name, { name, slug: topicSlug(name), standard: disclosure.material_topic_id || '', disclosures: [] });
-      byName.get(name).disclosures.push(disclosure);
+      const key = `${disclosure.material_topic_id || ''}|${name}`;
+      if (!byName.has(key)) byName.set(key, { name, slug: topicSlug(`${name}-${disclosure.material_topic_id || ''}`), standard: disclosure.material_topic_id || '', disclosures: [] });
+      byName.get(key).disclosures.push(disclosure);
     });
     return [...byName.values()];
   }, [disclosures]);
