@@ -859,3 +859,8 @@
 - Checked: collection names resolve as intended and a file round-trips through object storage with the new prefix.
 - `feature` column (`repo_pilot` or `peer_benchmarking`, never "shared") on the three shared collections only: `ai_documents` (where it was uploaded from, `POST /api/pilot/documents?feature=`), `ai_passages` (copied from the document), `ai_audit` (from the record). Feature-only collections (`pilot_answers`, `peers_companies`, `peers_briefings`) have no such column.
 - Bucket default is now `ai-documents` (`R2_BUCKET_AI_DOCUMENTS`). The bucket does not exist yet and the app's R2 key cannot create buckets, so preview `.env` temporarily sets `R2_BUCKET_AI_DOCUMENTS=repo-pilot-dev`; remove that line once `ai-documents` is created.
+
+## 2026-12-04 — Materiality: form clean-up and reporting year format
+- New assessment form: removed the topic-list explanations and the "Optional" hint; Cancel and Create buttons are rounded with space above them.
+- Reporting years in Materiality now follow the organisation's setting and the GHG/questionnaire format: `FY 2026-2027` (financial year) or `CY 2026` (calendar year). `GET /api/materiality/me` returns `periods` (type, label, options, current); create-assessment rejects other formats (old `FY2026-27` is no longer accepted); `gri_catalog.fy_end/fy_start` understand `CY`; the scope gating uses the app's period string as is. Label reads "Financial year" or "Calendar year".
+- Checked by API: `/me` periods for the financial-year test org; `FY 2026-2027` accepted, `FY2026-27` and `CY 2026` rejected for it. The screens were not re-checked in the browser. Test assessment removed.

@@ -155,17 +155,17 @@ def library() -> list[dict]:
 
 
 def fy_end(fy: str) -> date:
-    """'FY2026-27' (Indian FY, Apr-Mar) -> 2027-03-31."""
+    """'FY 2026-2027' (Indian FY, Apr-Mar) -> 2027-03-31; 'CY 2026' (calendar year) -> 2026-12-31."""
     digits = "".join(ch if ch.isdigit() else " " for ch in fy).split()
     year = int(digits[0])
     if year < 100:
         year += 2000
-    return date(year + 1, 3, 31)
+    return date(year, 12, 31) if fy.strip().upper().startswith("CY") else date(year + 1, 3, 31)
 
 
 def fy_start(fy: str) -> date:
     e = fy_end(fy)
-    return date(e.year - 1, 4, 1)
+    return date(e.year, 1, 1) if fy.strip().upper().startswith("CY") else date(e.year - 1, 4, 1)
 
 
 def standard_for(family: str, ref: date) -> dict:

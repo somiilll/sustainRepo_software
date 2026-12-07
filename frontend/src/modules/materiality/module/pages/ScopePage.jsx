@@ -4,10 +4,12 @@ import { Link } from "react-router-dom";
 import { CheckCircle2, Filter, Lock, Plus, Settings2, Trash2 } from "lucide-react";
 import { api, fmt } from "../api";
 import { Badge, Empty, ErrorNote, Field, FormSection, KpiCard, Loading, Modal, PageHeader, Segmented } from "../../ui";
-import { FY_OPTIONS, Hint } from "../shared";
+import { Hint, usePeriods } from "../shared";
 export default function ScopePage() {
     const qc = useQueryClient();
-    const [fy, setFy] = useState("FY2025-26");
+    const periods = usePeriods();
+    const [picked, setFy] = useState("");
+    const fy = picked || periods.current;
     const [f, setF] = useState("all");
     const [q, setQ] = useState("");
     const [add, setAdd] = useState(false);
@@ -22,7 +24,7 @@ export default function ScopePage() {
     const s = sc.data;
     return (<div>
       <PageHeader icon={<Filter size={22}/>} title="Reporting Scope" subtitle="The KPIs and disclosures SustainRepo asks for, driven by the approved materiality assessment" actions={<>
-          <select className="input w-40 rounded-full" value={fy} onChange={(e) => setFy(e.target.value)}>{FY_OPTIONS.map((x) => <option key={x}>{x}</option>)}</select>
+          <select className="input w-40 rounded-full" value={fy} onChange={(e) => setFy(e.target.value)}>{periods.options.map((x) => <option key={x}>{x}</option>)}</select>
           <button className="btn-outline" onClick={() => setCfg(true)}><Settings2 size={15}/> Always-on KPIs</button>
         </>}/>
       <div className="space-y-5 p-6">

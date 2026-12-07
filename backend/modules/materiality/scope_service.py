@@ -6,9 +6,8 @@ from .core import db
 
 
 def fy_label(reporting_period: str) -> Optional[str]:
-    """'FY 2026-2027' -> 'FY2026-27'."""
-    years = re.findall(r"\d{4}", reporting_period or "")
-    return f"FY{years[0]}-{years[1][2:] if len(years) > 1 else str(int(years[0]) + 1)[2:]}" if years else None
+    """The app's period ("FY 2026-2027" / "CY 2026") is also how assessments store their year."""
+    return (reporting_period or "").strip() or None
 
 
 def disclosure_key(disclosure_id: str) -> str:

@@ -5,8 +5,9 @@ import { BarChart3, ClipboardList, Layers, Plus, Target, Users } from "lucide-re
 import { api, fmt } from "../api";
 import { Empty, ErrorNote, KpiCard, Loading, PageHeader } from "../../ui";
 import NewAssessment from "../components/NewAssessment";
-import { StatusBadge, TypeBadge } from "../shared";
+import { StatusBadge, TypeBadge, usePeriods } from "../shared";
 export default function Assessments() {
+    const periodLabel = usePeriods().label;
     const nav = useNavigate();
     const [open, setOpen] = useState(false);
     const list = useQuery({ queryKey: ["assessments"], queryFn: () => api.get("/assessments") });
@@ -26,7 +27,7 @@ export default function Assessments() {
         </div>
         <div className="card overflow-x-auto">
           {list.isLoading ? <Loading /> : list.error ? <div className="p-5"><ErrorNote error={list.error}/></div> : !all.length ? (<Empty icon={<BarChart3 size={22}/>} title="No assessments yet" body="Start with a traditional matrix or a double-materiality assessment. Once approved, SustainRepo only asks for the KPIs of your material topics." action={<button className="btn-primary" onClick={() => setOpen(true)}><Plus size={16}/> New assessment</button>}/>) : (<table className="w-full">
-              <thead><tr>{["Assessment", "Type", "Financial year", "Topics", "Material", "Scored", "Survey", "Status", "Updated"].map((h) => <th key={h} className="th">{h}</th>)}</tr></thead>
+              <thead><tr>{["Assessment", "Type", periodLabel, "Topics", "Material", "Scored", "Survey", "Status", "Updated"].map((h) => <th key={h} className="th">{h}</th>)}</tr></thead>
               <tbody>
                 {all.map((a) => (<tr key={a.id} className="cursor-pointer hover:bg-gray-50/70" onClick={() => nav(`/materiality/a/${a.id}`)}>
                     <td className="td font-semibold">{a.name}</td>

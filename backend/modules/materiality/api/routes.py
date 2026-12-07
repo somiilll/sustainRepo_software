@@ -184,9 +184,20 @@ async def health():
     return {"ok": True, "families": len(gri.FAMILIES)}
 
 
+def _periods(org: dict) -> dict:
+    """The reporting years this organisation can pick, in the same form the GHG records use ("FY 2026-2027" / "CY 2026")."""
+    today = date.today()
+    financial = org.get("reporting_year_type") == "financial_year"
+    start = today.year if not financial or today.month >= 4 else today.year - 1
+    make = (lambda y: f"FY {y}-{y + 1}") if financial else (lambda y: f"CY {y}")
+    return {"type": "financial_year" if financial else "calendar_year", "label": "Financial year" if financial else "Calendar year",
+            "options": [make(y) for y in range(start - 3, start + 2)], "current": make(start)}
+
+
 @router.get("/me")
 async def me(user: User = Depends(current_user)):
-    return {"user": user.__dict__, "org": await get_adapter().get_org(user.org_id)}
+    org = await get_adapter().get_org(user.org_id)
+    return {"user": user.__dict__, "org": org, "periods": _periods(org)}
 
 
 @router.get("/library")
@@ -270,11 +281,10 @@ async def create_assessment(body: dict, user: User = Depends(EDITOR)):
         raise HTTPException(400, "type must be 'traditional', 'double' or 'financial'")
     if not body.get("name"):
         raise HTTPException(400, "name is required")
-    fy = body.get("fy") or "FY2026-27"
-    try:
-        gri.fy_start(fy)
-    except Exception:
-        raise HTTPException(400, "fy must look like 'FY2026-27'")
+    periods = _periods(await get_adapter().get_org(user.org_id))
+    fy = body.get("fy") or periods["current"]
+    if not re.fullmatch(r"FY \d{4}-\d{4}" if periods["type"] == "financial_year" else r"CY \d{4}", fy):
+        raise HTTPException(400, f"The year must look like '{periods['current']}'")
     st = _default_settings(kind)
     st.update({k: v for k, v in (body.get("settings") or {}).items() if k in st})
     _check_modes(st)

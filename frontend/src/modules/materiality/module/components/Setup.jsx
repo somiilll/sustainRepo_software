@@ -4,7 +4,7 @@ import { ChevronDown } from "lucide-react";
 import { api } from "../api";
 import { ErrorNote, Field, FormSection, Segmented } from "../../ui";
 import { CutoffSection } from "./Cutoffs";
-import { Hint } from "../shared";
+import { Hint, usePeriods } from "../shared";
 const MODES = [
     { key: "external", label: "Survey", tag: "Default", body: "Stakeholders score topics themselves through one survey link. Invitations go out by email and answers arrive automatically." },
     { key: "manual", label: "Manual entry", body: "Your team enters the stakeholder scores in-app - for example after workshops or interviews - and records who or what each view came from." },
@@ -37,13 +37,14 @@ export default function Setup({ a, reload, canEdit, go }) {
     const fin = a.type === "financial";
     const mode = st.modes[0];
     const cw = st.criteria_weights ?? {};
+    const periodLabel = usePeriods().label;
     const cwTotal = Object.values(cw).reduce((x, y) => x + y, 0);
     return (<div className="space-y-4">
-      <FormSection title="Assessment" subtitle="The type and financial year are fixed once created. Sector and sub-sector drive the topic suggestions.">
+      <FormSection title="Assessment" subtitle="The type and reporting year are fixed once created. Sector and sub-sector drive the topic suggestions.">
         <div className="grid gap-4 sm:grid-cols-3">
           <Field label="Name" required><input className="input" disabled={!canEdit} value={name} onChange={(e) => setName(e.target.value)}/></Field>
           <Field label="Type"><input className="input-muted" disabled value={dbl ? "Double materiality" : fin ? "Financial materiality" : "Traditional matrix"}/></Field>
-          <Field label="Financial year"><input className="input-muted" disabled value={a.fy}/></Field>
+          <Field label={periodLabel}><input className="input-muted" disabled value={a.fy}/></Field>
           <Field label="Sector" required><select className="input" disabled={!canEdit} value={sector} onChange={(e) => { setSector(e.target.value); setSub(""); }}><option value="">Select…</option>{sectors.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}</select></Field>
           <Field label="Sub-sector" required={subs.length > 0}><select className="input" disabled={!canEdit || !subs.length} value={sub} onChange={(e) => setSub(e.target.value)}><option value="">{subs.length ? "Select…" : "–"}</option>{subs.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}</select></Field>
         </div>

@@ -1,6 +1,13 @@
 import { RefreshCw } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { api } from "./api";
 import { Badge } from "../ui";
-export const FY_OPTIONS = ["FY2024-25", "FY2025-26", "FY2026-27", "FY2027-28", "FY2028-29"];
+/** The organisation's reporting years, in the same form as GHG records: "FY 2026-2027" (financial) or "CY 2026" (calendar). */
+export function usePeriods() {
+    const me = useQuery({ queryKey: ["me"], queryFn: () => api.get("/me") });
+    const p = me.data?.periods;
+    return { options: p?.options ?? [], current: p?.current ?? "", label: p?.label ?? "Financial year", ready: !!p };
+}
 export const THEME_COLOR = {
     Environment: "#10b981", Social: "#3b82f6", Governance: "#8b5cf6", Economic: "#f59e0b", Custom: "#64748b",
 };

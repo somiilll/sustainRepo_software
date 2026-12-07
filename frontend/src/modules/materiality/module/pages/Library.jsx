@@ -3,12 +3,13 @@ import { useQuery } from "@tanstack/react-query";
 import { Library as LibIcon } from "lucide-react";
 import { api } from "../api";
 import { Badge, Drawer, Loading, PageHeader, Segmented } from "../../ui";
-import { EsrsTags, Hint, ThemeDot } from "../shared";
+import { EsrsTags, Hint, ThemeDot, usePeriods } from "../shared";
 export default function Library() {
     const [theme, setTheme] = useState("All");
     const [open, setOpen] = useState(null);
+    const periods = usePeriods();
     const lib = useQuery({ queryKey: ["library"], queryFn: () => api.get("/library") });
-    const fam = useQuery({ queryKey: ["family", open], queryFn: () => api.get(`/library/${open}?fy=FY2027-28`), enabled: !!open });
+    const fam = useQuery({ queryKey: ["family", open, periods.current], queryFn: () => api.get(`/library/${open}?fy=${encodeURIComponent(periods.current)}`), enabled: !!open && periods.ready });
     const rows = (lib.data?.families ?? []).filter((f) => theme === "All" || (theme === "Sector-specific" ? f.kind === "sector" : f.kind === "gri" && f.theme === theme));
     return (<div>
       <PageHeader icon={<LibIcon size={22}/>} title="GRI Topic Library" subtitle="Topic standards and the KPI ids they switch on"/>

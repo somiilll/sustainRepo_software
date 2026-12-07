@@ -6,14 +6,15 @@ import { ArrowDownRight, ArrowUpRight, BarChart3, Filter, Layers, Plus, Target, 
 import { api, fmt } from "../api";
 import { Badge, ChartCard, Empty, ErrorNote, KpiCard, Loading } from "../../ui";
 import { CodeLegend, CodedBubble, topicCodes } from "../components/IroViews";
-import { FY_OPTIONS, StatusBadge, ThemeDot, TypeBadge, typeLabel } from "../shared";
+import { StatusBadge, usePeriods, ThemeDot, TypeBadge, typeLabel } from "../shared";
 import { LogoTile, useOrgLogo } from "../components/LogoModal";
 import NewAssessment from "../components/NewAssessment";
 export default function Analysis() {
     const nav = useNavigate();
+    const periods = usePeriods();
     const [fy, setFy] = useState("");
     const [creating, setCreating] = useState(false);
-    const q = useQuery({ queryKey: ["analysis", fy], queryFn: () => api.get(`/analysis${fy ? `?fy=${fy}` : ""}`) });
+    const q = useQuery({ queryKey: ["analysis", fy], queryFn: () => api.get(`/analysis${fy ? `?fy=${encodeURIComponent(fy)}` : ""}`) });
     const org = useOrgLogo();
     const d = q.data;
     const cur = d?.current;
@@ -37,7 +38,7 @@ export default function Analysis() {
           {cur && <StatusBadge s={cur.status}/>}
         </div>
         <div className="flex items-center gap-3">
-          <select className="input w-36 rounded-full" value={fy} onChange={(e) => setFy(e.target.value)}><option value="">Latest</option>{FY_OPTIONS.map((f) => <option key={f}>{f}</option>)}</select>
+          <select className="input w-36 rounded-full" value={fy} onChange={(e) => setFy(e.target.value)}><option value="">Latest</option>{periods.options.map((f) => <option key={f}>{f}</option>)}</select>
           <button className="btn-primary" onClick={() => setCreating(true)}><Plus size={16}/> New assessment</button>
         </div>
       </div>
