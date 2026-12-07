@@ -8,16 +8,6 @@ const KIND_TONE = {
     created: "green", settings: "gray", topics: "blue", iros: "purple", scores: "blue", survey: "green", stakeholders: "gray", override: "amber", reopened: "red", restored: "amber", status: "green",
 };
 const FILTERS = [["all", "All"], ["topics", "Topics"], ["iros", "IROs"], ["scores", "Scores"], ["survey", "Survey"], ["stakeholders", "Stakeholders"], ["override", "Overrides"], ["settings", "Settings"], ["status", "Status"]];
-/** Which kinds of change belong to which step of the assessment. */
-export const STEP_KINDS = {
-    setup: { label: "Setup", kinds: ["created", "settings"] },
-    topics: { label: "Topics", kinds: ["topics"] },
-    stakeholders: { label: "Stakeholders", kinds: ["stakeholders", "survey"] },
-    business: { label: "Business", kinds: ["stakeholders", "survey"] },
-    scoring: { label: "Scoring", kinds: ["scores", "iros", "survey"] },
-    results: { label: "Results", kinds: ["override"] },
-    approval: { label: "Approval", kinds: ["status", "reopened"] },
-};
 function useHistory(a) {
     return useQuery({ queryKey: ["history", a.id, a.updated_at], queryFn: () => api.get(`/assessments/${a.id}/history`) });
 }
@@ -29,21 +19,6 @@ function Timeline({ items, empty, full }) {
           <div className="min-w-0 flex-1"><div className="text-sm">{h.summary}</div><div className="mt-0.5 flex items-center gap-2 text-xs text-ink-soft"><Badge tone={KIND_TONE[h.kind] ?? "gray"} tiny>{h.kind}</Badge>{h.by} · {fmt.dateTime(h.at)}</div></div>
         </li>))}
     </ol>);
-}
-/** "History" button shown on every step: opens only what changed in that step. */
-export function StepHistory({ a, step }) {
-    const [open, setOpen] = useState(false);
-    const cfg = STEP_KINDS[step];
-    const hist = useHistory(a);
-    if (!cfg)
-        return null;
-    const items = (hist.data ?? []).filter((h) => cfg.kinds.includes(h.kind));
-    return (<>
-      <button className="btn-outline px-3 py-1.5" onClick={() => setOpen(true)} title={`What changed in ${cfg.label}`}><HistoryIcon size={14}/> History</button>
-      {open && (<Drawer title={`${cfg.label} history`} onClose={() => setOpen(false)}>
-          {hist.isLoading ? <Loading /> : <Timeline full items={items} empty={`Nothing has changed in ${cfg.label.toLowerCase()} yet.`}/>}
-        </Drawer>)}
-    </>);
 }
 /** Overall version history for the whole assessment: saved versions to compare against, plus the full activity log. View only. */
 export function VersionHistory({ a, canEdit, onClose }) {
@@ -59,7 +34,7 @@ export function VersionHistory({ a, canEdit, onClose }) {
     const kindLabel = (k) => ({ approval: "Approved", submit: "Submitted", manual: "Saved version", auto: "Automatic" }[k ?? ""] ?? "Version");
     return (<Modal title="Version history" onClose={onClose}>
       <div className="grid gap-5 xl:grid-cols-[1fr_1.1fr]">
-        <FormSection title="Saved versions" subtitle="Taken when you submit or approve, and whenever you save one yourself. Compare any of them with the assessment as it is now." right={canEdit && a.status !== "approved" ? <button className="btn-primary whitespace-nowrap px-4 py-1.5" onClick={() => setSnap(true)}><Camera size={14}/> Save version</button> : undefined}>
+        <FormSection title="Saved versions" right={canEdit && a.status !== "approved" ? <button className="btn-primary whitespace-nowrap px-4 py-1.5" onClick={() => setSnap(true)}><Camera size={14}/> Save version</button> : undefined}>
           {vers.isLoading ? <Loading /> : !vers.data?.length ? <Hint>No saved versions yet. Submitting or approving the assessment creates one, or save one now.</Hint> : (<div className="divide-y divide-line/70 rounded-lg border border-line">
               {vers.data.map((v) => (<div key={v.id} className="flex flex-col gap-2 px-3 py-3">
                   <div className="flex items-start justify-between gap-2"><div className="min-w-0 font-medium">{v.label}</div><Badge tone={v.kind === "approval" ? "green" : v.kind === "auto" ? "gray" : "blue"} tiny>{kindLabel(v.kind)}</Badge></div>

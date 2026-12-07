@@ -12,7 +12,7 @@ import Scoring from "../components/Scoring";
 import Business from "../components/Business";
 import Results from "../components/Results";
 import Approval from "../components/Approval";
-import { StepHistory, VersionHistory } from "../components/History";
+import { VersionHistory } from "../components/History";
 export default function Workspace() {
     const { id } = useParams();
     const qc = useQueryClient();
@@ -50,7 +50,7 @@ export default function Workspace() {
         {locked && (<div className="flex items-center gap-2 rounded-lg border border-green-200 bg-mint px-4 py-2.5 text-sm text-green-800">
             <Lock size={15}/> Approved{a.approved_by ? ` by ${a.approved_by}` : ""} - the assessment is locked and its reporting scope is live for {a.fy}. An admin can reopen it at the bottom of the Results step.
           </div>)}
-        <div className="flex flex-wrap items-center justify-between gap-3"><Stepper steps={steps} value={steps.some((x) => x.key === step) ? step : "setup"} onChange={setStep}/><StepHistory a={a} step={step}/></div>
+        <div className="flex flex-wrap items-center justify-between gap-3"><Stepper steps={steps} value={steps.some((x) => x.key === step) ? step : "setup"} onChange={setStep}/></div>
         {step === "setup" && <Setup {...ctx}/>}
         {step === "topics" && <Topics {...ctx}/>}
         {step === "stakeholders" && <Stakeholders {...ctx}/>}
