@@ -32,12 +32,13 @@ def sector_check(a: dict, d: dict, r: dict) -> dict:
     items = []
     for t in ev.typical(a.get("sector"), a.get("subsector")):
         fam = t["family"]
-        covering = [x for x in d["topics"] if x.get("family") == fam or fam in (x.get("families") or [])]
+        targets = set(R.gri.remap([fam], a.get("fy"))) | {fam}
+        covering = [x for x in d["topics"] if x.get("family") in targets or targets & set(x.get("families") or [])]
         if any(rows.get(x["id"], {}).get("material") for x in covering):
             continue
         scored = [rows[x["id"]] for x in covering if x["id"] in rows]
         done = bool(scored) and all(x["complete"] for x in scored)
-        items.append({**t, "gri_no": R.gri.std_no(fam, a.get("fy")), "status": "missing" if not covering else "not_material" if done else "unscored", "topic": covering[0]["name"] if covering else None,
+        items.append({**t, "gri_no": R.gri.remap([fam], a.get("fy"))[0], "status": "missing" if not covering else "not_material" if done else "unscored", "topic": covering[0]["name"] if covering else None,
                       "topic_id": covering[0]["id"] if covering else None, "complete": all(x["complete"] for x in scored) if scored else False,
                       "note": (notes.get(fam) or {}).get("reason", ""), "note_by": (notes.get(fam) or {}).get("by", "")})
     label = sector_rules.sector_label(a.get("sector"))

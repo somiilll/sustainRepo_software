@@ -29,6 +29,7 @@ SECTOR_STANDARDS: dict[str, dict] = _DATA["sector"]
 # family -> (theme, ESRS topic tags). ESRS tags are indicative (used for DMA labels only).
 _META: dict[str, tuple[str, list[str]]] = {
     "201": ("Economic", ["G1"]), "202": ("Economic", ["S1"]), "203": ("Economic", ["S3"]), "204": ("Economic", ["G1"]),
+    "101": ("Environment", ["E4"]), "102": ("Environment", ["E1"]), "103": ("Environment", ["E1"]),
     "205": ("Governance", ["G1"]), "206": ("Governance", ["G1"]), "207": ("Economic", ["G1"]),
     "301": ("Environment", ["E5"]), "302": ("Environment", ["E1"]), "303": ("Environment", ["E3"]), "304": ("Environment", ["E4"]),
     "305": ("Environment", ["E1", "E2"]), "306": ("Environment", ["E5"]), "308": ("Environment", ["E1", "E2", "E3", "E4", "E5"]),
@@ -37,10 +38,8 @@ _META: dict[str, tuple[str, list[str]]] = {
     "410": ("Social", ["S3"]), "411": ("Social", ["S3"]), "413": ("Social", ["S3"]), "414": ("Social", ["S2"]), "415": ("Governance", ["G1"]),
     "416": ("Social", ["S4"]), "417": ("Social", ["S4"]), "418": ("Social", ["S4"]),
 }
-# legacy family -> replacing standard number
+# legacy family -> replacing standard number (GRI 101/102/103 are topics of their own, as in GRI Reporting; used to translate legacy ids)
 _REPLACED_BY = {"304": "101", "305": "102", "302": "103"}
-# disclosures of the legacy standard that stay valid when the successor is in force
-# (GRI 102 replaces 305-1 to 305-5 only; 305-6 ODS and 305-7 air emissions remain in GRI 305)
 RETAINED = {"305": ["305-6", "305-7"]}
 # the legacy-standard year used (GRI 306 exists as 2016 and 2020; 2020 is in force)
 _LEGACY_YEAR = {"306": "2020"}
@@ -93,10 +92,6 @@ def _build() -> tuple[dict[str, dict], dict[str, dict]]:
         fams[fam] = {"family": fam, "kind": "gri", "title": legacy["title"], "theme": theme, "esrs": esrs,
                      "versions": [{"standard": f"GRI {fam}", "year": legacy["year"], "effective_from": _parse_date(legacy.get("effective")),
                                    "provisional": False, "disclosures": _disclosures(legacy)}]}
-    for fam, new in _REPLACED_BY.items():
-        s = _STD[new][0]
-        fams[fam]["versions"].append({"standard": f"GRI {new}", "year": s["year"], "title": s["title"], "effective_from": _parse_date(s.get("effective")),
-                                      "provisional": False, "disclosures": _disclosures(s)})
     # sector-specific pseudo-families (topics with no GRI topic standard)
     for num, sec in SECTOR_STANDARDS.items():
         for t in sec["topics"]:
@@ -141,6 +136,18 @@ def active_standard(family: str, today: date | None = None) -> dict:
     """The standard in force TODAY for this family (what the library shows). Reports are published after year end,
     so a financial year's scope uses standard_for(family, fy_end(fy)) instead."""
     return standard_for(family, today or date.today())
+
+
+def remap(families: list[str], fy: str | None = None) -> list[str]:
+    """Translate legacy topic ids (from sector rules / ESRS lists) to the topics GRI Reporting has: 304 -> 101; 305 -> 102 + 305 and
+    302 -> 103 once those standards are in force for the FY (305-6/305-7 stay in 305; GRI 103 fully replaces 302)."""
+    end = fy_end(fy) if fy else date.today()
+    in_force = lambda n: date.fromisoformat(_parse_date(_STD[n][0].get("effective"))) <= end  # noqa: E731
+    out: list[str] = []
+    for f in families:
+        t = ["101"] if f == "304" else (["102", "305"] if in_force("102") else ["305"]) if f == "305" else (["103"] if in_force("103") else ["302"]) if f == "302" else [f]
+        out += [x for x in t if x not in out]
+    return out
 
 
 def std_no(family: str | None, fy: str | None = None) -> str | None:

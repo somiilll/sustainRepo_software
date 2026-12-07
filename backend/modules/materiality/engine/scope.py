@@ -56,7 +56,7 @@ def build_scope(material_topics: list[dict], fy: str, always_on: list[str] | Non
     for did, why in mandatory_ids(always_on, brsr_core):
         put(did, None, "mandatory", why)
     for t in material_topics:
-        fams = [f for f in (t.get("families") or ([t["family"]] if t.get("family") else [])) if f in gri.FAMILIES]
+        fams = [f for f in (gri.remap(t["families"], fy) if t.get("families") else [t["family"]] if t.get("family") else []) if f in gri.FAMILIES]
         for fam in fams:
             std = gri.standard_for(fam, end)
             superseded = std is not gri.FAMILIES[fam]["versions"][0]

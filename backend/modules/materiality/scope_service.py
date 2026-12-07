@@ -30,10 +30,14 @@ def in_scope(config: dict, ids: Set[str]) -> bool:
     return key in ids or key.startswith("1-")
 
 
-async def reportable_families() -> Set[str]:
-    """GRI topic families the app can report on (GRI -> Reporting). A superseded family counts when its replacement is reportable."""
+async def reportable_families() -> dict:
+    """GRI topics shown in GRI -> Reporting, as {topic number: topic name used there}."""
     from shared.database.mongo import db as app_db
     from .reference import gri_catalog as gri
 
-    prefixes = {re.split(r"[-( ]", i.strip(), maxsplit=1)[0] for i in await app_db.esg_question_configs.distinct("disclosure_id", {"framework": "GRI"}) if i}
-    return {f for f in gri.FAMILIES if f in prefixes or gri._REPLACED_BY.get(f) in prefixes}
+    rows = await app_db.esg_question_configs.aggregate([{"$match": {"framework": "GRI", "material_topic_id": {"$in": list(gri.FAMILIES)}}},
+                                                        {"$group": {"_id": {"id": "$material_topic_id", "name": "$material_topic"}, "n": {"$sum": 1}}}]).to_list(None)
+    out: dict = {}
+    for r in sorted(rows, key=lambda r: -r["n"]):
+        out.setdefault(r["_id"]["id"], r["_id"]["name"])
+    return out

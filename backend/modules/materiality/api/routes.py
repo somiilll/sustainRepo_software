@@ -206,7 +206,7 @@ async def me(user: User = Depends(current_user)):
 @router.get("/library")
 async def library(fy: str | None = None, user: User = Depends(current_user)):
     allowed = await reportable_families()
-    return {"families": [f for f in gri.library(fy) if f["family"] in allowed], "sectors": sector_rules.sectors(), "esrs_topics": esrs_topics.TOPICS,
+    return {"families": [{**f, "title": allowed[f["family"]]} for f in gri.library(fy) if f["family"] in allowed], "sectors": sector_rules.sectors(), "esrs_topics": esrs_topics.TOPICS,
             "scales": {"dimensions": scale_ref.DIMENSIONS, "defaults": scale_ref.DEFAULTS},
             "general": {k: {"year": v["year"], "disclosures": v["disclosures"]} for k, v in gri.GENERAL.items()}}
 
@@ -240,14 +240,31 @@ async def suggestions(sector: str | None = None, subsector: str | None = None, t
     ad = get_adapter()
     profile = await ad.get_profile(user.org_id)
     allowed = await reportable_families()
-    out = [e for e in sector_rules.suggest(sector, profile, subsector) if e["family"] in allowed]
+    raw = sector_rules.suggest(sector, profile, subsector)
+    if topic_list == "esrs":
+        out = [e for e in raw if any(t in allowed for t in gri.remap([e["family"]], fy))]
+        for e in out:
+            e["_legacy"] = e["family"]
+    else:
+        merged: dict[str, dict] = {}
+        for e in raw:
+            for t in gri.remap([e["family"]], fy):
+                if t not in allowed:
+                    continue
+                m = merged.setdefault(t, {**e, "family": t, "_legacy": e["family"], "reasons": [], "sources": []})
+                m["reasons"] += [r for r in e["reasons"] if r not in m["reasons"]]
+                m["sources"] += [s for s in e["sources"] if s not in m["sources"]]
+                if e["score"] > m["score"]:
+                    m.update(score=e["score"], level=e["level"], _legacy=e["family"])
+        out = sorted(merged.values(), key=lambda e: -e["score"])
     for e in out:
-        f = gri.FAMILIES[e["family"]]
-        e.update(title=f["title"], theme=f["theme"], standard=gri.standard_for(e["family"], gri.fy_end(fy) if fy else date.today())["standard"], esrs=f["esrs"], description=describe_topic(e["family"], f["title"]))
+        f = gri.FAMILIES[e["family"] if e["family"] in gri.FAMILIES else e["_legacy"]]
+        e.update(title=allowed.get(e["family"], f["title"]), theme=f["theme"], standard=f"GRI {e['family']}", esrs=f["esrs"], description=describe_topic(e["_legacy"], f["title"]))
     if topic_list == "esrs":
         out = esrs_topics.suggest(out)
     for e in out:
-        x = sector_evidence.for_topic(sector, subsector, e.get("gri") or e["family"])
+        x = sector_evidence.for_topic(sector, subsector, e.get("gri") or e.pop("_legacy", None) or e["family"])
+        e.pop("_legacy", None)
         e.update(why=x["why"], typicality=x["typicality"], evidence_sources=x["sources"], published=x["published"])
     return {"sector": sector, "subsector": subsector, "profile": profile, "suggestions": out, "summary": _suggestion_summary(sector, subsector, out)}
 
@@ -439,6 +456,8 @@ async def add_topic(aid: str, body: dict, user: User = Depends(EDITOR)):
     existing = await db.list_docs("topics", user.org_id, {"assessment_id": aid})
     if body.get("family") and body["family"] not in await reportable_families():
         raise HTTPException(400, "This topic is not part of GRI Reporting")
+    if body.get("family") and not body.get("name"):
+        body = {**body, "name": (await reportable_families())[body["family"]]}
     if body.get("family") and any(t.get("family") == body["family"] for t in existing):
         raise HTTPException(409, "Topic already added")
     if body.get("esrs_code") and any(t.get("esrs_code") == body["esrs_code"] for t in existing):
@@ -462,7 +481,7 @@ async def add_suggested(aid: str, body: dict, user: User = Depends(EDITOR)):
     for fam in body.get("families", []):
         if fam in have or fam not in (esrs_topics.BY_CODE if esrs else allowed_families):
             continue
-        extra = {"source": "suggested", "reasons": sug.get(fam, {}).get("reasons", [])}
+        extra = {"source": "suggested", "reasons": sug.get(fam, {}).get("reasons", []), **({} if esrs else {"name": allowed_families[fam]})}
         added.append(await db.insert_doc("topics", user.org_id, _topic_doc(aid, None if esrs else fam, {**extra, **({"esrs_code": fam} if esrs else {})}), user.email))
     return {"added": len(added), "topics": added}
 
