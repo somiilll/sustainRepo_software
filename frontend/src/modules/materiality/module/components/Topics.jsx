@@ -111,7 +111,7 @@ function CustomTopic({ aid, topic, onClose, onDone }) {
           </Field>
         </div>
       </FormSection>
-      <FormSection title="Questions" subtitle="Optional. If this topic turns out material, these questions are asked in GRI Reporting and can be assigned like any other GRI question.">
+      <FormSection title="Questions">
         <div className="flex flex-col gap-3">
           {qs.map((q, i) => (<div key={q.id ?? i} className="flex flex-col gap-2 rounded-lg border border-line p-3" data-testid={`custom-question-${i}`}>
               <textarea className="input" rows={2} placeholder="Question" value={q.text} onChange={(e) => setQ(i, { text: e.target.value })}/>

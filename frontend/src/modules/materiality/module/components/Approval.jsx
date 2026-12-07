@@ -30,14 +30,14 @@ export default function Approval({ a, reload, canEdit, role }) {
     return (<div className="flex flex-col gap-5">
       <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
         <KpiCard label="Material topics" value={r.material} unit={`of ${r.topics}`} icon={<ShieldCheck size={18}/>} accent="green"/>
-        <KpiCard label="KPIs switched on" value={sc ? sc.items.filter((i) => i.id !== "3-3: 2021").length : "–"} icon={<CheckCircle2 size={18}/>} accent="teal" delta="Disclosures asked for this FY"/>
+        <KpiCard label="KPIs switched on" value={sc ? sc.items.filter((i) => i.id !== "3-3: 2021").length : "–"} icon={<CheckCircle2 size={18}/>} accent="teal"/>
         <KpiCard label="From material topics" value={sc?.counts?.material ?? "–"} icon={<CheckCircle2 size={18}/>} accent="blue"/>
-        <KpiCard label="Always required" value={sc?.counts?.mandatory ?? "–"} icon={<Lock size={18}/>} accent="slate" delta="GRI 2 + 3-1 / 3-2 (+ org settings)"/>
+        <KpiCard label="Always required" value={sc?.counts?.mandatory ?? "–"} icon={<Lock size={18}/>} accent="slate"/>
       </div>
 
       {a.status !== "approved" && <SectorCheck a={a} canEdit={canEdit}/>}
       <div className="grid gap-5 xl:grid-cols-2">
-        <FormSection title="Approval" subtitle="Approval locks the assessment and publishes its reporting scope for the financial year.">
+        <FormSection title="Publish" subtitle="Publishing locks the assessment and makes its reporting scope live for the financial year.">
           <ul className="flex flex-col gap-2">{checks.map((c) => <li key={c.label} className="flex items-center gap-2 text-sm">{c.ok ? <CheckCircle2 size={17} className="text-green-600"/> : <Circle size={17} className="text-gray-300"/>}{c.label}</li>)}</ul>
           {gaps.length > 0 && a.status !== "approved" && (<div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3">
               <div className="text-sm font-semibold text-amber-900">One side was never assessed</div>
@@ -52,13 +52,12 @@ export default function Approval({ a, reload, canEdit, role }) {
             </div>)}
           <div className="mt-4 flex flex-col gap-3">
             {a.status === "approved" ? (<>
-                <div className="rounded-lg bg-mint px-3 py-2 text-sm text-green-800">Approved by <b>{a.approved_by}</b> on {fmt.dateTime(a.approved_at)}. Scope is live for {a.fy}.</div>
-                {role === "admin" ? <button className="btn-outline" onClick={() => setReopen(true)}><LockOpen size={15}/> Reopen (admin)</button> : <p className="text-xs text-ink-soft">Only an admin can reopen an approved assessment.</p>}
+                <div className="rounded-lg bg-mint px-3 py-2 text-sm text-green-800">Published by <b>{a.approved_by}</b> on {fmt.dateTime(a.approved_at)}. Scope is live for {a.fy}.</div>
+                {role === "admin" ? <button className="btn-outline" onClick={() => setReopen(true)}><LockOpen size={15}/> Reopen</button> : <p className="text-xs text-ink-soft">Only an admin can reopen a published assessment.</p>}
               </>) : (<>
                 {isApprover ? (<div className="flex flex-col gap-2">
-                    <textarea className="input" rows={2} placeholder="Approval note (optional) - e.g. board / committee reference" value={note} onChange={(e) => setNote(e.target.value)}/>
-                    <button className="btn-primary" disabled={!ready || approve.isPending} onClick={() => confirm(`Approve and publish the reporting scope for ${a.fy}? Non-material KPIs will be hidden.`) && approve.mutate()}><ShieldCheck size={15}/> Approve & publish scope</button>
-                  </div>) : <p className="text-xs text-ink-soft">Your role ({role}) cannot approve.</p>}
+                    <button className="btn-primary" disabled={!ready || approve.isPending} onClick={() => confirm(`Save and publish the reporting scope for ${a.fy}? Non-material KPIs will be hidden.`) && approve.mutate()}><ShieldCheck size={15}/> Save and publish</button>
+                  </div>) : <p className="text-xs text-ink-soft">Your role ({role}) cannot publish.</p>}
               </>)}
             <ErrorNote error={submit.error ?? approve.error}/>
           </div>
@@ -74,12 +73,12 @@ export default function Approval({ a, reload, canEdit, role }) {
           <div className="flex flex-col gap-2 rounded-lg bg-gray-50 p-3 text-[13px] leading-relaxed text-ink">
             <p>{text.data?.gri_3_1}</p><p>{text.data?.gri_3_2}</p>
           </div>
-          <h4 className="mb-1 mt-5 flex items-center gap-2 text-sm font-semibold"><History size={14}/> Approved versions</h4>
+          <h4 className="mb-1 mt-5 flex items-center gap-2 text-sm font-semibold"><History size={14}/> Published versions</h4>
           {versions.data?.length ? <ul className="text-sm">{versions.data.map((v) => <li key={v.id} className="flex justify-between border-t border-line/70 py-1.5"><span>{v.label} · {v.by}</span><span className="text-ink-soft">{v.material} material · {fmt.dateTime(v.created_at)}</span></li>)}</ul> : <p className="text-sm text-ink-soft">None yet.</p>}
         </FormSection>
       </div>
 
-      <FormSection title="What will be asked after approval" subtitle={`Preview of the reporting scope for ${a.fy} (${sc?.items.length ?? 0} lines).`} right={<Link to="/materiality/scope" className="btn-outline">Open reporting scope</Link>}>
+      <FormSection title="What will be asked after publishing" subtitle={`Preview of the reporting scope for ${a.fy} (${sc?.items.length ?? 0} lines).`}>
         <div className="max-h-[320px] overflow-y-auto rounded-lg border border-line">
           <table className="w-full"><thead className="sticky top-0 bg-white"><tr>{["KPI id", "Title", "Topic", "Why"].map((h) => <th key={h} className="th">{h}</th>)}</tr></thead>
             <tbody>{sc?.items.filter((i) => i.reason !== "mandatory").map((i, n) => <tr key={n}><td className="td font-mono text-xs">{i.id}</td><td className="td max-w-[380px] truncate" title={i.title}>{i.title}</td><td className="td">{i.topic ?? "–"}</td><td className="td"><Badge tone={i.legacy ? "amber" : "green"} tiny>{i.legacy ? "legacy standard kept" : i.reason}</Badge></td></tr>)}</tbody></table>

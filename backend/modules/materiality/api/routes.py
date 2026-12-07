@@ -1113,7 +1113,7 @@ async def approve(aid: str, body: dict | None = None, user: User = Depends(APPRO
     sdoc = await db.insert_doc("scopes", user.org_id, {"fy": a["fy"], "assessment_id": aid, "assessment_name": a["name"], "type": a["type"], "status": "active",
                                                        "material_topics": mats, "approved_at": db.now(), "approved_by": user.email, "seq": time.time_ns()}, user.email)
     await _sync_custom_configs(user.org_id)
-    await db.insert_doc("versions", user.org_id, {"assessment_id": aid, "label": f"Approved {db.now()[:10]}", "by": user.email,
+    await db.insert_doc("versions", user.org_id, {"assessment_id": aid, "label": f"Published {db.now()[:10]}", "by": user.email,
                                                   "kind": "approval", "snapshot": {"assessment": a, **d, "results": r}, "scope_id": sdoc["id"]}, user.email)
     updated = await db.update_doc("assessments", user.org_id, aid, {"status": "approved", "approved_by": user.email, "approved_at": db.now(), "approved_seq": time.time_ns(),
                                                                     "approval_note": (body or {}).get("note", "")}, user.email)
@@ -1372,7 +1372,7 @@ def survey_intro(a: dict, org_name: str, aud: str) -> dict:
     instr = (st.get("survey_instructions") or "").strip() or (
         "A materiality assessment decides which sustainability topics - such as emissions, safety or ethics - matter most to the organisation and the people it affects, "
         "so that attention and reporting focus on them. You do not need any specialist knowledge: answer from your own experience and what you know about the organisation. "
-        f"For each topic, read the short description and choose a score from 1 ({'not significant' if a['type'] == 'double' and aud != 'business' else 'not important'}) to 5 ({'extremely significant' if a['type'] == 'double' and aud != 'business' else 'critically important'}). If you cannot judge a topic, skip it. "
+        "For each topic, read the short description and choose a score. If you cannot judge a topic, skip it. "
         "Your answers are saved as you go and you can change them until the survey closes.")
     return {"about": about, "instructions": instr, "contact": (st.get("survey_contact") or "").strip(), "deadline": (st.get("survey_deadline") or "").strip(),
             "minutes": max(3, round(len(a.get("_topic_count", [])) * n * 0.15)) if a.get("_topic_count") else 5}

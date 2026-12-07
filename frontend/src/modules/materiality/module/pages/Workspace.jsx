@@ -58,8 +58,8 @@ export default function Workspace() {
         {step === "scoring" && <Scoring {...ctx}/>}
         {step === "results" && (<>
           <Results {...ctx}/>
-          <section className="flex flex-col gap-7 border-t border-stone-200 pt-7" data-testid="materiality-approve-section">
-            <h2 className="text-xl font-bold text-emerald-950">Approve and publish</h2>
+          <section className="flex flex-col gap-7 border-t border-stone-200 pt-7" data-testid="materiality-publish-section">
+            <h2 className="text-xl font-bold text-emerald-950">Save and publish</h2>
             <Approval {...ctx}/>
           </section>
         </>)}

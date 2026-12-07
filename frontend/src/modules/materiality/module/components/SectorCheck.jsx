@@ -9,6 +9,7 @@ import { ThemeDot } from "../shared";
 export default function SectorCheck({ a, canEdit }) {
     const q = useQuery({ queryKey: ["sector-check", a.id, a.updated_at, a.results.summary.material], queryFn: () => api.get(`/assessments/${a.id}/sector-check`) });
     const [draft, setDraft] = useState({});
+    const [collapsed, setCollapsed] = useState(false);
     const [open, setOpen] = useState(null);
     const save = useMutation({ mutationFn: (b) => api.put(`/assessments/${a.id}/sector-check`, b), onSuccess: () => q.refetch() });
     const d = q.data;
@@ -16,7 +17,8 @@ export default function SectorCheck({ a, canEdit }) {
         return <FormSection title="Sector cross-check"><Loading /></FormSection>;
     if (!d)
         return null;
-    return (<FormSection title="Sector cross-check" subtitle={`Topics that are typical for ${d.sector} but are not material here. Give a short reason for each, or go back and reassess. The reasons are printed in the report.`} right={d.items.length ? <Badge tone={d.open ? "amber" : "green"}>{d.open ? `${d.open} without a reason` : "All explained"}</Badge> : undefined}>
+    return (<FormSection title="Sector cross-check" subtitle={`Topics that are typical for ${d.sector} but are not material here. Give a short reason for each, or go back and reassess. The reasons are printed in the report.`} right={<div className="flex items-center gap-2">{d.items.length ? <Badge tone={d.open ? "amber" : "green"}>{d.open ? `${d.open} without a reason` : "All explained"}</Badge> : null}<button className="btn-outline rounded-full px-3 py-1" onClick={() => setCollapsed((c) => !c)} data-testid="sector-check-toggle">{collapsed ? "Expand" : "Collapse"}<ChevronDown size={14} className={collapsed ? "" : "rotate-180"}/></button></div>}>
+      {collapsed ? null : (<>
       {!d.items.length ? (<p className="flex items-center gap-2 text-sm text-green-700"><CheckCircle2 size={16}/> Every topic that is typical for {d.sector} is material in this assessment.</p>) : (<div className="divide-y divide-line/70 rounded-lg border border-line">
           {d.items.map((i) => {
                 const val = draft[i.family] ?? i.note;
@@ -38,5 +40,6 @@ export default function SectorCheck({ a, canEdit }) {
         </div>)}
       <p className="mt-2 text-xs text-ink-soft">{d.items.length > 0 && d.items.every((i) => i.published) ? "These typical topics come from a published standard (see each topic's basis)." : d.items.some((i) => i.published) ? "Some of these typical topics are backed by a published standard and some are SustainRepo's own sector profile: open a topic to see its basis." : "The list of typical topics is SustainRepo's own sector profile, not published guidance: use it as a prompt, not a rule."} This check does not block approval.</p>
       <ErrorNote error={save.error}/>
+      </>)}
     </FormSection>);
 }

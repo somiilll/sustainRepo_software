@@ -12,7 +12,7 @@ export const THEME_COLOR = {
     Environment: "#10b981", Social: "#3b82f6", Governance: "#8b5cf6", Economic: "#f59e0b", Custom: "#64748b",
 };
 export function StatusBadge({ s }) {
-    const m = { approved: ["Approved", "green"], in_review: ["In review", "amber"], draft: ["Draft", "gray"] };
+    const m = { approved: ["Published", "green"], in_review: ["In progress", "amber"], draft: ["In progress", "gray"] };
     return <Badge tone={m[s][1]}>{m[s][0]}</Badge>;
 }
 export const typeLabel = (t) => (t === "double" ? "Double materiality" : t === "financial" ? "Financial materiality" : "Traditional");

@@ -163,7 +163,6 @@ export default function Stakeholders(ctx) {
                   <button className="btn-outline" onClick={() => copy(a.survey_link)}><Copy size={14}/> Copy</button>
                   <a className="btn-outline" href={a.survey_link ?? "#"} target="_blank" rel="noreferrer"><ExternalLink size={14}/></a>
                 </div>
-                <p className="mt-1.5 text-xs text-ink-soft">Visitors enter the email they were invited with and land on their own answers. Each invitation email carries a personal link that skips that step.</p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 {canEdit && <button className="btn-primary" disabled={!waiting || invite.isPending || closed} onClick={() => invite.mutate(stake.filter((x) => !x.responded_at).map((x) => x.id))}><Send size={14}/> Send invitations ({waiting})</button>}

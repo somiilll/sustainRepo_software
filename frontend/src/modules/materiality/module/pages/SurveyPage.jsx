@@ -148,7 +148,7 @@ export default function SurveyPage({ tokenProp }) {
     return (<Shell logo={s?.logo} org={s?.organisation}>
       {!s && !err && <Loading />}
       {err != null && !s && <div className="card p-6"><ErrorNote error={err}/></div>}
-      {s && (done ? (<div className="card flex flex-col items-center gap-3 p-12 text-center"><CheckCircle2 size={44} className="text-green-600"/><h1 className="text-2xl font-semibold">Thank you, {s.participant}</h1><p className="text-ink-soft">Your answers were submitted. Reopen your link to view or change them until the survey closes.</p></div>) : mode === "landing" ? (<div className="card flex flex-col gap-4 p-8 text-center">
+      {s && (s.closed ? (<div className="card flex flex-col items-center gap-3 p-12 text-center" data-testid="survey-closed"><Lock size={40} className="text-amber-600"/><p className="kpi-label">{s.organisation} · {s.fy}</p><h1 className="text-[22px] font-semibold">{s.assessment}</h1><p className="text-sm text-amber-800">This survey is closed - answers can no longer be changed.</p></div>) : done ? (<div className="card flex flex-col items-center gap-3 p-12 text-center"><CheckCircle2 size={44} className="text-green-600"/><h1 className="text-2xl font-semibold">Thank you, {s.participant}</h1><p className="text-ink-soft">Your answers were submitted. Reopen your link to view or change them until the survey closes.</p></div>) : mode === "landing" ? (<div className="card flex flex-col gap-4 p-8 text-center">
           <CheckCircle2 size={44} className="mx-auto text-green-600"/>
           <p className="kpi-label">{s.organisation} · {kindLabel} · {s.fy}</p>
           <h1 className="text-[24px] font-semibold">Your answers are already filled in</h1>
