@@ -40,12 +40,12 @@ export function DashboardHeader({ title, subtitle, onExport, right, onFilters, a
 }
 /** List/CRUD page header: tinted icon tile + large title + actions on the right. */
 export function PageHeader({ icon, title, actions, subtitle }) {
-    return (<div className="flex items-center justify-between border-b border-line px-7 py-5">
+    return (<div className="flex items-center justify-between border-b border-stone-200 px-7 py-4">
       <div className="flex items-center gap-4">
         <span className="inline-flex h-12 w-12 items-center justify-center rounded-xl border border-blue-100 bg-blue-50 text-blue-600">{icon}</span>
         <div>
-          <h1 className="text-[28px] font-semibold leading-tight text-[#0f2e22]">{title}</h1>
-          {subtitle && <p className="text-sm text-ink-soft">{subtitle}</p>}
+          <h1 className="font-heading text-lg font-bold text-stone-900">{title}</h1>
+          {subtitle && <p className="text-[11px] text-stone-500">{subtitle}</p>}
         </div>
       </div>
       <div className="flex items-center gap-3">{actions}</div>

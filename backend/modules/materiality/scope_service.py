@@ -28,3 +28,12 @@ async def approved_disclosure_ids(org_id: str, reporting_period: str) -> Optiona
 def in_scope(config: dict, ids: Set[str]) -> bool:
     key = disclosure_key(config.get("disclosure_id") or "")
     return key in ids or key.startswith("1-")
+
+
+async def reportable_families() -> Set[str]:
+    """GRI topic families the app can report on (GRI -> Reporting). A superseded family counts when its replacement is reportable."""
+    from shared.database.mongo import db as app_db
+    from .reference import gri_catalog as gri
+
+    prefixes = {re.split(r"[-( ]", i.strip(), maxsplit=1)[0] for i in await app_db.esg_question_configs.distinct("disclosure_id", {"framework": "GRI"}) if i}
+    return {f for f in gri.FAMILIES if f in prefixes or gri._REPLACED_BY.get(f) in prefixes}

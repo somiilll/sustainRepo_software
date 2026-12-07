@@ -28,12 +28,12 @@ export default function Analysis() {
     const mats = (cur?.rows ?? []).filter((r) => r.material);
     const codes = topicCodes((cur?.rows ?? []));
     return (<div>
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-white px-7 py-4">
+      <div className="-mx-4 flex flex-wrap items-center justify-between gap-3 border-b border-stone-200 bg-white px-4 py-3 lg:-mx-5 lg:px-5" data-testid="materiality-analysis-header">
         <div className="flex min-w-0 items-center gap-3">
           <LogoTile logo={org.data?.logo} size={48}/>
           <div className="min-w-0">
-            <h1 className="text-[22px] font-semibold text-ink">Materiality Analysis</h1>
-            <p className="truncate text-xs text-ink-soft">{cur ? `${cur.name} · ${cur.fy} · ${typeLabel(cur.type)}` : "Which topics matter - and which KPIs follow"}</p>
+            <h1 className="font-heading text-lg font-bold text-stone-900">Materiality Analysis</h1>
+            {cur && <p className="truncate text-[11px] text-stone-500">{`${cur.name} · ${cur.fy} · ${typeLabel(cur.type)}`}</p>}
           </div>
           {cur && <StatusBadge s={cur.status}/>}
         </div>

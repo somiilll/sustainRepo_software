@@ -5,9 +5,6 @@ import { setTokenProvider } from "./api";
 import Analysis from "./pages/Analysis";
 import Assessments from "./pages/Assessments";
 import Workspace from "./pages/Workspace";
-import ScopePage from "./pages/ScopePage";
-import Library from "./pages/Library";
-import Methodology from "./pages/Methodology";
 import SurveyPage, { SharedSurveyPage } from "./pages/SurveyPage";
 import PanelPage from "./pages/PanelPage";
 const qc = new QueryClient({ defaultOptions: { queries: { refetchOnWindowFocus: false, retry: 1 } } });
@@ -24,9 +21,6 @@ export default function MaterialityModule({ getToken }) {
         <Route index element={<Analysis />}/>
         <Route path="assessments" element={<Assessments />}/>
         <Route path="a/:id" element={<Workspace />}/>
-        <Route path="scope" element={<ScopePage />}/>
-        <Route path="library" element={<Library />}/>
-        <Route path="method" element={<Methodology />}/>
       </Routes>
       </div>
     </QueryClientProvider>);

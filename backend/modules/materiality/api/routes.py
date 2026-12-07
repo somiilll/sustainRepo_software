@@ -10,6 +10,7 @@ from datetime import date
 from fastapi import APIRouter, Depends, HTTPException, Response
 
 from ..adapters.base import get_adapter
+from ..scope_service import reportable_families
 from ..core import db
 from ..core.auth import User, current_user, require_role
 from ..core import mailer
@@ -202,7 +203,8 @@ async def me(user: User = Depends(current_user)):
 
 @router.get("/library")
 async def library(user: User = Depends(current_user)):
-    return {"families": gri.library(), "sectors": sector_rules.sectors(), "esrs_topics": esrs_topics.TOPICS,
+    allowed = await reportable_families()
+    return {"families": [f for f in gri.library() if f["family"] in allowed], "sectors": sector_rules.sectors(), "esrs_topics": esrs_topics.TOPICS,
             "scales": {"dimensions": scale_ref.DIMENSIONS, "defaults": scale_ref.DEFAULTS},
             "general": {k: {"year": v["year"], "disclosures": v["disclosures"]} for k, v in gri.GENERAL.items()}}
 
@@ -235,7 +237,8 @@ def _suggestion_summary(sector: str | None, subsector: str | None, out: list[dic
 async def suggestions(sector: str | None = None, subsector: str | None = None, topic_list: str = "gri", user: User = Depends(current_user)):
     ad = get_adapter()
     profile = await ad.get_profile(user.org_id)
-    out = sector_rules.suggest(sector, profile, subsector)
+    allowed = await reportable_families()
+    out = [e for e in sector_rules.suggest(sector, profile, subsector) if e["family"] in allowed]
     for e in out:
         f = gri.FAMILIES[e["family"]]
         e.update(title=f["title"], theme=f["theme"], standard=gri.active_standard(e["family"])["standard"], esrs=f["esrs"], description=describe_topic(e["family"], f["title"]))
@@ -432,6 +435,8 @@ async def add_topic(aid: str, body: dict, user: User = Depends(EDITOR)):
     a = await _assessment(user, aid)
     _unlocked(a)
     existing = await db.list_docs("topics", user.org_id, {"assessment_id": aid})
+    if body.get("family") and body["family"] not in await reportable_families():
+        raise HTTPException(400, "This topic is not part of GRI Reporting")
     if body.get("family") and any(t.get("family") == body["family"] for t in existing):
         raise HTTPException(409, "Topic already added")
     if body.get("esrs_code") and any(t.get("esrs_code") == body["esrs_code"] for t in existing):
@@ -449,10 +454,11 @@ async def add_suggested(aid: str, body: dict, user: User = Depends(EDITOR)):
     _unlocked(a)
     esrs = a["settings"].get("topic_list") == "esrs"
     have = {(t.get("esrs_code") if esrs else t.get("family")) for t in await db.list_docs("topics", user.org_id, {"assessment_id": aid})}
+    allowed_families = await reportable_families()
     sug = {s["family"]: s for s in (await suggestions(a.get("sector"), a.get("subsector"), "esrs" if esrs else "gri", user))["suggestions"]}
     added = []
     for fam in body.get("families", []):
-        if fam in have or fam not in (esrs_topics.BY_CODE if esrs else gri.FAMILIES):
+        if fam in have or fam not in (esrs_topics.BY_CODE if esrs else allowed_families):
             continue
         extra = {"source": "suggested", "reasons": sug.get(fam, {}).get("reasons", [])}
         added.append(await db.insert_doc("topics", user.org_id, _topic_doc(aid, None if esrs else fam, {**extra, **({"esrs_code": fam} if esrs else {})}), user.email))
