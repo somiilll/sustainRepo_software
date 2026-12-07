@@ -38,18 +38,18 @@ export function DashboardHeader({ title, subtitle, onExport, right, onFilters, a
       </div>
     </div>);
 }
-/** List/CRUD page header: tinted icon tile + large title + actions on the right. */
+/** Page header: the same look as the app's other pages (ModulePageHeader): icon tile, 3xl title, grey subtitle, actions on the right. */
 export function PageHeader({ icon, title, actions, subtitle }) {
-    return (<div className="flex items-center justify-between border-b border-stone-200 px-7 py-4">
-      <div className="flex items-center gap-4">
-        <span className="inline-flex h-12 w-12 items-center justify-center rounded-xl border border-blue-100 bg-blue-50 text-blue-600">{icon}</span>
-        <div>
-          <h1 className="font-heading text-lg font-bold text-stone-900">{title}</h1>
-          {subtitle && <p className="text-[11px] text-stone-500">{subtitle}</p>}
+    return (<header className="mx-6 mt-6 flex flex-wrap items-start justify-between gap-4 border-b border-stone-200 pb-5" data-testid="materiality-page-header">
+      <div className="flex min-w-0 flex-1 basis-64 items-center gap-3">
+        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg border border-teal-200 bg-teal-50 text-teal-700 shadow-sm">{icon}</span>
+        <div className="min-w-0">
+          <h1 className="text-3xl font-bold text-emerald-950" data-testid="materiality-page-heading">{title}</h1>
+          {subtitle && <p className="mt-1 text-sm text-stone-500">{subtitle}</p>}
         </div>
       </div>
-      <div className="flex items-center gap-3">{actions}</div>
-    </div>);
+      <div className="flex flex-wrap items-center justify-end gap-2">{actions}</div>
+    </header>);
 }
 export function KpiCard({ label, value, unit, icon, accent = "green", delta, children, bar }) {
     return (<div className="card relative min-w-0 overflow-hidden p-5" style={{ borderTop: `4px solid ${ACCENTS[accent]}` }}>

@@ -100,4 +100,3 @@ h1, h2, h3, h4, h5, h6 {
 .gri-collapsible-content[data-state="closed"] { animation: gri-collapsible-close 180ms ease-in; }
 @media (prefers-reduced-motion: reduce) { .gri-collapsible-content[data-state] { animation: none; } }
 
-.ma-root :where(h1, h2, h3, h4) { font-family: Manrope, sans-serif; }
