@@ -41,7 +41,7 @@ async def insert_doc(name: str, org_id: str, data: dict[str, Any], user: str = "
     return clean(doc)
 
 
-async def update_doc(name: str, org_id: str, doc_id: str, data: dict[str, Any], user: str = "system") -> dict | None:
+async def update_doc(name: str, org_id: str, doc_id: str, data: dict[str, Any], user: str = "system", silent: bool = False) -> dict | None:
     before = await get_doc(name, org_id, doc_id)
     if before is None:
         return None
@@ -49,7 +49,8 @@ async def update_doc(name: str, org_id: str, doc_id: str, data: dict[str, Any], 
     data["updated_at"] = now()
     await col(name).update_one({"org_id": org_id, "id": doc_id}, {"$set": data})
     after = await get_doc(name, org_id, doc_id)
-    await audit(org_id, user, name, doc_id, "update", before, after)
+    if not silent:
+        await audit(org_id, user, name, doc_id, "update", before, after)
     return after
 
 
@@ -62,7 +63,21 @@ async def delete_doc(name: str, org_id: str, doc_id: str, user: str = "system") 
     return True
 
 
+async def _recording(org_id: str, entity: str, entity_id: str, before, after) -> bool:
+    """The audit trail starts when an assessment is first published: nothing before that is recorded."""
+    x = after or before or {}
+    aid = entity_id if entity in ("assessments", "scores") else (x.get("assessment_id") if isinstance(x, dict) else None)
+    if not aid:
+        return True
+    a = await col("assessments").find_one({"org_id": org_id, "id": aid}, {"first_published_at": 1})
+    if a is None:
+        return bool(entity == "assessments" and isinstance(before, dict) and before.get("first_published_at"))
+    return bool(a.get("first_published_at"))
+
+
 async def audit(org_id: str, user: str, entity: str, entity_id: str, action: str, before, after):
+    if entity != "outbox" and not await _recording(org_id, entity, entity_id, before, after):
+        return
     await col("audit").insert_one(
         {"id": new_id(), "org_id": org_id, "user": user, "entity": entity, "entity_id": entity_id,
          "action": action, "before": before, "after": after,

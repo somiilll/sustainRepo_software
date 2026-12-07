@@ -89,18 +89,14 @@
   "kpi_source_decisions": "Stores the choice of a user on the source of a KPI value.",
   "login_attempts": "Stores sign-in attempts. The system uses it to find repeated failed attempts.",
   "ma_assessments": "Stores the materiality assessments of organizations. Each assessment has a type (traditional, double, or financial), a financial year, its settings, and its approval status.",
-  "ma_audit": "Stores the audit log of changes in the materiality module.",
-  "ma_files": "Stores the details of evidence files that users attach to an impact, risk, or opportunity. The files are in object storage.",
+  "ma_audit": "Stores the audit log of the materiality module. It starts when an assessment is first published and then records every change, by whom and when. It also keeps a record of each survey invitation email: the recipient, the subject, and whether the email was sent.",
   "ma_groups": "Stores the stakeholder groups and business groups of an assessment, with their weights.",
   "ma_iro_scores": "Stores the scores that people give to the impacts, risks, and opportunities of an assessment.",
-  "ma_iros": "Stores the impacts, risks, and opportunities of a topic in a double materiality assessment, with their scores and evidence files.",
-  "ma_outbox": "Stores a record of each survey invitation email: the recipient, the subject, and whether the email was sent.",
-  "ma_participants": "Stores the people who give scores to an assessment: survey respondents, business reviewers, and scoring panel members. Each person has a personal link token.",
-  "ma_scope_overrides": "Stores the disclosures that an admin adds to or removes from the reporting scope, with the reason.",
-  "ma_scopes": "Stores the reporting scope that an approved assessment publishes. The scope is the list of GRI disclosures that the organization must report for a financial year.",
+  "ma_iros": "Stores the impacts, risks, and opportunities of a topic in a double materiality assessment, with their scores and the evidence files attached to them. The files are in object storage.",
+  "ma_participants": "Stores the people who give scores to an assessment: survey respondents, business reviewers, and scoring panel members. Each person has a personal link token, which is how the survey link finds them.",
+  "ma_scopes": "Stores the reporting scope that an assessment publishes. The scope is the list of GRI disclosures that the organization must report for a financial year. It also keeps the disclosures an admin adds to or removes from the scope, with the reason.",
   "ma_scores": "Stores the scores that stakeholders give to the topics of an assessment.",
   "ma_settings": "Stores the materiality settings of an organization, such as its logo, always-on disclosures, and the BRSR Core option.",
-  "ma_tokens": "Stores the survey link tokens of an assessment.",
   "ma_topic_suggestions": "Stores the topics that stakeholders suggest in a survey. A user can accept or reject each suggestion.",
   "ma_topics": "Stores the topics that an assessment evaluates, such as GRI topics or custom topics. A custom topic also keeps its description, its place in GRI Reporting, and its questions.",
   "ma_versions": "Stores saved copies of an assessment at key points, such as submission and approval. The system uses them for the history and to compare versions.",
@@ -338,7 +334,8 @@
       "subsector": "string",
       "survey_token": "string",
       "type": "string",
-      "updated_at": "string"
+      "updated_at": "string",
+      "first_published_at": "string"
     },
     "ma_audit": {
       "id": "string",
@@ -416,19 +413,6 @@
       "org_id": "string",
       "user": "string"
     },
-    "ma_files": {
-      "id": "string",
-      "assessment_id": "string",
-      "at": "string",
-      "bucket_type": "string",
-      "by": "string",
-      "iro_id": "string",
-      "name": "string",
-      "org_id": "string",
-      "r2_key": "string",
-      "size": "integer",
-      "type": "string"
-    },
     "ma_groups": {
       "id": "string",
       "ask": "string",
@@ -471,20 +455,8 @@
       "scope": "integer",
       "scored_by": "string",
       "topic_id": "string",
-      "updated_at": "string"
-    },
-    "ma_outbox": {
-      "id": "string",
-      "assessment_id": "string",
-      "at": "string",
-      "body": "string",
-      "by": "string",
-      "error": "null",
-      "org_id": "string",
-      "participant_id": "string",
-      "status": "string",
-      "subject": "string",
-      "to": "string"
+      "updated_at": "string",
+      "attachments": "list of objects"
     },
     "ma_participants": {
       "id": "string",
@@ -504,17 +476,6 @@
       "token": "string",
       "updated_at": "string"
     },
-    "ma_scope_overrides": {
-      "id": "string",
-      "action": "string",
-      "created_at": "string",
-      "created_by": "string",
-      "disclosure": "string",
-      "fy": "string",
-      "org_id": "string",
-      "reason": "string",
-      "updated_at": "string"
-    },
     "ma_scopes": {
       "id": "string",
       "approved_at": "string",
@@ -530,7 +491,8 @@
       "seq": "integer",
       "status": "string",
       "type": "string",
-      "updated_at": "string"
+      "updated_at": "string",
+      "overrides": "list of objects"
     },
     "ma_scores": {
       "id": "string",
@@ -554,12 +516,6 @@
       "brsr_core": "boolean",
       "org_id": "string",
       "updated_at": "string"
-    },
-    "ma_tokens": {
-      "assessment_id": "string",
-      "org_id": "string",
-      "participant_id": "string",
-      "token": "string"
     },
     "ma_topic_suggestions": {
       "id": "string",

@@ -179,7 +179,6 @@ async def remove_panel_member(pid: str, user: User = Depends(R.EDITOR)):
     a = await R._assessment(user, p["assessment_id"])
     R._unlocked(a)
     await db.col("iro_scores").delete_many({"org_id": user.org_id, "rater": pid})
-    await db.col("tokens").delete_many({"org_id": user.org_id, "participant_id": pid})
     await db.delete_doc("participants", user.org_id, pid, user.email)
     await apply_consensus(user.org_id, a)
     return {"ok": True}
@@ -298,30 +297,30 @@ async def add_file(iid: str, body: dict, user: User = Depends(R.EDITOR)):
     stored = await get_r2_storage().upload_file(blob, name, "esg_reporting_evidence", FILE_TYPES[ext], organization_id=user.org_id, subfolder=f"materiality/{i['assessment_id']}")
     if "key" not in stored:
         raise HTTPException(400, stored.get("error") or "The file could not be stored")
-    await db.col("files").insert_one({"id": fid, "org_id": user.org_id, "assessment_id": i["assessment_id"], "iro_id": iid, "name": name, "type": FILE_TYPES[ext],
-                                      "size": len(blob), "r2_key": stored["key"], "bucket_type": "esg_reporting_evidence", "by": user.email, "at": db.now()})
-    files.append({"id": fid, "name": name, "size": len(blob), "by": user.email, "at": db.now()})
+    files.append({"id": fid, "name": name, "size": len(blob), "by": user.email, "at": db.now(), "type": FILE_TYPES[ext], "r2_key": stored["key"], "bucket_type": "esg_reporting_evidence"})
     return await db.update_doc("iros", user.org_id, iid, {"attachments": files}, user.email)
+
+
+async def _file(org_id: str, fid: str) -> dict:
+    """An evidence file lives on its IRO (attachments); returns its details plus the IRO it belongs to."""
+    i = await db.col("iros").find_one({"org_id": org_id, "attachments.id": fid})
+    f = next((x for x in (i or {}).get("attachments", []) if x["id"] == fid), None)
+    if not f:
+        raise HTTPException(404, "File not found")
+    return {**f, "assessment_id": i["assessment_id"], "iro_id": i["id"], "siblings": i["attachments"]}
 
 
 @router.get("/files/{fid}")
 async def get_file(fid: str, user: User = Depends(current_user)):
-    f = await db.col("files").find_one({"org_id": user.org_id, "id": fid})
-    if not f:
-        raise HTTPException(404, "File not found")
+    f = await _file(user.org_id, fid)
     content, _ = await get_r2_storage().get_file(f["bucket_type"], f["r2_key"])
     return Response(content, media_type=f["type"], headers={"Content-Disposition": f'attachment; filename="{f["name"]}"'})
 
 
 @router.delete("/files/{fid}")
 async def delete_file(fid: str, user: User = Depends(R.EDITOR)):
-    f = await db.col("files").find_one({"org_id": user.org_id, "id": fid})
-    if not f:
-        raise HTTPException(404, "File not found")
+    f = await _file(user.org_id, fid)
     R._unlocked(await R._assessment(user, f["assessment_id"]))
     await get_r2_storage().delete_file(f["bucket_type"], f["r2_key"])
-    await db.col("files").delete_many({"org_id": user.org_id, "id": fid})
-    i = await db.get_doc("iros", user.org_id, f["iro_id"])
-    if i:
-        await db.update_doc("iros", user.org_id, i["id"], {"attachments": [x for x in (i.get("attachments") or []) if x["id"] != fid]}, user.email)
+    await db.update_doc("iros", user.org_id, f["iro_id"], {"attachments": [x for x in (f["siblings"]) if x["id"] != fid]}, user.email)
     return {"ok": True}

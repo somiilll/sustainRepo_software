@@ -1325,3 +1325,7 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 - Workflow tracker (GRI) is material-only (no toggle); assigning non-material GRI disclosures is rejected server-side.
 - Reporting GRI: topics grouped by id+name (103/302 separate); 305-7 moved under Emissions (DB change on preview only, no seed file).
 - Not browser-tested end to end: answering/approving a custom question; assigning a custom topic in Workflow UI.
+
+## 2026-12-07 Materiality collections merged + audit policy
+- Merged ma_tokens->ma_participants (token field), ma_scope_overrides->ma_scopes.overrides, ma_outbox->ma_audit (entity outbox), ma_files->ma_iros.attachments. 12 ma_* collections now.
+- ma_audit starts at first publish (assessments.first_published_at): nothing before is logged (outbox emails excepted); first publish logs a Created entry, later changes log exact field diffs and who.

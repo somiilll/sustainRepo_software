@@ -172,7 +172,8 @@ def _material_topics(rows: list[dict], topics: list[dict]) -> list[dict]:
 
 
 async def _scope_overrides(org_id: str, fy: str) -> list[dict]:
-    return await db.list_docs("scope_overrides", org_id, {"fy": fy}, sort="created_at")
+    s = await db.col("scopes").find_one({"org_id": org_id, "fy": fy, "status": "active"})
+    return list((s or {}).get("overrides") or [])
 
 
 async def _scope_payload(org_id: str, sdoc: dict) -> dict:
@@ -424,7 +425,7 @@ async def delete_assessment(aid: str, user: User = Depends(ADMIN)):
     a = await _assessment(user, aid)
     if a["status"] == "approved":
         raise HTTPException(409, "Reopen the approved assessment before deleting it")
-    for c in ("topics", "iros", "groups", "participants", "scores", "tokens", "topic_suggestions", "iro_scores", "files"):
+    for c in ("topics", "iros", "groups", "participants", "scores", "topic_suggestions", "iro_scores"):
         await db.col(c).delete_many({"org_id": user.org_id, "assessment_id": aid})
     await db.delete_doc("assessments", user.org_id, aid, user.email)
     return {"ok": True}
@@ -802,7 +803,6 @@ async def _new_participant(org: str, aid: str, group_id: str | None, name: str, 
     token = secrets.token_urlsafe(16)
     p = await db.insert_doc("participants", org, {"assessment_id": aid, "group_id": group_id, "audience": audience, "name": name, "email": email, "token": token,
                                                   "responded_at": None, "last_email_at": None, "last_email_status": None, "email_count": 0}, by)
-    await db.col("tokens").insert_one({"token": token, "org_id": org, "assessment_id": aid, "participant_id": p["id"]})
     return p
 
 
@@ -864,7 +864,6 @@ async def delete_participant(pid: str, user: User = Depends(EDITOR)):
     if not p:
         raise HTTPException(404, "Participant not found")
     _unlocked(await _assessment(user, p["assessment_id"]))
-    await db.col("tokens").delete_many({"org_id": user.org_id, "participant_id": pid})
     await db.col("scores").delete_many({"org_id": user.org_id, "rater": pid})
     await db.delete_doc("participants", user.org_id, pid, user.email)
     return {"ok": True}
@@ -975,8 +974,8 @@ async def send_invitations(aid: str, body: dict | None = None, user: User = Depe
         else:
             status, err = "not_configured", "Email is not configured on the server: logged to the outbox only"
             logged += 1
-        await db.col("outbox").insert_one({"id": db.new_id(), "org_id": user.org_id, "assessment_id": aid, "participant_id": p["id"], "to": p["email"],
-                                           "subject": subject, "body": text, "status": status, "error": err, "at": db.now(), "by": user.email})
+        await db.audit(user.org_id, user.email, "outbox", aid, "send", None, {"assessment_id": aid, "participant_id": p["id"], "to": p["email"],
+                                                                              "subject": subject, "body": text, "status": status, "error": err})
         await db.col("participants").update_one({"org_id": user.org_id, "id": p["id"]}, {"$set": {
             "last_email_at": db.now(), "last_email_status": status, "email_count": (p.get("email_count") or 0) + (1 if status != "failed" else 0)}})
         results.append({"email": p["email"], "status": status, "error": err})
@@ -1001,8 +1000,8 @@ async def open_survey(aid: str, user: User = Depends(EDITOR)):
 @router.get("/assessments/{aid}/outbox")
 async def outbox(aid: str, user: User = Depends(EDITOR)):
     await _assessment(user, aid)
-    cur = db.col("outbox").find({"org_id": user.org_id, "assessment_id": aid}).sort("at", -1).limit(200)
-    return [{k: v for k, v in db.clean(d).items() if k != "org_id"} async for d in cur]
+    cur = db.col("audit").find({"org_id": user.org_id, "entity": "outbox", "entity_id": aid}).sort("at", -1).limit(200)
+    return [{"id": d["id"], **d["after"], "at": d["at"], "by": d["user"]} async for d in cur]
 
 
 # ---------------------------------------------------------------- scores
@@ -1108,15 +1107,21 @@ async def approve(aid: str, body: dict | None = None, user: User = Depends(APPRO
     if r["summary"]["material"] == 0:
         raise HTTPException(400, "No topic is material - adjust thresholds or document an override before approving")
     mats = _material_topics(r["rows"], d["topics"])
+    first = not a.get("first_published_at")
+    if first:
+        await db.col("assessments").update_one({"org_id": user.org_id, "id": aid}, {"$set": {"first_published_at": db.now()}})
+        await db.audit(user.org_id, user.email, "assessments", aid, "first_publish", None, {"name": a["name"], "fy": a["fy"], "type": a["type"]})
     # a newer approval for the same FY supersedes the old one
+    prev = await db.col("scopes").find_one({"org_id": user.org_id, "fy": a["fy"], "status": "active"})
     await db.col("scopes").update_many({"org_id": user.org_id, "fy": a["fy"], "status": "active"}, {"$set": {"status": "superseded"}})
     sdoc = await db.insert_doc("scopes", user.org_id, {"fy": a["fy"], "assessment_id": aid, "assessment_name": a["name"], "type": a["type"], "status": "active",
-                                                       "material_topics": mats, "approved_at": db.now(), "approved_by": user.email, "seq": time.time_ns()}, user.email)
+                                                       "material_topics": mats, "approved_at": db.now(), "approved_by": user.email, "seq": time.time_ns(),
+                                                       "overrides": list((prev or {}).get("overrides") or [])}, user.email)
     await _sync_custom_configs(user.org_id)
     await db.insert_doc("versions", user.org_id, {"assessment_id": aid, "label": f"Published {db.now()[:10]}", "by": user.email,
                                                   "kind": "approval", "note": str((body or {}).get("note") or "")[:600], "snapshot": {"assessment": a, **d, "results": r}, "scope_id": sdoc["id"]}, user.email)
     updated = await db.update_doc("assessments", user.org_id, aid, {"status": "approved", "approved_by": user.email, "approved_at": db.now(), "approved_seq": time.time_ns(),
-                                                                    "approval_note": (body or {}).get("note", "")}, user.email)
+                                                                    "approval_note": (body or {}).get("note", "")}, user.email, silent=first)
     return {"assessment": updated, "scope": await _scope_payload(user.org_id, sdoc)}
 
 
@@ -1158,7 +1163,7 @@ async def reconfirm_scope(body: dict, user: User = Depends(ADMIN)):
         raise HTTPException(409, "There is no earlier approved scope to reconfirm for this year")
     await db.insert_doc("scopes", user.org_id, {"fy": fy, "assessment_id": s["assessment_id"], "assessment_name": s["assessment_name"], "type": s["type"], "status": "active",
                                                 "material_topics": s["material_topics"], "approved_at": db.now(), "approved_by": user.email, "seq": time.time_ns(),
-                                                "reconfirmed_from": s["fy"]}, user.email)
+                                                "reconfirmed_from": s["fy"], "overrides": list(s.get("overrides") or [])}, user.email)
     await db.audit(user.org_id, user.email, "scope", fy, "reconfirm", None, {"from": s["fy"]})
     return await get_scope(fy, user)
 
@@ -1193,14 +1198,20 @@ async def add_override(body: dict, user: User = Depends(ADMIN)):
         raise HTTPException(400, "fy and disclosure are required")
     if body["action"] == "exclude" and did in dict(scope_engine.mandatory_ids((await _org_settings(user.org_id)).get("always_on"), (await _org_settings(user.org_id)).get("brsr_core", False))):
         raise HTTPException(409, "Mandatory disclosures cannot be excluded")
-    await db.col("scope_overrides").delete_many({"org_id": user.org_id, "fy": fy, "disclosure": did})
-    return await db.insert_doc("scope_overrides", user.org_id, {"fy": fy, "disclosure": did, "action": body["action"], "reason": body["reason"]}, user.email)
+    s = await db.col("scopes").find_one({"org_id": user.org_id, "fy": fy, "status": "active"})
+    if not s:
+        raise HTTPException(409, "Publish an assessment for this financial year before changing its reporting scope")
+    ov = {"id": db.new_id(), "disclosure": did, "action": body["action"], "reason": body["reason"], "by": user.email, "created_at": db.now()}
+    await db.update_doc("scopes", user.org_id, s["id"], {"overrides": [o for o in s.get("overrides") or [] if o["disclosure"] != did] + [ov]}, user.email)
+    return ov
 
 
 @router.delete("/scope/overrides/{oid}")
 async def remove_override(oid: str, user: User = Depends(ADMIN)):
-    if not await db.delete_doc("scope_overrides", user.org_id, oid, user.email):
+    s = await db.col("scopes").find_one({"org_id": user.org_id, "status": "active", "overrides.id": oid})
+    if not s:
         raise HTTPException(404, "Override not found")
+    await db.update_doc("scopes", user.org_id, s["id"], {"overrides": [o for o in s["overrides"] if o["id"] != oid]}, user.email)
     return {"ok": True}
 
 
@@ -1321,11 +1332,11 @@ def questions_for(a: dict, group: dict | None, audience: str = "stakeholder") ->
 
 
 async def _participant(token: str) -> tuple[str, dict, dict]:
-    t = await db.col("tokens").find_one({"token": token})
+    t = await db.col("participants").find_one({"token": token})
     if not t:
         raise HTTPException(404, "This survey link is not valid")
     org = t["org_id"]
-    p = await db.get_doc("participants", org, t["participant_id"])
+    p = await db.get_doc("participants", org, t["id"])
     a = await db.get_doc("assessments", org, t["assessment_id"])
     if not p or not a:
         raise HTTPException(404, "This survey link is not valid")

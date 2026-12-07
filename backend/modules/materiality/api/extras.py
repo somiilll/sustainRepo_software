@@ -20,6 +20,14 @@ IGNORE = {"updated_at", "step", "survey_token", "created_at", "created_by", "sur
           "approval_note", "reopen_reason"}
 
 
+_IRO_SKIP = {"updated_at", "created_at", "created_by", "attachments", "panel", "manual_lock", "id", "org_id", "assessment_id"}
+
+
+def _short(v) -> str:
+    s = _val(v) if v not in (None, "") else "none"
+    return s if len(s) <= 60 else s[:57] + "…"
+
+
 def _val(v) -> str:
     if isinstance(v, list):
         return ", ".join(map(str, v)) or "none"
@@ -44,6 +52,8 @@ def _describe(e: dict, names: dict) -> tuple[str, str] | None:
     if ent == "assessments":
         if act == "create":
             return "created", f"Created the assessment '{a.get('name')}' ({a.get('type')}, {a.get('fy')})"
+        if act == "first_publish":
+            return "published", f"Created: first version published for {a.get('fy')} ('{a.get('name')}', {a.get('type')})"
         if act == "reopen":
             return "reopened", f"Reopened the published assessment - reason: {a.get('reason')}"
         if act == "restore":
@@ -73,19 +83,43 @@ def _describe(e: dict, names: dict) -> tuple[str, str] | None:
             return "topics", f"Added topic '{n}'"
         if act == "delete":
             return "topics", f"Removed topic '{n}'"
+        parts, kinds = [], set()
+        if b.get("name") != a.get("name"):
+            parts.append(f"renamed '{b.get('name')}' → '{a.get('name')}'"); kinds.add("topics")
+        for f, label in (("description", "description"), ("section", "GRI Reporting section"), ("notes", "notes"), ("disclosures", "disclosures")):
+            if b.get(f) != a.get(f):
+                parts.append(f"{label}: {_short(b.get(f))} → {_short(a.get(f))}"); kinds.add("topics")
+        oq, nq = {q["id"]: q for q in b.get("questions") or []}, {q["id"]: q for q in a.get("questions") or []}
+        for q in nq:
+            if q not in oq:
+                parts.append(f"added question '{nq[q]['text']}'")
+            elif (oq[q].get("text"), oq[q].get("type"), oq[q].get("unit")) != (nq[q].get("text"), nq[q].get("type"), nq[q].get("unit")):
+                parts.append(f"edited question '{oq[q]['text']}' → '{nq[q]['text']}'")
+        parts += [f"removed question '{oq[q]['text']}'" for q in oq if q not in nq]
+        if oq != nq:
+            kinds.add("topics")
         if b.get("override") != a.get("override"):
             ov = a.get("override")
-            return "override", (f"Override on '{n}': treated as {'material' if ov['material'] else 'not material'} - {ov['justification']}" if ov else f"Removed the override on '{n}'")
-        if (b.get("fin_magnitude"), b.get("fin_likelihood"), b.get("fin_direction")) != (a.get("fin_magnitude"), a.get("fin_likelihood"), a.get("fin_direction")):
-            return "scores", f"Financial scores for '{n}': magnitude {a.get('fin_magnitude', '–')}, likelihood {a.get('fin_likelihood', '–')}"
-        if (b.get("td_impact"), b.get("td_financial")) != (a.get("td_impact"), a.get("td_financial")):
-            return "scores", f"Topic-level scores for '{n}': impact {a.get('td_impact', '–')}, financial {a.get('td_financial', '–')}"
-        return None
+            parts.append(f"override: treated as {'material' if ov['material'] else 'not material'} - {ov['justification']}" if ov else "override removed"); kinds.add("override")
+        for f, label in (("fin_magnitude", "financial magnitude"), ("fin_likelihood", "financial likelihood"), ("fin_direction", "financial direction"), ("td_impact", "impact score"), ("td_financial", "financial score")):
+            if b.get(f) != a.get(f):
+                parts.append(f"{label}: {_short(b.get(f))} → {_short(a.get(f))}"); kinds.add("scores")
+        if not parts:
+            return None
+        return (next(iter(kinds)) if len(kinds) == 1 else "topics"), f"Topic '{n}': " + "; ".join(parts)
     if ent == "iros":
         x, t = (a or b), names.get((a or b).get("topic_id"), "a topic")
         kind = {"impact_neg": "negative impact", "impact_pos": "positive impact", "risk": "risk", "opportunity": "opportunity"}.get(x.get("kind"), "IRO")
         verb = {"create": "Added", "update": "Edited", "delete": "Removed"}[act]
-        return "iros", f"{verb} {kind} under '{t}': {x.get('title') or '(untitled)'}"
+        head = f"{verb} {kind} under '{t}': {x.get('title') or '(untitled)'}"
+        if act == "update":
+            ch = [f"{k} {_short(b.get(k))} → {_short(a.get(k))}" for k in sorted((set(a) | set(b)) - _IRO_SKIP) if b.get(k) != a.get(k)]
+            files = {f["id"]: f["name"] for f in a.get("attachments") or []}, {f["id"]: f["name"] for f in b.get("attachments") or []}
+            ch += [f"file added: {files[0][k]}" for k in files[0] if k not in files[1]] + [f"file removed: {files[1][k]}" for k in files[1] if k not in files[0]]
+            if not ch:
+                return None
+            head += " (" + "; ".join(ch) + ")"
+        return "iros", head
     if ent == "groups":
         x = a or b
         if act == "create":
@@ -134,6 +168,8 @@ async def history(aid: str, limit: int = 300, user: User = Depends(current_user)
             continue
         d = _describe(e, topics)
         if not d or not d[1]:
+            continue
+        if ent == "assessments" and (e.get("before") or {}).get("status") == "approved" and (e.get("after") or {}).get("status") == "draft" and e.get("action") != "reopen":
             continue
         published = ent == "assessments" and (e.get("after") or {}).get("status") == "approved" and (e.get("before") or {}).get("status") != "approved"
         out.append({"at": e["at"], "by": e["user"], "kind": "published" if published else d[0], "summary": d[1]})
