@@ -103,8 +103,11 @@ class Ask(BaseModel):
 
 async def _candidates(user: User, body: Ask, token: str | None = None) -> tuple[list[dict], dict]:
     docs = {d["id"]: d for d in await _with_peers(user.org_id, await db.list_docs("documents", user.org_id, {"status": "ready"}))}
+    asked = appdata.route(body.question) if body.include_app_data else {}
     if body.doc_ids:
         wanted = [i for i in body.doc_ids if i in docs]
+    elif asked.get("only_app") and asked.get("domains"):      # "from SustainRepo data": answer from the app's own records, not from uploaded files
+        wanted = []
     else:      # nothing ticked: the organisation's own documents, plus peer reports only when asked for
         wanted = [i for i, d in docs.items() if body.include_peers or not d["peers"]]
     found = []

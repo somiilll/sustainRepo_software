@@ -64,7 +64,8 @@ def route(question: str) -> dict:
     m = _FY.search(q)
     fy = f"FY {m.group(1)}-{m.group(2)[-2:]}" if m else None
     return {"domains": [k for k, d in DOMAINS.items() if any(w in q for w in d["words"])], "fy": fy,
-            "wants_evidence": any(w in q for w in EVIDENCE_WORDS)}
+            "wants_evidence": any(w in q for w in EVIDENCE_WORDS),
+            "only_app": bool(re.search(r"sustainrepo|\bour (own )?(data|logs|records|figures)\b|\bfrom the (app|platform|system)\b|\bin the (app|platform|system)\b", q))}
 
 
 async def kpi_facts(adapter, org_id: str, domains: list[str], fy: str, token: str | None) -> list[dict]:
