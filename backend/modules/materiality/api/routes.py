@@ -91,10 +91,10 @@ def survey_closed(a: dict) -> bool:
     return a["status"] == "approved" or bool(a.get("survey_closed"))
 
 
-async def snapshot(user: User, a: dict, label: str, kind: str) -> dict:
+async def snapshot(user: User, a: dict, label: str, kind: str, note: str = "") -> dict:
     """Immutable copy of the assessment (settings, topics, IROs, groups, scores, results) for version history."""
     d = await _load(user, a)
-    return await db.insert_doc("versions", user.org_id, {"assessment_id": a["id"], "label": label, "kind": kind, "by": user.email,
+    return await db.insert_doc("versions", user.org_id, {"assessment_id": a["id"], "label": label, "kind": kind, "by": user.email, "note": note,
                                                          "snapshot": {"assessment": a, **d, "results": _results(a, d)}}, user.email)
 
 
@@ -1114,7 +1114,7 @@ async def approve(aid: str, body: dict | None = None, user: User = Depends(APPRO
                                                        "material_topics": mats, "approved_at": db.now(), "approved_by": user.email, "seq": time.time_ns()}, user.email)
     await _sync_custom_configs(user.org_id)
     await db.insert_doc("versions", user.org_id, {"assessment_id": aid, "label": f"Published {db.now()[:10]}", "by": user.email,
-                                                  "kind": "approval", "snapshot": {"assessment": a, **d, "results": r}, "scope_id": sdoc["id"]}, user.email)
+                                                  "kind": "approval", "note": str((body or {}).get("note") or "")[:600], "snapshot": {"assessment": a, **d, "results": r}, "scope_id": sdoc["id"]}, user.email)
     updated = await db.update_doc("assessments", user.org_id, aid, {"status": "approved", "approved_by": user.email, "approved_at": db.now(), "approved_seq": time.time_ns(),
                                                                     "approval_note": (body or {}).get("note", "")}, user.email)
     return {"assessment": updated, "scope": await _scope_payload(user.org_id, sdoc)}

@@ -45,12 +45,12 @@ def _describe(e: dict, names: dict) -> tuple[str, str] | None:
         if act == "create":
             return "created", f"Created the assessment '{a.get('name')}' ({a.get('type')}, {a.get('fy')})"
         if act == "reopen":
-            return "reopened", f"Reopened the approved assessment - {a.get('reason')}"
+            return "reopened", f"Reopened the published assessment - reason: {a.get('reason')}"
         if act == "restore":
             return "restored", f"Restored the version '{a.get('label')}'"
         parts = []
         if b.get("status") != a.get("status"):
-            parts.append({"in_review": "Submitted for review", "approved": "Approved and published the reporting scope", "draft": "Returned to draft"}.get(a.get("status"), f"Status → {a.get('status')}"))
+            parts.append({"in_review": "Submitted for review", "approved": "Published the reporting scope", "draft": "Returned to draft"}.get(a.get("status"), f"Status → {a.get('status')}"))
         if b.get("survey_closed") != a.get("survey_closed"):
             parts.append("Closed the survey (answers frozen)" if a.get("survey_closed") else "Reopened the survey")
         if b.get("name") != a.get("name"):
@@ -135,7 +135,8 @@ async def history(aid: str, limit: int = 300, user: User = Depends(current_user)
         d = _describe(e, topics)
         if not d or not d[1]:
             continue
-        out.append({"at": e["at"], "by": e["user"], "kind": d[0], "summary": d[1]})
+        published = ent == "assessments" and (e.get("after") or {}).get("status") == "approved" and (e.get("before") or {}).get("status") != "approved"
+        out.append({"at": e["at"], "by": e["user"], "kind": "published" if published else d[0], "summary": d[1]})
         if len(out) >= min(limit, 1000):
             break
     return out
@@ -145,7 +146,7 @@ async def history(aid: str, limit: int = 300, user: User = Depends(current_user)
 def _public_snapshot(v: dict) -> dict:
     snap = v["snapshot"]
     ps = [{k: p[k] for k in ("id", "name", "email", "group_id", "responded_at")} for p in snap.get("participants", [])]  # never expose tokens
-    return {"id": v["id"], "label": v["label"], "kind": v.get("kind", "approval"), "by": v["by"], "created_at": v["created_at"],
+    return {"id": v["id"], "label": v["label"], "note": v.get("note", ""), "kind": v.get("kind", "approval"), "by": v["by"], "created_at": v["created_at"],
             "assessment": {k: snap["assessment"][k] for k in ("name", "type", "fy", "status", "settings", "sector", "subsector") if k in snap["assessment"]},
             "topics": snap["topics"], "groups": snap["groups"], "iros": snap["iros"], "participants": ps, "results": snap["results"]}
 
@@ -162,7 +163,7 @@ async def save_version(aid: str, body: dict, user: User = Depends(R.EDITOR)):
     """Save a named snapshot ('Before the board meeting')."""
     a = await R._assessment(user, aid)
     label = str(body.get("label") or "").strip() or f"Snapshot {db.now()[:16].replace('T', ' ')}"
-    v = await R.snapshot(user, a, label[:120], "manual")
+    v = await R.snapshot(user, a, label[:120], "manual", str(body.get("note") or "").strip()[:600])
     return {k: v[k] for k in ("id", "label", "kind", "by", "created_at")}
 
 
@@ -191,6 +192,44 @@ def compare_results(old: dict, new: dict, old_settings: dict, new_settings: dict
             "material_count": [old["summary"]["material"], new["summary"]["material"]]}
 
 
+_IRO_FIELDS = ("kind", "title", "description", "scale", "scope", "irremediability", "likelihood", "magnitude", "horizon")
+
+
+def _iro_name(i: dict, topics: dict) -> str:
+    return f"{topics.get(i.get('topic_id'), 'Topic')} · {i.get('title') or i.get('description') or 'IRO'}"[:140]
+
+
+def compare_extra(old: dict, new: dict) -> dict:
+    """What compare_results does not cover: impacts/risks/opportunities, overrides, custom topic questions and stakeholder groups."""
+    tn = {t["id"]: t["name"] for t in old.get("topics", []) + new.get("topics", [])}
+    oi, ni = {i["id"]: i for i in old.get("iros", [])}, {i["id"]: i for i in new.get("iros", [])}
+    iros = [f"Added: {_iro_name(ni[k], tn)}" for k in ni if k not in oi] + [f"Removed: {_iro_name(oi[k], tn)}" for k in oi if k not in ni]
+    for k in oi.keys() & ni.keys():
+        ch = [f"{f} {_val(oi[k].get(f, '–'))} → {_val(ni[k].get(f, '–'))}" for f in _IRO_FIELDS if oi[k].get(f) != ni[k].get(f)]
+        if ch:
+            iros.append(f"{_iro_name(ni[k], tn)}: " + "; ".join(ch))
+    orow, nrow = _rows(old["results"]), _rows(new["results"])
+    overrides = []
+    for name in sorted(orow.keys() & nrow.keys()):
+        o, n = orow[name], nrow[name]
+        if bool(o.get("overridden")) != bool(n.get("overridden")):
+            overrides.append(f"{name}: override {'added' if n.get('overridden') else 'removed'}" + (f" - {(n.get('override') or {}).get('justification')}" if n.get("overridden") else ""))
+        elif n.get("overridden") and (o.get("override") or {}).get("justification") != (n.get("override") or {}).get("justification"):
+            overrides.append(f"{name}: justification changed - {(n.get('override') or {}).get('justification')}")
+    ot, nt = {t["id"]: t for t in old.get("topics", [])}, {t["id"]: t for t in new.get("topics", [])}
+    questions = []
+    for k in nt.keys() & ot.keys():
+        oq, nq = {q["id"]: q for q in ot[k].get("questions") or []}, {q["id"]: q for q in nt[k].get("questions") or []}
+        questions += [f"{nt[k]['name']}: question added - {nq[q]['text']}" for q in nq if q not in oq] + [f"{nt[k]['name']}: question removed - {oq[q]['text']}" for q in oq if q not in nq]
+        questions += [f"{nt[k]['name']}: question edited - {nq[q]['text']}" for q in nq if q in oq and (oq[q].get("text"), oq[q].get("type"), oq[q].get("unit")) != (nq[q].get("text"), nq[q].get("type"), nq[q].get("unit"))]
+    og, ng = {g["id"]: g for g in old.get("groups", [])}, {g["id"]: g for g in new.get("groups", [])}
+    groups = [f"Group added: {ng[k]['name']}" for k in ng if k not in og] + [f"Group removed: {og[k]['name']}" for k in og if k not in ng]
+    for k in og.keys() & ng.keys():
+        if og[k].get("weight") != ng[k].get("weight"):
+            groups.append(f"Group {ng[k]['name']}: weight {og[k].get('weight')}% → {ng[k].get('weight')}%")
+    return {"iros": iros, "overrides": overrides, "questions": questions, "groups": groups}
+
+
 @router.get("/assessments/{aid}/versions-compare")
 async def compare(aid: str, a: str, b: str = "current", user: User = Depends(current_user)):
     """Compare two snapshots, or a snapshot with the current state (b=current)."""
@@ -199,11 +238,13 @@ async def compare(aid: str, a: str, b: str = "current", user: User = Depends(cur
     if b == "current":
         d = await R._load(user, asm)
         new_res, new_set, new_label = R._results(asm, d), asm["settings"], "Current"
+        new_data = {"topics": d["topics"], "iros": d["iros"], "groups": d["groups"], "results": new_res}
     else:
         vb = await _version(user, aid, b)
         new_res, new_set, new_label = vb["snapshot"]["results"], vb["snapshot"]["assessment"]["settings"], vb["label"]
+        new_data = vb["snapshot"]
     out = compare_results(va["snapshot"]["results"], new_res, va["snapshot"]["assessment"]["settings"], new_set)
-    return {"from": va["label"], "to": new_label, **out}
+    return {"from": va["label"], "to": new_label, "from_note": va.get("note", ""), **out, **compare_extra(va["snapshot"], new_data)}
 
 
 @router.get("/scope/history")

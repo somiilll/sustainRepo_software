@@ -47,6 +47,7 @@ export default function Approval({ a, reload, canEdit, role }) {
                 {role === "admin" ? <button className="btn-outline" onClick={() => setReopen(true)}><LockOpen size={15}/> Reopen</button> : <p className="text-xs text-ink-soft">Only an admin can reopen a published assessment.</p>}
               </>) : (<>
                 {isApprover ? (<div className="flex flex-col gap-2">
+                    <textarea className="input" rows={2} placeholder="Reason for change (optional) - kept in version history" value={note} onChange={(e) => setNote(e.target.value)} data-testid="publish-note"/>
                     <button className="btn-primary" disabled={!ready || approve.isPending} onClick={() => confirm(`Save and publish the reporting scope for ${a.fy}? Non-material KPIs will be hidden.`) && approve.mutate()}><ShieldCheck size={15}/> Save and publish</button>
                   </div>) : <p className="text-xs text-ink-soft">Your role ({role}) cannot publish.</p>}
               </>)}
