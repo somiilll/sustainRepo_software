@@ -1318,3 +1318,10 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 - Gap below step tabs fixed (module-wide space-y replaced by flex gap; platform wraps children in spans).
 - Workspace header uses same 30px title as other pages.
 - Approval tab removed; Approve & publish / Reopen now sit at the bottom of the Results step (admin approves directly, no submit-for-review step).
+
+## 2026-12-07 Materiality: custom topics, carry-forward, workflow
+- Custom topics: description, section (Environment/Social/Governance) and questions (text/number). On approval they are written to esg_question_configs with organization_id and appear in GRI Reporting/tracker for that org only; answers use the normal GRI approval chain.
+- Scope carry-forward: a year with no approved assessment uses the latest earlier approved scope; admin can Reconfirm (POST /api/materiality/scope/reconfirm).
+- Workflow tracker (GRI) is material-only (no toggle); assigning non-material GRI disclosures is rejected server-side.
+- Reporting GRI: topics grouped by id+name (103/302 separate); 305-7 moved under Emissions (DB change on preview only, no seed file).
+- Not browser-tested end to end: answering/approving a custom question; assigning a custom topic in Workflow UI.
