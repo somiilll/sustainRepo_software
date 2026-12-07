@@ -15,7 +15,7 @@ function Explain({ title, children, open: o = false }) {
     const [open, setOpen] = useState(o);
     return (<div className="rounded-xl border border-line bg-gray-50/60">
       <button className="flex w-full items-center justify-between px-4 py-3 text-left text-sm font-semibold" onClick={() => setOpen(!open)}>{title}<ChevronDown size={16} className={`transition ${open ? "rotate-180" : ""}`}/></button>
-      {open && <div className="space-y-2 border-t border-line px-4 py-3 text-[13.5px] leading-relaxed text-ink">{children}</div>}
+      {open && <div className="flex flex-col gap-2 border-t border-line px-4 py-3 text-[13.5px] leading-relaxed text-ink">{children}</div>}
     </div>);
 }
 const SCALE_DIMS = [["scale", "Scale - how grave is the impact?"], ["scope", "Scope - how widespread is it?"], ["irremediability", "Irremediability - how hard is it to undo?"],
@@ -39,7 +39,7 @@ export default function Setup({ a, reload, canEdit, go }) {
     const cw = st.criteria_weights ?? {};
     const periodLabel = usePeriods().label;
     const cwTotal = Object.values(cw).reduce((x, y) => x + y, 0);
-    return (<div className="space-y-4">
+    return (<div className="flex flex-col gap-4">
       <FormSection title="Assessment" subtitle="The type and reporting year are fixed once created. Sector and sub-sector drive the topic suggestions.">
         <div className="grid gap-4 sm:grid-cols-3">
           <Field label="Name" required><input className="input" disabled={!canEdit} value={name} onChange={(e) => setName(e.target.value)}/></Field>
@@ -87,16 +87,16 @@ export default function Setup({ a, reload, canEdit, go }) {
         </FormSection>)}
 
       {fin ? (<FormSection title="Financial materiality method" subtitle="Which sustainability topics could affect the organisation's finances, judged by your team using the GRI topics.">
-          <div className="space-y-2 text-[13.5px] leading-relaxed">
+          <div className="flex flex-col gap-2 text-[13.5px] leading-relaxed">
             <p>For each topic your team scores two things, each from <b>1 to 5</b> (decimals allowed): the <b>magnitude</b> of the effect on cash flows, performance or cost of capital if it happens, and the <b>likelihood</b> that it happens. You can also note whether it is mainly a <i>risk</i> or an <i>opportunity</i>.</p>
             <p><b>Score = magnitude × likelihood ÷ 5.</b> A topic is material when its score reaches the cut-off (default 3.0, adjustable in Results). The matrix shows likelihood on the horizontal axis and magnitude on the vertical axis.</p>
             <p>Stakeholders are not surveyed in this type of assessment. If you also want their views on impacts, use a Traditional or Double materiality assessment.</p>
           </div>
         </FormSection>) : dbl ? (<FormSection title="Double-materiality method" subtitle="How impact and financial materiality are judged. Topics are GRI topics; the scoring follows the concepts of the European standards (ESRS). It is a GRI-based assessment, not an ESRS-compliant one.">
-          <div className="mb-4 space-y-2">
+          <div className="mb-4 flex flex-col gap-2">
             <Explain title="What is double materiality?" open>
               <p>A topic is <b>material</b> if it matters in <i>either</i> of two directions:</p>
-              <ul className="list-disc space-y-1 pl-5">
+              <ul className="list-disc flex flex-col gap-1 pl-5">
                 <li><b>Impact materiality</b> (inside-out): how the organisation's activities affect people and the environment - positive or negative, actual or potential.</li>
                 <li><b>Financial materiality</b> (outside-in): how sustainability matters create <b>risks or opportunities</b> for the organisation's cash flows, performance, access to finance or cost of capital.</li>
               </ul>
@@ -109,10 +109,10 @@ export default function Setup({ a, reload, canEdit, go }) {
             </Explain>
             <Explain title="What do the levels 1 to 5 mean?">
               <p>Two people should read "scale 4" the same way. Each level has a short description that appears in the scoring form and in the report. The defaults are SustainRepo's own wording: edit them to fit your organisation, especially the money bands for magnitude, which should reflect your size.</p>
-              <div className="space-y-3">
+              <div className="flex flex-col gap-3">
                 {SCALE_DIMS.map(([k, label]) => (<details key={k} className="rounded-lg border border-line">
                     <summary className="cursor-pointer px-3 py-2 text-sm font-medium">{label}</summary>
-                    <div className="space-y-1.5 border-t border-line px-3 py-2.5">
+                    <div className="flex flex-col gap-1.5 border-t border-line px-3 py-2.5">
                       {[0, 1, 2, 3, 4].map((i) => (<div key={i} className="flex items-center gap-2"><span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-gray-100 text-xs font-semibold">{i + 1}</span>
                           <input className="input py-1.5 text-[13px]" disabled={!canEdit} value={scl[k]?.[i] ?? ""} onChange={(e) => setScl({ ...scl, [k]: (scl[k] ?? []).map((x, n) => (n === i ? e.target.value : x)) })}/></div>))}
                     </div>
@@ -155,7 +155,7 @@ export default function Setup({ a, reload, canEdit, go }) {
           </div>
           <details className="mt-5 rounded-xl border border-line">
             <summary className="cursor-pointer px-4 py-3 text-sm font-semibold">Advanced: how importance to the business is calculated</summary>
-            <div className="space-y-3 border-t border-line px-4 py-3">
+            <div className="flex flex-col gap-3 border-t border-line px-4 py-3">
               <p className="text-[13.5px] leading-relaxed text-ink">The business axis is not one question: each topic is rated on four lenses - <b>financial</b> effect, <b>regulatory</b> exposure, <b>reputation</b> and <b>strategic</b> fit - and the score is their weighted average. These weights say how much each lens counts. Equal (25% each) is a sensible default; a heavily regulated business might raise regulatory.</p>
               <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
                 {Object.keys(cw).map((k) => (<label key={k} className="flex items-center justify-between gap-2 rounded-lg border border-line px-3 py-1.5 text-sm">{CRIT_LABEL[k] ?? k}

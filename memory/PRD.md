@@ -1313,3 +1313,8 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 ## Database schema doc (standing rule)
 - /app/docs/DATABASE_SCHEMA.md lists every MongoDB collection and its fields in ASD-STE100 English.
 - After ANY collection or field is added, removed or changed: update the sentence in /app/scripts/db_schema_descriptions.json, then run `cd /app/backend && python ../scripts/generate_db_schema_doc.py`.
+
+## 2026-12-07 Materiality workspace polish
+- Gap below step tabs fixed (module-wide space-y replaced by flex gap; platform wraps children in spans).
+- Workspace header uses same 30px title as other pages.
+- Approval tab removed; Approve & publish / Reopen now sit at the bottom of the Results step (admin approves directly, no submit-for-review step).

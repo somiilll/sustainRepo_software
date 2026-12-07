@@ -147,7 +147,7 @@ export function Modal({ title, onClose, children, wide = true }) {
           <h2 className="text-[19px] font-semibold text-ink">{title}</h2>
           <button onClick={onClose} className="rounded p-1 text-ink-soft hover:bg-gray-200"><X size={18}/></button>
         </div>
-        <div className="space-y-4 px-7 pb-7">{children}</div>
+        <div className="flex flex-col gap-4 px-7 pb-7">{children}</div>
       </div>
     </div>);
 }

@@ -12,7 +12,7 @@ export function Shell({ children, logo, org }) {
           {logo && <img src={logo} alt={org ? `${org} logo` : "Organisation logo"} className="h-10 max-w-[160px] object-contain"/>}
         </div>
       </header>
-      <main className="mx-auto max-w-3xl space-y-5 p-4 sm:p-6">{children}</main>
+      <main className="mx-auto max-w-3xl flex flex-col gap-5 p-4 sm:p-6">{children}</main>
     </div>);
 }
 /** Public entry points:
@@ -45,7 +45,7 @@ export function SharedSurveyPage() {
     return (<Shell logo={info?.logo} org={info?.organisation}>
       {!info && !err && <Loading />}
       {err != null && !info && <div className="card p-6"><ErrorNote error={err}/></div>}
-      {info && (<div className="card space-y-4 p-6">
+      {info && (<div className="card flex flex-col gap-4 p-6">
           <p className="kpi-label">{info.organisation} · {info.audience === "business" ? "business review" : "stakeholder survey"} · {info.fy}</p>
           <h1 className="text-[24px] font-semibold">{info.assessment}</h1>
           {info.closed ? <p className="flex items-center gap-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800"><Lock size={15}/> This survey is closed - answers can no longer be added or changed.</p> : (<>
@@ -148,7 +148,7 @@ export default function SurveyPage({ tokenProp }) {
     return (<Shell logo={s?.logo} org={s?.organisation}>
       {!s && !err && <Loading />}
       {err != null && !s && <div className="card p-6"><ErrorNote error={err}/></div>}
-      {s && (done ? (<div className="card flex flex-col items-center gap-3 p-12 text-center"><CheckCircle2 size={44} className="text-green-600"/><h1 className="text-2xl font-semibold">Thank you, {s.participant}</h1><p className="text-ink-soft">Your answers were submitted. Reopen your link to view or change them until the survey closes.</p></div>) : mode === "landing" ? (<div className="card space-y-4 p-8 text-center">
+      {s && (done ? (<div className="card flex flex-col items-center gap-3 p-12 text-center"><CheckCircle2 size={44} className="text-green-600"/><h1 className="text-2xl font-semibold">Thank you, {s.participant}</h1><p className="text-ink-soft">Your answers were submitted. Reopen your link to view or change them until the survey closes.</p></div>) : mode === "landing" ? (<div className="card flex flex-col gap-4 p-8 text-center">
           <CheckCircle2 size={44} className="mx-auto text-green-600"/>
           <p className="kpi-label">{s.organisation} · {kindLabel} · {s.fy}</p>
           <h1 className="text-[24px] font-semibold">Your answers are already filled in</h1>
@@ -169,7 +169,7 @@ export default function SurveyPage({ tokenProp }) {
               <div className="h-1.5 overflow-hidden rounded-full bg-gray-200"><div className="h-full rounded-full bg-brand transition-all" style={{ width: `${(Math.min(doneTopics, pageSteps) / Math.max(pageSteps, 1)) * 100}%` }}/></div>
             </div>)}
 
-          {step.kind === "welcome" && (<div className="card space-y-5 p-6 sm:p-8">
+          {step.kind === "welcome" && (<div className="card flex flex-col gap-5 p-6 sm:p-8">
               <div>
                 <p className="kpi-label">{s.organisation} · {kindLabel} · {s.fy}</p>
                 <h1 className="mt-1 text-[26px] font-semibold leading-tight">{s.assessment}</h1>
@@ -193,7 +193,7 @@ export default function SurveyPage({ tokenProp }) {
                 const firstPart = parts[0]?.key === step.part;
                 const answered = topics.filter((t) => qs.every((q) => vals[t.id]?.[q.key] != null)).length;
                 const multi = qs.length > 1;
-                return (<div className="card space-y-4 p-5 sm:p-7">
+                return (<div className="card flex flex-col gap-4 p-5 sm:p-7">
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
                     {parts.length > 1 && p && <span className="rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-medium text-brand">{p.title}</span>}
@@ -201,11 +201,11 @@ export default function SurveyPage({ tokenProp }) {
                   </div>
                   {!multi && <h2 className="mt-2 text-[19px] font-semibold leading-snug">{qs[0]?.text}</h2>}
                   {multi && <><h2 className="mt-2 text-[19px] font-semibold leading-snug">{p?.title}</h2><p className="mt-1 text-sm text-ink-soft">{p?.intro}</p>
-                    <ul className="mt-2 space-y-1 text-[13px] text-ink-soft">{qs.map((q) => <li key={q.key}><b className="capitalize text-ink">{q.key}</b> - {q.text}</li>)}</ul></>}
+                    <ul className="mt-2 flex flex-col gap-1 text-[13px] text-ink-soft">{qs.map((q) => <li key={q.key}><b className="capitalize text-ink">{q.key}</b> - {q.text}</li>)}</ul></>}
                   <p className="mt-2 rounded-lg bg-gray-50 px-3 py-2 text-xs text-ink-soft">1 = {LABELS[0]} · 3 = {LABELS[2]} · 5 = {LABELS[4]}. Tap a score again to clear it. Skip any topic you cannot judge.</p>
                 </div>
                 <div className="divide-y divide-line/70 rounded-xl border border-line">
-                  {topics.map((t) => (<div key={t.id} className="space-y-2 px-3 py-3 sm:px-4">
+                  {topics.map((t) => (<div key={t.id} className="flex flex-col gap-2 px-3 py-3 sm:px-4">
                       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
                         <div className="min-w-0 flex-1 basis-60">
                           <div className="flex flex-wrap items-center gap-2"><span className="text-[15px] font-semibold">{t.name}</span>{t.gri && <span className="rounded bg-gray-100 px-1.5 py-0.5 text-[11px] text-ink-soft">{t.gri}</span>}</div>
@@ -222,7 +222,7 @@ export default function SurveyPage({ tokenProp }) {
               </div>);
             })()}
 
-          {step.kind === "review" && (<div className="card space-y-4 p-5 sm:p-7">
+          {step.kind === "review" && (<div className="card flex flex-col gap-4 p-5 sm:p-7">
               <div><h2 className="text-[21px] font-semibold">{readOnly ? "Your answers" : "Review your answers"}</h2>{!readOnly && <p className="text-sm text-ink-soft">Check your scores. Go back to change any of them, then come back here to submit.</p>}</div>
               <div className="divide-y divide-line/70 rounded-xl border border-line">
                 {topics.map((t) => (<button key={t.id} className="flex w-full items-center gap-3 px-3 py-2.5 text-left hover:bg-gray-50" onClick={() => go(1)}>
@@ -234,7 +234,7 @@ export default function SurveyPage({ tokenProp }) {
               {(!readOnly || ideas.some(Boolean)) && (<div className="rounded-xl border border-line p-4">
                   <h3 className="text-[15px] font-semibold">Did we miss anything?</h3>
                   <p className="mb-2 text-xs text-ink-soft">{readOnly ? "What you suggested." : "If an important topic or impact is not in the list, tell us in a few words. Optional."}</p>
-                  <div className="space-y-2">
+                  <div className="flex flex-col gap-2">
                     {ideas.filter((x, i) => !readOnly || x || i === 0).map((x, i) => (<input key={i} className="input" maxLength={120} disabled={readOnly} placeholder={i === 0 ? "e.g. Noise from night shifts near the village" : "Another one (optional)"} value={x} onChange={(e) => setIdea(i, e.target.value)}/>))}
                   </div>
                 </div>)}

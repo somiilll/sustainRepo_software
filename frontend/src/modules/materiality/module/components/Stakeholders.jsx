@@ -121,7 +121,7 @@ export default function Stakeholders(ctx) {
     };
     const [filter, setFilter] = useState("all");
     const shown = stake.filter((x) => filter === "all" || (filter === "pending" ? !x.responded_at : status(x).key === "none" || status(x).key === "failed"));
-    return (<div className="space-y-5">
+    return (<div className="flex flex-col gap-5">
       <div className="grid gap-5 xl:grid-cols-[1fr_1.4fr]">
         <FormSection title="Stakeholder groups" subtitle={a.type === "traditional" ? "Weights are percentage points: how much each group counts towards the stakeholder axis." : "Groups whose views inform the assessment. Weights are percentage points: each group's answers are averaged first, then the groups are combined by these weights. Respondents never see the weights."} right={a.groups.length > 1 && canEdit ? <button className="btn-outline px-3 py-1.5" onClick={() => eqG.mutate()}>Equalise</button> : undefined}>
           <div className="divide-y divide-line/70 rounded-lg border border-line">
@@ -139,7 +139,7 @@ export default function Stakeholders(ctx) {
           {a.groups.length > 0 && (<div className={`mt-2 flex items-center gap-2 text-sm ${wOk ? "text-green-700" : "text-amber-700"}`}>
               {wOk ? <Check size={15}/> : <AlertTriangle size={15}/>} Total {wTotal.toFixed(1)}%{wOk ? "" : " - should add up to 100% (results are normalised either way). Press Equalise to split evenly."}
             </div>)}
-          {canEdit && (<div className="mt-3 space-y-2">
+          {canEdit && (<div className="mt-3 flex flex-col gap-2">
               <div className="flex gap-2">
                 <input className="input" placeholder="New group name" value={gname} onChange={(e) => setGname(e.target.value)}/>
                 <button className="btn-primary" disabled={!gname || addG.isPending} onClick={() => addG.mutate({ name: gname })}><Plus size={15}/> Add</button>
@@ -154,7 +154,7 @@ export default function Stakeholders(ctx) {
         <FormSection title="Survey participants" subtitle={external ? "One survey link for the whole assessment. Participants are the people on this list - add them one by one or upload a file." : "Stakeholder views are entered manually in this assessment."} right={external ? <div className="flex shrink-0 flex-nowrap items-center gap-2"><RefreshButton onClick={refresh} busy={refreshing} updatedAt={updatedAt}/>
             {canEdit && (closed ? <button className="btn-outline whitespace-nowrap px-3 py-1.5" onClick={() => closeM.mutate(false)} disabled={closeM.isPending}><LockOpen size={14}/> Reopen survey</button>
                 : <button className="btn-outline whitespace-nowrap px-3 py-1.5" title="Freeze answers so the scores stay stable while you analyse them" onClick={() => confirm("Close the survey? Respondents can no longer change or add answers (you can reopen it later).") && closeM.mutate(true)} disabled={closeM.isPending}><Lock size={14}/> Close survey</button>)}</div> : undefined}>
-          {!external ? <Hint>Stakeholder views are entered manually by your team in the Scoring step. To collect them by survey and invite stakeholders by email, change <b>How is stakeholder data entered?</b> under Setup.</Hint> : (<div className="space-y-4">
+          {!external ? <Hint>Stakeholder views are entered manually by your team in the Scoring step. To collect them by survey and invite stakeholders by email, change <b>How is stakeholder data entered?</b> under Setup.</Hint> : (<div className="flex flex-col gap-4">
               {closed && <div className="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[13px] text-amber-800"><Lock size={14}/> The survey is closed. Respondents see "survey closed" and answers are frozen{a.status === "approved" ? " (assessment approved)" : ""}.</div>}
               <div className="rounded-xl border border-line bg-gray-50/70 p-3">
                 <div className="mb-1 text-xs font-semibold uppercase tracking-wider text-ink-soft">Survey link for this assessment</div>
@@ -210,7 +210,7 @@ export function EditParticipant({ x, a, onClose, onDone }) {
     const m = useMutation({ mutationFn: () => api.put(`/participants/${x.id}`, f), onSuccess: onDone });
     return (<Modal title="Edit participant" onClose={onClose} wide={false}>
       <FormSection title="Details" subtitle={x.responded_at ? "This person has already responded. Moving them to another group moves their answers with them." : undefined}>
-        <div className="space-y-4">
+        <div className="flex flex-col gap-4">
           <Field label="Name"><input className="input" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })}/></Field>
           <Field label="Email" required hint="Their personal link stays the same; the shared link recognises the new address."><input type="email" className="input" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })}/></Field>
           <Field label={x.audience === "business" ? "Business group" : "Stakeholder group"}><select className="input" value={f.group_id} onChange={(e) => setF({ ...f, group_id: e.target.value })}>{(x.audience === "business" ? a.bgroups : a.groups).map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select></Field>

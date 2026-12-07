@@ -81,7 +81,7 @@ export default function PanelPage() {
       {err != null && !s && <div className="card p-6"><ErrorNote error={err}/></div>}
       {s && (done ? (<div className="card flex flex-col items-center gap-3 p-12 text-center"><CheckCircle2 size={44} className="text-green-600"/><h1 className="text-2xl font-semibold">Thank you, {s.participant}</h1>
           <p className="text-ink-soft">Your scores were submitted. You can reopen your link to change them until the assessment is approved.</p></div>) : (<>
-          <div className="card space-y-3 p-6">
+          <div className="card flex flex-col gap-3 p-6">
             <p className="kpi-label">{s.organisation} · scoring panel · {s.fy}</p>
             <h1 className="text-[24px] font-semibold leading-tight">{s.assessment}</h1>
             <p className="text-sm text-ink">Hello {s.participant}. You are one of several people scoring the same list of {s.role === "financial" ? "risks and opportunities" : s.role === "impact" ? "impacts" : "impacts, risks and opportunities"}. Score each one on its own merits, from 1 (lowest) to 5 (highest); the text under each score says what the level means. Nobody else sees your individual scores while you answer: the middle value across the panel is used.</p>
@@ -94,7 +94,7 @@ export default function PanelPage() {
           {s.topics.map((t) => (<div key={t.id} className="card overflow-hidden">
               <div className="border-b border-line bg-gray-50/60 px-5 py-3"><h2 className="text-[17px] font-semibold">{t.name}</h2>{t.description && <p className="text-[13px] text-ink-soft">{t.description}</p>}</div>
               <div className="divide-y divide-line/70">
-                {t.iros.map((i) => (<div key={i.id} className="space-y-3 px-5 py-4">
+                {t.iros.map((i) => (<div key={i.id} className="flex flex-col gap-3 px-5 py-4">
                     <div>
                       <div className="flex flex-wrap items-center gap-2"><Badge tone={IRO_KIND[i.kind].tone}>{IRO_KIND[i.kind].label}</Badge>{i.nature === "potential" && i.kind.startsWith("impact") && <Badge tone="gray" tiny>potential</Badge>}{i.human_rights && <Badge tone="purple" tiny>human rights</Badge>}
                         {complete(i) && <CheckCircle2 size={15} className="text-green-600"/>}</div>

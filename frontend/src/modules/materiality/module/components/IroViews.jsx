@@ -73,7 +73,7 @@ export function Drivers({ row, code, iros, impactCut, finCut, onExplain, onClose
     ];
     const col = themeColor(row.theme);
     return (<ChartCard title={<span className="flex items-center gap-2"><span className="flex h-6 min-w-[1.9rem] items-center justify-center rounded-full px-1 text-[11px] font-semibold text-white" style={{ background: col }}>{code}</span>{row.name}</span>} subtitle="What puts this topic where it is on the matrix" accent="blue" right={<button className="btn-outline px-3 py-1" onClick={onClose}>Close</button>}>
-      <div className="space-y-4">
+      <div className="flex flex-col gap-4">
         <div className="flex flex-wrap gap-2">
           <Badge tone={row.material ? "green" : "gray"}>{row.material ? "Material" : "Not material"}{row.perspective ? ` · ${row.perspective === "both" ? "both sides" : row.perspective + " side"}` : ""}</Badge>
           {row.overridden && <Badge tone="amber">Judgement override</Badge>}
@@ -82,7 +82,7 @@ export function Drivers({ row, code, iros, impactCut, finCut, onExplain, onClose
             const top = s.list.reduce((m, i) => (i.score != null && (m == null || i.score > (m.score ?? 0)) ? i : m), null);
             return (<div key={s.key}>
               <div className="mb-1.5 flex items-baseline justify-between"><h4 className="text-sm font-semibold">{s.label}</h4><span className="text-sm tabular-nums">{s.total != null ? <><b>{s.total.toFixed(2)}</b> <span className="text-ink-soft">/ cut-off {s.cut.toFixed(1)}</span></> : <span className="text-ink-soft">{s.none ? "none found" : "not assessed"}</span>}</span></div>
-              <div className="space-y-2">
+              <div className="flex flex-col gap-2">
                 {s.list.map((i) => (<div key={i.id} title={i.rule}>
                     <div className="mb-1 flex items-center gap-2 text-[13px]"><IroIcon kind={i.kind} size={15}/><span className="min-w-0 flex-1 truncate">{i.title || "(untitled)"}</span>
                       {top?.id === i.id && s.list.length > 1 && <span className="rounded bg-gray-100 px-1.5 text-[10px] text-ink-soft">decides the score</span>}

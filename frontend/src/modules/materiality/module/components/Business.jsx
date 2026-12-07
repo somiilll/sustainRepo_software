@@ -59,7 +59,7 @@ export function BusinessGroups(ctx) {
               {!a.bgroups.length && <div className="p-4 text-sm text-ink-soft">No business groups yet. Without any, your team's business scores count as one single view.</div>}
             </div>
             {a.bgroups.length > 0 && <div className={`mt-2 flex items-center gap-2 text-sm ${Math.abs(a.bgroups.reduce((x, g) => x + g.weight, 0) - 100) < 0.05 ? "text-green-700" : "text-amber-700"}`}>{Math.abs(a.bgroups.reduce((x, g) => x + g.weight, 0) - 100) < 0.05 ? <Check size={15}/> : <AlertTriangle size={15}/>} Total {a.bgroups.reduce((x, g) => x + g.weight, 0).toFixed(1)}%</div>}
-            {canEdit && (<div className="mt-3 space-y-2">
+            {canEdit && (<div className="mt-3 flex flex-col gap-2">
                 <div className="flex gap-2">
                   <input className="input" placeholder="New business group" value={h.bname} onChange={(e) => h.setBname(e.target.value)}/>
                   <button className="btn-primary" disabled={!h.bname || h.addBG.isPending} onClick={() => h.addBG.mutate(h.bname)}><Plus size={15}/> Add</button>
@@ -80,14 +80,14 @@ export default function Business(ctx) {
     const survey = true;
     const closed = !!a.survey_closed;
     const waiting = h.biz.filter((x) => !x.responded_at);
-    return (<div className="space-y-5">
+    return (<div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Hint><Users size={13} className="mr-1 inline"/>Leaders and department heads score how much each topic matters to the business through their own survey link. Their answers, weighted by business group, feed the business axis of the matrix.</Hint>
         <RefreshButton onClick={refresh} busy={refreshing} updatedAt={updatedAt}/>
       </div>
       {closed && <div className="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[13px] text-amber-800"><Lock size={14}/> The survey is closed - answers are frozen. Reopen it on the Stakeholders step to change that.</div>}
       <div className="grid gap-5 xl:grid-cols-[1fr_1.4fr]">
-        <div className="space-y-5">
+        <div className="flex flex-col gap-5">
           <BusinessGroups {...ctx}/>
           <FormSection title="Response progress" subtitle={`${h.biz.length - waiting.length} of ${h.biz.length} reviewers have responded.`}>
             <div className="divide-y divide-line/70 rounded-lg border border-line">
@@ -102,7 +102,7 @@ export default function Business(ctx) {
           </FormSection>
         </div>
         <FormSection title="Business reviewers" subtitle={true ? "People who score how much each topic matters to the business, through their own survey link (financial, regulatory, reputational and strategic lenses)." : "Business scores are entered manually by your team, per business group, in the Scoring step. Switch to a business survey under Setup to invite reviewers instead."} right={survey && canEdit && !closed ? <button className="btn-primary whitespace-nowrap px-4 py-1.5" disabled={!biz.some((x) => !x.responded_at) || invite.isPending} onClick={() => invite.mutate(biz.filter((x) => !x.responded_at).map((x) => x.id))}><Send size={14}/> Send invitations ({biz.filter((x) => !x.responded_at).length})</button> : undefined}>
-            {!true ? <Hint>Manual entry is on. Choose <b>Business survey</b> in Setup → "How are business-importance scores entered?" to send reviewers a link instead.</Hint> : (<div className="space-y-4">
+            {!true ? <Hint>Manual entry is on. Choose <b>Business survey</b> in Setup → "How are business-importance scores entered?" to send reviewers a link instead.</Hint> : (<div className="flex flex-col gap-4">
                 <div className="rounded-xl border border-line bg-gray-50/70 p-3">
                   <div className="mb-1 text-xs font-semibold uppercase tracking-wider text-ink-soft">Business review link</div>
                   <div className="flex gap-2">

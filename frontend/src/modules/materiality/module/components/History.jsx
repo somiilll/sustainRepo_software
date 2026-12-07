@@ -61,7 +61,7 @@ export function VersionHistory({ a, canEdit, onClose }) {
       <div className="grid gap-5 xl:grid-cols-[1fr_1.1fr]">
         <FormSection title="Saved versions" subtitle="Taken when you submit or approve, and whenever you save one yourself. Compare any of them with the assessment as it is now." right={canEdit && a.status !== "approved" ? <button className="btn-primary whitespace-nowrap px-4 py-1.5" onClick={() => setSnap(true)}><Camera size={14}/> Save version</button> : undefined}>
           {vers.isLoading ? <Loading /> : !vers.data?.length ? <Hint>No saved versions yet. Submitting or approving the assessment creates one, or save one now.</Hint> : (<div className="divide-y divide-line/70 rounded-lg border border-line">
-              {vers.data.map((v) => (<div key={v.id} className="space-y-2 px-3 py-3">
+              {vers.data.map((v) => (<div key={v.id} className="flex flex-col gap-2 px-3 py-3">
                   <div className="flex items-start justify-between gap-2"><div className="min-w-0 font-medium">{v.label}</div><Badge tone={v.kind === "approval" ? "green" : v.kind === "auto" ? "gray" : "blue"} tiny>{kindLabel(v.kind)}</Badge></div>
                   <div className="text-xs text-ink-soft">{v.by} · {fmt.dateTime(v.created_at)} · {v.material} material topics</div>
                   <button className="btn-outline px-2.5 py-1" onClick={() => setCmp(v)}><GitCompare size={13}/> Compare with now</button>
@@ -90,7 +90,7 @@ function CompareDrawer({ aid, v, onClose }) {
     const List = ({ title, items, tone }) => items.length ? (<div><h4 className="mb-1.5 text-sm font-semibold">{title}</h4><div className="flex flex-wrap gap-1.5">{items.map((x) => <Badge key={x} tone={tone}>{x}</Badge>)}</div></div>) : null;
     const nothing = c && !c.topics_added.length && !c.topics_removed.length && !c.became_material.length && !c.no_longer_material.length && !c.changed.length && !c.settings.length;
     return (<Drawer title={`"${v.label}" → now`} onClose={onClose}>
-      {q.isLoading ? <Loading /> : q.error ? <ErrorNote error={q.error}/> : c && (<div className="space-y-5">
+      {q.isLoading ? <Loading /> : q.error ? <ErrorNote error={q.error}/> : c && (<div className="flex flex-col gap-5">
           <div className="text-sm">Material topics: <b>{c.material_count[0]}</b> → <b>{c.material_count[1]}</b></div>
           {nothing && <Hint>No differences - the assessment is the same as this version.</Hint>}
           <List title="Became material" items={c.became_material} tone="green"/>

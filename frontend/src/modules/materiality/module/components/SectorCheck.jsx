@@ -27,7 +27,7 @@ export default function SectorCheck({ a, canEdit }) {
                   {i.note ? <Badge tone="green" tiny>Explained</Badge> : <Badge tone="amber" tiny>No reason yet</Badge>}
                   <ChevronDown size={15} className={`ml-auto shrink-0 text-ink-soft transition ${open === i.family ? "rotate-180" : ""}`}/>
                 </button>
-                {open === i.family && (<div className="mt-2 space-y-2 pl-5">
+                {open === i.family && (<div className="mt-2 flex flex-col gap-2 pl-5">
                     <p className="text-[13px] leading-snug text-ink"><b>Why it is typical:</b> {i.why}</p>
                     <p className="flex items-start gap-1.5 text-xs text-ink-soft"><Info size={12} className="mt-0.5 shrink-0"/> Basis: {i.sources.join("; ")}</p>
                     <textarea className="input text-[13px]" rows={2} disabled={!canEdit} placeholder={i.status === "missing" ? "Why this topic was left out, e.g. we buy the ore and do not mine it" : "Why it is not material for us, e.g. closed-loop water system, no discharge"} value={val} onChange={(e) => setDraft({ ...draft, [i.family]: e.target.value })}/>

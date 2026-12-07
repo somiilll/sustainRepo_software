@@ -22,7 +22,7 @@ export default function Topics({ a, reload, canEdit, go }) {
     const allPicked = open.length > 0 && open.every((s) => picked.has(s.family));
     return (<div className="grid gap-5 xl:grid-cols-[1.25fr_1fr]">
       <FormSection title="Add topics" subtitle={esrs ? "Start from what is typical for your sector, browse the ESRS topics, or add your own. Each ESRS topic is linked to the GRI topics that cover the same ground." : "Start from what is typical for your sector, browse the GRI topic standards, or add your own."} right={<Segmented pill value={tab} onChange={setTab} options={[{ value: "suggested", label: "Suggested" }, { value: "library", label: esrs ? "ESRS topics" : "GRI library" }, { value: "custom", label: "Custom" }]}/>}>
-        {tab === "suggested" && (sug.isLoading ? <Loading /> : (<div className="space-y-3">
+        {tab === "suggested" && (sug.isLoading ? <Loading /> : (<div className="flex flex-col gap-3">
               {canEdit && open.length > 0 && (<div className="flex flex-wrap items-center gap-2">
                   <button className="btn-outline" onClick={() => setPicked(allPicked ? new Set() : new Set(open.map((s) => s.family)))}>{allPicked ? "Clear selection" : `Select all (${open.length})`}</button>
                   <button className="btn-primary" disabled={!picked.size || addMany.isPending} onClick={() => addMany.mutate([...picked])}><Plus size={15}/> Add {picked.size || ""} selected</button>
@@ -48,7 +48,7 @@ export default function Topics({ a, reload, canEdit, go }) {
                 {have.has(t.code) ? <Badge tone="green" tiny>Added</Badge> : <button className="btn-outline px-3 py-1" disabled={!canEdit} onClick={() => addOne.mutate(t.code)}><Plus size={13}/> Add</button>}
               </div>))}
           </div>)}
-        {tab === "library" && !esrs && (<div className="space-y-3">
+        {tab === "library" && !esrs && (<div className="flex flex-col gap-3">
             <Segmented value={theme} onChange={setTheme} options={["All", "Environment", "Social", "Governance", "Economic", "Sector-specific"].map((v) => ({ value: v, label: v }))}/>
             <div className="max-h-[460px] divide-y divide-line/70 overflow-y-auto rounded-lg border border-line">
               {families.map((f) => (<div key={f.family} className="flex items-center gap-3 px-3 py-2">
@@ -59,7 +59,7 @@ export default function Topics({ a, reload, canEdit, go }) {
                 </div>))}
             </div>
           </div>)}
-        {tab === "custom" && (<div className="space-y-3">
+        {tab === "custom" && (<div className="flex flex-col gap-3">
             <Hint>A custom topic must map to at least one GRI disclosure (so its KPIs can be switched on after approval), or be marked narrative-only.</Hint>
             <button className="btn-primary" disabled={!canEdit} onClick={() => setCustom(true)}><Plus size={15}/> New custom topic</button>
           </div>)}
@@ -93,7 +93,7 @@ function CustomTopic({ aid, onClose, onDone }) {
     });
     return (<Modal title="New custom topic" onClose={onClose} wide={false}>
       <FormSection title="Topic">
-        <div className="space-y-4">
+        <div className="flex flex-col gap-4">
           <Field label="Name" required><input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Product stewardship"/></Field>
           <Field label="GRI disclosures to switch on if material" hint='Use the KPI ids, comma separated - e.g. "416-1: 2016, 417-1: 2016"'>
             <textarea className="input" rows={2} disabled={narr} value={ids} onChange={(e) => setIds(e.target.value)}/>

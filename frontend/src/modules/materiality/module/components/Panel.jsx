@@ -28,7 +28,7 @@ export function PanelCard({ a, canEdit, reload }) {
         {members.length > 0 && <Badge tone={done === members.length ? "green" : "amber"}>{done}/{members.length} submitted</Badge>}
         <ChevronDown size={16} className={`text-ink-soft transition ${open ? "rotate-180" : ""}`}/>
       </button>
-      {open && (<div className="space-y-3 border-t border-line px-5 py-4">
+      {open && (<div className="flex flex-col gap-3 border-t border-line px-5 py-4">
           <p className="text-[13px] text-ink-soft">Add the IROs first, then invite the panel: each person opens a personal link and scores the IROs for their part. Their median replaces the value in the register, unless your team sets its own value for an IRO. Send the link yourself (it is not emailed automatically).</p>
           {members.length > 0 && (<div className="divide-y divide-line/70 rounded-lg border border-line">
               {members.map((m) => (<div key={m.id} className="flex flex-wrap items-center gap-3 px-3 py-2 text-sm">
@@ -78,7 +78,7 @@ export function IroFiles({ iro, canEdit, onChanged }) {
     const del = useMutation({ mutationFn: (id) => api.del(`/files/${id}`).then(() => id), onSuccess: (id) => { const n = files.filter((x) => x.id !== id); setFiles(n); onChanged({ ...iro, attachments: n }); } });
     return (<div className="md:col-span-2">
       <span className="label">Evidence files</span>
-      <div className="space-y-1.5">
+      <div className="flex flex-col gap-1.5">
         {files.map((x) => (<div key={x.id} className="flex items-center gap-2 rounded-lg border border-line px-3 py-1.5 text-[13px]">
             <Paperclip size={13} className="text-ink-soft"/><span className="min-w-0 flex-1 truncate">{x.name}</span><span className="text-xs text-ink-soft">{(x.size / 1024).toFixed(0)} KB</span>
             <button className="rounded p-1 text-ink-soft hover:bg-gray-100" title="Download" onClick={() => api.download(`/files/${x.id}`, x.name)}><Download size={14}/></button>

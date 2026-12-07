@@ -40,7 +40,7 @@ export default function Results({ a, reload, canEdit }) {
     const codes = topicCodes(res.rows);
     const focusRow = focus ? res.rows.find((r) => r.topic_id === focus) ?? null : null;
     const pick = (r) => (dbl ? setFocus(focus === r.topic_id ? null : r.topic_id) : setSel(r));
-    return (<div className="space-y-5">
+    return (<div className="flex flex-col gap-5">
       <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
         <KpiCard label="Topics assessed" value={res.summary.complete} unit={`of ${res.summary.topics}`} icon={<Scale size={18}/>} accent="green" bar={res.summary.topics ? res.summary.complete / res.summary.topics : 0}/>
         <KpiCard label="Material topics" value={res.summary.material} icon={<Info size={18}/>} accent="teal" delta={changed ? "What-if thresholds (not saved)" : "At saved thresholds"}/>
@@ -74,10 +74,10 @@ export default function Results({ a, reload, canEdit }) {
           <CodeLegend rows={res.rows} codes={codes} focus={focus} onPick={pick}/>
         </ChartCard>
 
-        <div className="space-y-5">
+        <div className="flex flex-col gap-5">
           {dbl && focusRow && <Drivers row={focusRow} code={codes[focusRow.topic_id]} iros={a.iros} impactCut={t.imp} finCut={t.fin} onExplain={() => setSel(focusRow)} onClose={() => setFocus(null)}/>}
           <ChartCard title="Thresholds" subtitle="Drag to see which topics become material. Saving applies it to the assessment." accent="amber">
-            <div className="space-y-4">
+            <div className="flex flex-col gap-4">
               {(single
             ? [["Financial score cut-off (magnitude × likelihood ÷ 5)", "fin"]]
             : dbl
@@ -151,7 +151,7 @@ function Explain({ row, groups, dbl, single, canEdit, onClose, onChanged }) {
     const clear = useMutation({ mutationFn: () => api.put(`/topics/${row.topic_id}`, { override: null }), onSuccess: () => { onChanged(); onClose(); } });
     const d = row.detail;
     return (<Drawer title={<span className="flex flex-wrap items-center gap-2"><ThemeDot theme={row.theme}/>{row.name}<GriTag family={row.family} esrsCode={row.esrs_code} families={row.families}/><SdgTags sdgs={row.sdgs}/></span>} onClose={onClose}>
-      <div className="space-y-5">
+      <div className="flex flex-col gap-5">
         <div className="flex flex-wrap gap-2">
           {row.complete ? <Badge tone={row.material ? "green" : "gray"}>{row.material ? "Material" : "Not material"}</Badge> : <Badge tone="gray">Not scored</Badge>}
           <Badge tone="gray">Calculated: {row.calc_material ? "material" : "not material"}</Badge>
@@ -187,7 +187,7 @@ function Explain({ row, groups, dbl, single, canEdit, onClose, onChanged }) {
         <div className="rounded-xl border border-line p-4">
           <h4 className="font-semibold">Judgement override</h4>
           <p className="mb-3 text-sm text-ink-soft">Use when expert judgement or regulation differs from the calculation. A written justification is required and appears in the report.</p>
-          <div className="space-y-3">
+          <div className="flex flex-col gap-3">
             <div className="flex gap-4 text-sm">
               <label className="flex items-center gap-2"><input type="radio" className="accent-green-800" disabled={!canEdit} checked={mat} onChange={() => setMat(true)}/> Treat as material</label>
               <label className="flex items-center gap-2"><input type="radio" className="accent-green-800" disabled={!canEdit} checked={!mat} onChange={() => setMat(false)}/> Treat as not material</label>

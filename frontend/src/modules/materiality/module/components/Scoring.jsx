@@ -18,7 +18,7 @@ function HowScoringWorks({ dbl }) {
     const [open, setOpen] = useState(false);
     return (<div className="rounded-xl border border-line bg-white">
       <button className="flex w-full items-center justify-between px-4 py-3 text-left text-sm font-semibold" onClick={() => setOpen(!open)}>How scoring works<ChevronDown size={16} className={`transition ${open ? "rotate-180" : ""}`}/></button>
-      {open && (<div className="space-y-2 border-t border-line px-4 py-3 text-[13.5px] leading-relaxed">
+      {open && (<div className="flex flex-col gap-2 border-t border-line px-4 py-3 text-[13.5px] leading-relaxed">
           {dbl ? (<>
               <p>Every input is a number from <b>1 to 5</b> (decimals allowed). Results are on the same 1–5 scale, never above 5.</p>
               <p><b>Impact:</b> severity = mean of scale, scope (+ irremediability for negative impacts). Actual impacts score their severity; potential impacts score severity × likelihood ÷ 5; potential human-rights impacts keep their severity.</p>
@@ -77,7 +77,7 @@ function TraditionalGrid({ a, reload, canEdit, go, refresh, refreshing, updatedA
     catch { /* error shown below */ } };
     if (!a.groups.length)
         return <FormSection title="Scoring"><Empty icon={<Pencil size={22}/>} title="Add stakeholder groups first" body="Stakeholder importance is scored per group." action={<button className="btn-primary" onClick={() => go("stakeholders")}>Go to stakeholders</button>}/></FormSection>;
-    return (<div className="space-y-4">
+    return (<div className="flex flex-col gap-4">
       <HowScoringWorks dbl={false}/>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Hint>
@@ -163,7 +163,7 @@ function FinancialGrid({ a, reload, canEdit, go, refresh, refreshing, updatedAt 
             toast("Scores saved");
     }
     catch { /* error shown below */ } };
-    return (<div className="space-y-4">
+    return (<div className="flex flex-col gap-4">
       <div className="rounded-xl border border-line bg-white px-4 py-3 text-[13.5px] leading-relaxed">
         <b>How scoring works.</b> For each topic enter the <b>magnitude</b> of the financial effect on the organisation (cash flows, performance, cost of capital) and its <b>likelihood</b>, each from 1 to 5 (decimals allowed). Score = magnitude × likelihood ÷ 5; a topic is material when it reaches {a.settings.financial_threshold?.toFixed(1)}.
       </div>
@@ -223,7 +223,7 @@ function IroRegister({ a, reload, canEdit, go, refresh, refreshing, updatedAt })
     const td = a.settings.approach === "top-down";
     const rows = Object.fromEntries(a.results.rows.map((r) => [r.topic_id, r]));
     const panel = usePanel(a, canEdit);
-    return (<div className="space-y-4">
+    return (<div className="flex flex-col gap-4">
       <div className="flex items-start justify-between gap-3"><div className="flex-1"><HowScoringWorks dbl/></div><RefreshButton onClick={refresh} busy={refreshing} updatedAt={updatedAt}/></div>
       {!td && <PanelCard a={a} canEdit={canEdit} reload={reload}/>}
       <Hint>{td ? "Top-down: score each topic's impact and financial materiality (1–5). Add IROs where you want to document the reasoning." : "Bottom-up: add the impacts, risks and opportunities (IROs) of each topic. A topic's score is the " + (a.settings.aggregation === "max" ? "highest" : "mean") + " of its IROs."}</Hint>
@@ -331,7 +331,7 @@ function IroModal({ aid, settings, scales, topic, iro, prefill, onClose, onDone 
     };
     return (<Modal title={`${iro ? "Edit" : "Add"} IRO · ${topic.name}`} onClose={onClose}>
       <FormSection title="What is it?">
-        <div className="space-y-4">
+        <div className="flex flex-col gap-4">
           <Segmented pill value={f.kind} onChange={(kind) => set({ kind, nature: kind === "risk" || kind === "opportunity" ? "potential" : f.nature })} options={[{ value: "impact_neg", label: "Negative impact" }, { value: "impact_pos", label: "Positive impact" }, { value: "risk", label: "Risk" }, { value: "opportunity", label: "Opportunity" }]}/>
           <div className="grid gap-4 md:grid-cols-2">
             <Field label="Short title" required><input className="input" value={f.title ?? ""} onChange={(e) => set({ title: e.target.value })}/></Field>
@@ -356,7 +356,7 @@ function IroModal({ aid, settings, scales, topic, iro, prefill, onClose, onDone 
         </div>
         <details className="mt-3 rounded-lg border border-line text-[12.5px]">
           <summary className="cursor-pointer px-3 py-1.5 text-ink-soft">What do the levels 1 to 5 mean?</summary>
-          <div className="space-y-2 border-t border-line px-3 py-2">
+          <div className="flex flex-col gap-2 border-t border-line px-3 py-2">
             {(fin ? ["magnitude", "likelihood"] : ["scale", "scope", ...(neg ? ["irremediability"] : []), ...(pot ? ["likelihood"] : [])]).map((k) => (<div key={k}><div className="font-medium capitalize">{k}</div><ol className="ml-4 list-decimal text-ink-soft">{(scales?.[k] ?? []).map((x, i) => <li key={i}>{x}</li>)}</ol></div>))}
           </div>
         </details>

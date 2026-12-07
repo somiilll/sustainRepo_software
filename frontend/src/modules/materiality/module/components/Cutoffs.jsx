@@ -21,7 +21,7 @@ export function CutoffSection({ a, canEdit, reload }) {
     const differs = g && keys.some((k) => g.suggested[k] != null && g.suggested[k] !== v[k]);
     return (<FormSection title="Cut-offs" subtitle="The score a topic must reach to count as material. Decide it now, before scoring, and write down why: an auditor will ask, and deciding first means the results cannot steer the choice.">
       <div className="grid gap-5 lg:grid-cols-[1fr_1.1fr]">
-        <div className="space-y-4">
+        <div className="flex flex-col gap-4">
           <div className="grid gap-4 sm:grid-cols-2">
             {keys.map((k) => (<Field key={k} label={CUT_LABEL[k]} hint="1 to 5">
                 <input type="number" min={1} max={5} step={0.1} className="input" disabled={!canEdit} value={v[k]} onChange={(e) => setV({ ...v, [k]: Number(e.target.value) })}/>
@@ -35,10 +35,10 @@ export function CutoffSection({ a, canEdit, reload }) {
           <ErrorNote error={save.error}/>
           {canEdit && <button className="btn-primary" disabled={!dirty || save.isPending || v && keys.some((k) => !(v[k] >= 1 && v[k] <= 5)) || (needReason && !reason.trim())} onClick={() => save.mutate()}><Save size={14}/> Save cut-offs</button>}
         </div>
-        <div className="space-y-3">
+        <div className="flex flex-col gap-3">
           {g && (<div className="rounded-xl border border-brand/20 bg-brand-50/50 p-4">
               <div className="flex items-center gap-2 text-sm font-semibold text-brand"><Lightbulb size={15}/> Suggested for your sector: {keys.map((k) => `${CUT_LABEL[k].replace(/ cut-off.*/, "").toLowerCase()} ${g.suggested[k]}`).join(", ")}</div>
-              <ul className="mt-2 list-disc space-y-1 pl-5 text-[13px] leading-snug text-ink">{g.reasons.map((r) => <li key={r}>{r}</li>)}</ul>
+              <ul className="mt-2 list-disc flex flex-col gap-1 pl-5 text-[13px] leading-snug text-ink">{g.reasons.map((r) => <li key={r}>{r}</li>)}</ul>
               <p className="mt-2 text-xs text-ink-soft">{g.note}</p>
               {canEdit && differs && <button className="btn-outline mt-3 px-3 py-1" onClick={() => setV({ ...v, ...g.suggested })}>Use the suggested values</button>}
             </div>)}

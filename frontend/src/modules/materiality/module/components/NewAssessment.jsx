@@ -34,7 +34,7 @@ export default function NewAssessment({ onClose }) {
         onSuccess: (a) => { qc.invalidateQueries({ queryKey: ["assessments"] }); qc.invalidateQueries({ queryKey: ["analysis"] }); nav(`/materiality/a/${a.id}`); },
     });
     return (<Modal title="New assessment" onClose={onClose} wide={false}>
-      <div className="space-y-4 rounded-xl bg-white p-5 shadow-card">
+      <div className="flex flex-col gap-4 rounded-xl bg-white p-5 shadow-card">
         <Field label="Type">
           <Segmented pill value={type} onChange={(t) => { setType(t); setCopy(""); }} options={[{ value: "double", label: "Double materiality" }, { value: "traditional", label: "Traditional" }, { value: "financial", label: "Financial" }]}/>
           <span className="mt-2 block text-xs text-ink-soft">{type === "double" ? "Impact and financial materiality from impacts, risks and opportunities, on GRI topics." : type === "financial" ? "Financial materiality only: how big the effect on the business could be, against how likely it is." : "Classic matrix: importance to stakeholders against importance to the business."}</span>

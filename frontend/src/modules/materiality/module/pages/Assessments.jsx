@@ -18,7 +18,7 @@ export default function Assessments() {
     const inv = all.reduce((a, x) => a + x.participants, 0);
     return (<div>
       <PageHeader icon={<BarChart3 size={22}/>} title="Assessments" actions={<button className="btn-primary" onClick={() => setOpen(true)}><Plus size={16}/> New assessment</button>}/>
-      <div className="space-y-7 pt-7">
+      <div className="flex flex-col gap-7 pt-7">
         <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
           <KpiCard label="Assessments" value={all.length} icon={<ClipboardList size={18}/>} accent="green" delta={`${approved.length} approved`}/>
           <KpiCard label="Material topics (latest approved)" value={latest ? latest.summary.material : "–"} unit={latest ? `of ${latest.summary.topics}` : ""} icon={<Target size={18}/>} accent="teal" delta={latest ? `${latest.fy} · ${latest.name}` : "No approved assessment yet"} bar={latest ? latest.summary.material / Math.max(1, latest.summary.topics) : undefined}/>

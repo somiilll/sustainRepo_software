@@ -42,7 +42,7 @@ export default function Analysis() {
           <button className="btn-primary" onClick={() => setCreating(true)}><Plus size={16}/> New assessment</button>
         </div>
       </div>
-      <div className="space-y-7 pt-7">
+      <div className="flex flex-col gap-7 pt-7">
         {q.isLoading ? <Loading /> : q.error ? <ErrorNote error={q.error}/> : !cur ? (<div className="card"><Empty icon={<BarChart3 size={22}/>} title="No assessment yet" body="Run a materiality assessment to decide which topics matter. Once it is approved, only the KPIs and reports for those topics are asked." action={<button className="btn-primary" onClick={() => setCreating(true)}><Plus size={16}/> Start an assessment</button>}/></div>) : (<>
             {cur.status !== "approved" && (<div className="flex items-center justify-between rounded-lg border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-800">
                 <span>Showing the assessment in progress - nothing is approved yet{fy ? ` for ${fy}` : ""}, so no KPIs are hidden.</span>
@@ -74,7 +74,7 @@ export default function Analysis() {
                 </div>
                 <CodeLegend rows={cur.rows} codes={codes} onPick={() => nav(`/materiality/a/${cur.id}`)}/>
               </ChartCard>
-              <div className="space-y-5">
+              <div className="flex flex-col gap-5">
                 <ChartCard title={`Material topics (${mats.length})`} subtitle={cur.status === "approved" ? `Approved by ${cur.approved_by} · ${fmt.date(cur.approved_at)}` : "Not approved yet"} accent="teal">
                   <div className="divide-y divide-line/70">
                     {mats.map((r) => (<div key={r.topic_id} className="flex items-center gap-2 py-2 text-sm"><ThemeDot theme={r.theme}/><span className="flex-1 font-medium">{r.name}</span>
@@ -84,13 +84,13 @@ export default function Analysis() {
                   </div>
                 </ChartCard>
                 {d.changes && (d.changes.added.length > 0 || d.changes.removed.length > 0) && (<ChartCard title={`What changed since ${d.previous?.fy}`} accent="purple">
-                    <div className="space-y-2 text-sm">
+                    <div className="flex flex-col gap-2 text-sm">
                       {d.changes.added.map((n) => <div key={n} className="flex items-center gap-2 text-green-700"><ArrowUpRight size={15}/> {n} <span className="text-xs text-ink-soft">became material</span></div>)}
                       {d.changes.removed.map((n) => <div key={n} className="flex items-center gap-2 text-red-600"><ArrowDownRight size={15}/> {n} <span className="text-xs text-ink-soft">no longer material</span></div>)}
                     </div>
                   </ChartCard>)}
                 {d.participation && d.participation.mode === "external" && d.participation.by_group.length > 0 && (<ChartCard title="Survey participation" subtitle="Responses by stakeholder group" accent="blue">
-                    <div className="space-y-2.5">
+                    <div className="flex flex-col gap-2.5">
                       {d.participation.by_group.map((g) => (<div key={g.group}><div className="mb-1 flex justify-between text-sm"><span>{g.group}</span><span className="text-ink-soft">{g.responded}/{g.invited}</span></div>
                           <div className="h-1.5 rounded-full bg-gray-100"><div className="h-1.5 rounded-full bg-blue-500" style={{ width: `${g.invited ? (g.responded / g.invited) * 100 : 0}%` }}/></div></div>))}
                     </div>

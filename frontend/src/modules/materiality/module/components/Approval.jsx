@@ -27,7 +27,7 @@ export default function Approval({ a, reload, canEdit, role }) {
     const ready = checks.every((c) => c.ok);
     const isApprover = role === "admin" || role === "approver";
     const sc = preview.data;
-    return (<div className="space-y-5">
+    return (<div className="flex flex-col gap-5">
       <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
         <KpiCard label="Material topics" value={r.material} unit={`of ${r.topics}`} icon={<ShieldCheck size={18}/>} accent="green"/>
         <KpiCard label="KPIs switched on" value={sc ? sc.items.filter((i) => i.id !== "3-3: 2021").length : "–"} icon={<CheckCircle2 size={18}/>} accent="teal" delta="Disclosures asked for this FY"/>
@@ -38,7 +38,7 @@ export default function Approval({ a, reload, canEdit, role }) {
       {a.status !== "approved" && <SectorCheck a={a} canEdit={canEdit}/>}
       <div className="grid gap-5 xl:grid-cols-2">
         <FormSection title="Approval" subtitle="Approval locks the assessment and publishes its reporting scope for the financial year.">
-          <ul className="space-y-2">{checks.map((c) => <li key={c.label} className="flex items-center gap-2 text-sm">{c.ok ? <CheckCircle2 size={17} className="text-green-600"/> : <Circle size={17} className="text-gray-300"/>}{c.label}</li>)}</ul>
+          <ul className="flex flex-col gap-2">{checks.map((c) => <li key={c.label} className="flex items-center gap-2 text-sm">{c.ok ? <CheckCircle2 size={17} className="text-green-600"/> : <Circle size={17} className="text-gray-300"/>}{c.label}</li>)}</ul>
           {gaps.length > 0 && a.status !== "approved" && (<div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3">
               <div className="text-sm font-semibold text-amber-900">One side was never assessed</div>
               <p className="mt-0.5 text-[13px] text-amber-800">For each topic below, either add an impact, risk or opportunity in the scoring step, or tick the box to confirm your team considered that side and found nothing significant.</p>
@@ -50,17 +50,15 @@ export default function Approval({ a, reload, canEdit, role }) {
               </div>
               <ErrorNote error={confirmNone.error}/>
             </div>)}
-          <div className="mt-4 space-y-3">
+          <div className="mt-4 flex flex-col gap-3">
             {a.status === "approved" ? (<>
                 <div className="rounded-lg bg-mint px-3 py-2 text-sm text-green-800">Approved by <b>{a.approved_by}</b> on {fmt.dateTime(a.approved_at)}. Scope is live for {a.fy}.</div>
                 {role === "admin" ? <button className="btn-outline" onClick={() => setReopen(true)}><LockOpen size={15}/> Reopen (admin)</button> : <p className="text-xs text-ink-soft">Only an admin can reopen an approved assessment.</p>}
               </>) : (<>
-                {a.status === "draft" && canEdit && <button className="btn-outline" disabled={!ready || submit.isPending} onClick={() => submit.mutate()}><Send size={15}/> Submit for review</button>}
-                {a.status === "in_review" && <Badge tone="amber">Waiting for an approver</Badge>}
-                {isApprover ? (<div className="space-y-2">
+                {isApprover ? (<div className="flex flex-col gap-2">
                     <textarea className="input" rows={2} placeholder="Approval note (optional) - e.g. board / committee reference" value={note} onChange={(e) => setNote(e.target.value)}/>
                     <button className="btn-primary" disabled={!ready || approve.isPending} onClick={() => confirm(`Approve and publish the reporting scope for ${a.fy}? Non-material KPIs will be hidden.`) && approve.mutate()}><ShieldCheck size={15}/> Approve & publish scope</button>
-                  </div>) : <p className="text-xs text-ink-soft">Your role ({role}) can submit but not approve.</p>}
+                  </div>) : <p className="text-xs text-ink-soft">Your role ({role}) cannot approve.</p>}
               </>)}
             <ErrorNote error={submit.error ?? approve.error}/>
           </div>
@@ -73,7 +71,7 @@ export default function Approval({ a, reload, canEdit, role }) {
           </div>
           <p className="mt-2 text-xs text-ink-soft">The Excel register includes the scores, the IRO list with evidence and scorer, stakeholder comments, a BRSR-style table of material issues (risk or opportunity, rationale, mitigation, financial effect) and the reporting scope. The BRSR table follows the layout as we understand it: check it against the current SEBI format before filing.</p>
           <h4 className="mb-1 mt-5 text-sm font-semibold">Draft disclosure text</h4>
-          <div className="space-y-2 rounded-lg bg-gray-50 p-3 text-[13px] leading-relaxed text-ink">
+          <div className="flex flex-col gap-2 rounded-lg bg-gray-50 p-3 text-[13px] leading-relaxed text-ink">
             <p>{text.data?.gri_3_1}</p><p>{text.data?.gri_3_2}</p>
           </div>
           <h4 className="mb-1 mt-5 flex items-center gap-2 text-sm font-semibold"><History size={14}/> Approved versions</h4>

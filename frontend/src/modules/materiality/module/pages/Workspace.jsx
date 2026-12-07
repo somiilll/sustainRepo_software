@@ -43,13 +43,12 @@ export default function Workspace() {
         ...(a.type === "traditional" && a.settings.business_mode === "survey" ? [{ key: "business", label: "Business", done: a.participants.some((x) => x.audience === "business") }] : []),
         { key: "scoring", label: a.type === "double" ? "Impacts, risks & opportunities" : fin ? "Financial scoring" : "Scoring", done: hasScores },
         { key: "results", label: "Results", done: hasScores },
-        { key: "approval", label: "Approval", done: locked },
     ];
     return (<div>
       <PageHeader icon={<BarChart3 size={22}/>} title={a.name} subtitle={`${a.fy} · ${a.type === "double" ? `Double materiality · ${a.settings.framework}` : a.type === "financial" ? "Financial materiality · magnitude and likelihood" : "Traditional matrix"}`} actions={<><TypeBadge t={a.type}/><StatusBadge s={a.status}/><Link to="/materiality/assessments" className="btn-outline"><ArrowLeft size={15}/> All assessments</Link><button className="btn-outline" onClick={() => setHist(true)}><HistoryIcon size={15}/> Version history</button></>}/>
-      <div className="space-y-7 pt-7">
+      <div className="flex flex-col gap-7 pt-7">
         {locked && (<div className="flex items-center gap-2 rounded-lg border border-green-200 bg-mint px-4 py-2.5 text-sm text-green-800">
-            <Lock size={15}/> Approved{a.approved_by ? ` by ${a.approved_by}` : ""} - the assessment is locked and its reporting scope is live for {a.fy}. An admin can reopen it from the Approval step.
+            <Lock size={15}/> Approved{a.approved_by ? ` by ${a.approved_by}` : ""} - the assessment is locked and its reporting scope is live for {a.fy}. An admin can reopen it at the bottom of the Results step.
           </div>)}
         <div className="flex flex-wrap items-center justify-between gap-3"><Stepper steps={steps} value={steps.some((x) => x.key === step) ? step : "setup"} onChange={setStep}/><StepHistory a={a} step={step}/></div>
         {step === "setup" && <Setup {...ctx}/>}
@@ -57,8 +56,13 @@ export default function Workspace() {
         {step === "stakeholders" && <Stakeholders {...ctx}/>}
         {step === "business" && <Business {...ctx}/>}
         {step === "scoring" && <Scoring {...ctx}/>}
-        {step === "results" && <Results {...ctx}/>}
-        {step === "approval" && <Approval {...ctx}/>}
+        {step === "results" && (<>
+          <Results {...ctx}/>
+          <section className="flex flex-col gap-7 border-t border-stone-200 pt-7" data-testid="materiality-approve-section">
+            <h2 className="text-xl font-bold text-emerald-950">Approve and publish</h2>
+            <Approval {...ctx}/>
+          </section>
+        </>)}
         {hist && <VersionHistory a={a} canEdit={ctx.canEdit} onClose={() => setHist(false)}/>}
       </div>
     </div>);
