@@ -38,7 +38,6 @@ export default function SectorCheck({ a, canEdit }) {
               </div>);
             })}
         </div>)}
-      <p className="mt-2 text-xs text-ink-soft">{d.items.length > 0 && d.items.every((i) => i.published) ? "These typical topics come from a published standard (see each topic's basis)." : d.items.some((i) => i.published) ? "Some of these typical topics are backed by a published standard and some are SustainRepo's own sector profile: open a topic to see its basis." : "The list of typical topics is SustainRepo's own sector profile, not published guidance: use it as a prompt, not a rule."} This check does not block approval.</p>
       <ErrorNote error={save.error}/>
       </>)}
     </FormSection>);

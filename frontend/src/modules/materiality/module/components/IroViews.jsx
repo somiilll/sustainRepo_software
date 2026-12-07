@@ -24,6 +24,19 @@ export function topicCodes(rows) {
     return out;
 }
 /** Bubble for the matrix: theme colour when material, hollow when not; amber ring = judgement override. */
+export function BubbleTip({ p, code, xLab, yLab }) {
+    const col = themeColor(p.theme);
+    return (<div className="min-w-[200px] max-w-[260px] rounded-xl border border-stone-200 bg-white/95 p-3 text-xs shadow-lg backdrop-blur" data-testid="matrix-tooltip">
+      <div className="flex items-center gap-2">
+        {code && <span className="flex h-5 min-w-[1.6rem] items-center justify-center rounded-full px-1.5 font-mono text-[10px] font-bold text-white" style={{ background: col }}>{code}</span>}
+        <span className="text-[13px] font-semibold leading-tight text-stone-900">{p.name}</span>
+      </div>
+      {p.theme && <div className="mt-1 text-[11px] text-stone-500">{p.theme}</div>}
+      {xLab && p.px != null && <div className="mt-2 flex justify-between gap-4"><span className="text-stone-500">{xLab.split(" (")[0]}</span><span className="font-mono font-semibold tabular-nums text-stone-900">{p.px.toFixed(2)}</span></div>}
+      {yLab && p.py != null && <div className="flex justify-between gap-4"><span className="text-stone-500">{yLab.split(" (")[0]}</span><span className="font-mono font-semibold tabular-nums text-stone-900">{p.py.toFixed(2)}</span></div>}
+      <div className="mt-2 flex items-center gap-1.5"><span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${p.material ? "bg-emerald-50 text-emerald-700" : "bg-stone-100 text-stone-600"}`}>{p.material ? "Material" : "Not material"}</span>{p.overridden && <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-700">override</span>}</div>
+    </div>);
+}
 export function CodedBubble({ cx, cy, row, code, faded, focused }) {
     const col = themeColor(row.theme);
     return (<g style={{ cursor: "pointer", opacity: faded ? 0.25 : 1, transition: "opacity .3s" }}>

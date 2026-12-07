@@ -40,7 +40,7 @@ export default function Setup({ a, reload, canEdit, go }) {
     const periodLabel = usePeriods().label;
     const cwTotal = Object.values(cw).reduce((x, y) => x + y, 0);
     return (<div className="flex flex-col gap-4">
-      <FormSection title="Assessment" subtitle="The type and reporting year are fixed once created. Sector and sub-sector drive the topic suggestions.">
+      <FormSection title="Assessment">
         <div className="grid gap-4 sm:grid-cols-3">
           <Field label="Name" required><input className="input" disabled={!canEdit} value={name} onChange={(e) => setName(e.target.value)}/></Field>
           <Field label="Type"><input className="input-muted" disabled value={dbl ? "Double materiality" : fin ? "Financial materiality" : "Traditional matrix"}/></Field>
@@ -77,7 +77,7 @@ export default function Setup({ a, reload, canEdit, go }) {
           </label>)}
       </FormSection>}
 
-      {!fin && (mode === "external" || st.business_mode === "survey") && (<FormSection title="Survey introduction" subtitle="What people see before they start: external respondents often know little about the organisation, so say who you are and how to answer. Leave a field empty to use the default text.">
+      {!fin && (mode === "external" || st.business_mode === "survey") && (<FormSection title="Survey introduction">
           <div className="grid gap-4 md:grid-cols-2">
             <Field label="About the organisation" hint="A few sentences: what you do, where, and how big."><textarea className="input" rows={4} disabled={!canEdit} placeholder="Default: a one-line description from your sector" value={st.survey_about ?? ""} onChange={(e) => set({ survey_about: e.target.value })}/></Field>
             <Field label="Instructions" hint="Explain materiality and how to score."><textarea className="input" rows={4} disabled={!canEdit} placeholder="Default: a short explanation of materiality and the 1-5 scale" value={st.survey_instructions ?? ""} onChange={(e) => set({ survey_instructions: e.target.value })}/></Field>

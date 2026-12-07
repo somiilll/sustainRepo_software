@@ -81,7 +81,7 @@ function TraditionalGrid({ a, reload, canEdit, go, refresh, refreshing, updatedA
       <HowScoringWorks dbl={false}/>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Hint>
-          {mode === "external" ? "Stakeholder scores come from the survey (shown read-only - press Refresh to pull in new answers). You enter the business-importance scores." : "Manual entry: you enter the stakeholder scores for each group and record where they came from."} Scale 1–5, decimals allowed.
+          {mode === "external" ? "Stakeholder scores come from the survey (shown read-only - press Refresh to pull in new answers). You enter the business-importance scores." : "Manual entry: you enter the stakeholder scores for each group and record where they came from."}
         </Hint>
         <div className="flex flex-wrap items-center gap-3">
           <RefreshButton onClick={refresh} busy={refreshing} updatedAt={updatedAt}/>

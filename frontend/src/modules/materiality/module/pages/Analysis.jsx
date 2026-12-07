@@ -5,7 +5,7 @@ import { CartesianGrid, ReferenceArea, ReferenceLine, ResponsiveContainer, Scatt
 import { ArrowDownRight, ArrowUpRight, BarChart3, Filter, Layers, Plus, Target, Users } from "lucide-react";
 import { api, fmt } from "../api";
 import { Badge, ChartCard, Empty, ErrorNote, KpiCard, Loading } from "../../ui";
-import { CodeLegend, CodedBubble, topicCodes } from "../components/IroViews";
+import { BubbleTip, CodedBubble, topicCodes } from "../components/IroViews";
 import { StatusBadge, usePeriods, ThemeDot, TypeBadge, typeLabel } from "../shared";
 import { LogoTile, useOrgLogo } from "../components/LogoModal";
 import NewAssessment from "../components/NewAssessment";
@@ -67,15 +67,14 @@ export default function Analysis() {
                       {!single && xT != null && <ReferenceLine x={xT} stroke="#64748b" strokeDasharray="5 4"/>}
                       {!single && yT != null && <ReferenceLine y={yT} stroke="#64748b" strokeDasharray="5 4"/>}
                       {single && <Scatter data={curve} line={{ stroke: "#16a34a", strokeWidth: 2, strokeDasharray: "5 4" }} shape={() => <g />} isAnimationActive={false} legendType="none"/>}
-                      <Tooltip content={({ payload }) => { const p = payload?.[0]?.payload; return p ? <div className="rounded-lg border border-line bg-white px-3 py-2 text-xs shadow"><div className="font-semibold">{p.name}</div><div>{p.material ? "Material" : "Not material"}</div></div> : null; }}/>
+                      <Tooltip content={({ payload }) => { const p = payload?.[0]?.payload; return p ? <BubbleTip p={p} code={codes[p.topic_id]}/> : null; }}/>
                       <Scatter data={pts} onClick={(d) => nav(`/materiality/a/${cur.id}`)} shape={(p) => <CodedBubble cx={p.cx} cy={p.cy} row={p.payload} code={codes[p.payload.topic_id]}/>}/>
                     </ScatterChart>
                   </ResponsiveContainer>
                 </div>
-                <CodeLegend rows={cur.rows} codes={codes} onPick={() => nav(`/materiality/a/${cur.id}`)}/>
               </ChartCard>
               <div className="flex flex-col gap-5">
-                <ChartCard title={`Material topics (${mats.length})`} subtitle={cur.status === "approved" ? `Approved by ${cur.approved_by} · ${fmt.date(cur.approved_at)}` : "Not approved yet"} accent="teal">
+                <ChartCard title={`Material topics (${mats.length})`} subtitle={cur.status === "approved" ? `Published by ${cur.approved_by} · ${fmt.date(cur.approved_at)}` : "Not published yet"} accent="teal">
                   <div className="divide-y divide-line/70">
                     {mats.map((r) => (<div key={r.topic_id} className="flex items-center gap-2 py-2 text-sm"><ThemeDot theme={r.theme}/><span className="flex-1 font-medium">{r.name}</span>
                         {r.overridden && <Badge tone="amber" tiny>override</Badge>}

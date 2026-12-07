@@ -1,16 +1,14 @@
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
 import { CheckCircle2, Circle, FileDown, FileSpreadsheet, History, Lock, LockOpen, Send, ShieldCheck } from "lucide-react";
 import { api, fmt } from "../api";
-import { Badge, ErrorNote, FormSection, KpiCard, Modal } from "../../ui";
+import { ErrorNote, FormSection, Modal } from "../../ui";
 import SectorCheck from "./SectorCheck";
 export default function Approval({ a, reload, canEdit, role }) {
     const [reopen, setReopen] = useState(false);
     const [reason, setReason] = useState("");
     const [note, setNote] = useState("");
     const r = a.results.summary;
-    const preview = useQuery({ queryKey: ["scope-preview", a.id, a.updated_at, r.material, r.overridden], queryFn: () => api.get(`/scope/preview?aid=${a.id}`) });
     const text = useQuery({ queryKey: ["dtext", a.id, a.updated_at, r.material], queryFn: () => api.get(`/assessments/${a.id}/disclosure-text`) });
     const versions = useQuery({ queryKey: ["versions", a.id, a.status], queryFn: () => api.get(`/assessments/${a.id}/versions`) });
     const submit = useMutation({ mutationFn: () => api.post(`/assessments/${a.id}/submit`), onSuccess: reload });
@@ -26,14 +24,7 @@ export default function Approval({ a, reload, canEdit, role }) {
     ];
     const ready = checks.every((c) => c.ok);
     const isApprover = role === "admin" || role === "approver";
-    const sc = preview.data;
     return (<div className="flex flex-col gap-5">
-      <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
-        <KpiCard label="Material topics" value={r.material} unit={`of ${r.topics}`} icon={<ShieldCheck size={18}/>} accent="green"/>
-        <KpiCard label="KPIs switched on" value={sc ? sc.items.filter((i) => i.id !== "3-3: 2021").length : "–"} icon={<CheckCircle2 size={18}/>} accent="teal"/>
-        <KpiCard label="From material topics" value={sc?.counts?.material ?? "–"} icon={<CheckCircle2 size={18}/>} accent="blue"/>
-        <KpiCard label="Always required" value={sc?.counts?.mandatory ?? "–"} icon={<Lock size={18}/>} accent="slate"/>
-      </div>
 
       {a.status !== "approved" && <SectorCheck a={a} canEdit={canEdit}/>}
       <div className="grid gap-5 xl:grid-cols-2">
@@ -78,12 +69,6 @@ export default function Approval({ a, reload, canEdit, role }) {
         </FormSection>
       </div>
 
-      <FormSection title="What will be asked after publishing" subtitle={`Preview of the reporting scope for ${a.fy} (${sc?.items.length ?? 0} lines).`}>
-        <div className="max-h-[320px] overflow-y-auto rounded-lg border border-line">
-          <table className="w-full"><thead className="sticky top-0 bg-white"><tr>{["KPI id", "Title", "Topic", "Why"].map((h) => <th key={h} className="th">{h}</th>)}</tr></thead>
-            <tbody>{sc?.items.filter((i) => i.reason !== "mandatory").map((i, n) => <tr key={n}><td className="td font-mono text-xs">{i.id}</td><td className="td max-w-[380px] truncate" title={i.title}>{i.title}</td><td className="td">{i.topic ?? "–"}</td><td className="td"><Badge tone={i.legacy ? "amber" : "green"} tiny>{i.legacy ? "legacy standard kept" : i.reason}</Badge></td></tr>)}</tbody></table>
-        </div>
-      </FormSection>
 
       {reopen && (<Modal title="Reopen approved assessment" onClose={() => setReopen(false)} wide={false}>
           <FormSection title="Reason" subtitle="Reopening withdraws the reporting scope for this financial year until it is approved again. The reason is kept in the audit trail.">

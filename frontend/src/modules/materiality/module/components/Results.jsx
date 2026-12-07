@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { CartesianGrid, ReferenceArea, ReferenceLine, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis, ZAxis } from "recharts";
-import { Download, FileDown, Info, Save, Scale } from "lucide-react";
+import { CheckCircle2, Download, FileDown, Info, Lock, Save, Scale, ShieldCheck } from "lucide-react";
 import { api } from "../api";
 import { Badge, ChartCard, Drawer, ErrorNote, Field, KpiCard, Trace } from "../../ui";
 import { GriTag, Hint, SdgTags, ThemeDot } from "../shared";
 import { CutoffReasonModal } from "./Cutoffs";
-import { CodeLegend, CodedBubble, Drivers, IroOutcomeTable, topicCodes } from "./IroViews";
+import { BubbleTip, CodedBubble, Drivers, IroOutcomeTable, topicCodes } from "./IroViews";
 export default function Results({ a, reload, canEdit }) {
     const dbl = a.type === "double";
     const single = a.type === "financial";
@@ -19,6 +19,8 @@ export default function Results({ a, reload, canEdit }) {
     const params = single ? `financial_threshold=${t.fin}` : dbl ? `impact_threshold=${t.imp}&financial_threshold=${t.fin}` : `x_threshold=${t.x}&y_threshold=${t.y}`;
     const live = useQuery({ queryKey: ["whatif", a.id, params, a.updated_at, a.results.summary.complete], queryFn: () => api.get(`/assessments/${a.id}/results?${params}`), enabled: changed, placeholderData: (p) => p });
     const res = changed && live.data ? live.data : a.results;
+    const preview = useQuery({ queryKey: ["scope-preview", a.id, a.updated_at, a.results.summary.material, a.results.summary.overridden], queryFn: () => api.get(`/scope/preview?aid=${a.id}`) });
+    const sc = preview.data;
     const [sel, setSel] = useState(null);
     const [focus, setFocus] = useState(null); // double materiality: the bubble whose drivers are shown
     const [askWhy, setAskWhy] = useState(false);
@@ -41,11 +43,14 @@ export default function Results({ a, reload, canEdit }) {
     const focusRow = focus ? res.rows.find((r) => r.topic_id === focus) ?? null : null;
     const pick = (r) => (dbl ? setFocus(focus === r.topic_id ? null : r.topic_id) : setSel(r));
     return (<div className="flex flex-col gap-5">
-      <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-4 md:grid-cols-4 2xl:grid-cols-7" data-testid="results-kpi-row">
         <KpiCard label="Topics assessed" value={res.summary.complete} unit={`of ${res.summary.topics}`} icon={<Scale size={18}/>} accent="green" bar={res.summary.topics ? res.summary.complete / res.summary.topics : 0}/>
-        <KpiCard label="Material topics" value={res.summary.material} icon={<Info size={18}/>} accent="teal" delta={changed ? "What-if thresholds (not saved)" : "At saved thresholds"}/>
+        <KpiCard label="Material topics" value={res.summary.material} icon={<Info size={18}/>} accent="teal" delta={changed ? "What-if thresholds (not saved)" : undefined}/>
         <KpiCard label={single ? "Risks" : dbl ? "Impact only" : "High priority"} value={single ? res.rows.filter((r) => r.direction === "risk").length : dbl ? res.rows.filter((r) => r.perspective === "impact").length : res.rows.filter((r) => r.priority === "High").length} icon={<Info size={18}/>} accent="red"/>
         <KpiCard label="Judgement overrides" value={res.summary.overridden} icon={<Info size={18}/>} accent="amber" delta="Each needs a written justification"/>
+        <KpiCard label="KPIs switched on" value={sc ? sc.items.filter((i) => i.id !== "3-3: 2021").length : "–"} icon={<CheckCircle2 size={18}/>} accent="blue"/>
+        <KpiCard label="From material topics" value={sc?.counts?.material ?? "–"} icon={<ShieldCheck size={18}/>} accent="green"/>
+        <KpiCard label="Always required" value={sc?.counts?.mandatory ?? "–"} icon={<Lock size={18}/>} accent="slate"/>
       </div>
 
       <div className="grid gap-5 xl:grid-cols-[1.35fr_1fr]">
@@ -65,13 +70,12 @@ export default function Results({ a, reload, canEdit }) {
             const p = payload?.[0]?.payload;
             if (!p)
                 return null;
-            return <div className="rounded-lg border border-line bg-white px-3 py-2 text-xs shadow"><div className="font-semibold">{codes[p.topic_id]} · {p.name}</div><div>{xLab.split(" (")[0]}: {p.px.toFixed(2)}</div><div>{yLab.split(" (")[0]}: {p.py.toFixed(2)}</div><div>{p.material ? "Material" : "Not material"}{p.overridden && " (override)"}</div></div>;
+            return <BubbleTip p={p} code={codes[p.topic_id]} xLab={xLab} yLab={yLab}/>;
         }}/>
                 <Scatter data={pts} onClick={(d) => pick((d?.payload ?? d))} shape={(p) => { const r = p.payload; return <CodedBubble cx={p.cx} cy={p.cy} row={r} code={codes[r.topic_id]} faded={!!focus && focus !== r.topic_id} focused={focus === r.topic_id}/>; }}/>
               </ScatterChart>
             </ResponsiveContainer>
           </div>
-          <CodeLegend rows={res.rows} codes={codes} focus={focus} onPick={pick}/>
         </ChartCard>
 
         <div className="flex flex-col gap-5">
@@ -91,7 +95,7 @@ export default function Results({ a, reload, canEdit }) {
               {askWhy && <CutoffReasonModal busy={saveThr.isPending} error={saveThr.error} onClose={() => setAskWhy(false)} onSave={(reason) => saveThr.mutate(reason)}/>}
             </div>
           </ChartCard>
-          <ChartCard title={`Material topics (${mats.length})`} subtitle="These decide which KPIs are asked after approval." accent="green">
+          <ChartCard title={`Material topics (${mats.length})`} subtitle="These decide which KPIs are asked after publishing." accent="green">
             <div className="flex flex-wrap gap-2">{mats.map((r) => <Badge key={r.topic_id} tone={r.overridden ? "amber" : "green"}>{r.name}</Badge>)}{!mats.length && <span className="text-sm text-ink-soft">None yet.</span>}</div>
           </ChartCard>
         </div>
@@ -99,9 +103,10 @@ export default function Results({ a, reload, canEdit }) {
 
       {dbl && a.iros.length > 0 && <IroOutcomeTable rows={res.rows} iros={a.iros} codes={codes} impactCut={t.imp} finCut={t.fin} onPick={(r) => { setFocus(r.topic_id); window.scrollTo({ top: 0, behavior: "smooth" }); }}/>}
 
-      <div className="card overflow-x-auto">
+      <div className="flex items-end justify-between" data-testid="results-table-heading"><div><h3 className="text-[15px] font-semibold tracking-tight text-stone-900">Topic results</h3><p className="text-xs text-stone-500">{res.rows.length} topics · select a row to see how it was scored</p></div></div>
+      <div className="-mt-3 overflow-x-auto rounded-2xl border border-stone-200/80 bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
         <table className="w-full">
-          <thead><tr>{(single ? ["Topic", "Magnitude", "Likelihood", "Score", "Outcome", ""] : dbl ? ["Topic", "Impact", "Financial", "Perspective", "Stakeholders (impact / financial)", "Outcome", ""] : ["Topic", "Stakeholders (Y)", "Business (X)", "Priority", "Outcome", ""]).map((h) => <th key={h} className="th">{h}</th>)}</tr></thead>
+          <thead className="bg-stone-50/80"><tr>{(single ? ["Topic", "Magnitude", "Likelihood", "Score", "Outcome", ""] : dbl ? ["Topic", "Impact", "Financial", "Perspective", "Stakeholders (impact / financial)", "Outcome", ""] : ["Topic", "Stakeholders (Y)", "Business (X)", "Priority", "Outcome", ""]).map((h) => <th key={h} className="th">{h}</th>)}</tr></thead>
           <tbody>
             {res.rows.map((r) => (<tr key={r.topic_id} className="cursor-pointer hover:bg-gray-50/70" onClick={() => setSel(r)}>
                 <td className="td"><span className="flex flex-wrap items-center gap-2 font-medium"><span className="flex h-5 min-w-[1.6rem] items-center justify-center rounded-full bg-gray-100 px-1 text-[10px] font-semibold text-ink-soft">{codes[r.topic_id]}</span><ThemeDot theme={r.theme}/>{r.name}<GriTag family={r.family} gri={r.gri_no} esrsCode={r.esrs_code} families={r.families}/><SdgTags sdgs={r.sdgs}/></span></td>

@@ -52,28 +52,30 @@ export function PageHeader({ icon, title, actions, subtitle }) {
     </header>);
 }
 export function KpiCard({ label, value, unit, icon, accent = "green", delta, children, bar }) {
-    return (<div className="card relative min-w-0 overflow-hidden p-5" style={{ borderTop: `4px solid ${ACCENTS[accent]}` }}>
-      <div className="flex min-w-0 items-center gap-3">
-        <IconTile icon={icon} accent={accent}/>
-        <span className="kpi-label line-clamp-2 leading-tight" title={label}>{label}</span>
+    return (<div className="group relative min-w-0 overflow-hidden rounded-2xl border border-stone-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)] transition-[box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:shadow-[0_10px_28px_-10px_rgba(16,24,40,0.16)]">
+      <span className="absolute inset-x-0 top-0 h-[3px]" style={{ background: ACCENTS[accent] }}/>
+      <div className="flex min-w-0 items-center gap-2.5">
+        <IconTile icon={icon} accent={accent} size={32}/>
+        <span className="line-clamp-2 text-[11px] font-semibold uppercase leading-tight tracking-[0.08em] text-stone-500" title={label}>{label}</span>
       </div>
-      <div className="mt-4 flex min-w-0 items-baseline gap-1.5">
-        <span className="truncate text-[28px] font-semibold leading-none text-ink" title={typeof value === "string" ? value : undefined}>{value}</span>
-        {unit && <span className="shrink-0 text-sm text-ink-soft">{unit}</span>}
-        {bar !== undefined && (<span className="ml-2 h-1.5 flex-1 self-center rounded-full bg-gray-100">
-            <span className="block h-1.5 rounded-full" style={{ width: `${Math.min(100, Math.max(0, bar * 100))}%`, background: ACCENTS[accent] }}/>
+      <div className="mt-3.5 flex min-w-0 items-baseline gap-1.5">
+        <span className="truncate text-[28px] font-bold leading-none tracking-tight tabular-nums text-stone-900" title={typeof value === "string" ? value : undefined}>{value}</span>
+        {unit && <span className="shrink-0 text-xs font-medium text-stone-400">{unit}</span>}
+        {bar !== undefined && (<span className="ml-2 h-1.5 flex-1 self-center overflow-hidden rounded-full bg-stone-100">
+            <span className="block h-1.5 rounded-full transition-[width] duration-500" style={{ width: `${Math.min(100, Math.max(0, bar * 100))}%`, background: ACCENTS[accent] }}/>
           </span>)}
       </div>
-      {delta && <div className="mt-2 min-h-[2.1rem] text-[11px] leading-snug text-ink-soft">{delta}</div>}
+      {delta && <div className="mt-2 text-[11px] leading-snug text-stone-500">{delta}</div>}
       {children}
     </div>);
 }
 export function ChartCard({ title, subtitle, accent = "green", right, children, className = "" }) {
-    return (<div className={`card flex min-w-0 flex-col p-5 ${className}`} style={{ borderTop: `4px solid ${ACCENTS[accent]}` }}>
+    return (<div className={`relative flex min-w-0 flex-col overflow-hidden rounded-2xl border border-stone-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)] ${className}`}>
+      <span className="absolute inset-x-0 top-0 h-[3px]" style={{ background: ACCENTS[accent] }}/>
       <div className="mb-4 flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h3 className="text-[15px] font-semibold text-ink">{title}</h3>
-          {subtitle && <p className="mt-0.5 text-[13px] text-ink-soft">{subtitle}</p>}
+          <h3 className="text-[15px] font-semibold tracking-tight text-stone-900">{title}</h3>
+          {subtitle && <p className="mt-0.5 text-xs leading-relaxed text-stone-500">{subtitle}</p>}
         </div>
         {right}
       </div>
