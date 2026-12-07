@@ -129,6 +129,8 @@ _STD.setdefault("304", [{"standard": "GRI 304", "year": "2016", "title": "Biodiv
     {"no": "304-4", "title": "IUCN Red List species and national conservation list species"}]}])
 
 FAMILIES, GENERAL = _build()
+# GRI Reporting also asks the 2016 "Significant spills" disclosure under GRI 306 (kept next to the 2020 standard)
+FAMILIES["306"]["versions"][0]["disclosures"].append({"no": "306-3 (2016)", "id": disc_id("306-3", "2016"), "title": "Significant spills"})
 GRI3_NO_MGMT = "3-3: 2021"
 
 
