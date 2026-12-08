@@ -18,14 +18,17 @@ WASTE_HINT = ("Total waste generated Plastic waste (A) E-waste (B) Bio-medical w
 # water -> kL, mass -> tonnes, count / rate / percent -> as printed.
 EXTRACTED = [
     {"id": "turnover", "label": "Turnover", "kind": "money", "group": "general", "in_text": True,
-     "hint": "turnover of the company in rupees, CSR details, Section A",
+     "hint": "turnover of the company in rupees, CSR details, Section A, financial highlights revenue crore",
      "aka": "Revenue from operations Total revenue Total income Net sales",
      "where": "Section A, CSR details: 'Turnover (in Rs.)', often a sentence such as 'Turnover (in Rs.): 61,542 crore'. "
               "That CSR line is often the standalone company only: when the report also prints turnover or revenue from operations "
               "on the other basis elsewhere (product table, financial highlights), use the figure for the basis you were told to use. "
               "Quote only the figure; the unit is the word after it (crore, lakh) or the bracket before it. "
               "When the report has no turnover line, use 'Revenue from operations' and, failing that, total revenue or total income, "
-              "and say in the caveat which one it is."},
+              "and say in the caveat which one it is. "
+              "If the report has none of these as a table or sentence, a headline revenue or turnover figure in the highlights, "
+              "financial summary or an infographic may be used: then the caveat must say it is a headline figure and which basis "
+              "(consolidated or standalone) the report states, or that it does not say, so that the reader confirms it."},
     {"id": "employees_total", "label": "Permanent employees", "kind": "count", "group": "general", "hint": HEADCOUNT_HINT,
      "where": "Section A, 'Employees and workers (including differently abled)': row 'Permanent (D)', column Total (A). "
               "Not the table headed 'Differently abled employees and workers'."},
