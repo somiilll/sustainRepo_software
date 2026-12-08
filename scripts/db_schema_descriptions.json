@@ -137,7 +137,7 @@
   "pcf_products": "Stores the products that PCF studies cover.",
   "pcf_settings": "Stores the PCF settings of each organization.",
   "peers_briefings": "Stores the executive briefing that the system writes for a financial year of Peer Benchmarking AI: the headline, strengths, gaps, and actions.",
-  "peers_companies": "Stores the peer companies for Peer Benchmarking AI. Each record is one peer for one financial year, with the KPI values that the system read from the peer's report and a review status for each value.",
+  "peers_companies": "Stores the peer companies for Peer Benchmarking AI. Each record is one peer for one financial year, with the KPI values that the system read from the peer's report and a review status for each value. Hazardous waste, when the report prints no hazardous total, is stored as the sum of the waste categories the AI classified as hazardous, with each category row, its page and its class kept inside the value.",
   "pending_records": "Stores records that wait for a decision before the system saves them.",
   "pilot_answers": "Stores the questions that users ask in Repo-Pilot AI, the answers, and the sources with proof for each answer. A deleted answer keeps a deletion mark.",
   "production_quantities": "Stores the production quantity of each facility and period.",

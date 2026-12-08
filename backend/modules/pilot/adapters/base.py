@@ -41,6 +41,7 @@ class AppAdapter:
         raw = {"scope1": metrics["scope1"].get("normalizedValue"), "scope2": metrics["scope2"].get("normalizedValue"),
                "water_withdrawal": water.get("withdrawal"), "water_consumption": water.get("consumption"),
                "waste_generated": waste.get("generated"), "waste_recovered": waste.get("recovered"),
+               "hazardous_waste": waste.get("hazardous_generated"),
                "ltifr": metrics["ltirEmployee"].get("normalizedValue")}
         out = {}
         for kpi, value in raw.items():

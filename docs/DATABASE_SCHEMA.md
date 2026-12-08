@@ -19,7 +19,7 @@ The text is in Simplified Technical English (ASD-STE100).
 - **Type**: the data type in MongoDB. A name with a dot, for example `address.city`, is a field inside an object.
 - **Present**: `always` means all sampled documents have the field. `some` means only a part of them have it.
 
-Collections: 193. Last made: 2026-12-07.
+Collections: 193. Last made: 2026-12-08.
 
 ## Collection list
 
@@ -163,7 +163,7 @@ Collections: 193. Last made: 2026-12-07.
 | [`pcf_products`](#pcf_products) | Stores the products that PCF studies cover. |
 | [`pcf_settings`](#pcf_settings) | Stores the PCF settings of each organization. |
 | [`peers_briefings`](#peers_briefings) | Stores the executive briefing that the system writes for a financial year of Peer Benchmarking AI: the headline, strengths, gaps, and actions. |
-| [`peers_companies`](#peers_companies) | Stores the peer companies for Peer Benchmarking AI. Each record is one peer for one financial year, with the KPI values that the system read from the peer's report and a review status for each value. |
+| [`peers_companies`](#peers_companies) | Stores the peer companies for Peer Benchmarking AI. Each record is one peer for one financial year, with the KPI values that the system read from the peer's report and a review status for each value. Hazardous waste, when the report prints no hazardous total, is stored as the sum of the waste categories the AI classified as hazardous, with each category row, its page and its class kept inside the value. |
 | [`pending_records`](#pending_records) | Stores records that wait for a decision before the system saves them. |
 | [`pilot_answers`](#pilot_answers) | Stores the questions that users ask in Repo-Pilot AI, the answers, and the sources with proof for each answer. A deleted answer keeps a deletion mark. |
 | [`production_quantities`](#production_quantities) | Stores the production quantity of each facility and period. |
@@ -3960,7 +3960,7 @@ Stores the executive briefing that the system writes for a financial year of Pee
 
 ### peers_companies
 
-Stores the peer companies for Peer Benchmarking AI. Each record is one peer for one financial year, with the KPI values that the system read from the peer's report and a review status for each value.
+Stores the peer companies for Peer Benchmarking AI. Each record is one peer for one financial year, with the KPI values that the system read from the peer's report and a review status for each value. Hazardous waste, when the report prints no hazardous total, is stored as the sum of the waste categories the AI classified as hazardous, with each category row, its page and its class kept inside the value.
 
 | Field | Type | Present |
 | --- | --- | --- |
@@ -3997,31 +3997,36 @@ Stores the questions that users ask in Repo-Pilot AI, the answers, and the sourc
 
 | Field | Type | Present |
 | --- | --- | --- |
-| `id` | string | expected |
-| `ai` | object | expected |
-| `ai.input_tokens` | integer | expected |
-| `ai.mode` | string | expected |
-| `ai.model` | string | expected |
-| `ai.output_tokens` | integer | expected |
-| `blocks` | list of objects | expected |
-| `created_at` | string | expected |
-| `created_by` | string | expected |
-| `doc_ids` | null | expected |
-| `found` | boolean | expected |
-| `include_app_data` | boolean | expected |
-| `include_peers` | boolean | expected |
-| `mode` | string | expected |
-| `note` | string | expected |
-| `notes` | list | expected |
-| `org_id` | string | expected |
-| `passages_shown` | list | expected |
-| `question` | string | expected |
-| `sources` | list of objects | expected |
-| `status` | string | expected |
-| `summary` | string | expected |
-| `summary_unverified_numbers` | list | expected |
-| `title` | string | expected |
-| `updated_at` | string | expected |
+| `id` | string | always |
+| `ai` | null, object | always |
+| `ai.input_tokens` | integer | some |
+| `ai.mode` | string | some |
+| `ai.model` | string | some |
+| `ai.output_tokens` | integer | some |
+| `blocks` | list, list of objects | always |
+| `created_at` | string | always |
+| `created_by` | string | always |
+| `doc_ids` | list, null | always |
+| `found` | boolean | always |
+| `include_app_data` | boolean | always |
+| `include_peers` | boolean | always |
+| `internal_data` | object | always |
+| `internal_data.domains` | list | always |
+| `internal_data.fy` | null | always |
+| `internal_data.only_app` | boolean | some |
+| `internal_data.wants_evidence` | boolean | always |
+| `mode` | string | always |
+| `note` | string | some |
+| `notes` | list | some |
+| `org_id` | string | always |
+| `passages_shown` | list | always |
+| `question` | string | always |
+| `sources` | list, list of objects | always |
+| `status` | string | always |
+| `summary` | string | always |
+| `summary_unverified_numbers` | list | always |
+| `title` | string | always |
+| `updated_at` | string | always |
 
 ### production_quantities
 

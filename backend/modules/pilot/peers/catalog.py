@@ -63,16 +63,10 @@ EXTRACTED = [
              "Category of waste (i) Recycled (ii) Re-used (iii) Other recovery operations Total",
      "where": "Principle 6: the 'Total' row of the table of waste recovered through recycling, re-using or other recovery operations "
               "(Recycled + Re-used + Other recovery operations). Not the waste generated table and not the disposal table."},
-    {"id": "ewaste", "label": "E-waste", "kind": "mass", "dash_zero": True, "group": "resources", "hint": WASTE_HINT,
-     "where": "Principle 6: row 'E-waste (B)' of waste generated, in metric tonnes. A printed zero or 'Nil' is a figure."},
-    {"id": "biomedical_waste", "label": "Bio-medical waste", "kind": "mass", "dash_zero": True, "group": "resources", "hint": WASTE_HINT,
-     "where": "Principle 6: row 'Bio-medical waste (C)' of waste generated, in metric tonnes."},
-    {"id": "battery_waste", "label": "Battery waste", "kind": "mass", "dash_zero": True, "group": "resources", "hint": WASTE_HINT,
-     "where": "Principle 6: row 'Battery waste (E)' of waste generated, in metric tonnes."},
-    {"id": "radioactive_waste", "label": "Radioactive waste", "kind": "mass", "dash_zero": True, "group": "resources", "hint": WASTE_HINT,
-     "where": "Principle 6: row 'Radioactive waste (F)' of waste generated, in metric tonnes."},
-    {"id": "hazardous_waste", "label": "Other hazardous waste", "kind": "mass", "dash_zero": True, "group": "resources", "hint": WASTE_HINT,
-     "where": "Principle 6: row 'Other Hazardous waste. Please specify, if any. (G)' of waste generated, in metric tonnes."},
+    {"id": "hazardous_waste", "label": "Hazardous waste", "kind": "mass", "dash_zero": True, "group": "resources",
+     "hint": "hazardous waste generated total hazardous non-hazardous waste tonnes category",
+     "where": "Waste generated: a row that is the TOTAL of hazardous waste (a 'Hazardous waste' total or sub-total, e.g. GRI 306-3). "
+              "Leave it out when the report lists only individual waste categories: the code adds up the hazardous categories itself."},
     {"id": "ghg_intensity_printed", "label": "GHG intensity (as printed)", "kind": "ghg_int", "group": "climate",
      "hint": "total scope 1 and scope 2 emission intensity per rupee of turnover tCO2e intensity",
      "where": "Principle 6: the row 'Total Scope 1 and Scope 2 emission intensity per rupee of turnover' (or per crore / per million). "
@@ -125,8 +119,7 @@ DERIVED = [
     {"id": "waste_recovery_rate", "label": "Waste recovery rate", "unit": "%", "better": "high",
      "formula": "Waste recovered ÷ total waste generated × 100", "needs": ["waste_recovered", "waste_generated"]},
     {"id": "hazardous_share", "label": "Hazardous waste share", "unit": "%", "better": "low",
-     "formula": "Hazardous waste (E-waste + bio-medical + battery + radioactive + other hazardous) ÷ total waste generated × 100",
-     "needs": ["ewaste", "biomedical_waste", "battery_waste", "radioactive_waste", "hazardous_waste", "waste_generated"]},
+     "formula": "Hazardous waste ÷ total waste generated × 100", "needs": ["hazardous_waste", "waste_generated"]},
     {"id": "women_share", "label": "Women among permanent employees", "unit": "%", "better": "high",
      "formula": "Female ÷ total permanent employees × 100", "needs": ["employees_female", "employees_total"]},
 ]
@@ -137,7 +130,6 @@ RANKED_DIRECT = {"ltifr": "low", "ltifr_workers": "low", "board_women_pct": "hig
 # a part cannot be larger than the whole it belongs to; a figure more than JUMP times its previous year is probably a unit slip
 PARTS = [("energy_renewable", "energy_total"), ("employees_female", "employees_total"),
          ("hazardous_waste", "waste_generated"), ("waste_recovered", "waste_generated")]
-HAZARDOUS = ("ewaste", "biomedical_waste", "battery_waste", "radioactive_waste", "hazardous_waste")
 JUMP = 10
 
 BY_ID = {k["id"]: k for k in EXTRACTED}
@@ -167,7 +159,7 @@ def derive(values: dict[str, float | None]) -> dict[str, float | None]:
         "water_withdrawal_intensity": ratio(v("water_withdrawal"), v("turnover")),
         "waste_intensity": ratio(v("waste_generated"), v("turnover")),
         "waste_recovery_rate": ratio(v("waste_recovered"), v("waste_generated"), 100),
-        "hazardous_share": ratio(None if any(v(k) is None for k in HAZARDOUS) else sum(v(k) for k in HAZARDOUS), v("waste_generated"), 100),
+        "hazardous_share": ratio(v("hazardous_waste"), v("waste_generated"), 100),
         "women_share": ratio(v("employees_female"), v("employees_total"), 100),
     }
     for k in PERCENT_DERIVED:

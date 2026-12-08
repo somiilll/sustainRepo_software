@@ -147,7 +147,9 @@ async def delete_company(company_id: str, user: User = Depends(require_role("edi
 
 
 class Review(BaseModel):
-    action: str = Field(pattern="^(confirm|override|reset)$")
+    action: str = Field(pattern="^(confirm|override|reset|classify)$")
+    row: int | None = None
+    hazard_class: str | None = Field(default=None, pattern="^(hazardous|non_hazardous)$")
     value: float | None = None
     unit: str = ""
     reason: str = ""
@@ -161,7 +163,21 @@ async def review_value(company_id: str, kpi_id: str, body: Review, user: User = 
         raise HTTPException(404, "Peer or KPI not found")
     val = dict(company["values"].get(kpi_id) or {"kpi": kpi_id})
     stamp = {"reviewed_by": user.email, "reviewed_at": db.now()}
-    if body.action == "confirm":
+    if body.action == "classify":
+        rows = [dict(r) for r in val.get("rows") or []]
+        if body.row is None or not 0 <= body.row < len(rows) or not body.hazard_class:
+            raise HTTPException(400, "Choose a category row and whether it is hazardous")
+        val.setdefault("extracted", {k: val.get(k) for k in ("status", "text", "value", "unit_text", "canonical", "reason", "previous", "rows")})
+        rows[body.row] = {**rows[body.row], "hazard_class": body.hazard_class, "classified_by": user.email}
+        wg = company["values"].get("waste_generated") or {}
+        new = extract_mod.hazardous_record(rows, wg.get("canonical") if wg.get("status") in compare_mod.USABLE else None)
+        if not new:
+            raise HTTPException(400, "At least one category must be hazardous")
+        new.update(extracted=val["extracted"], **stamp)
+        if new["status"] == "verified":
+            new["status"] = "confirmed"
+        val = new
+    elif body.action == "confirm":
         if val.get("canonical") is None:
             raise HTTPException(400, "This value has no usable number or unit. Enter it instead of confirming.")
         val.update({"status": "confirmed", **stamp})
@@ -292,10 +308,13 @@ async def write_briefing(body: BriefingIn, user: User = Depends(require_role("ed
 
 
 @router.get("/companies/{company_id}/values/{kpi_id}/image")
-async def value_image(company_id: str, kpi_id: str, previous: bool = False, crop: bool = True,
+async def value_image(company_id: str, kpi_id: str, previous: bool = False, crop: bool = True, row: int | None = None,
                       user: User = Depends(current_user)):
     company = await db.get_doc("peer_companies", user.org_id, company_id)
     val = (company or {}).get("values", {}).get(kpi_id) or {}
+    if row is not None:      # one category row of a value that is a sum of rows
+        rows = val.get("rows") or []
+        val = rows[row] if 0 <= row < len(rows) else {}
     src = ((val.get("previous") or {}).get("source") if previous else val.get("source")) or {}
     if not src.get("doc_id"):
         raise HTTPException(404, "No page is linked to this value")

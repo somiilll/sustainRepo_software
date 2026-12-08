@@ -264,11 +264,14 @@ function ValueDrawer({ picked, onClose, onChanged }) {
     const { company, kpi } = picked;
     const v = company.values[kpi.id];
     const derived = kpi.type === "derived";
+    const rowsList = !derived && v?.rows?.length ? v.rows : null;
+    const [rowIdx, setRowIdx] = useState(null);
+    const activeRow = rowsList ? (rowIdx ?? Math.max(0, rowsList.findIndex((r) => r.hazard_class === "hazardous"))) : null;
     const evidenceId = derived ? (company.derived[kpi.id]?.as_printed ? `${kpi.id}_printed` : null) : kpi.id;
-    const ev = evidenceId ? company.values[evidenceId] : null;
+    const ev = rowsList ? rowsList[activeRow] : (evidenceId ? company.values[evidenceId] : null);
     const hasPage = !!ev?.source?.doc_id;
     const [full, setFull] = useState(false);
-    const img = useAuthedImage(hasPage ? `/companies/${company.id}/values/${evidenceId}/image?crop=${!full}` : null, "/api/peers");
+    const img = useAuthedImage(hasPage ? `/companies/${company.id}/values/${evidenceId}/image?crop=${!full}${rowsList ? `&row=${activeRow}` : ""}` : null, "/api/peers");
     const evidence = hasPage && (<div data-testid="value-evidence">
         <div className="mb-2 flex items-center justify-between">
           <span className="flex items-center gap-1.5 font-medium"><FileText size={14}/> {company.doc_title}, page {ev.source.page}</span>
@@ -314,6 +317,18 @@ function ValueDrawer({ picked, onClose, onChanged }) {
                     <span className="bg-gray-50 px-3 py-2 text-ink-soft">{k}</span><span className="px-3 py-2">{val}</span>
                   </div>))}
             </div>
+            {rowsList && (<div className="overflow-hidden rounded-lg border border-line" data-testid="hazard-rows">
+                <div className="bg-gray-50 px-3 py-2 text-[12.5px] text-ink-soft">Waste categories read from the report. The AI marked each as hazardous or not; only hazardous ones are added up. Click a row to see its page.</div>
+                {rowsList.map((r, i) => (<div key={i} onClick={() => setRowIdx(i)} className={`grid cursor-pointer grid-cols-[1fr_auto_150px] items-center gap-2 border-t border-line px-3 py-2 ${i === activeRow ? "bg-brand-50/50" : "hover:bg-gray-50"}`} data-testid={`hazard-row-${i}`}>
+                    <span className="min-w-0"><span className="block truncate" title={r.label}>{r.label}</span><span className="block truncate text-[11.5px] text-ink-soft" title={r.basis}>p. {r.source?.page ?? "–"}{r.basis ? ` · ${r.basis}` : ""}</span></span>
+                    <span className="tabular-nums">{r.text} <span className="text-[11.5px] text-ink-soft">{r.unit_text}</span></span>
+                    {company.own ? <span>{r.hazard_class}</span> : (<select className="input py-1 text-[12.5px]" value={r.hazard_class} onClick={(e) => e.stopPropagation()} disabled={review.isPending}
+                        onChange={(e) => review.mutate({ action: "classify", row: i, hazard_class: e.target.value })} data-testid={`hazard-class-${i}`}>
+                        {r.hazard_class === "unclear" && <option value="unclear" disabled>Unclear: choose</option>}
+                        <option value="hazardous">Hazardous</option><option value="non_hazardous">Not hazardous</option>
+                      </select>)}
+                  </div>))}
+              </div>)}
             {company.changes?.[kpi.id] && (<div className="flex items-center gap-2 text-ink-soft">
                 Change from {company.previous_fy ?? "the previous year"} ({num(company.changes[kpi.id].previous)} {kpi.unit}):
                 <ChangeMark k={kpi} c={company.changes[kpi.id]} fy={company.previous_fy}/>
