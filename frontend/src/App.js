@@ -73,7 +73,7 @@ import GovernanceAnalysis from './pages/GovernanceAnalysis';
 import MaterialityModule, { MaterialityPublicPage } from './modules/materiality/module/MaterialityModule';
 import SurveyPage, { SharedSurveyPage } from './modules/materiality/module/pages/SurveyPage';
 import PanelPage from './modules/materiality/module/pages/PanelPage';
-import PilotModule, { PeersModule } from './modules/pilot/module/PilotModule';
+import PilotModule, { DocumentsModule, PeersModule } from './modules/pilot/module/PilotModule';
 import ESGTargetsTab from './components/ESGTargetsTab';
 import WorkflowApproverQueue from './pages/WorkflowApproverQueue';
 import WorkflowTracker from './pages/WorkflowTracker';
@@ -395,6 +395,7 @@ const AppRoutes = () => {
           <Route path="mis-reports" element={<MISReports />} />
           <Route path="peer-benchmarking" element={<Navigate to="/peers" replace />} />
           <Route path="pilot/*" element={<EntitlementRoute entitlement="repo_pilot" moduleName="Repo-Pilot"><PilotModule /></EntitlementRoute>} />
+          <Route path="documents/*" element={<DocumentsModule />} />
           <Route path="peers/*" element={<EntitlementRoute entitlement="peer_benchmarking" moduleName="Peer Benchmarking"><PeersModule /></EntitlementRoute>} />
           <Route path="cbam/*" element={<EntitlementRoute entitlement="cbam" moduleName="CBAM"><CbamModule /></EntitlementRoute>} />
           <Route path="pcf-studio/*" element={<EntitlementRoute entitlement="pcf_studio" moduleName="PCF Studio"><PcfModule /></EntitlementRoute>} />

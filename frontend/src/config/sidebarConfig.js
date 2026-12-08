@@ -29,15 +29,6 @@ const sidebarConfig = [
     adminOnly: true,
   },
   {
-    key: 'repo_pilot',
-    label: 'Repo-Pilot',
-    icon: 'Sparkles',
-    children: [
-      { key: 'repo_pilot.ask', label: 'Ask', icon: 'MessageSquareText', path: '/pilot' },
-      { key: 'repo_pilot.data_retrieval', label: 'Documents', icon: 'Files', path: '/pilot/documents' },
-    ],
-  },
-  {
     key: 'environment',
     label: 'Environment',
     icon: 'Leaf',
@@ -153,10 +144,23 @@ const sidebarConfig = [
     path: '/mis-reports',
   },
   {
+    key: 'repo_pilot',
+    label: 'Repo-Pilot',
+    icon: 'Sparkles',
+    path: '/pilot',
+  },
+  {
     key: 'peer_benchmarking',
     label: 'Peer Benchmarking',
     icon: 'Handshake',
     path: '/peers',
+  },
+  {
+    key: 'documents',
+    label: 'Documents',
+    icon: 'Files',
+    path: '/documents',
+    accessScope: 'core',
   },
   {
     key: 'pcf_studio',

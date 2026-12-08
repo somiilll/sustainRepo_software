@@ -5,6 +5,7 @@ import { api, fmt } from "../api";
 import { Badge, Empty, ErrorNote, Loading, Modal, PageHeader, Segmented, statusTone, useToast } from "../../ui";
 import { Link } from "react-router-dom";
 import { UploadModal, currentFy as getCurrentFy } from "../components/UploadModal";
+import { useModuleAccess } from "../../../../hooks/useModuleAccess";
 const STATUS = { processing: "Reading", ready: "Ready", failed: "Failed" };
 export default function Documents() {
     const qc = useQueryClient();
@@ -12,6 +13,8 @@ export default function Documents() {
     const [toDelete, setToDelete] = useState(null);
     const [uploading, setUploading] = useState(false);
     const [filter, setFilter] = useState("all");
+    const { hasAccess, loading: accessLoading } = useModuleAccess();
+    const canUpload = accessLoading || hasAccess("repo_pilot.data_retrieval") || hasAccess("peer_benchmarking");
     const docs = useQuery({
         queryKey: ["docs"], queryFn: () => api.get("/documents"),
         refetchInterval: (q) => ((q.state.data ?? []).some((d) => d.status === "processing") ? 2500 : false),
@@ -31,7 +34,7 @@ export default function Documents() {
     return (<div className="h-full overflow-y-auto">
       <PageHeader icon={<Files size={22}/>} title="Documents" subtitle="Everything Repo-Pilot and Peer Benchmarking read from, in one place." actions={<>
           <Link to="/credits-usage" className="btn-outline"><Coins size={15}/> Credits</Link>
-          <button className="btn-primary" onClick={() => setUploading(true)}><Plus size={15}/> Upload</button>
+          <button className="btn-primary disabled:opacity-50" disabled={!canUpload} title={canUpload ? undefined : "Uploading is not enabled for your organisation"} onClick={() => setUploading(true)} data-testid="documents-upload-btn"><Plus size={15}/> Upload</button>
         </>}/>
 
       <div className="space-y-4 px-7 py-6">

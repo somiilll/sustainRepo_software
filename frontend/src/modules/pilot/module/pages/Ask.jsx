@@ -11,6 +11,7 @@ import { HistoryRail } from "../components/HistoryRail";
 import { useSessionState } from "../lib/session";
 import { UploadModal, currentFy as getCurrentFy } from "../components/UploadModal";
 import { ErrorNote, PageHeader } from "../../ui";
+import { CreditsBadge } from "../components/CreditsBadge";
 import { useModuleAccess } from "../../../../hooks/useModuleAccess";
 const STARTERS = [
     "What were total Scope 1 and Scope 2 emissions in the latest year and the year before?",
@@ -139,7 +140,7 @@ export default function Ask() {
         reset(); }}/>
       <div className="flex min-w-0 flex-1 flex-col">
         <PageHeader icon={<Bot size={22}/>} title="Repo-Pilot" subtitle="Answers from your documents and SustainRepo data, each with proof." actions={<>
-            {docsEnabled && <Link to="/pilot/documents" className="btn-outline"><Files size={15}/> Documents</Link>}
+            <CreditsBadge />
             {docsEnabled && <button className="btn-primary" onClick={() => setUploading(true)}><Upload size={15}/> Upload</button>}
           </>}/>
 
@@ -156,7 +157,7 @@ export default function Ask() {
                 <div className="mt-4 grid gap-2 sm:grid-cols-2">
                   {STARTERS.map((s) => (<button key={s} onClick={() => send(s)} className="rounded-lg border border-line px-3.5 py-3 text-left text-[13.5px] text-ink transition hover:border-brand hover:bg-brand-50">{s}</button>))}
                 </div>
-                {docsEnabled && ownCount === 0 && <Link to="/pilot/documents" className="btn-primary mt-5"><Files size={15}/> Upload a document</Link>}
+                {docsEnabled && ownCount === 0 && <button type="button" onClick={() => setUploading(true)} className="btn-primary mt-5"><Files size={15}/> Upload a document</button>}
               </div>)}
             {thread.map((a) => (<AnswerCard key={a.id} answer={a} active={picked?.id === a.id ? picked.n : null} onPick={(n) => setPicked({ id: a.id, n })}/>))}
             {ask.isPending && (<div className="space-y-3">
@@ -182,9 +183,6 @@ export default function Ask() {
                 </button>
                 <span className="flex-1"/>
                 <ModePicker />
-                {balance !== undefined && (<Link to="/credits-usage" title="Credits left. Open usage." className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[12px] ${noCredits ? "bg-red-50 text-red-700" : "text-ink-soft hover:bg-gray-100"}`}>
-                    <Coins size={13}/> {Math.floor(balance).toLocaleString("en-IN")} credits
-                  </Link>)}
                 <button type="submit" disabled={question.trim().length < 3 || ask.isPending || nothingToSearch || noCredits} title="Ask" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand text-white transition hover:bg-brand-600 disabled:opacity-40">
                   <ArrowUp size={17}/>
                 </button>

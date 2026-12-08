@@ -6,6 +6,7 @@ import { downloadFile, peersApi, useAuthedImage } from "../api";
 import { UploadModal, currentFy as getCurrentFy, fyOptions } from "../components/UploadModal";
 import { RadarCard } from "../components/RadarCard";
 import { ModePicker } from "../components/ModePicker";
+import { CreditsBadge } from "../components/CreditsBadge";
 import { ModulePageHeader } from "../../../../components/ModulePageHeader";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../../../components/ui/select";
 import { getMode } from "../lib/mode";
@@ -71,6 +72,7 @@ export default function Peers() {
     const charts = ranked.filter((k) => (k.stats?.n ?? 0) >= 1 && k.id !== "board_women_pct");
     return (<div className="h-full overflow-y-auto">
       <ModulePageHeader title="Peer Benchmarking" icon={Handshake} iconClassName="border-teal-200 bg-teal-50 text-teal-700" testId="peers" aside={<>
+          <CreditsBadge />
           <Select value={fy} onValueChange={setFy}>
             <SelectTrigger className="w-40 bg-white" aria-label="Financial year" data-testid="peers-fy-select"><SelectValue placeholder="Select year" /></SelectTrigger>
             <SelectContent>{fys.map((f) => <SelectItem key={f} value={f}>{f}</SelectItem>)}</SelectContent>

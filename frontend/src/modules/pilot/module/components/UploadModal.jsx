@@ -5,6 +5,7 @@ import { Building2, FileText, Handshake, Loader2, Upload } from "lucide-react";
 import { api, peersApi } from "../api";
 import { getMode } from "../lib/mode";
 import { ErrorNote, Field, FormSection, Modal, Segmented } from "../../ui";
+import { useModuleAccess } from "../../../../hooks/useModuleAccess";
 /** India's financial year runs April to March: December 2026 is "FY 2026-2027". */
 const fyLabel = (start) => `FY ${start}-${start + 1}`;
 export const currentFy = () => { const d = new Date(); return fyLabel(d.getMonth() >= 3 ? d.getFullYear() : d.getFullYear() - 1); };
@@ -13,7 +14,9 @@ export function UploadModal({ mode, fy, onClose, onDone }) {
     const input = useRef(null);
     const [over, setOver] = useState(false);
     const [file, setFile] = useState(null);
-    const [kind, setKind] = useState(mode === "peers" ? "peer" : "own");
+    const { hasAccess, loading: accessLoading } = useModuleAccess();
+    const allowed = { own: accessLoading || hasAccess("repo_pilot.data_retrieval"), peer: accessLoading || hasAccess("peer_benchmarking") };
+    const [kind, setKind] = useState(mode === "peers" || !allowed.own ? "peer" : "own");
     const [source, setSource] = useState("upload");
     const [name, setName] = useState("");
     const [year, setYear] = useState(fy);
@@ -22,7 +25,7 @@ export function UploadModal({ mode, fy, onClose, onDone }) {
     const ready = (docs.data ?? []).filter((d) => d.status !== "failed");
     const uploading = kind === "own" || source === "upload";
     const isPeer = kind === "peer";
-    const valid = (!uploading || !!file) && (uploading || !!docId) && (!isPeer || name.trim().length >= 2);
+    const valid = allowed[kind] && (!uploading || !!file) && (uploading || !!docId) && (!isPeer || name.trim().length >= 2);
     const submit = useMutation({
         mutationFn: async () => {
             let id = docId;
@@ -45,7 +48,7 @@ export function UploadModal({ mode, fy, onClose, onDone }) {
       {mode === "documents" && (<FormSection title="What is this document?" subtitle="This decides what is done with it after upload.">
           <div className="grid gap-3 sm:grid-cols-2">
             {[["own", "Our own document", "Searchable in Repo-Pilot. Reports, policies, evidence.", <Building2 size={18}/>],
-                ["peer", "A peer's report", "Also read for Peer Benchmarking: KPIs are extracted and compared with yours.", <Handshake size={18}/>]].map(([k, title, body, icon]) => (<button key={k} type="button" onClick={() => setKind(k)} aria-pressed={kind === k} className={`rounded-xl border p-3.5 text-left transition ${kind === k ? "border-brand bg-brand-50" : "border-line bg-white hover:bg-gray-50"}`}>
+                ["peer", "A peer's report", "Also read for Peer Benchmarking: KPIs are extracted and compared with yours.", <Handshake size={18}/>]].map(([k, title, body, icon]) => (<button key={k} type="button" disabled={!allowed[k]} data-testid={`upload-kind-${k}`} title={allowed[k] ? undefined : "Not enabled for your organisation"} onClick={() => setKind(k)} aria-pressed={kind === k} className={`rounded-xl border p-3.5 text-left transition disabled:cursor-not-allowed disabled:opacity-50 ${kind === k ? "border-brand bg-brand-50" : "border-line bg-white hover:bg-gray-50"}`}>
                 <div className={`flex items-center gap-2 text-[14px] font-semibold ${kind === k ? "text-brand" : "text-ink"}`}>{icon}{title}</div>
                 <div className="mt-1 text-[12.5px] text-ink-soft">{body}</div>
               </button>))}

@@ -7,8 +7,6 @@ import { useEffect } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { setTokenProvider } from "./api";
-import { useModuleAccess } from "../../../hooks/useModuleAccess";
-import { ModuleUnavailableState } from "../../../components/ModuleUnavailableState";
 export { clearPilotSession } from "./lib/session";
 import Ask from "./pages/Ask";
 import Documents from "./pages/Documents";
@@ -25,11 +23,16 @@ export function PeersModule({ getToken }) {
       </div>
     </QueryClientProvider>);
 }
-function DocumentsGate() {
-    const { hasAccess, loading } = useModuleAccess();
-    if (loading)
-        return null;
-    return hasAccess("repo_pilot.data_retrieval") ? <Documents /> : <ModuleUnavailableState moduleName="Repo-Pilot Documents"/>;
+/** The shared Documents page: open to everyone; uploading is limited per module on the page itself. */
+export function DocumentsModule({ getToken }) {
+    useEffect(() => setTokenProvider(getToken ?? null), [getToken]);
+    return (<QueryClientProvider client={qc}>
+      <div className="pilot-root h-full" data-testid="pilot-module">
+      <Routes>
+        <Route index element={<Documents />}/>
+      </Routes>
+      </div>
+    </QueryClientProvider>);
 }
 export default function PilotModule({ getToken }) {
     useEffect(() => setTokenProvider(getToken ?? null), [getToken]);
@@ -38,7 +41,7 @@ export default function PilotModule({ getToken }) {
       <Routes>
         <Route index element={<Ask />}/>
         <Route path="a/:answerId" element={<Ask />}/>
-        <Route path="documents" element={<DocumentsGate />}/>
+        <Route path="documents" element={<Navigate to="/documents" replace/>}/>
         <Route path="history" element={<Navigate to="/pilot" replace/>}/>
       </Routes>
       </div>

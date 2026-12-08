@@ -19,7 +19,7 @@ from ..engine import appdata, ingest, proof
 from ..engine.search import Index
 from .access import can_see
 
-router = APIRouter(prefix="/api/pilot", dependencies=[Depends(require_access("repo_pilot", "peer_benchmarking"))])
+router = APIRouter(prefix="/api/pilot")
 
 
 # ---------- documents ----------
@@ -61,12 +61,12 @@ async def _with_peers(org_id: str, docs: list[dict]) -> list[dict]:
 
 
 @router.get("/documents")
-async def list_documents(user: User = Depends(require_access("repo_pilot.data_retrieval", "peer_benchmarking"))):
+async def list_documents(user: User = Depends(current_user)):
     return await _with_peers(user.org_id, await db.list_docs("documents", user.org_id))
 
 
 @router.get("/documents/{doc_id}")
-async def get_document(doc_id: str, user: User = Depends(require_access("repo_pilot.data_retrieval", "peer_benchmarking"))):
+async def get_document(doc_id: str, user: User = Depends(current_user)):
     doc = await db.get_doc("documents", user.org_id, doc_id)
     if not doc:
         raise HTTPException(404, "Document not found")
@@ -75,7 +75,6 @@ async def get_document(doc_id: str, user: User = Depends(require_access("repo_pi
 
 @router.delete("/documents/{doc_id}")
 async def delete_document(doc_id: str, user: User = Depends(require_role("editor"))):
-    await assert_access(user.org_id, "repo_pilot.data_retrieval", "peer_benchmarking")
     if not await db.delete_doc("documents", user.org_id, doc_id, user.email):
         raise HTTPException(404, "Document not found")
     await db.col("passages").delete_many({"org_id": user.org_id, "doc_id": doc_id})
@@ -85,7 +84,7 @@ async def delete_document(doc_id: str, user: User = Depends(require_role("editor
 
 
 @router.get("/documents/{doc_id}/pages/{page}/image")
-async def page_image(doc_id: str, page: int, user: User = Depends(require_access("repo_pilot.data_retrieval", "peer_benchmarking"))):
+async def page_image(doc_id: str, page: int, user: User = Depends(current_user)):
     doc = await db.get_doc("documents", user.org_id, doc_id)
     if not doc or not (1 <= page <= (doc.get("pages") or 0)):
         raise HTTPException(404, "Page not found")
@@ -174,7 +173,7 @@ def pick_passages(ranked: list[tuple[dict, float]], top_k: int) -> list[dict]:
     return shown
 
 
-@router.post("/ask")
+@router.post("/ask", dependencies=[Depends(require_access("repo_pilot"))])
 async def ask(body: Ask, user: User = Depends(current_user)):
     await assert_access(user.org_id, "repo_pilot.internal_data_ai" if body.include_app_data else "repo_pilot.data_retrieval")
     await credits.require(user.org_id)
@@ -215,7 +214,7 @@ async def usage_summary(user: User = Depends(current_user)):
     return await credits.summary(user.org_id)
 
 
-@router.get("/answers")
+@router.get("/answers", dependencies=[Depends(require_access("repo_pilot"))])
 async def list_answers(deleted: bool = False, user: User = Depends(current_user)):
     """History. Administrators see the whole organisation's questions; everyone else sees their own.
 
@@ -229,7 +228,7 @@ async def list_answers(deleted: bool = False, user: User = Depends(current_user)
              "title": r.get("title") or r["question"][:120], "pinned": bool(r.get("pinned"))} for r in rows]
 
 
-@router.get("/answers/{answer_id}")
+@router.get("/answers/{answer_id}", dependencies=[Depends(require_access("repo_pilot"))])
 async def get_answer(answer_id: str, user: User = Depends(current_user)):
     row = await db.get_doc("answers", user.org_id, answer_id)
     if not can_see(row, user):
@@ -242,7 +241,7 @@ class Edit(BaseModel):
     pinned: bool | None = None
 
 
-@router.patch("/answers/{answer_id}")
+@router.patch("/answers/{answer_id}", dependencies=[Depends(require_access("repo_pilot"))])
 async def edit_answer(answer_id: str, body: Edit, user: User = Depends(current_user)):
     """Rename a chat and/or pin it to the top of History. The question and answer are not changed."""
     row = await db.get_doc("answers", user.org_id, answer_id)
@@ -263,7 +262,7 @@ async def edit_answer(answer_id: str, body: Edit, user: User = Depends(current_u
     return {"id": answer_id, "title": row.get("title") or row["question"][:120], "pinned": bool(row.get("pinned"))}
 
 
-@router.delete("/answers/{answer_id}")
+@router.delete("/answers/{answer_id}", dependencies=[Depends(require_access("repo_pilot"))])
 async def delete_answer(answer_id: str, user: User = Depends(current_user)):
     """Remove a chat from History. It is kept for the administrators (audit) and can be restored by them."""
     row = await db.get_doc("answers", user.org_id, answer_id)
@@ -274,7 +273,7 @@ async def delete_answer(answer_id: str, user: User = Depends(current_user)):
     return {"deleted": True}
 
 
-@router.post("/answers/{answer_id}/restore")
+@router.post("/answers/{answer_id}/restore", dependencies=[Depends(require_access("repo_pilot"))])
 async def restore_answer(answer_id: str, user: User = Depends(require_role())):
     row = await db.get_doc("answers", user.org_id, answer_id)
     if not row or not row.get("deleted_at"):
@@ -284,7 +283,7 @@ async def restore_answer(answer_id: str, user: User = Depends(require_role())):
     return {"restored": True}
 
 
-@router.get("/answers/{answer_id}/sources/image")
+@router.get("/answers/{answer_id}/sources/image", dependencies=[Depends(require_access("repo_pilot"))])
 async def group_image(answer_id: str, ns: str = Query(pattern=r"^\d+(,\d+)*$"), crop: bool = Query(True), user: User = Depends(current_user)):
     """One page screenshot with several cited sources highlighted together (all must be on the same page)."""
     row = await db.get_doc("answers", user.org_id, answer_id)
@@ -306,7 +305,7 @@ async def group_image(answer_id: str, ns: str = Query(pattern=r"^\d+(,\d+)*$"), 
     return Response(png, media_type="image/png")
 
 
-@router.get("/answers/{answer_id}/evidence.pdf")
+@router.get("/answers/{answer_id}/evidence.pdf", dependencies=[Depends(require_access("repo_pilot"))])
 async def evidence_pack(answer_id: str, user: User = Depends(current_user)):
     """The answer as a PDF for audit: answer, charts, every cited page highlighted, checks and file fingerprints."""
     row = await db.get_doc("answers", user.org_id, answer_id)
@@ -334,7 +333,7 @@ async def evidence_pack(answer_id: str, user: User = Depends(current_user)):
     return Response(pdf, media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="evidence-pack-{name}-{answer_id}.pdf"'})
 
 
-@router.get("/answers/{answer_id}/sources/{n}/image")
+@router.get("/answers/{answer_id}/sources/{n}/image", dependencies=[Depends(require_access("repo_pilot"))])
 async def source_image(answer_id: str, n: int, crop: bool = Query(True), user: User = Depends(current_user)):
     """The proof screenshot for source n (1-based) of an answer."""
     row = await db.get_doc("answers", user.org_id, answer_id)
