@@ -7,7 +7,7 @@ import json
 import logging
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from ..adapters.base import get_adapter
 from ..ai import client as ai
@@ -95,7 +95,11 @@ async def kpis(user: User = Depends(current_user)):
 
 class NewPeer(BaseModel):
     name: str = Field(min_length=2, max_length=120)
-    fy: str = Field(pattern=r"^FY \d{4}-\d{2}$")
+    fy: str = Field(pattern=r"^FY \d{4}-(\d{2}|\d{4})$")
+    @field_validator("fy")
+    @classmethod
+    def _long_fy(cls, v: str) -> str:
+        return compare_mod.norm_fy(v)
     doc_id: str
     mode: str = Field(default="standard", pattern="^(standard|deep)$")
 
@@ -206,12 +210,14 @@ async def _comparison(user: User, fy: str) -> dict:
 
 
 @router.get("/compare")
-async def compare(fy: str = Query(pattern=r"^FY \d{4}-\d{2}$"), user: User = Depends(current_user)):
+async def compare(fy: str = Query(pattern=r"^FY \d{4}-(\d{2}|\d{4})$"), user: User = Depends(current_user)):
+    fy = compare_mod.norm_fy(fy)
     return await _comparison(user, fy)
 
 
 @router.get("/export.xlsx")
-async def export_excel(fy: str = Query(pattern=r"^FY \d{4}-\d{2}$"), user: User = Depends(current_user)):
+async def export_excel(fy: str = Query(pattern=r"^FY \d{4}-(\d{2}|\d{4})$"), user: User = Depends(current_user)):
+    fy = compare_mod.norm_fy(fy)
     """The comparison as an Excel workbook: the table, where every peer figure came from, and the method. Free: no AI involved."""
     cmp = await _comparison(user, fy)
     data = await asyncio.to_thread(export_mod.build, cmp, user.org_name, user.email, db.now())
@@ -224,7 +230,12 @@ async def export_excel(fy: str = Query(pattern=r"^FY \d{4}-\d{2}$"), user: User 
 # ---------- executive briefing ----------
 
 class BriefingIn(BaseModel):
-    fy: str = Field(pattern=r"^FY \d{4}-\d{2}$")
+    fy: str = Field(pattern=r"^FY \d{4}-(\d{2}|\d{4})$")
+    @field_validator("fy")
+    @classmethod
+    def _long_fy(cls, v: str) -> str:
+        return compare_mod.norm_fy(v)
+
     mode: str = Field(default="standard", pattern="^(standard|deep)$")
 
 
@@ -233,7 +244,8 @@ async def _saved_briefing(org_id: str, fy: str) -> dict | None:
 
 
 @router.get("/briefing")
-async def get_briefing(fy: str = Query(pattern=r"^FY \d{4}-\d{2}$"), user: User = Depends(current_user)):
+async def get_briefing(fy: str = Query(pattern=r"^FY \d{4}-(\d{2}|\d{4})$"), user: User = Depends(current_user)):
+    fy = compare_mod.norm_fy(fy)
     """The saved briefing for the year, and whether the comparison has changed since it was written."""
     saved = await _saved_briefing(user.org_id, fy)
     handed = briefing_mod.facts(await _comparison(user, fy))
@@ -242,7 +254,8 @@ async def get_briefing(fy: str = Query(pattern=r"^FY \d{4}-\d{2}$"), user: User 
 
 
 @router.get("/briefing.pdf")
-async def briefing_pdf_download(fy: str = Query(pattern=r"^FY \d{4}-\d{2}$"), user: User = Depends(current_user)):
+async def briefing_pdf_download(fy: str = Query(pattern=r"^FY \d{4}-(\d{2}|\d{4})$"), user: User = Depends(current_user)):
+    fy = compare_mod.norm_fy(fy)
     """The saved briefing for the year as a PDF. Free: it only formats what was already written."""
     saved = await _saved_briefing(user.org_id, fy)
     if not saved or not saved.get("snapshot"):

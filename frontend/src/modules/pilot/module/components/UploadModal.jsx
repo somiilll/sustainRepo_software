@@ -5,8 +5,8 @@ import { Building2, FileText, Handshake, Loader2, Upload } from "lucide-react";
 import { api, peersApi } from "../api";
 import { getMode } from "../lib/mode";
 import { ErrorNote, Field, FormSection, Modal, Segmented } from "../../ui";
-/** India's financial year runs April to March: December 2026 is "FY 2026-27". */
-const fyLabel = (start) => `FY ${start}-${String(start + 1).slice(2)}`;
+/** India's financial year runs April to March: December 2026 is "FY 2026-2027". */
+const fyLabel = (start) => `FY ${start}-${start + 1}`;
 export const currentFy = () => { const d = new Date(); return fyLabel(d.getMonth() >= 3 ? d.getFullYear() : d.getFullYear() - 1); };
 export const fyOptions = () => { const start = Number(currentFy().slice(3, 7)); return [0, 1, 2, 3].map((i) => fyLabel(start - i)); };
 export function UploadModal({ mode, fy, onClose, onDone }) {

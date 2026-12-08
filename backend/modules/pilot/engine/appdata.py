@@ -57,7 +57,7 @@ _KPI_BY_DOMAIN = {"water": [("water_withdrawal", "Water withdrawal"), ("water_co
 def current_fy() -> str:
     today = date.today()
     start = today.year if today.month >= 4 else today.year - 1
-    return f"FY {start}-{str(start + 1)[2:]}"
+    return f"FY {start}-{start + 1}"
 
 
 def _near(q: str, words: list[str]) -> bool:
@@ -71,7 +71,7 @@ def route(question: str) -> dict:
     """Which of SustainRepo's own data sets a question is about, for which year, and whether it asks for evidence. Words only, no AI."""
     q = question.lower() + " "
     m = _FY.search(q)
-    fy = f"FY {m.group(1)}-{m.group(2)[-2:]}" if m else None
+    fy = f"FY {m.group(1)}-{int(m.group(1)) + 1}" if m else None
     return {"domains": [k for k, d in DOMAINS.items() if any(w in q for w in d["words"]) or _near(q, d["words"])], "fy": fy,
             "wants_evidence": any(w in q for w in EVIDENCE_WORDS),
             "only_app": bool(re.search(r"sustainrepo|\bour (own )?(data|logs|records|figures)\b|\bfrom the (app|platform|system)\b|\bin the (app|platform|system)\b", q))}

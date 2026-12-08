@@ -14,10 +14,16 @@ def usable_canonical(values: dict[str, dict]) -> dict[str, float | None]:
     return {k: (v.get("canonical") if v.get("status") in USABLE else None) for k, v in values.items()}
 
 
+def norm_fy(fy: str) -> str:
+    """The app writes a financial year as 'FY 2026-2027'; older data and some inputs say 'FY 2026-27'."""
+    m = re.fullmatch(r"FY (\d{4})-(\d{2}|\d{4})", (fy or "").strip())
+    return f"FY {m.group(1)}-{int(m.group(1)) + 1}" if m else fy
+
+
 def previous_fy(fy: str) -> str | None:
-    """'FY 2024-25' -> 'FY 2023-24'."""
-    m = re.fullmatch(r"FY (\d{4})-(\d{2})", fy or "")
-    return f"FY {int(m.group(1)) - 1}-{int(m.group(1)) % 100:02d}" if m else None
+    """'FY 2024-2025' -> 'FY 2023-2024'."""
+    m = re.fullmatch(r"FY (\d{4})-(\d{2}|\d{4})", fy or "")
+    return f"FY {int(m.group(1)) - 1}-{int(m.group(1))}" if m else None
 
 
 def change(current: float | None, previous: float | None, unit: str) -> dict | None:

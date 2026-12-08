@@ -14,7 +14,7 @@ import { ErrorNote, PageHeader } from "../../ui";
 const STARTERS = [
     "What were total Scope 1 and Scope 2 emissions in the latest year and the year before?",
     "Who carried out the independent assurance, and what did it cover?",
-    "Show our GHG emissions by scope for FY 2025-26 from SustainRepo data",
+    "Show our GHG emissions by scope for FY 2025-2026 from SustainRepo data",
     "How did NOx, SOx and particulate matter emissions change between the two years?",
 ];
 /** What to search: your documents, peer reports, everything, or specific documents ticked one by one. */
