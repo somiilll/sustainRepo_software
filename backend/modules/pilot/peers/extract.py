@@ -211,6 +211,9 @@ def check_pick(pick: dict, shown: list[dict], fy: str, page_words: Callable[[str
     elif (read := read_cell(text, kind, words)) is not None:
         value, cell_unit = read
     note = ""
+    dash = value is None and bool(kpi.get("dash_zero")) and bool(re.fullmatch(r"[-–—]", tidy(text)))
+    if dash:
+        value, note = 0.0, "Printed as '-' (nothing reported), counted as zero."
     if value is None and (m_total := re.search(r"\bTotal\s*[:=-]?\s*(\d[\d,]*(?:\.\d+)?)", text or "", re.I)):
         value = parse_value(m_total.group(1))          # a gas break-up cell that also prints its own total
         note = "The figure is the 'Total' printed in a cell that also lists the gas break-up."
@@ -225,7 +228,7 @@ def check_pick(pick: dict, shown: list[dict], fy: str, page_words: Callable[[str
     factor, by_ai, conflict = _factor_for(kind, unit, printed if unit_ok else "", pick.get("unit_meaning"))
     canonical = None if value is None or factor is None else value * factor
     reasons = []
-    if cur["status"] != "verified":
+    if cur["status"] != "verified" and not dash:
         reasons.append(cur.get("reason") or "The cell could not be confirmed on the page")
     if value is None:
         reasons.append(f"The cell does not hold a single number ({text or 'empty'})")
@@ -305,7 +308,7 @@ async def extract(passages: list[dict], company: str, fy: str, page_words: Calla
         if wanted:
             await run(group, wanted, False)
     for group in GROUPS:     # second chance for what the first pass left blank: more passages, text too, and each one's neighbours
-        left = {k["id"] for k in EXTRACTED if k["group"] == group and (only is None or k["id"] in only) and k["id"] not in values and not k["id"].endswith("_printed")}
+        left = {k["id"] for k in EXTRACTED if k["group"] == group and (only is None or k["id"] in only) and k["id"] not in values}
         if left:
             await run(group, left, True)
     for k in (k for k in EXTRACTED if only is None or k["id"] in only):

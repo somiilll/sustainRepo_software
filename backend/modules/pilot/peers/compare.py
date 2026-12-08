@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 from statistics import median
 
-from .catalog import BY_ID, DERIVED, EXTRACTED, JUMP, RANKED_DIRECT, derive
+from .catalog import BY_ID, DERIVED, EXTRACTED, JUMP, PERCENT_DERIVED, RANKED_DIRECT, derive
 from .units import CANONICAL
 
 USABLE = ("verified", "confirmed")      # "check" values wait for a person and are never ranked
@@ -54,7 +54,7 @@ def previous_canonical(company: dict) -> dict[str, float]:
 
 PRINTED = {"ghg_intensity": "ghg_intensity_printed", "energy_intensity": "energy_intensity_printed",
            "renewable_share": "renewable_share_printed", "water_intensity": "water_intensity_printed",
-           "waste_intensity": "waste_intensity_printed"}
+           "waste_intensity": "waste_intensity_printed", "women_share": "women_share_printed"}
 
 
 def with_printed(derived: dict, inputs: dict) -> set[str]:
@@ -66,7 +66,7 @@ def with_printed(derived: dict, inputs: dict) -> set[str]:
     used = set()
     for ratio, printed in PRINTED.items():
         p, calc = inputs.get(printed), derived.get(ratio)
-        if p is None or (calc and not 1 / JUMP <= p / calc <= JUMP):
+        if p is None or (calc and not 1 / JUMP <= p / calc <= JUMP) or (ratio in PERCENT_DERIVED and not 0 <= p <= 100):
             continue
         derived[ratio] = p
         used.add(ratio)
