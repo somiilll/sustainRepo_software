@@ -5,6 +5,7 @@ records behind it. The AI may quote the sentence; it may not calculate.
 """
 from __future__ import annotations
 
+import difflib
 import re
 from collections import defaultdict
 from datetime import date
@@ -44,6 +45,7 @@ DOMAINS = {
     "water": {"label": "Water", "words": ["water", "withdrawal", "kilolitre", "kl "]},
     "waste": {"label": "Waste", "words": ["waste", "recycl", "recovered", "landfill", "hazardous"]},
     "safety": {"label": "Safety", "words": ["ltifr", "injur", "safety", "accident", "lost time"]},
+    "energy": {"label": "Energy", "words": ["energy", "electricity", "power", "renewable", "solar", "wind", "fuel", "kwh", "mwh", "gigajoule"]},
 }
 EVIDENCE_WORDS = ("evidence", "proof", "prove", "bill", "invoice", "supporting", "support document", "audit trail", "source file", "receipt", "backup", "verify")
 _FY = re.compile(r"(?:fy|financial year)?\s*(20\d{2})\s*[-–/]\s*(\d{2,4})", re.I)
@@ -58,23 +60,35 @@ def current_fy() -> str:
     return f"FY {start}-{str(start + 1)[2:]}"
 
 
+def _near(q: str, words: list[str]) -> bool:
+    """A word in the question that is a close misspelling of one of the data set's words (emisions, electrcity)."""
+    single = [w for w in words if " " not in w and len(w) >= 5]
+    known = {w for d in DOMAINS.values() for w in d["words"]}
+    return any(difflib.get_close_matches(t, single, n=1, cutoff=0.84) for t in re.findall(r"[a-z]{5,}", q) if t not in known)
+
+
 def route(question: str) -> dict:
     """Which of SustainRepo's own data sets a question is about, for which year, and whether it asks for evidence. Words only, no AI."""
     q = question.lower() + " "
     m = _FY.search(q)
     fy = f"FY {m.group(1)}-{m.group(2)[-2:]}" if m else None
-    return {"domains": [k for k, d in DOMAINS.items() if any(w in q for w in d["words"])], "fy": fy,
+    return {"domains": [k for k, d in DOMAINS.items() if any(w in q for w in d["words"]) or _near(q, d["words"])], "fy": fy,
             "wants_evidence": any(w in q for w in EVIDENCE_WORDS),
             "only_app": bool(re.search(r"sustainrepo|\bour (own )?(data|logs|records|figures)\b|\bfrom the (app|platform|system)\b|\bin the (app|platform|system)\b", q))}
 
 
 async def kpi_facts(adapter, org_id: str, domains: list[str], fy: str, token: str | None) -> list[dict]:
     """Water, waste and safety totals for one year, from the same services as the dashboards."""
+    facts = []
+    if "energy" in domains:
+        for e in await adapter.own_energy(org_id, fy):
+            facts.append({"kind": "record", "id": f"r:kpi:{fy}:{e['key']}", "title": "SustainRepo data", "text": f"{e['label']} in SustainRepo, {fy}: {e['text']} {e['unit']}.",
+                          "value": e["text"], "unit": e["unit"], "filters": {"fy": fy, "kpi": e["key"]}, "record_ids": [], "link": "/environment/energy",
+                          "evidence_count": 0, "evidence": []})
     wanted = [(k, label) for d in domains for k, label in _KPI_BY_DOMAIN.get(d, [])]
     if not wanted:
-        return []
+        return facts
     kpis = await adapter.own_kpis(org_id, fy, token)
-    facts = []
     for k, label in wanted:
         v = kpis.get(k)
         if v:

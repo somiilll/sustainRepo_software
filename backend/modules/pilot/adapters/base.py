@@ -53,5 +53,19 @@ class AppAdapter:
         return out
 
 
+async def _own_energy(self, org_id: str, fy: str) -> list[dict]:
+    """Energy totals for a financial year from the energy dashboard service: total, renewable, non-renewable and the renewable share."""
+    from modules.benchmarking.peer_benchmarking_service import PeerBenchmarkingService
+
+    start, end = FY_DATES(fy)
+    e = await PeerBenchmarkingService().energy_service.get_metrics(org_id=org_id, facility_ids=None, start_date=start, end_date=end)
+    rows = [("energy_total", "Total energy consumed", e.get("total"), "GJ"), ("energy_renewable", "Renewable energy consumed", e.get("renewable_total"), "GJ"),
+            ("energy_non_renewable", "Non-renewable energy consumed", e.get("non_renewable_total"), "GJ"), ("renewable_share", "Renewable share of total energy", e.get("renewable_pct"), "%")]
+    return [{"key": k, "label": label, "text": f"{v:,.2f}".rstrip("0").rstrip("."), "unit": unit} for k, label, v, unit in rows if v]
+
+
+AppAdapter.own_energy = _own_energy
+
+
 def get_adapter() -> AppAdapter:
     return AppAdapter()

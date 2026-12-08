@@ -103,11 +103,10 @@ class Ask(BaseModel):
 
 async def _candidates(user: User, body: Ask, token: str | None = None) -> tuple[list[dict], dict]:
     docs = {d["id"]: d for d in await _with_peers(user.org_id, await db.list_docs("documents", user.org_id, {"status": "ready"}))}
-    asked = appdata.route(body.question) if body.include_app_data else {}
-    if body.doc_ids:
-        wanted = [i for i in body.doc_ids if i in docs]
-    elif asked.get("only_app") and asked.get("domains"):      # "from SustainRepo data": answer from the app's own records, not from uploaded files
+    if body.include_app_data:      # SustainRepo data switched on: answer from the app's own records only, never from uploaded files
         wanted = []
+    elif body.doc_ids:
+        wanted = [i for i in body.doc_ids if i in docs]
     else:      # nothing ticked: the organisation's own documents, plus peer reports only when asked for
         wanted = [i for i, d in docs.items() if body.include_peers or not d["peers"]]
     found = []
@@ -182,7 +181,9 @@ async def ask(body: Ask, user: User = Depends(current_user)):
             "include_app_data": body.include_app_data, "internal_data": plan, "include_peers": body.include_peers, "mode": body.mode, "passages_shown": [p["id"] for p in shown]}
     if not shown:
         result = {"found": False, "status": "not_found", "blocks": [], "sources": [], "summary_unverified_numbers": [],
-                  "summary": "Nothing in your documents or SustainRepo data matches this question."}
+                  "summary": ("No SustainRepo data matches this question. SustainRepo data covers GHG emissions, energy, water, waste and safety; "
+                              "documents are not searched while SustainRepo data is on. Switch it off to search your documents.") if body.include_app_data
+                  else "Nothing in your documents matches this question."}
         return await _store_answer(user.org_id, {**base, **result, "ai": None}, user.email)
     try:
         raw, usage = await ai.call_json(answer_mod.SYSTEM, answer_mod.present(body.question, shown), answer_mod.SCHEMA, mode=body.mode, feature="ask")

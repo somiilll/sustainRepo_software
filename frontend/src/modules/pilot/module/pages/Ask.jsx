@@ -170,8 +170,8 @@ export default function Ask() {
         send(question);
     } }} placeholder="Ask a question about your documents or data" aria-label="Question" className="block max-h-40 w-full resize-none rounded-t-2xl bg-transparent px-4 pb-1 pt-3.5 text-[14.5px] outline-none placeholder:text-ink-soft"/>
               <div className="flex items-center gap-2 px-3 pb-2.5 pt-1">
-                <DocPicker docs={ready} scope={scope} picked={docIds} onScope={(k) => { setChosen(k); setDocIds([]); }} onPicked={(ids) => { setChosen("custom"); setDocIds(ids); }}/>
-                <button type="button" onClick={() => setAppData(!appData)} aria-pressed={appData} title="Also answer from the data entered in SustainRepo" className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[12.5px] transition ${appData ? "border-brand bg-brand-50 text-brand" : "border-line text-ink-soft hover:bg-gray-50"}`}>
+                <div className={appData ? "pointer-events-none opacity-45" : ""} aria-disabled={appData} title={appData ? "SustainRepo data is on: documents are not searched" : undefined} data-testid="doc-picker-wrap"><DocPicker docs={ready} scope={scope} picked={docIds} onScope={(k) => { setChosen(k); setDocIds([]); }} onPicked={(ids) => { setChosen("custom"); setDocIds(ids); }}/></div>
+                <button type="button" onClick={() => setAppData(!appData)} aria-pressed={appData} title="Answer only from the data entered in SustainRepo. Uploaded documents are not searched while this is on." className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[12.5px] transition ${appData ? "border-brand bg-brand-50 text-brand" : "border-line text-ink-soft hover:bg-gray-50"}`}>
                   <Database size={13}/> SustainRepo data {appData && <Check size={12}/>}
                 </button>
                 <span className="flex-1"/>
