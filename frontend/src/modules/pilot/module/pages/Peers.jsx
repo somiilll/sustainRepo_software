@@ -6,11 +6,13 @@ import { downloadFile, peersApi, useAuthedImage } from "../api";
 import { UploadModal, currentFy as getCurrentFy, fyOptions } from "../components/UploadModal";
 import { RadarCard } from "../components/RadarCard";
 import { ModePicker } from "../components/ModePicker";
+import { ModulePageHeader } from "../../../../components/ModulePageHeader";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../../../components/ui/select";
 import { getMode } from "../lib/mode";
 import { BriefingCard } from "../components/BriefingCard";
 import { NameTick } from "../components/NameTick";
 import { OWN_COLOUR, PEER_COLOURS } from "../lib/palette";
-import { ChartCard, Drawer, Empty, ErrorNote, Field, Loading, Modal, PageHeader, Segmented, useToast } from "../../ui";
+import { ChartCard, Drawer, Empty, ErrorNote, Field, Loading, Modal, Segmented, useToast } from "../../ui";
 const DOT = { verified: "bg-green-500", confirmed: "bg-blue-500", check: "bg-amber-500", missing: "bg-gray-300" };
 const STATUS_TEXT = {
     verified: "Verified: read from the report and matched to the page", confirmed: "Confirmed by a person",
@@ -68,12 +70,15 @@ export default function Peers() {
     const hasTrend = trendCharts.length > 0;
     const charts = ranked.filter((k) => (k.stats?.n ?? 0) >= 1 && k.id !== "board_women_pct");
     return (<div className="h-full overflow-y-auto">
-      <PageHeader icon={<Handshake size={22}/>} title="Peer Benchmarking" subtitle="Your KPIs against peers' published BRSR figures, each traced to its page." actions={<>
-          <select className="input w-auto" value={fy} onChange={(e) => setFy(e.target.value)} aria-label="Financial year">{fys.map((f) => <option key={f}>{f}</option>)}</select>
-          <ModePicker />
+      <ModulePageHeader title="Peer Benchmarking" icon={Handshake} iconClassName="border-teal-200 bg-teal-50 text-teal-700" testId="peers" aside={<>
+          <Select value={fy} onValueChange={setFy}>
+            <SelectTrigger className="w-40 bg-white" aria-label="Financial year" data-testid="peers-fy-select"><SelectValue placeholder="Select year" /></SelectTrigger>
+            <SelectContent>{fys.map((f) => <SelectItem key={f} value={f}>{f}</SelectItem>)}</SelectContent>
+          </Select>
+          <ModePicker tall />
           <button className="btn-primary" onClick={() => setAdding(true)}><Plus size={15}/> Add peer</button>
         </>}/>
-      <div className="space-y-5 px-7 py-6">
+      <div className="space-y-5 pb-8 pt-7">
         <ErrorNote error={cmp.error ?? rerun.error ?? remove.error ?? exportExcel.error}/>
         {cmp.isLoading || !d ? <Loading label="Loading comparison"/> : (<>
             {d.pending.length > 0 && <Note tone="blue" icon={<Loader2 size={15} className="animate-spin"/>}>Reading {d.pending.join(", ")}. KPIs appear here when it finishes.</Note>}
