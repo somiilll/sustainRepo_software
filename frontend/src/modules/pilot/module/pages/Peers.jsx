@@ -193,16 +193,12 @@ export default function Peers() {
                     </table>
                   </div>
                 </div>
-                <p className="text-[12.5px] text-ink-soft">
-                  Ratios are worked out by SustainRepo from each company's own published totals and turnover, so every company is measured the same way.
-                  Totals are shown for context and not ranked, because they depend on company size. Your company's figures are demo data until SustainRepo's modules are connected.
-                </p>
               </>)}
           </>)}
       </div>
       {adding && <UploadModal mode="peers" fy={fy} onClose={() => setAdding(false)} onDone={(msg, f) => { setAdding(false); if (f)
         setFy(f); toast(msg); qc.invalidateQueries({ queryKey: ["docs"] }); refresh(); }}/>}
-      {live && <ValueDrawer picked={live} onClose={() => setPicked(null)} onChanged={refresh}/>}
+      {live && <ValueDrawer picked={live} labels={Object.fromEntries((d?.kpis ?? []).map((k) => [k.id, k.label]))} onClose={() => setPicked(null)} onChanged={refresh}/>}
       {toDelete && (<Modal title="Remove this peer?" onClose={() => setToDelete(null)} wide={false}>
           <div className="card p-5 text-sm">
             <p><b>{toDelete.name}</b> ({toDelete.fy}) and its reviewed values will be removed from the comparison. The uploaded report stays under Documents.</p>
@@ -267,21 +263,23 @@ function KpiRows({ type, d, onPick }) {
         </tr>))}
     </>);
 }
-function ValueDrawer({ picked, onClose, onChanged }) {
+function ValueDrawer({ picked, labels, onClose, onChanged }) {
     const { company, kpi } = picked;
     const v = company.values[kpi.id];
     const derived = kpi.type === "derived";
     const rowsList = !derived && v?.rows?.length ? v.rows : null;
     const [rowIdx, setRowIdx] = useState(null);
     const activeRow = rowsList ? (rowIdx ?? Math.max(0, rowsList.findIndex((r) => r.hazard_class === "hazardous"))) : null;
-    const evidenceId = derived ? (company.derived[kpi.id]?.as_printed ? `${kpi.id}_printed` : null) : kpi.id;
+    const needs = derived && !company.derived[kpi.id]?.as_printed ? (kpi.needs ?? []) : [];
+    const [inputId, setInputId] = useState(null);
+    const evidenceId = derived ? (company.derived[kpi.id]?.as_printed ? `${kpi.id}_printed` : (inputId ?? needs.find((n) => company.values[n]?.source?.doc_id) ?? null)) : kpi.id;
     const ev = rowsList ? rowsList[activeRow] : (evidenceId ? company.values[evidenceId] : null);
     const hasPage = !!ev?.source?.doc_id;
     const [full, setFull] = useState(false);
     const img = useAuthedImage(hasPage ? `/companies/${company.id}/values/${evidenceId}/image?crop=${!full}${rowsList ? `&row=${activeRow}` : ""}` : null, "/api/peers");
     const evidence = hasPage && (<div data-testid="value-evidence">
         <div className="mb-2 flex items-center justify-between">
-          <span className="flex items-center gap-1.5 font-medium"><FileText size={14}/> {company.doc_title}, page {ev.source.page}</span>
+          <span className="flex items-center gap-1.5 font-medium"><FileText size={14}/> {needs.length > 0 && `${labels?.[evidenceId] ?? evidenceId}: `}{company.doc_title}, page {ev.source.page}</span>
           <button className="btn-ghost px-2 py-1 text-[12px]" onClick={() => setFull(!full)}>{full ? "Evidence only" : "Whole page"}</button>
         </div>
         {img.loading && <div className="flex h-32 items-center justify-center rounded-lg border border-line text-ink-soft"><Loader2 size={16} className="mr-2 animate-spin"/> Loading page</div>}
@@ -312,7 +310,15 @@ function ValueDrawer({ picked, onClose, onChanged }) {
             
             {evidence}
             {!company.derived[kpi.id]?.as_printed && company.derived[kpi.id]?.waiting_on.length > 0 && (<Note tone="amber" icon={<AlertTriangle size={15}/>}>Not calculated yet. These inputs are missing or need review: {company.derived[kpi.id].waiting_on.join(", ")}.</Note>)}
-            <p className="text-ink-soft">Each input is a published figure in the table below this ratio. Click one to see its page.</p>
+            {needs.length > 0 && (<div className="overflow-hidden rounded-lg border border-line" data-testid="ratio-inputs">
+                <div className="bg-gray-50 px-3 py-2 text-[12.5px] text-ink-soft">Figures used in this ratio{company.own ? "" : ". Click one to see its page"}.</div>
+                {needs.map((id) => { const iv = company.values[id]; const pg = iv?.source?.page;
+                  return (<div key={id} onClick={() => pg && setInputId(id)} className={`grid grid-cols-[1fr_auto_56px] items-center gap-2 border-t border-line px-3 py-2 ${pg ? "cursor-pointer" : ""} ${id === evidenceId ? "bg-brand-50/50" : pg ? "hover:bg-gray-50" : ""}`} data-testid={`ratio-input-${id}`}>
+                      <span className="flex min-w-0 items-center gap-2"><span className={`h-2 w-2 shrink-0 rounded-full ${DOT[iv?.status ?? "missing"]}`}/><span className="truncate">{labels?.[id] ?? id}</span></span>
+                      <span className="tabular-nums">{iv?.text ? `${iv.text} ${iv.unit_text ?? ""}` : iv?.canonical != null ? `${num(iv.canonical)} ${iv.canonical_unit ?? ""}` : <span className="text-ink-soft">Not available</span>}</span>
+                      <span className="text-right text-[12px] text-ink-soft">{pg ? `p. ${pg}` : ""}</span>
+                    </div>); })}
+              </div>)}
           </>) : (<>
             <div className="flex items-center gap-2"><span className={`h-2 w-2 rounded-full ${DOT[status]}`}/><span className="font-medium">{STATUS_TEXT[status]}</span></div>
             {v?.reason && status !== "verified" && <Note tone="amber" icon={<AlertTriangle size={15}/>}>{v.reason}</Note>}
