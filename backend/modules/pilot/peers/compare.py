@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 from statistics import median
 
-from .catalog import BY_ID, DERIVED, EXTRACTED, RANKED_DIRECT, derive
+from .catalog import BY_ID, DERIVED, EXTRACTED, JUMP, RANKED_DIRECT, derive
 from .units import CANONICAL
 
 USABLE = ("verified", "confirmed")      # "check" values wait for a person and are never ranked
@@ -58,12 +58,18 @@ PRINTED = {"ghg_intensity": "ghg_intensity_printed", "energy_intensity": "energy
 
 
 def with_printed(derived: dict, inputs: dict) -> set[str]:
-    """Where a ratio cannot be calculated, use the one the report prints. Returns the ratios that came from print."""
+    """A ratio the report prints is used as printed; only a ratio it does not print is calculated.
+
+    A printed ratio more than JUMP times away from the calculated one is a unit slip, so the calculated one stays.
+    Returns the ratios that came from print.
+    """
     used = set()
     for ratio, printed in PRINTED.items():
-        if derived.get(ratio) is None and inputs.get(printed) is not None:
-            derived[ratio] = inputs[printed]
-            used.add(ratio)
+        p, calc = inputs.get(printed), derived.get(ratio)
+        if p is None or (calc and not 1 / JUMP <= p / calc <= JUMP):
+            continue
+        derived[ratio] = p
+        used.add(ratio)
     return used
 
 

@@ -291,9 +291,9 @@ function ValueDrawer({ picked, onClose, onChanged }) {
       <div className="space-y-4 text-[13.5px]">
         {derived ? (<>
             <div className="rounded-lg border border-line p-4">
-              <div className="flex items-center gap-2 font-medium"><Calculator size={15}/> Calculated by SustainRepo</div>
+              <div className="flex items-center gap-2 font-medium"><Calculator size={15}/> {company.derived[kpi.id]?.as_printed ? "Printed in the report" : "Calculated by SustainRepo"}</div>
               <div className="mt-2 text-[26px] font-semibold tabular-nums">{num(company.derived[kpi.id]?.value)} <span className="text-sm font-normal text-ink-soft">{kpi.unit}</span></div>
-              <div className="mt-1 text-ink-soft">{kpi.formula}</div>
+              {!company.derived[kpi.id]?.as_printed && <div className="mt-1 text-ink-soft">{kpi.formula}</div>}
               {company.changes?.[kpi.id] && (<div className="mt-3 flex items-center gap-2 border-t border-line pt-3 text-ink-soft">
                   {company.previous_fy ?? "Previous year"}: <span className="tabular-nums text-ink">{num(company.changes[kpi.id].previous)} {kpi.unit}</span>
                   <ChangeMark k={kpi} c={company.changes[kpi.id]} fy={company.previous_fy}/>
