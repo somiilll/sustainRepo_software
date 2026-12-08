@@ -1,4 +1,4 @@
-"""MongoDB access, scoped by org_id. Shared AI collections are `ai_*`, Repo-Pilot AI is `pilot_*`, Peer Benchmarking AI is `peers_*`."""
+"""MongoDB access, scoped by org_id. Shared AI collections are `ai_*`, Repo-Pilot is `pilot_*`, Peer Benchmarking is `peers_*`."""
 import uuid
 from datetime import datetime, timezone
 from typing import Any

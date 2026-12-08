@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 from ..adapters.base import get_adapter
 from ..ai import client as ai
 from ..core import blobs, credits, db
-from ..core.auth import User, current_user, require_role
+from ..core.auth import User, assert_access, current_user, require_access, require_role
 from ..core.config import settings
 from ..engine import answer as answer_mod
 from ..engine import evidence
@@ -19,7 +19,7 @@ from ..engine import appdata, ingest, proof
 from ..engine.search import Index
 from .access import can_see
 
-router = APIRouter(prefix="/api/pilot")
+router = APIRouter(prefix="/api/pilot", dependencies=[Depends(require_access("repo_pilot", "peer_benchmarking"))])
 
 
 # ---------- documents ----------
@@ -28,6 +28,7 @@ router = APIRouter(prefix="/api/pilot")
 async def upload_document(background: BackgroundTasks, file: UploadFile = File(...),
                           feature: str = Query("repo_pilot", pattern="^(repo_pilot|peer_benchmarking)$"),
                           user: User = Depends(require_role("editor"))):
+    await assert_access(user.org_id, "repo_pilot.data_retrieval" if feature == "repo_pilot" else "peer_benchmarking")
     await credits.require(user.org_id)
     data = await file.read()
     if not data.startswith(b"%PDF"):
@@ -60,12 +61,12 @@ async def _with_peers(org_id: str, docs: list[dict]) -> list[dict]:
 
 
 @router.get("/documents")
-async def list_documents(user: User = Depends(current_user)):
+async def list_documents(user: User = Depends(require_access("repo_pilot.data_retrieval", "peer_benchmarking"))):
     return await _with_peers(user.org_id, await db.list_docs("documents", user.org_id))
 
 
 @router.get("/documents/{doc_id}")
-async def get_document(doc_id: str, user: User = Depends(current_user)):
+async def get_document(doc_id: str, user: User = Depends(require_access("repo_pilot.data_retrieval", "peer_benchmarking"))):
     doc = await db.get_doc("documents", user.org_id, doc_id)
     if not doc:
         raise HTTPException(404, "Document not found")
@@ -74,6 +75,7 @@ async def get_document(doc_id: str, user: User = Depends(current_user)):
 
 @router.delete("/documents/{doc_id}")
 async def delete_document(doc_id: str, user: User = Depends(require_role("editor"))):
+    await assert_access(user.org_id, "repo_pilot.data_retrieval", "peer_benchmarking")
     if not await db.delete_doc("documents", user.org_id, doc_id, user.email):
         raise HTTPException(404, "Document not found")
     await db.col("passages").delete_many({"org_id": user.org_id, "doc_id": doc_id})
@@ -83,7 +85,7 @@ async def delete_document(doc_id: str, user: User = Depends(require_role("editor
 
 
 @router.get("/documents/{doc_id}/pages/{page}/image")
-async def page_image(doc_id: str, page: int, user: User = Depends(current_user)):
+async def page_image(doc_id: str, page: int, user: User = Depends(require_access("repo_pilot.data_retrieval", "peer_benchmarking"))):
     doc = await db.get_doc("documents", user.org_id, doc_id)
     if not doc or not (1 <= page <= (doc.get("pages") or 0)):
         raise HTTPException(404, "Page not found")
@@ -174,6 +176,7 @@ def pick_passages(ranked: list[tuple[dict, float]], top_k: int) -> list[dict]:
 
 @router.post("/ask")
 async def ask(body: Ask, user: User = Depends(current_user)):
+    await assert_access(user.org_id, "repo_pilot.internal_data_ai" if body.include_app_data else "repo_pilot.data_retrieval")
     await credits.require(user.org_id)
     candidates, plan = await _candidates(user, body)
     shown = pick_passages(Index(candidates).search(body.question, 60), settings.top_k)

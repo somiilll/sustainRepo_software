@@ -31,16 +31,10 @@ const sidebarConfig = [
   {
     key: 'repo_pilot',
     label: 'Repo-Pilot',
-    icon: 'Bot',
-    path: '/repo-pilot',
-  },
-  {
-    key: 'repo_pilot.ai',
-    label: 'Repo-Pilot AI',
     icon: 'Sparkles',
     children: [
-      { key: 'repo_pilot.ai.ask', label: 'Ask', icon: 'MessageSquareText', path: '/pilot' },
-      { key: 'repo_pilot.ai.documents', label: 'Documents', icon: 'Files', path: '/pilot/documents' },
+      { key: 'repo_pilot.ask', label: 'Ask', icon: 'MessageSquareText', path: '/pilot' },
+      { key: 'repo_pilot.data_retrieval', label: 'Documents', icon: 'Files', path: '/pilot/documents' },
     ],
   },
   {
@@ -161,12 +155,6 @@ const sidebarConfig = [
   {
     key: 'peer_benchmarking',
     label: 'Peer Benchmarking',
-    icon: 'GitCompareArrows',
-    path: '/peer-benchmarking',
-  },
-  {
-    key: 'peer_benchmarking.ai',
-    label: 'Peer Benchmarking AI',
     icon: 'Handshake',
     path: '/peers',
   },

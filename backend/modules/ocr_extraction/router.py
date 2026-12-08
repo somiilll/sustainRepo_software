@@ -690,7 +690,7 @@ def page_image(job_id: str, file: str, page: int = 1, q: str = "", user: dict = 
 
 
 # ------------------------------------------------------------------ credits
-OTHER_MODULES = {"REPO_PILOT": "Repo-Pilot AI", "PEERS": "Peer Benchmarking AI"}   # modules that spend from the same credit balance
+OTHER_MODULES = {"REPO_PILOT": "Repo-Pilot", "PEERS": "Peer Benchmarking"}   # modules that spend from the same credit balance
 
 
 def _other_label(e: dict) -> str:

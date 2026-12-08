@@ -1,4 +1,4 @@
-"""What Repo-Pilot AI and Peer Benchmarking AI read from SustainRepo's own data."""
+"""What Repo-Pilot and Peer Benchmarking read from SustainRepo's own data."""
 from __future__ import annotations
 
 from shared.database.mongo import db as app_db

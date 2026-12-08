@@ -51,7 +51,6 @@ import OrgSectionKPI from './pages/OrgSectionKPI';
 import Social from './pages/Social';
 import HRWorkforce from './pages/HRWorkforce';
 import SBTiTargets from './pages/SBTiTargets';
-import RepoPilot from './pages/RepoPilot';
 import Governance from './pages/Governance';
 import ESGConfig from './pages/ESGConfig';
 import KPIDefinitions from './pages/KPIDefinitions';
@@ -79,7 +78,6 @@ import ESGTargetsTab from './components/ESGTargetsTab';
 import WorkflowApproverQueue from './pages/WorkflowApproverQueue';
 import WorkflowTracker from './pages/WorkflowTracker';
 import WorkflowMyTask from './pages/WorkflowMyTask';
-import PeerBenchmarking from './pages/PeerBenchmarking';
 import PcfModule from './modules/pcf/module/PcfModule';
 import ValueChainCustomerModule from './modules/value-chain/customer/CustomerModule';
 import ValueChainSupplierModule, { ValueChainPublicPage } from './modules/value-chain/supplier/SupplierModule';
@@ -387,7 +385,7 @@ const AppRoutes = () => {
           <Route path="targets/voluntary/social" element={<ESGTargetsTab section="social" />} />
           <Route path="targets/voluntary/governance" element={<ESGTargetsTab section="governance" />} />
           <Route path="targets/sbti" element={<SBTiTargets />} />
-          <Route path="repo-pilot" element={<RepoPilot />} />
+          <Route path="repo-pilot" element={<Navigate to="/pilot" replace />} />
           <Route path="my-assignments" element={<Navigate to="/workflow/my-task" replace />} />
           <Route path="approver-queue" element={<Navigate to="/workflow/approver-queue" replace />} />
           <Route path="bulk-upload" element={<Navigate to="/uploads/bulk" replace />} />
@@ -395,9 +393,9 @@ const AppRoutes = () => {
           <Route path="targets/voluntary/ghg" element={<Navigate to="/targets/voluntary/environment" replace />} />
           <Route path="reports" element={<Reports />} />
           <Route path="mis-reports" element={<MISReports />} />
-          <Route path="peer-benchmarking" element={<PeerBenchmarking />} />
-          <Route path="pilot/*" element={<EntitlementRoute entitlement="repo_pilot" moduleName="Repo-Pilot AI"><PilotModule /></EntitlementRoute>} />
-          <Route path="peers/*" element={<EntitlementRoute entitlement="peer_benchmarking" moduleName="Peer Benchmarking AI"><PeersModule /></EntitlementRoute>} />
+          <Route path="peer-benchmarking" element={<Navigate to="/peers" replace />} />
+          <Route path="pilot/*" element={<EntitlementRoute entitlement="repo_pilot" moduleName="Repo-Pilot"><PilotModule /></EntitlementRoute>} />
+          <Route path="peers/*" element={<EntitlementRoute entitlement="peer_benchmarking" moduleName="Peer Benchmarking"><PeersModule /></EntitlementRoute>} />
           <Route path="cbam/*" element={<EntitlementRoute entitlement="cbam" moduleName="CBAM"><CbamModule /></EntitlementRoute>} />
           <Route path="pcf-studio/*" element={<EntitlementRoute entitlement="pcf_studio" moduleName="PCF Studio"><PcfModule /></EntitlementRoute>} />
           <Route path="supplier-assessment/pcf/*" element={<EntitlementRoute entitlement="supplier_assessment" moduleName="Supplier Assessment"><EntitlementRoute entitlement="value_chain" moduleName="PCF"><ValueChainCustomerModule /></EntitlementRoute></EntitlementRoute>} />

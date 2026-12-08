@@ -3,7 +3,7 @@ import { getMode } from "../lib/mode";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { ArrowUp, Bot, Check, ChevronDown, Coins, Database, Files, Loader2, Upload } from "lucide-react";
+import { ArrowUp, Bot, Check, ChevronDown, Coins, Database, Files, Loader2, Lock, Upload } from "lucide-react";
 import { api } from "../api";
 import { AnswerCard } from "../components/AnswerCard";
 import { SourcePanel } from "../components/SourcePanel";
@@ -11,6 +11,7 @@ import { HistoryRail } from "../components/HistoryRail";
 import { useSessionState } from "../lib/session";
 import { UploadModal, currentFy as getCurrentFy } from "../components/UploadModal";
 import { ErrorNote, PageHeader } from "../../ui";
+import { useModuleAccess } from "../../../../hooks/useModuleAccess";
 const STARTERS = [
     "What were total Scope 1 and Scope 2 emissions in the latest year and the year before?",
     "Who carried out the independent assurance, and what did it cover?",
@@ -81,9 +82,14 @@ export default function Ask() {
     const [question, setQuestion] = useSessionState("question");
     const [chosen, setChosen] = useSessionState("chosen"); // null until the person picks: then it follows what exists
     const [docIds, setDocIds] = useSessionState("docIds");
-    const [appData, setAppData] = useSessionState("appData");
+    const [appDataChoice, setAppDataChoice] = useSessionState("appData");
+    const { hasAccess, loading: accessLoading } = useModuleAccess();
+    const docsEnabled = accessLoading || hasAccess("repo_pilot.data_retrieval");
+    const dataEnabled = accessLoading || hasAccess("repo_pilot.internal_data_ai");
+    const appData = dataEnabled && (appDataChoice || !docsEnabled);
+    const setAppData = setAppDataChoice;
     const end = useRef(null);
-    const docs = useQuery({ queryKey: ["docs"], queryFn: () => api.get("/documents") });
+    const docs = useQuery({ queryKey: ["docs"], queryFn: () => api.get("/documents"), enabled: !accessLoading && docsEnabled });
     const usage = useQuery({ queryKey: ["usage"], queryFn: () => api.get("/usage") });
     const ready = (docs.data ?? []).filter((d) => d.status === "ready");
     const ownCount = ready.filter((d) => !d.peers?.length).length;
@@ -132,9 +138,9 @@ export default function Ask() {
       <HistoryRail activeId={activeId} onNew={reset} onDeleted={(id) => { if (thread.some((a) => a.id === id))
         reset(); }}/>
       <div className="flex min-w-0 flex-1 flex-col">
-        <PageHeader icon={<Bot size={22}/>} title="Repo-Pilot AI" subtitle="Answers from your documents and SustainRepo data, each with proof." actions={<>
-            <Link to="/pilot/documents" className="btn-outline"><Files size={15}/> Documents</Link>
-            <button className="btn-primary" onClick={() => setUploading(true)}><Upload size={15}/> Upload</button>
+        <PageHeader icon={<Bot size={22}/>} title="Repo-Pilot" subtitle="Answers from your documents and SustainRepo data, each with proof." actions={<>
+            {docsEnabled && <Link to="/pilot/documents" className="btn-outline"><Files size={15}/> Documents</Link>}
+            {docsEnabled && <button className="btn-primary" onClick={() => setUploading(true)}><Upload size={15}/> Upload</button>}
           </>}/>
 
         <div className="flex-1 overflow-y-auto px-7 py-6">
@@ -150,7 +156,7 @@ export default function Ask() {
                 <div className="mt-4 grid gap-2 sm:grid-cols-2">
                   {STARTERS.map((s) => (<button key={s} onClick={() => send(s)} className="rounded-lg border border-line px-3.5 py-3 text-left text-[13.5px] text-ink transition hover:border-brand hover:bg-brand-50">{s}</button>))}
                 </div>
-                {ownCount === 0 && <Link to="/pilot/documents" className="btn-primary mt-5"><Files size={15}/> Upload a document</Link>}
+                {docsEnabled && ownCount === 0 && <Link to="/pilot/documents" className="btn-primary mt-5"><Files size={15}/> Upload a document</Link>}
               </div>)}
             {thread.map((a) => (<AnswerCard key={a.id} answer={a} active={picked?.id === a.id ? picked.n : null} onPick={(n) => setPicked({ id: a.id, n })}/>))}
             {ask.isPending && (<div className="space-y-3">
@@ -170,9 +176,9 @@ export default function Ask() {
         send(question);
     } }} placeholder="Ask a question about your documents or data" aria-label="Question" className="block max-h-40 w-full resize-none rounded-t-2xl bg-transparent px-4 pb-1 pt-3.5 text-[14.5px] outline-none placeholder:text-ink-soft"/>
               <div className="flex items-center gap-2 px-3 pb-2.5 pt-1">
-                <div className={appData ? "pointer-events-none opacity-45" : ""} aria-disabled={appData} title={appData ? "SustainRepo data is on: documents are not searched" : undefined} data-testid="doc-picker-wrap"><DocPicker docs={ready} scope={scope} picked={docIds} onScope={(k) => { setChosen(k); setDocIds([]); }} onPicked={(ids) => { setChosen("custom"); setDocIds(ids); }}/></div>
-                <button type="button" onClick={() => setAppData(!appData)} aria-pressed={appData} title="Answer only from the data entered in SustainRepo. Uploaded documents are not searched while this is on." className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[12.5px] transition ${appData ? "border-brand bg-brand-50 text-brand" : "border-line text-ink-soft hover:bg-gray-50"}`}>
-                  <Database size={13}/> SustainRepo data {appData && <Check size={12}/>}
+                <div className={appData || !docsEnabled ? "pointer-events-none opacity-45" : ""} aria-disabled={appData || !docsEnabled} title={!docsEnabled ? "Documents are not enabled for your organisation" : appData ? "SustainRepo data is on: documents are not searched" : undefined} data-testid="doc-picker-wrap"><DocPicker docs={ready} scope={scope} picked={docIds} onScope={(k) => { setChosen(k); setDocIds([]); }} onPicked={(ids) => { setChosen("custom"); setDocIds(ids); }}/></div>
+                <button type="button" disabled={!dataEnabled || !docsEnabled} data-testid="sustainrepo-data-toggle" onClick={() => setAppData(!appData)} aria-pressed={appData} title={!dataEnabled ? "SustainRepo data is not enabled for your organisation" : !docsEnabled ? "Documents are not enabled, so answers come from SustainRepo data only" : "Answer only from the data entered in SustainRepo. Uploaded documents are not searched while this is on."} className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[12.5px] transition ${!dataEnabled ? "border-line text-ink-soft opacity-50" : appData ? "border-brand bg-brand-50 text-brand" : "border-line text-ink-soft hover:bg-gray-50"} disabled:cursor-not-allowed`}>
+                  {dataEnabled ? <Database size={13}/> : <Lock size={13}/>} SustainRepo data {appData && <Check size={12}/>}
                 </button>
                 <span className="flex-1"/>
                 <ModePicker />

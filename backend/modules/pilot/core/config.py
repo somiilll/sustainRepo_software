@@ -1,4 +1,4 @@
-"""Settings for Repo-Pilot AI and Peer Benchmarking AI, taken from the host app's environment."""
+"""Settings for Repo-Pilot and Peer Benchmarking, taken from the host app's environment."""
 import os
 from pathlib import Path
 

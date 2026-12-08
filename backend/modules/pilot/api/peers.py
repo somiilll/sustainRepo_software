@@ -12,7 +12,7 @@ from pydantic import BaseModel, Field, field_validator
 from ..adapters.base import get_adapter
 from ..ai import client as ai
 from ..core import credits, db
-from ..core.auth import User, current_user, require_role
+from ..core.auth import User, current_user, require_access, require_role
 from ..core.config import settings
 from ..engine import ingest, proof
 from ..peers import briefing as briefing_mod
@@ -23,7 +23,7 @@ from ..peers import extract as extract_mod
 from ..peers.catalog import BY_ID, DERIVED, EXTRACTED
 from ..peers.units import CANONICAL, to_canonical
 
-router = APIRouter(prefix="/api/peers")
+router = APIRouter(prefix="/api/peers", dependencies=[Depends(require_access("peer_benchmarking"))])
 log = logging.getLogger("pilot.peers")
 
 

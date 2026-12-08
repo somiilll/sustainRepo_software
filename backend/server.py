@@ -4045,10 +4045,10 @@ for _materiality_router in (materiality_router, materiality_extras_router, mater
 for _materiality_public in (materiality_survey_public, materiality_panel_public):
     app.include_router(_materiality_public, tags=["Materiality public links"])
 
-# Repo-Pilot AI and Peer Benchmarking AI (own /api/pilot and /api/peers prefixes)
-for _pilot_router in (pilot_router, pilot_access_router):
-    app.include_router(_pilot_router, tags=["Repo-Pilot AI"], dependencies=[Depends(require_entitlement("repo_pilot"))])
-app.include_router(pilot_peers_router, tags=["Peer Benchmarking AI"], dependencies=[Depends(require_entitlement("peer_benchmarking"))])
+# Repo-Pilot and Peer Benchmarking (own /api/pilot and /api/peers prefixes)
+app.include_router(pilot_router, tags=["Repo-Pilot"])
+app.include_router(pilot_access_router, tags=["Repo-Pilot"], dependencies=[Depends(require_entitlement("repo_pilot"))])
+app.include_router(pilot_peers_router, tags=["Peer Benchmarking"])
 from modules.cron_jobs.router import router as cron_jobs_router
 app.include_router(cron_jobs_router)
 from modules.pcf.api.routes import router as pcf_router

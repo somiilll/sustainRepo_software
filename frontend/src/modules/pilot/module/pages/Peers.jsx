@@ -67,7 +67,7 @@ export default function Peers() {
     const hasTrend = trendCharts.length > 0;
     const charts = ranked.filter((k) => (k.stats?.n ?? 0) >= 2 && k.id !== "board_women_pct");
     return (<div className="h-full overflow-y-auto">
-      <PageHeader icon={<Handshake size={22}/>} title="Peer Benchmarking AI" subtitle="Your KPIs against peers' published BRSR figures, each traced to its page." actions={<>
+      <PageHeader icon={<Handshake size={22}/>} title="Peer Benchmarking" subtitle="Your KPIs against peers' published BRSR figures, each traced to its page." actions={<>
           <select className="input w-auto" value={fy} onChange={(e) => setFy(e.target.value)} aria-label="Financial year">{fys.map((f) => <option key={f}>{f}</option>)}</select>
           <ModePicker />
           <button className="btn-primary" onClick={() => setAdding(true)}><Plus size={15}/> Add peer</button>
