@@ -132,18 +132,6 @@ def fy_matches(fy: str, header: str) -> bool:
     return any(t in h for t in (f"{start}-{end}", f"{start}-20{end}", f"{start[-2:]}-{end}", f"FY{end}", f"20{end}"))
 
 
-def fy_loose(fy: str, header: str, header_row: list[str]) -> bool:
-    """A header naming one year only ('FY 2025') is read as the reporting year when that year is its start or end year
-    and no column of the same table names a different year. A table with several years must match exactly."""
-    m = re.search(r"(\d{4})\D+(\d{2,4})", fy or "")
-    year = r"(?<!\d)(?:19|20)\d{2}(?!\d)"
-    mine = set(re.findall(year, tidy(header)))
-    if not m or len(mine) != 1 or re.search(r"\d{4}\s*[-/–]\s*\d{2}", tidy(header)):
-        return False
-    others = {y for h in header_row for y in re.findall(year, tidy(h))}
-    return others <= mine and mine <= {m.group(1), "20" + m.group(2)[-2:]}
-
-
 def _cell(shown: list[dict], label: str, row: int, col: int, page_words: Callable) -> dict:
     """The cited cell, checked against the page with the same rules Repo-Pilot answers use."""
     m = re.fullmatch(r"P(\d+)", (label or "").strip())
@@ -256,11 +244,7 @@ def check_pick(pick: dict, shown: list[dict], fy: str, page_words: Callable[[str
     elif value is not None and factor is None:
         reasons.append(f"Unit not recognised: {unit or 'none printed'}")
     if not fy_matches(fy, cell.get("header", "")):
-        header_row = (passage.get("rows") or [[]])[0] if passage is not None and passage.get("rows") else []
-        if fy_loose(fy, cell.get("header", ""), header_row):
-            note = f"{note} The column header ('{cell.get('header')}') names one year only; it is read as {fy}.".strip()
-        else:
-            reasons.append(f"The column header ({cell.get('header')}) does not show {fy}")
+        reasons.append(f"The column header ({cell.get('header')}) does not show {fy}")
     if not in_text and value is not None and not reasons and passage is not None:
         twin = _printed_elsewhere(shown, shown.index(passage), pick["row"], cell.get("label", ""), cell.get("header", ""), value)
         if twin:
