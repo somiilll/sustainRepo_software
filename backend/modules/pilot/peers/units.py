@@ -13,7 +13,7 @@ import unicodedata
 
 CANONICAL = {"money": "₹ crore", "ghg": "tCO2e", "energy": "GJ", "water": "kL", "mass": "tonnes",
              "count": "", "rate": "", "percent": "%",
-             "ghg_int": "tCO2e per ₹ crore", "energy_int": "GJ per ₹ crore", "water_int": "kL per ₹ crore"}
+             "ghg_int": "tCO2e per ₹ crore", "energy_int": "GJ per ₹ crore", "water_int": "kL per ₹ crore", "waste_int": "tonnes per ₹ crore"}
 
 # What an intensity is per: factor from "per <this>" to "per ₹ crore". The numerator is read separately (INTENSITY_NUMERATOR).
 _PER_TURNOVER = [(r"millions?|\bmn\b", 10.0), (r"lakhs?|lacs?", 100.0), (r"crores?|\bcr\b", 1.0), (r"₹|\brs\b|\brs\.|inr|rupees?", 1e7)]
@@ -21,6 +21,7 @@ INTENSITY_NUMERATOR: dict[str, list[tuple[str, float]]] = {
     "ghg_int": [(r"\bkg\b", 1e-3), (r"kilo ?tonnes?|\bkt\b", 1e3)],
     "energy_int": [(r"\bpj\b", 1e6), (r"\btj\b", 1e3), (r"\bgwh\b", 3600.0), (r"\bmwh\b", 3.6), (r"\bkwh\b", 0.0036), (r"\bmj\b", 1e-3)],
     "water_int": [(r"mega ?lit\w*|\bml\b", 1e3), (r"\blit(re|er)s?\b", 1e-3)],
+    "waste_int": [(r"\bkg\b", 1e-3), (r"kilo ?tonnes?|\bkt\b", 1e3)],
 }
 
 # Per kind: (pattern, factor to the canonical unit), first match wins. Text is lower-cased with spaces collapsed.

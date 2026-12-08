@@ -53,7 +53,8 @@ def previous_canonical(company: dict) -> dict[str, float]:
 
 
 PRINTED = {"ghg_intensity": "ghg_intensity_printed", "energy_intensity": "energy_intensity_printed",
-           "renewable_share": "renewable_share_printed", "water_intensity": "water_intensity_printed"}
+           "renewable_share": "renewable_share_printed", "water_intensity": "water_intensity_printed",
+           "waste_intensity": "waste_intensity_printed"}
 
 
 def with_printed(derived: dict, inputs: dict) -> set[str]:

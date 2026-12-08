@@ -247,7 +247,7 @@ function KpiRows({ type, d, onPick }) {
                 <button onClick={() => onPick(c, k)} title={type === "derived" ? (c.derived[k.id]?.waiting_on.length ? "Waiting for values to be reviewed" : k.formula) : `${STATUS_TEXT[status]}${value === null && v?.text ? `: ${v.text}` : ""}`} className={`-mr-1.5 inline-flex min-w-[96px] items-center justify-end rounded-lg px-2 py-1.5 text-[13.5px] transition hover:ring-1 hover:ring-line ${best ? "bg-green-50 font-semibold text-green-700" : status === "check" ? "bg-amber-50 text-amber-900" : status === "missing" ? "text-ink-soft" : "text-ink"}`}>
                   <span className="inline-flex items-center gap-1.5">
                     <span className="mr-1"><ChangeMark k={k} c={c.changes?.[k.id]} fy={c.previous_fy}/></span>
-                    {best && <Trophy size={12}/>}<span className="max-w-[118px] truncate tabular-nums">{shown}</span>{type === "derived" && c.derived[k.id]?.as_printed && <span className="rounded bg-sky-50 px-1 text-[9.5px] font-semibold uppercase text-sky-700" title="Not calculated: this is the figure the report prints itself" data-testid="as-printed-tag">printed</span>}
+                    {best && <Trophy size={12}/>}<span className="max-w-[118px] truncate tabular-nums">{shown}</span>
                     <span className="flex w-1.5 justify-center">{type === "extracted" && !c.own && <span className={`h-1.5 w-1.5 rounded-full ${DOT[status]}`}/>}</span>
                   </span>
                 </button>
@@ -264,9 +264,20 @@ function ValueDrawer({ picked, onClose, onChanged }) {
     const { company, kpi } = picked;
     const v = company.values[kpi.id];
     const derived = kpi.type === "derived";
-    const hasPage = !derived && !!v?.source?.doc_id;
+    const evidenceId = derived ? (company.derived[kpi.id]?.as_printed ? `${kpi.id}_printed` : null) : kpi.id;
+    const ev = evidenceId ? company.values[evidenceId] : null;
+    const hasPage = !!ev?.source?.doc_id;
     const [full, setFull] = useState(false);
-    const img = useAuthedImage(hasPage ? `/companies/${company.id}/values/${kpi.id}/image?crop=${!full}` : null, "/api/peers");
+    const img = useAuthedImage(hasPage ? `/companies/${company.id}/values/${evidenceId}/image?crop=${!full}` : null, "/api/peers");
+    const evidence = hasPage && (<div data-testid="value-evidence">
+        <div className="mb-2 flex items-center justify-between">
+          <span className="flex items-center gap-1.5 font-medium"><FileText size={14}/> {company.doc_title}, page {ev.source.page}</span>
+          <button className="btn-ghost px-2 py-1 text-[12px]" onClick={() => setFull(!full)}>{full ? "Evidence only" : "Whole page"}</button>
+        </div>
+        {img.loading && <div className="flex h-32 items-center justify-center rounded-lg border border-line text-ink-soft"><Loader2 size={16} className="mr-2 animate-spin"/> Loading page</div>}
+        {img.error && <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-red-700">{img.error}</div>}
+        {img.url && <img src={img.url} alt={`Page ${ev.source.page} with the value highlighted`} className="w-full rounded-lg border border-line"/>}
+      </div>);
     const [editing, setEditing] = useState(false);
     const [value, setValue] = useState("");
     const [unit, setUnit] = useState(v?.canonical_unit ?? kpi.unit);
@@ -288,7 +299,8 @@ function ValueDrawer({ picked, onClose, onChanged }) {
                   <ChangeMark k={kpi} c={company.changes[kpi.id]} fy={company.previous_fy}/>
                 </div>)}
             </div>
-            {company.derived[kpi.id]?.as_printed && (<Note tone="blue" icon={<AlertTriangle size={15}/>}>Shown as printed: the report prints this ratio itself, so it was taken from the report, not calculated.</Note>)}
+            
+            {evidence}
             {!company.derived[kpi.id]?.as_printed && company.derived[kpi.id]?.waiting_on.length > 0 && (<Note tone="amber" icon={<AlertTriangle size={15}/>}>Not calculated yet. These inputs are missing or need review: {company.derived[kpi.id].waiting_on.join(", ")}.</Note>)}
             <p className="text-ink-soft">Each input is a published figure in the table below this ratio. Click one to see its page.</p>
           </>) : (<>
@@ -307,15 +319,7 @@ function ValueDrawer({ picked, onClose, onChanged }) {
                 <ChangeMark k={kpi} c={company.changes[kpi.id]} fy={company.previous_fy}/>
               </div>)}
             {v?.manual && <p className="text-[12.5px] text-ink-soft">Entered by {v.reviewed_by}. Reason: {v.reason}</p>}
-            {company.own ? (<div className="flex items-center gap-2 rounded-lg border border-line p-3 text-ink-soft"><Database size={15}/> From your SustainRepo data (demo figures in this test version).</div>) : hasPage ? (<div>
-                <div className="mb-2 flex items-center justify-between">
-                  <span className="flex items-center gap-1.5 font-medium"><FileText size={14}/> {company.doc_title}, page {v.source.page}</span>
-                  <button className="btn-ghost px-2 py-1 text-[12px]" onClick={() => setFull(!full)}>{full ? "Evidence only" : "Whole page"}</button>
-                </div>
-                {img.loading && <div className="flex h-32 items-center justify-center rounded-lg border border-line text-ink-soft"><Loader2 size={16} className="mr-2 animate-spin"/> Loading page</div>}
-                {img.error && <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-red-700">{img.error}</div>}
-                {img.url && <img src={img.url} alt={`Page ${v.source.page} with the value highlighted`} className="w-full rounded-lg border border-line"/>}
-              </div>) : <p className="text-ink-soft">No page is linked to this value.</p>}
+            {company.own ? (<div className="flex items-center gap-2 rounded-lg border border-line p-3 text-ink-soft"><Database size={15}/> From your SustainRepo data (demo figures in this test version).</div>) : hasPage ? evidence : <p className="text-ink-soft">No page is linked to this value.</p>}
 
             {!company.own && (editing ? (<div className="space-y-3 rounded-lg border border-line p-4">
                 <div className="grid grid-cols-2 gap-3">

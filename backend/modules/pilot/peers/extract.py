@@ -44,7 +44,11 @@ settle it (including when no unit is printed).
 (for example it includes workers as well as employees, or it is total revenue where the KPI is revenue from \
 operations), One short sentence. Never use \
 it to explain how you found the unit or the year, that a cell lists a gas break-up with its Total, or that a table \
-has no year columns: those are not differences and the code checks them itself.
+has no year columns: those are not differences and the code checks them itself. Printing the same KPI on \
+another basis too (standalone next to consolidated, another boundary, a secondary-basis column) is not a \
+difference either: the figure you picked is the KPI, so leave caveat empty.
+- basis_note: leave empty unless the report also prints this KPI on another basis, as above. Then one short \
+sentence saying which basis you used. It is information for the reader and does not make the figure wrong.
 
 When the same KPI is printed in more than one table, prefer the table that follows the BRSR template's own wording \
 (its Essential Indicator rows) over a narrative summary table. Leadership Indicator tables and tables for named sites, \
@@ -65,12 +69,13 @@ SCHEMA = {
     "type": "object", "additionalProperties": False, "required": ["picks"],
     "properties": {"picks": {"type": "array", "items": {
         "type": "object", "additionalProperties": False,
-        "required": ["kpi", "passage", "row", "col_current", "col_previous", "quote", "unit", "unit_meaning", "caveat"],
+        "required": ["kpi", "passage", "row", "col_current", "col_previous", "quote", "unit", "unit_meaning", "caveat", "basis_note"],
         "properties": {
             "kpi": {"type": "string"}, "passage": {"type": "string"}, "row": {"type": ["integer", "null"]},
             "col_current": {"type": ["integer", "null"]}, "col_previous": {"type": ["integer", "null"]},
             "quote": {"type": "string"}, "unit": {"type": "string"},
             "unit_meaning": {"type": "string", "enum": [*MEANINGS, "none", "unclear"]}, "caveat": {"type": "string"},
+            "basis_note": {"type": "string"},
         }}}},
 }
 
@@ -252,6 +257,8 @@ def check_pick(pick: dict, shown: list[dict], fy: str, page_words: Callable[[str
         out["unit_by_ai"] = True       # the unit was not in the code's own list: the AI named its meaning, the code applied it
     if caveat:
         out["caveat"] = caveat
+    if basis := (pick.get("basis_note") or "").strip():
+        out["note"] = f"{out['note']} {basis}".strip() if out.get("note") else basis
     if not in_text and pick.get("col_previous") is not None:
         prev = _cell(shown, pick["passage"], pick["row"], pick["col_previous"], page_words)
         ptext = (prev.get("cell") or {}).get("value", "")

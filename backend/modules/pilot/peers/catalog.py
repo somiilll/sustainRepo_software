@@ -21,6 +21,8 @@ EXTRACTED = [
      "hint": "turnover of the company in rupees, CSR details, Section A",
      "aka": "Revenue from operations Total revenue Total income Net sales",
      "where": "Section A, CSR details: 'Turnover (in Rs.)', often a sentence such as 'Turnover (in Rs.): 61,542 crore'. "
+              "That CSR line is often the standalone company only: when the report also prints consolidated turnover or revenue from operations "
+              "elsewhere (product table, financial highlights), use the consolidated figure. "
               "Quote only the figure; the unit is the word after it (crore, lakh) or the bracket before it. "
               "When the report has no turnover line, use 'Revenue from operations' and, failing that, total revenue or total income, "
               "and say in the caveat which one it is."},
@@ -76,6 +78,10 @@ EXTRACTED = [
     {"id": "water_intensity_printed", "label": "Water intensity (as printed)", "kind": "water_int", "group": "climate",
      "hint": "water intensity per rupee of turnover water consumption intensity",
      "where": "Principle 6: the row 'Water intensity per rupee of turnover'. Only when the report prints this ratio."},
+    {"id": "waste_intensity_printed", "label": "Waste intensity (as printed)", "kind": "waste_int", "group": "resources", "hint": WASTE_HINT +
+     " Waste intensity per rupee of turnover (Total waste generated / Revenue from operations)",
+     "where": "Principle 6: the row 'Waste intensity per rupee of turnover' (total waste generated / revenue from operations). "
+              "Only when the report prints this ratio; not the PPP, physical-output, recovered or disposed ratios."},
     {"id": "ltifr", "label": "LTIFR, employees", "kind": "rate", "group": "safety", "hint": SAFETY_HINT,
      "where": "Principle 3: 'Lost Time Injury Frequency Rate (LTIFR)', Employees line."},
     {"id": "ltifr_workers", "label": "LTIFR, workers", "kind": "rate", "group": "safety", "hint": SAFETY_HINT,
