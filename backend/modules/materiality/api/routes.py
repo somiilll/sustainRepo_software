@@ -5,7 +5,7 @@ import asyncio
 import re
 import secrets
 import time
-from datetime import date
+from datetime import date, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Response
 
@@ -297,6 +297,14 @@ async def list_assessments(user: User = Depends(current_user)):
         done = sum(1 for p in parts if p.get("responded_at"))
         out.append({**a, "summary": r["summary"], "participants": len(parts), "responded": done})
     return out
+
+
+
+def _nice_date(v: str) -> str:
+    try:
+        return datetime.strptime(v, "%Y-%m-%d").strftime("%-d %B %Y")
+    except ValueError:
+        return v
 
 
 @router.post("/assessments")
@@ -1385,7 +1393,7 @@ def survey_intro(a: dict, org_name: str, aud: str) -> dict:
         "so that attention and reporting focus on them. You do not need any specialist knowledge: answer from your own experience and what you know about the organisation. "
         "For each topic, read the short description and choose a score. If you cannot judge a topic, skip it. "
         "Your answers are saved as you go and you can change them until the survey closes.")
-    return {"about": about, "instructions": instr, "contact": (st.get("survey_contact") or "").strip(), "deadline": (st.get("survey_deadline") or "").strip(),
+    return {"about": about, "instructions": instr, "contact": (st.get("survey_contact") or "").strip(), "deadline": _nice_date((st.get("survey_deadline") or "").strip()),
             "minutes": max(3, round(len(a.get("_topic_count", [])) * n * 0.15)) if a.get("_topic_count") else 5}
 
 

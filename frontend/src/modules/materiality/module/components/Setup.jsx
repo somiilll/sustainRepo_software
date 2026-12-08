@@ -4,7 +4,7 @@ import { ChevronDown } from "lucide-react";
 import { api } from "../api";
 import { ErrorNote, Field, FormSection, Segmented } from "../../ui";
 import { CutoffSection } from "./Cutoffs";
-import { Hint, usePeriods } from "../shared";
+import { Hint } from "../shared";
 const MODES = [
     { key: "external", label: "Survey", tag: "Default", body: "Stakeholders score topics themselves through one survey link. Invitations go out by email and answers arrive automatically." },
     { key: "manual", label: "Manual entry", body: "Your team enters the stakeholder scores in-app - for example after workshops or interviews - and records who or what each view came from." },
@@ -37,14 +37,12 @@ export default function Setup({ a, reload, canEdit, go }) {
     const fin = a.type === "financial";
     const mode = st.modes[0];
     const cw = st.criteria_weights ?? {};
-    const periodLabel = usePeriods().label;
     const cwTotal = Object.values(cw).reduce((x, y) => x + y, 0);
     return (<div className="flex flex-col gap-4">
       <FormSection title="Assessment">
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Name" required><input className="input" disabled={!canEdit} value={name} onChange={(e) => setName(e.target.value)}/></Field>
           <Field label="Type"><input className="input-muted" disabled value={dbl ? "Double materiality" : fin ? "Financial materiality" : "Traditional matrix"}/></Field>
-          <Field label={periodLabel}><input className="input-muted" disabled value={a.fy}/></Field>
           <Field label="Sector" required><select className="input" disabled={!canEdit} value={sector} onChange={(e) => { setSector(e.target.value); setSub(""); }}><option value="">Select…</option>{sectors.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}</select></Field>
           <Field label="Sub-sector" required={subs.length > 0}><select className="input" disabled={!canEdit || !subs.length} value={sub} onChange={(e) => setSub(e.target.value)}><option value="">{subs.length ? "Select…" : "–"}</option>{subs.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}</select></Field>
         </div>
@@ -79,10 +77,10 @@ export default function Setup({ a, reload, canEdit, go }) {
 
       {!fin && (mode === "external" || st.business_mode === "survey") && (<FormSection title="Survey introduction">
           <div className="grid gap-4 md:grid-cols-2">
-            <Field label="About the organisation" hint="A few sentences: what you do, where, and how big."><textarea className="input" rows={4} disabled={!canEdit} placeholder="Default: a one-line description from your sector" value={st.survey_about ?? ""} onChange={(e) => set({ survey_about: e.target.value })}/></Field>
-            <Field label="Instructions" hint="Explain materiality and how to score."><textarea className="input" rows={4} disabled={!canEdit} placeholder="Default: a short explanation of materiality and the 1-5 scale" value={st.survey_instructions ?? ""} onChange={(e) => set({ survey_instructions: e.target.value })}/></Field>
-            <Field label="Answer by (optional)"><input className="input" disabled={!canEdit} placeholder="e.g. 30 November 2026" value={st.survey_deadline ?? ""} onChange={(e) => set({ survey_deadline: e.target.value })}/></Field>
-            <Field label="Contact for questions (optional)"><input className="input" disabled={!canEdit} placeholder="e.g. sustainability@yourcompany.com" value={st.survey_contact ?? ""} onChange={(e) => set({ survey_contact: e.target.value })}/></Field>
+            <Field label="About the organisation"><textarea className="input" rows={4} disabled={!canEdit} placeholder="Details about organization : what you do, what is your goal and vision." value={st.survey_about ?? ""} onChange={(e) => set({ survey_about: e.target.value })}/></Field>
+            <Field label="Instructions"><textarea className="input" rows={4} disabled={!canEdit} placeholder="Explain materiality and how to score." value={st.survey_instructions ?? ""} onChange={(e) => set({ survey_instructions: e.target.value })}/></Field>
+            <Field label="Answer by"><input type="date" className="input" disabled={!canEdit} min={new Date().toISOString().slice(0, 10)} data-testid="survey-deadline" value={st.survey_deadline ?? ""} onChange={(e) => set({ survey_deadline: e.target.value })}/></Field>
+            <Field label="Contact for questions"><input className="input" disabled={!canEdit} placeholder="e.g. sustainability@yourcompany.com" value={st.survey_contact ?? ""} onChange={(e) => set({ survey_contact: e.target.value })}/></Field>
           </div>
         </FormSection>)}
 
@@ -92,7 +90,7 @@ export default function Setup({ a, reload, canEdit, go }) {
             <p><b>Score = magnitude × likelihood ÷ 5.</b> A topic is material when its score reaches the cut-off (default 3.0, adjustable in Results). The matrix shows likelihood on the horizontal axis and magnitude on the vertical axis.</p>
             <p>Stakeholders are not surveyed in this type of assessment. If you also want their views on impacts, use a Traditional or Double materiality assessment.</p>
           </div>
-        </FormSection>) : dbl ? (<FormSection title="Double-materiality method" subtitle="How impact and financial materiality are judged. Topics are GRI topics; the scoring follows the concepts of the European standards (ESRS). It is a GRI-based assessment, not an ESRS-compliant one.">
+        </FormSection>) : dbl ? (<FormSection title="Double-materiality method">
           <div className="mb-4 flex flex-col gap-2">
             <Explain title="What is double materiality?" open>
               <p>A topic is <b>material</b> if it matters in <i>either</i> of two directions:</p>

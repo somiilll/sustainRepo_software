@@ -35,7 +35,6 @@ export default function Topics({ a, reload, canEdit, go }) {
                       <div className="flex flex-wrap items-center gap-2"><ThemeDot theme={s.theme}/><span className="font-medium">{s.title}</span><span className="text-xs text-ink-soft">{s.standard}{s.gri?.length ? ` · GRI ${s.gri.join(", ")}` : ""}</span></div>
                       <p className="mt-0.5 text-[13px] leading-snug text-ink-soft">{s.description}</p>
                       {s.typicality && s.why && <p className="mt-1 text-[13px] leading-snug"><b>{s.typicality === "core" ? "Core for your sector" : s.typicality === "subsector" ? "Typical for your sub-sector" : "Common in your sector"}:</b> {s.why}</p>}
-                      {s.typicality && !s.published && <p className="mt-0.5 text-[11px] text-ink-soft" title={(s.evidence_sources ?? []).join("\n")}>Basis: SustainRepo sector profile (own judgement, not published guidance)</p>}
                       {s.reasons.filter((x) => !/^(Core topic|Common topic|Typical for|GRI |Applies to most)/.test(x)).length > 0 && <p className="mt-0.5 text-[11px] text-ink-soft">Your data: {s.reasons.filter((x) => !/^(Core topic|Common topic|Typical for|GRI |Applies to most)/.test(x)).join("; ")}</p>}
                     </div>
                   </label>))}

@@ -38,9 +38,9 @@ export function VersionHistory({ a, canEdit, onClose }) {
     const items = all.filter((h) => filter === "all" || h.kind === filter);
     const kindLabel = (k) => ({ approval: "Approved", submit: "Submitted", manual: "Saved version", auto: "Automatic" }[k ?? ""] ?? "Version");
     return (<Modal title="Version history" onClose={onClose}>
-      <div className="grid gap-5 xl:grid-cols-[1fr_1.1fr]">
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
         <FormSection title="Saved versions" right={canEdit && a.status !== "approved" ? <button className="btn-primary whitespace-nowrap px-4 py-1.5" onClick={() => setSnap(true)}><Camera size={14}/> Save version</button> : undefined}>
-          {vers.isLoading ? <Loading /> : !vers.data?.length ? <Hint>No saved versions yet. Submitting or approving the assessment creates one, or save one now.</Hint> : (<div className="divide-y divide-line/70 rounded-lg border border-line">
+          {vers.isLoading ? <Loading /> : !vers.data?.length ? null : (<div className="divide-y divide-line/70 rounded-lg border border-line">
               {vers.data.map((v) => (<div key={v.id} className="flex flex-col gap-2 px-3 py-3">
                   <div className="flex items-start justify-between gap-2"><div className="min-w-0 font-medium">{v.label}</div><Badge tone={v.kind === "approval" ? "green" : v.kind === "auto" ? "gray" : "blue"} tiny>{kindLabel(v.kind)}</Badge></div>
                   <div className="text-xs text-ink-soft">{v.by} · {fmt.dateTime(v.created_at)} · {v.material} material topics</div>
@@ -63,7 +63,7 @@ export function VersionHistory({ a, canEdit, onClose }) {
               <div className="mt-0.5 text-xs text-emerald-800">{a.status !== "approved" ? "Reopened since then. " : ""}{since.length ? `${since.length} change${since.length > 1 ? "s" : ""} since publishing:` : "No changes since publishing."}</div>
               {since.length > 0 && <div className="mt-2"><Timeline items={since} empty=""/></div>}
             </div>) : <p className="mb-4 rounded-xl bg-gray-50 px-3 py-2 text-xs text-ink-soft">Not published yet.</p>}
-          <div className="mb-3 overflow-x-auto"><Segmented value={filter} onChange={setFilter} options={FILTERS.map(([v, l]) => ({ value: v, label: l }))}/></div>
+          <div className="mb-3 [&>div]:flex-wrap"><Segmented value={filter} onChange={setFilter} options={FILTERS.map(([v, l]) => ({ value: v, label: l }))}/></div>
           {hist.isLoading ? <Loading /> : <Timeline items={items} empty="Nothing here yet."/>}
         </FormSection>
       </div>

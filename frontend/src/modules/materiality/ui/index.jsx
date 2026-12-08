@@ -117,12 +117,12 @@ export function statusTone(s) {
 }
 export function FormSection({ title, subtitle, children, right }) {
     return (<div className="card p-5">
-      <div className="mb-4 flex items-start justify-between">
-        <div>
+      <div className="mb-4 flex items-start justify-between gap-3">
+        <div className="min-w-0">
           <h3 className="text-[17px] font-medium text-ink">{title}</h3>
           {subtitle && <p className="mt-0.5 text-sm text-ink-soft">{subtitle}</p>}
         </div>
-        {right}
+        {right && <div className="shrink-0">{right}</div>}
       </div>
       {children}
     </div>);
