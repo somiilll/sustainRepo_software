@@ -21,8 +21,8 @@ EXTRACTED = [
      "hint": "turnover of the company in rupees, CSR details, Section A",
      "aka": "Revenue from operations Total revenue Total income Net sales",
      "where": "Section A, CSR details: 'Turnover (in Rs.)', often a sentence such as 'Turnover (in Rs.): 61,542 crore'. "
-              "That CSR line is often the standalone company only: when the report also prints consolidated turnover or revenue from operations "
-              "elsewhere (product table, financial highlights), use the consolidated figure. "
+              "That CSR line is often the standalone company only: when the report also prints turnover or revenue from operations "
+              "on the other basis elsewhere (product table, financial highlights), use the figure for the basis you were told to use. "
               "Quote only the figure; the unit is the word after it (crore, lakh) or the bracket before it. "
               "When the report has no turnover line, use 'Revenue from operations' and, failing that, total revenue or total income, "
               "and say in the caveat which one it is."},

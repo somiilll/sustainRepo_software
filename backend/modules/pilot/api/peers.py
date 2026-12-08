@@ -70,7 +70,8 @@ async def run_extraction(org_id: str, company_id: str, user: str, only_missing: 
             raise RuntimeError("The document has no readable passages")
         values, usage = await extract_mod.extract(
             passages, company["name"], company["fy"],
-            lambda doc_id, page: ingest.page_words(org_id, doc_id, page), partial(ai.call_json, mode=mode, feature="extract"), only)
+            lambda doc_id, page: ingest.page_words(org_id, doc_id, page), partial(ai.call_json, mode=mode, feature="extract"), only,
+            company.get("basis") or "consolidated")
         if only is not None:
             for k, v in values.items():          # a second failed read must not erase the figure the first one found
                 if v["status"] == "missing" and (existing.get(k) or {}).get("status") == "check":
@@ -82,7 +83,9 @@ async def run_extraction(org_id: str, company_id: str, user: str, only_missing: 
         event = await credits.record_ai(org_id, user, "peers.extract", {**usage, "model": ai.model_for(mode, "extract")[0], "mode": mode},
                                         f"{company['name']} {company['fy']}", company_id)
         spent = (event["credits"] if event else 0) + (company.get("credits") or 0 if only is not None else 0)
-        await _update(org_id, company_id, {"status": "ready", "values": values, "ai": {**usage, "mode": mode}, "error": None, "credits": round(spent, 2)}, user)
+        other_basis = sum(1 for v in values.values() if v.get("other_basis"))
+        await _update(org_id, company_id, {"status": "ready", "values": values, "ai": {**usage, "mode": mode}, "error": None, "credits": round(spent, 2),
+                                           "other_basis": other_basis, "basis_confirmed": bool(company.get("basis_confirmed"))}, user)
     except Exception as exc:   # leave a visible status, never a peer stuck on "processing"
         log.exception("peer extraction failed for %s", company_id)
         await _update(org_id, company_id, {"status": "failed", "error": str(exc)[:300]}, user)
@@ -135,6 +138,26 @@ async def rerun(company_id: str, background: BackgroundTasks, only_missing: bool
         raise HTTPException(404, "Peer not found")
     await _update(user.org_id, company_id, {"status": "processing", "error": None}, user.email)
     background.add_task(run_extraction, user.org_id, company_id, user.email, only_missing, mode)
+    return {"status": "processing"}
+
+
+class Basis(BaseModel):
+    basis: str = Field(pattern="^(consolidated|standalone)$")
+    mode: str = Field(default="standard", pattern="^(standard|deep)$")
+
+
+@router.post("/companies/{company_id}/basis")
+async def choose_basis(company_id: str, body: Basis, background: BackgroundTasks, user: User = Depends(require_role("editor"))):
+    """The report prints figures on both bases. Keep the one used (confirmed) or read the report again on the other one."""
+    company = await db.get_doc("peer_companies", user.org_id, company_id)
+    if not company:
+        raise HTTPException(404, "Peer not found")
+    if body.basis == (company.get("basis") or "consolidated"):
+        await _update(user.org_id, company_id, {"basis_confirmed": True}, user.email)
+        return {"status": "confirmed"}
+    await credits.require(user.org_id)
+    await _update(user.org_id, company_id, {"basis": body.basis, "basis_confirmed": True, "status": "processing", "error": None}, user.email)
+    background.add_task(run_extraction, user.org_id, company_id, user.email, False, body.mode)
     return {"status": "processing"}
 
 

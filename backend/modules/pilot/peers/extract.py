@@ -132,6 +132,18 @@ def fy_matches(fy: str, header: str) -> bool:
     return any(t in h for t in (f"{start}-{end}", f"{start}-20{end}", f"{start[-2:]}-{end}", f"FY{end}", f"20{end}"))
 
 
+def fy_loose(fy: str, header: str, header_row: list[str]) -> bool:
+    """A header naming one year only ('FY 2025') is read as the reporting year when that year is its start or end year
+    and no column of the same table names a different year. A table with several years must match exactly."""
+    m = re.search(r"(\d{4})\D+(\d{2,4})", fy or "")
+    year = r"(?<!\d)(?:19|20)\d{2}(?!\d)"
+    mine = set(re.findall(year, tidy(header)))
+    if not m or len(mine) != 1 or re.search(r"\d{4}\s*[-/–]\s*\d{2}", tidy(header)):
+        return False
+    others = {y for h in header_row for y in re.findall(year, tidy(h))}
+    return others <= mine and mine <= {m.group(1), "20" + m.group(2)[-2:]}
+
+
 def _cell(shown: list[dict], label: str, row: int, col: int, page_words: Callable) -> dict:
     """The cited cell, checked against the page with the same rules Repo-Pilot answers use."""
     m = re.fullmatch(r"P(\d+)", (label or "").strip())
@@ -244,7 +256,11 @@ def check_pick(pick: dict, shown: list[dict], fy: str, page_words: Callable[[str
     elif value is not None and factor is None:
         reasons.append(f"Unit not recognised: {unit or 'none printed'}")
     if not fy_matches(fy, cell.get("header", "")):
-        reasons.append(f"The column header ({cell.get('header')}) does not show {fy}")
+        header_row = (passage.get("rows") or [[]])[0] if passage is not None and passage.get("rows") else []
+        if fy_loose(fy, cell.get("header", ""), header_row):
+            note = f"{note} The column header ('{cell.get('header')}') names one year only; it is read as {fy}.".strip()
+        else:
+            reasons.append(f"The column header ({cell.get('header')}) does not show {fy}")
     if not in_text and value is not None and not reasons and passage is not None:
         twin = _printed_elsewhere(shown, shown.index(passage), pick["row"], cell.get("label", ""), cell.get("header", ""), value)
         if twin:
@@ -263,8 +279,9 @@ def check_pick(pick: dict, shown: list[dict], fy: str, page_words: Callable[[str
         out["unit_by_ai"] = True       # the unit was not in the code's own list: the AI named its meaning, the code applied it
     if caveat:
         out["caveat"] = caveat
-    if basis := (pick.get("basis_note") or "").strip():
-        out["note"] = f"{out['note']} {basis}".strip() if out.get("note") else basis
+    if basis_note := (pick.get("basis_note") or "").strip():
+        out["note"] = f"{out['note']} {basis_note}".strip() if out.get("note") else basis_note
+        out["other_basis"] = True
     if not in_text and pick.get("col_previous") is not None:
         prev = _cell(shown, pick["passage"], pick["row"], pick["col_previous"], page_words)
         ptext = (prev.get("cell") or {}).get("value", "")
@@ -312,6 +329,20 @@ ROWS_SCHEMA = {
             "hazard_class": {"type": "string", "enum": ["hazardous", "non_hazardous", "unclear"]}, "basis": {"type": "string"},
         }}}},
 }
+BASIS_TEXT = {
+    "consolidated": "Consolidated or standalone: when a report prints both, always use the consolidated figures (the whole group). "
+                    "Use standalone figures only when no consolidated ones are printed for that KPI.",
+    "standalone": "Consolidated or standalone: when a report prints both, always use the standalone figures (the company alone, not the group). "
+                  "Use consolidated figures only when no standalone ones are printed for that KPI.",
+}
+ROWS_BASIS = {"consolidated": "Consolidated or standalone: when a report prints both, use the consolidated columns.",
+              "standalone": "Consolidated or standalone: when a report prints both, use the standalone columns."}
+
+
+def system_for(text: str, table: dict[str, str], basis: str) -> str:
+    return text.replace(table["consolidated"], table.get(basis, table["consolidated"]))
+
+
 HAZARD_CLASSES = ("hazardous", "non_hazardous", "unclear")
 TOTAL_ROW = re.compile(r"\btotal\b|sub-?total", re.I)
 SUM_TOLERANCE = 0.01
@@ -349,14 +380,14 @@ def hazardous_record(rows: list[dict], total: float | None) -> dict | None:
 
 
 async def hazardous_from_rows(passages: list[dict], company: str, fy: str, page_words: Callable, call_json: Callable,
-                              usage: dict, total: float | None) -> dict | None:
+                              usage: dict, total: float | None, basis: str = "consolidated") -> dict | None:
     """Hazardous waste when the report prints no hazardous total: read each waste category, let the AI classify it, add up in code."""
     shown = candidates(passages, "resources", {"hazardous_waste", "waste_generated"}, True)
     if not shown:
         return None
     content = f"Company: {company}\nReporting year: {fy}\n\n{_passages_block(shown)}"
     try:
-        raw, u = await call_json(ROWS_SYSTEM, content, ROWS_SCHEMA)
+        raw, u = await call_json(system_for(ROWS_SYSTEM, ROWS_BASIS, basis), content, ROWS_SCHEMA)
     except Exception as exc:
         usage["errors"].append(f"waste categories: {exc}")
         return None
@@ -381,7 +412,7 @@ async def hazardous_from_rows(passages: list[dict], company: str, fy: str, page_
 
 
 async def extract(passages: list[dict], company: str, fy: str, page_words: Callable, call_json: Callable,
-                  only: set[str] | None = None) -> tuple[dict, dict]:
+                  only: set[str] | None = None, basis: str = "consolidated") -> tuple[dict, dict]:
     """The extracted KPIs for one report (all of them, or only the ids in `only`). Returns ({kpi_id: value record}, usage totals).
 
     `call_json(system, content, schema)` is the AI call; it may raise, in which case that group stays missing.
@@ -393,7 +424,7 @@ async def extract(passages: list[dict], company: str, fy: str, page_words: Calla
         if not shown:
             return
         try:
-            raw, u = await call_json(SYSTEM, present(group, fy, company, shown, wanted), SCHEMA)
+            raw, u = await call_json(system_for(SYSTEM, BASIS_TEXT, basis), present(group, fy, company, shown, wanted), SCHEMA)
         except Exception as exc:   # the AI wrapper raises AIUnavailable; any failure leaves the group for a person
             usage["errors"].append(f"{group}: {exc}")
             return
@@ -420,7 +451,7 @@ async def extract(passages: list[dict], company: str, fy: str, page_words: Calla
         if (values.get("hazardous_waste") or {}).get("status") != "verified":
             wg = values.get("waste_generated") or {}
             rec = await hazardous_from_rows(passages, company, fy, page_words, call_json, usage,
-                                            wg.get("canonical") if wg.get("status") in ("verified", "confirmed") else None)
+                                            wg.get("canonical") if wg.get("status") in ("verified", "confirmed") else None, basis)
             if rec and (rec["status"] == "verified" or "hazardous_waste" not in values):
                 values["hazardous_waste"] = rec
     for k in (k for k in EXTRACTED if only is None or k["id"] in only):

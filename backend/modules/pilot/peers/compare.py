@@ -57,15 +57,16 @@ PRINTED = {"ghg_intensity": "ghg_intensity_printed", "energy_intensity": "energy
            "waste_intensity": "waste_intensity_printed", "women_share": "women_share_printed"}
 
 
-def with_printed(derived: dict, inputs: dict) -> set[str]:
+def with_printed(derived: dict, inputs: dict, reference: dict | None = None) -> set[str]:
     """A ratio the report prints is used as printed; only a ratio it does not print is calculated.
 
     A printed ratio more than JUMP times away from the calculated one is a unit slip, so the calculated one stays.
+    With no calculated value, a `reference` (the same ratio in another year) is used for the same check.
     Returns the ratios that came from print.
     """
     used = set()
     for ratio, printed in PRINTED.items():
-        p, calc = inputs.get(printed), derived.get(ratio)
+        p, calc = inputs.get(printed), derived.get(ratio) or (reference or {}).get(ratio)
         if p is None or (calc and not 1 / JUMP <= p / calc <= JUMP) or (ratio in PERCENT_DERIVED and not 0 <= p <= 100):
             continue
         derived[ratio] = p
@@ -81,7 +82,7 @@ def company_row(company: dict) -> dict:
     as_printed = with_printed(derived, current)
     prev = previous_canonical(company)
     prev_derived = derive(prev)
-    with_printed(prev_derived, prev)
+    with_printed(prev_derived, prev, derived)
     moves: dict[str, dict] = {}
     for d in DERIVED:
         c = change(derived[d["id"]], prev_derived[d["id"]], d["unit"])
@@ -95,6 +96,7 @@ def company_row(company: dict) -> dict:
     return {
         "id": company["id"], "name": company["name"], "fy": company["fy"], "own": bool(company.get("own")),
         "status": company.get("status", "ready"), "doc_id": company.get("doc_id"), "doc_title": company.get("doc_title"),
+        "basis": company.get("basis") or "consolidated", "other_basis": bool(company.get("other_basis")) and not company.get("basis_confirmed"),
         "values": values,
         "derived": {k: {"value": v, "waiting_on": waiting[k], "as_printed": k in as_printed} for k, v in derived.items()},
         "previous_fy": previous_fy(company["fy"]), "changes": moves,

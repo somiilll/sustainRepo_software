@@ -51,6 +51,7 @@ export default function Peers() {
     const all = useQuery({ queryKey: ["peer-companies"], queryFn: () => peersApi.get("/companies"), refetchInterval: 5000 });
     const refresh = () => { qc.invalidateQueries({ queryKey: ["compare"] }); qc.invalidateQueries({ queryKey: ["peer-companies"] }); qc.invalidateQueries({ queryKey: ["usage"] }); };
     const rerun = useMutation({ mutationFn: (id) => peersApi.post(`/companies/${id}/extract?only_missing=true&mode=${getMode()}`), onSuccess: () => { toast("Reading the missing values again."); refresh(); } });
+    const chooseBasis = useMutation({ mutationFn: ({ id, basis }) => peersApi.post(`/companies/${id}/basis`, { basis, mode: getMode() }), onSuccess: (r) => { toast(r.status === "processing" ? "Reading the report again on that basis." : "Basis kept."); refresh(); } });
     const remove = useMutation({ mutationFn: (id) => peersApi.del(`/companies/${id}`), onSuccess: () => { setToDelete(null); toast("Peer removed."); refresh(); } });
     const d = cmp.data;
     const fys = Array.from(new Set([...(d?.fys ?? []), ...fyOptions(), fy])).sort().reverse();
@@ -65,7 +66,7 @@ export default function Peers() {
     // a change chart needs at least two companies with an earlier year, otherwise there is nothing to compare
     const trendCharts = ranked.filter((k) => k.id !== "board_women_pct" && (d?.companies ?? []).filter((c) => moveOf(c.changes?.[k.id]) !== null).length >= 2);
     const hasTrend = trendCharts.length > 0;
-    const charts = ranked.filter((k) => (k.stats?.n ?? 0) >= 2 && k.id !== "board_women_pct");
+    const charts = ranked.filter((k) => (k.stats?.n ?? 0) >= 1 && k.id !== "board_women_pct");
     return (<div className="h-full overflow-y-auto">
       <PageHeader icon={<Handshake size={22}/>} title="Peer Benchmarking" subtitle="Your KPIs against peers' published BRSR figures, each traced to its page." actions={<>
           <select className="input w-auto" value={fy} onChange={(e) => setFy(e.target.value)} aria-label="Financial year">{fys.map((f) => <option key={f}>{f}</option>)}</select>
@@ -80,6 +81,11 @@ export default function Peers() {
                 {c.name}: {c.error} <button className="ml-2 font-semibold underline" onClick={() => rerun.mutate(c.id)}>Try again</button>
                 <button className="ml-3 underline" onClick={() => setToDelete(c)}>Remove</button>
               </Note>))}
+            {peers.filter((c) => c.other_basis).map((c) => { const other = c.basis === "standalone" ? "consolidated" : "standalone"; return (<Note key={c.id} tone="blue" icon={<AlertTriangle size={15}/>}>
+                <span data-testid={`basis-ask-${c.id}`}>{c.name}'s report prints both consolidated and standalone figures. Figures shown are {c.basis}.</span>
+                <button className="ml-3 font-semibold underline" disabled={chooseBasis.isPending} onClick={() => chooseBasis.mutate({ id: c.id, basis: c.basis })} data-testid={`basis-keep-${c.id}`}>Keep {c.basis}</button>
+                <button className="ml-3 underline" disabled={chooseBasis.isPending} onClick={() => chooseBasis.mutate({ id: c.id, basis: other })} data-testid={`basis-switch-${c.id}`}>Use {other} (reads the report again)</button>
+              </Note>); })}
             {!d.own_has_data && <Note tone="amber" icon={<AlertTriangle size={15}/>}>SustainRepo has no data for your company in {fy}, so peers are shown without your figures.</Note>}
 
             {peers.length === 0 && d.pending.length === 0 ? (<div className="card"><Empty icon={<Handshake size={22}/>} title={`No peers for ${fy} yet`} body="Upload a peer's BRSR report here. Its KPIs are read from the report and shown with the page they came from." action={<button className="btn-primary" onClick={() => setAdding(true)}><Plus size={15}/> Add peer</button>}/></div>) : (<>
@@ -103,7 +109,8 @@ export default function Peers() {
                     const points = k.unit === "%";
                     return (<ChartCard key={k.id} className={last ? "lg:col-span-2" : ""} accent={ACCENTS[i % ACCENTS.length]} title={moving ? `${k.label}: change (${points ? "points" : "%"})` : `${k.label} (${k.unit || "rate"})`} subtitle={moving
                             ? `${k.better === "low" ? "A fall is an improvement" : "A rise is an improvement"}. ${data.length} of ${d.companies.length} companies have an earlier year.`
-                            : `${k.better === "low" ? "Lower is better" : "Higher is better"}. Peer median ${num(k.stats.median)}. Best: ${name(k.stats.best.company_id)}. ${k.formula ?? ""}`}>
+                            : k.stats.n < 2 ? `Only ${name(k.stats.best.company_id)} has this figure so far, so there is nothing to compare it with yet. ${k.formula ?? ""}`
+                            : `${k.better === "low" ? "Lower is better" : "Higher is better"}. ${k.stats.median !== null ? `Peer median ${num(k.stats.median)}. ` : ""}Best: ${name(k.stats.best.company_id)}. ${k.formula ?? ""}`}>
                         <div className="h-[250px]">
                           <ResponsiveContainer>
                             <BarChart data={data} margin={{ top: 14, right: 12, left: 4, bottom: 6 }} barCategoryGap="30%">
@@ -111,7 +118,7 @@ export default function Peers() {
                               <XAxis dataKey="name" tick={<NameTick />} tickLine={false} axisLine={{ stroke: "#e5e7eb" }} interval={0} height={46}/>
                               <YAxis tick={{ fontSize: 12, fill: "#64748b" }} tickLine={false} axisLine={false} tickFormatter={num} width={64}/>
                               <Tooltip formatter={(v) => moving ? [`${v > 0 ? "+" : ""}${num(v)}${points ? " points" : "%"}`, "Change from last year"] : [`${num(v)} ${k.unit}`, k.label]} cursor={{ fill: "rgba(16,185,129,.06)" }}/>
-                              {moving ? <ReferenceLine y={0} stroke="#334155"/> : k.stats.median !== null && <ReferenceLine y={k.stats.median} stroke="#334155" strokeDasharray="5 4"/>}
+                              {moving ? <ReferenceLine y={0} stroke="#334155"/> : k.stats.n >= 2 && k.stats.median !== null && <ReferenceLine y={k.stats.median} stroke="#334155" strokeDasharray="5 4"/>}
                               <Bar dataKey="value" radius={moving ? 4 : [5, 5, 0, 0]} maxBarSize={54}>
                                 {data.map((x, j) => <Cell key={j} fill={moving ? ((x.value < 0) === (k.better === "low") ? "#16a34a" : "#dc2626") : x.own ? "#14532d" : "#93c5fd"} stroke={moving && x.own ? "#14532d" : undefined} strokeWidth={moving && x.own ? 2 : 0}/>)}
                               </Bar>
@@ -126,7 +133,7 @@ export default function Peers() {
                           </>) : (<>
                             <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-brand"/> Your company</span>
                             <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-blue-300"/> Peers</span>
-                            <span className="flex items-center gap-1.5"><span className="inline-block w-4 border-t-2 border-dashed border-slate-600"/> Peer median</span>
+                            {k.stats.n >= 2 && <span className="flex items-center gap-1.5"><span className="inline-block w-4 border-t-2 border-dashed border-slate-600"/> Peer median</span>}
                           </>)}
                         </div>
                       </ChartCard>);
