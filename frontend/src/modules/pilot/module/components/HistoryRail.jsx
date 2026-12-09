@@ -98,7 +98,7 @@ export function HistoryRail({ activeId, onNew, onDeleted }) {
             </div>)}
         </>)}
     </div>);
-    return (<aside ref={rail} className="flex w-[260px] shrink-0 flex-col border-r border-line bg-white" aria-label="History">
+    return (<aside ref={rail} className="flex h-full max-h-screen min-h-0 w-[260px] shrink-0 flex-col self-start overflow-hidden border-r border-line bg-white" aria-label="History">
       <div className="flex items-center justify-between px-4 pb-2 pt-4">
         <span className="text-[13px] font-semibold text-ink">{showDeleted ? "Deleted chats" : "History"}</span>
         <button className="rounded p-1.5 text-ink-soft hover:bg-gray-100" onClick={() => setOpen(false)} title="Hide history" aria-label="Hide history"><PanelLeftClose size={16}/></button>
@@ -110,7 +110,7 @@ export function HistoryRail({ activeId, onNew, onDeleted }) {
           <input className="input py-1.5 pl-8 text-[13px]" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Search questions" aria-label="Search questions"/>
         </label>
       </div>
-      <div className="flex-1 overflow-y-auto px-2 pb-3">
+      <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3" data-testid="history-list">
         {rows.isLoading && <div className="px-3 py-4 text-[12.5px] text-ink-soft">Loading…</div>}
         {!rows.isLoading && !pinned.length && !groups.length && (<div className="px-3 py-4 text-[12.5px] text-ink-soft">{find ? "No question matches." : showDeleted ? "No deleted chats." : "Questions you ask appear here, with their sources, for audit."}</div>)}
         {pinned.length > 0 && (<div className="mt-2">

@@ -1,9 +1,22 @@
 """What Repo-Pilot and Peer Benchmarking read from SustainRepo's own data."""
 from __future__ import annotations
 
+import re
+
 from shared.database.mongo import db as app_db
 
 FY_DATES = lambda fy: (f"{fy[3:7]}-04-01", f"{int(fy[3:7]) + 1}-03-31")   # "FY 2025-26" -> April to March
+
+
+_ACTIVITY_KEY = re.compile(r"qty|quantit|amount|consum|distance|spend|volume|mass|weight", re.I)
+
+
+def _activity(r: dict) -> dict:
+    """The activity quantity entered on a GHG record (litres of fuel, kWh, km, spend), whichever field the calculation method uses."""
+    for key, f in (r.get("dynamic_field_values") or {}).items():
+        if isinstance(f, dict) and isinstance(f.get("value"), (int, float)) and _ACTIVITY_KEY.search(key):
+            return {"quantity": f["value"], "quantity_unit": f.get("unit") or ""}
+    return {"quantity": None, "quantity_unit": ""}
 
 
 class AppAdapter:
@@ -20,7 +33,8 @@ class AppAdapter:
             start = year if month >= 4 else year - 1
             rows.append({"id": r["id"], "facility": names.get(r.get("facility_id"), "Organization-level"), "fy": f"FY {start}-{start + 1}",
                          "period": r["reporting_period"][:7], "scope": {"scope1": "Scope 1", "scope2": "Scope 2", "scope3": "Scope 3"}.get(r.get("scope"), str(r.get("scope"))),
-                         "category": r.get("category") or "", "sub_category": r.get("sub_category") or "", "tco2e": tco2e, "status": str(r.get("status") or ""),
+                         "category": r.get("category") or "", "sub_category": r.get("sub_category") or "", "tco2e": tco2e,
+                         "fuel": r.get("fuel_type") or "", **_activity(r), "status": str(r.get("status") or ""),
                          "evidence_url": r.get("evidence_url") or None})
         return rows
 
