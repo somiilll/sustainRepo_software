@@ -55,8 +55,23 @@ def fy_of(period: dict | str | None) -> str | None:
             return f"CY {period['calendar_year']}"
         y = period.get("year")
         if y:
-            return f"FY {int(y)}-{int(y) + 1}"
+            m = str(period.get("month") or "")
+            start = int(y) - 1 if m.isdigit() and int(m) < 4 else int(y)
+            return f"FY {start}-{start + 1}"
     return str(period) if period else None
+
+
+_MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+
+
+def period_label(period) -> str:
+    """The month or quarter an entry covers, so entries of one year can be told apart."""
+    if not isinstance(period, dict):
+        return ""
+    m, q, y = str(period.get("month") or ""), period.get("quarter"), period.get("year")
+    if m.isdigit() and 1 <= int(m) <= 12 and y:
+        return f"{_MONTHS[int(m) - 1]} {y}"
+    return f"quarter {q} {y or ''}".strip() if q else ""
 
 
 def _fmt(v) -> str:
@@ -134,7 +149,8 @@ async def record_facts(org_id: str, section: str, terms: list[str], fy: str | No
         body = "; ".join(f"{_label(k)} {_fmt(v) if isinstance(v, float) else v}" for k, v in list(fields.items())[:45])
         shares = _shares(fields)
         who = users.get(r.get("updated_by") or r.get("created_by"), "")
-        text = (f"SustainRepo {section} data, {head}, {year or 'no period'} (version {r.get('version')}{', by ' + who if who else ''}): {body}."
+        when = period_label(r.get("reporting_period"))
+        text = (f"SustainRepo {section} data, {head}, {year or 'no period'}{', entry for ' + when if when else ''} (entry version {r.get('version')}{', by ' + who if who else ''}): {body}."
                 + (" Shares: " + "; ".join(shares) + "." if shares else ""))
         facts.append(_fact(f"r:{section}:{r['id']}", f"SustainRepo {section} data", text, f"/{section}", [r["id"]], {"fy": year, "section": section},
                            [{"record_id": r["id"], "url": e.get("url") or e.get("file_url") or ""} for e in (r.get("evidence_files") or []) if isinstance(e, dict)][:25]))
@@ -188,7 +204,7 @@ async def history_facts(org_id: str, terms: list[str], fy: str | None, users: di
                 diff = [f"{_label(k)} {was.get(k, '(empty)')} to {now.get(k)}" for k in now if prev and was.get(k) != now.get(k) and not k.endswith("_unit")][:8]
                 lines.append(f"version {cur.get('version')} on {str(cur.get('created_at'))[:10]} by {users.get(cur.get('created_by'), 'a user')}"
                              + (f": {'; '.join(diff)}" if diff else (" (first entry)" if not prev else f" (changed: {', '.join(_label(c) for c in cur.get('changed_fields') or []) or 'no value'})")) + (f", reason: {cur['change_reason']}" if cur.get("change_reason") else ""))
-            facts.append(_fact(f"r:hist:{section}:{rid}", f"SustainRepo {section} version history", f"Version history of {section} data {head}, {year or ''}: " + "; ".join(lines) + ".",
+            facts.append(_fact(f"r:hist:{section}:{rid}", f"SustainRepo {section} version history", f"Version history of {section} data {head}, {year or ''}{', entry for ' + period_label(snap.get('reporting_period')) if period_label(snap.get('reporting_period')) else ''}: " + "; ".join(lines) + ".",
                                f"/{section}", [rid], {"fy": year, "section": section}))
     by_q: dict[tuple, list[dict]] = defaultdict(list)
     async for v in app_db.esg_responses_versions.find({"organization_id": org_id}, {"_id": 0}):

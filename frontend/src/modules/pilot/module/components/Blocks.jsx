@@ -1,6 +1,7 @@
 /** Answer blocks: text, KPI tiles, table and charts. Every figure shown here was checked by the backend. */
 import { useState } from "react";
 import { Hash } from "lucide-react";
+import { NameTick } from "./NameTick";
 import { Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis, } from "recharts";
 import { ChartCard, KpiCard, LegendRow, Segmented } from "../../ui";
 const SERIES = ["#10b981", "#3b82f6", "#8b5cf6", "#f59e0b", "#334155", "#0d9488"];
@@ -121,7 +122,7 @@ function Chart({ block, kind }) {
     const common = { data, margin: { top: 8, right: 12, left: 8, bottom: 0 } };
     const axes = (<>
       <CartesianGrid strokeDasharray="4 4" vertical={false} stroke="#e5e7eb"/>
-      <XAxis dataKey="name" tick={{ fontSize: 12, fill: "#64748b" }} tickLine={false} axisLine={{ stroke: "#e5e7eb" }} interval={0}/>
+      <XAxis dataKey="name" tick={<NameTick max={data.length > 6 ? 9 : data.length > 4 ? 13 : 18} maxLines={3}/>} tickLine={false} axisLine={{ stroke: "#e5e7eb" }} interval={0} height={64}/>
       <YAxis tick={{ fontSize: 12, fill: "#64748b" }} tickLine={false} axisLine={false} tickFormatter={tick} width={70}/>
       <Tooltip formatter={(v) => tick(v)} cursor={{ fill: "rgba(16,185,129,.06)" }}/>
       {series.length > 1 && <Legend iconType="circle" wrapperStyle={{ fontSize: 12.5, paddingTop: 6 }}/>}

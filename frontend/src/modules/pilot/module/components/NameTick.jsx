@@ -1,11 +1,11 @@
 /** Axis label for a company name: wraps onto two lines and shortens, so a long name is never clipped or hidden. */
-export function NameTick({ x, y, payload }) {
+export function NameTick({ x, y, payload, max = 12, maxLines = 2 }) {
     const name = String(payload?.value ?? "");
     const words = name.split(" ");
     const lines = [];
     let cur = "";
     for (const w of words) {
-        if (cur && (cur + " " + w).length > 12) {
+        if (cur && (cur + " " + w).length > max) {
             lines.push(cur);
             cur = w;
         }
@@ -14,7 +14,7 @@ export function NameTick({ x, y, payload }) {
     }
     if (cur)
         lines.push(cur);
-    const shown = lines.slice(0, 2).map((l, i) => (i === 1 && lines.length > 2 ? `${l.slice(0, 11)}…` : l.length > 13 ? `${l.slice(0, 12)}…` : l));
+    const shown = lines.slice(0, maxLines).map((l, i) => (i === maxLines - 1 && lines.length > maxLines ? `${l.slice(0, max - 1)}…` : l.length > max + 1 ? `${l.slice(0, max)}…` : l));
     return (<g transform={`translate(${x},${y})`}>
       <text textAnchor="middle" fill="#334155" fontSize={11.5} fontWeight={500}>
         <title>{name}</title>
