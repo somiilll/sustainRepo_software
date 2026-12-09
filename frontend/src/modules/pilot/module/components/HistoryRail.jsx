@@ -98,7 +98,7 @@ export function HistoryRail({ activeId, onNew, onDeleted }) {
             </div>)}
         </>)}
     </div>);
-    return (<aside ref={rail} className="flex h-full max-h-screen min-h-0 w-[260px] shrink-0 flex-col self-start overflow-hidden border-r border-line bg-white" aria-label="History">
+    return (<aside ref={rail} className="flex h-full min-h-0 w-[260px] shrink-0 flex-col overflow-hidden border-r border-line bg-white" aria-label="History">
       <div className="flex items-center justify-between px-4 pb-2 pt-4">
         <span className="text-[13px] font-semibold text-ink">{showDeleted ? "Deleted chats" : "History"}</span>
         <button className="rounded p-1.5 text-ink-soft hover:bg-gray-100" onClick={() => setOpen(false)} title="Hide history" aria-label="Hide history"><PanelLeftClose size={16}/></button>
