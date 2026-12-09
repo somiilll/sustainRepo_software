@@ -10,6 +10,8 @@ import re
 from collections import defaultdict
 from datetime import date
 
+from . import periods
+
 
 def fmt(value: float) -> str:
     return f"{value:,.2f}"
@@ -63,9 +65,7 @@ _KPI_BY_DOMAIN = {"water": [("water_withdrawal", "Water withdrawal"), ("water_co
 
 
 def current_fy() -> str:
-    today = date.today()
-    start = today.year if today.month >= 4 else today.year - 1
-    return f"FY {start}-{start + 1}"
+    return periods.fy_label(periods.current_fy_start(date.today()))
 
 
 def _near(q: str, words: list[str]) -> bool:

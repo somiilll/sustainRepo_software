@@ -86,6 +86,7 @@ def _fmt(v) -> str:
 
 
 def _fact(fid: str, title: str, text: str, link: str, record_ids: list[str], filters: dict, evidence: list | None = None) -> dict:
+    text = re.sub(r"[\x00-\x1f\x7f]+", " ", text)      # text typed by users is data: no line breaks or control characters
     return {"kind": "record", "id": fid, "title": title, "text": text, "value": None, "unit": "", "filters": filters, "record_ids": record_ids,
             "link": link, "evidence_count": len(evidence or []), "evidence": evidence or []}
 
@@ -246,19 +247,26 @@ async def user_names(org_id: str) -> dict:
     return {u["id"]: (u.get("name") or u.get("email") or "") async for u in app_db.users.find({"organization_id": org_id}, {"_id": 0, "id": 1, "name": 1, "email": 1})}
 
 
-ROUTE_SYSTEM = """You choose which of SustainRepo's own data sets can answer a user's question. You only choose; you never answer.
-Return the keys of every data set that could hold the answer, and terms: the words to look for in record names (for example a fuel, a topic,
-a field), taken from the question or close synonyms. Return an empty list when none of the data sets can answer.
+ROUTE_SYSTEM = """You plan how to answer a question from SustainRepo's own data. You only plan; you never answer.
+Return:
+- datasets: the keys of every data set that could hold part of the answer. A question that compares things needs a data set for each thing.
+- terms: only words that name the subject asked about, such as a fuel, a facility, a KPI, a topic or a field Include the word used in the question and the other names the record may be stored under (for HSD: hsd, diesel; for purchased electricity: electricity, grid, scope 2). \
+Never put words that name the kind of data asked for (progress, status, history, trend, total, change) in terms. Return an empty list when the question names no specific subject.
+- history: true when the question asks who changed something, when, or what the earlier value was.
+- calculations: target_progress when the question asks how a target is going, period_change when it compares years or asks about growth or reduction. Otherwise an empty list.
+Return an empty datasets list only when no data set can answer.
 
 Data sets:
 """ + "\n".join(f"- {k}: {v}" for k, v in DATASETS.items())
-ROUTE_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["datasets", "terms"],
-                "properties": {"datasets": {"type": "array", "items": {"type": "string", "enum": list(DATASETS)}}, "terms": {"type": "array", "items": {"type": "string"}}}}
+ROUTE_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["datasets", "terms", "history", "calculations"],
+                "properties": {"datasets": {"type": "array", "items": {"type": "string", "enum": list(DATASETS)}}, "terms": {"type": "array", "items": {"type": "string"}},
+                               "history": {"type": "boolean"}, "calculations": {"type": "array", "items": {"type": "string", "enum": ["target_progress", "period_change"]}}}}
 
 
 async def choose(question: str, call_json) -> tuple[dict, dict]:
-    raw, usage = await call_json(ROUTE_SYSTEM, f"Question: {question}", ROUTE_SCHEMA, mode="standard", feature="ask")
-    return {"datasets": [d for d in raw.get("datasets", []) if d in DATASETS], "terms": [t.lower() for t in raw.get("terms", []) if t][:8]}, usage
+    raw, usage = await call_json(ROUTE_SYSTEM, f"Question: {question}", ROUTE_SCHEMA, mode="standard", feature="extract")
+    return {"datasets": [d for d in raw.get("datasets", []) if d in DATASETS], "terms": list(dict.fromkeys(w for t in raw.get("terms", []) for w in terms_of(str(t))))[:10],
+            "history": bool(raw.get("history")), "calculations": raw.get("calculations", [])}, usage
 
 
 def wants_history(question: str) -> bool:

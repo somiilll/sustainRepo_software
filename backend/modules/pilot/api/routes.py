@@ -8,6 +8,8 @@ import shutil
 from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Query, Response, UploadFile
 from pydantic import BaseModel, Field
 
+from shared.database.mongo import db as app_db
+
 from ..adapters.base import get_adapter
 from ..ai import client as ai
 from ..core import blobs, credits, db
@@ -18,7 +20,7 @@ from ..engine import evidence
 from ..engine import appdata, ingest, proof
 from ..engine import appdata_more as more
 from ..engine import appdata_ops as ops
-from ..engine import periods as periods_mod
+from ..engine import calc, periods as periods_mod
 from ..engine.search import Index
 from .access import can_see
 
@@ -106,6 +108,25 @@ class Ask(BaseModel):
     include_peers: bool = False               # with no doc_ids: also search peer reports, not only the organisation's own
 
 
+async def _fiscal_start(org_id: str) -> int:
+    """First month of the organisation's reporting year, from its details: financial year starts in April, calendar year in January."""
+    org = await app_db.organizations.find_one({"id": org_id}, {"_id": 0, "reporting_year_type": 1})
+    return 1 if (org or {}).get("reporting_year_type") == "calendar_year" else 4
+
+
+async def _soft(plan: dict, name: str, terms: list[str], run) -> list[dict]:
+    """A subject filter never empties a data set: when no record matches the words, show them all and say so."""
+    found = await run(terms)
+    if found or not terms:
+        return found
+    found = await run([])
+    for f in found:
+        f["text"] = f"(No {name} record matches '{', '.join(terms)}', so all {name} records are shown.) " + f["text"]
+    if found:
+        plan["trace"]["dropped_filters"].append({"dataset": name, "terms": terms})
+    return found
+
+
 async def _facts_for(user: User, plan: dict, terms: list[str], token: str | None, fy: str | None, window: tuple[str, str] | None, label: str = "") -> list[dict]:
     """Everything SustainRepo holds on the question for one financial year, or one window of months; with neither, for all years."""
     facts = []
@@ -123,22 +144,23 @@ async def _facts_for(user: User, plan: dict, terms: list[str], token: str | None
                 f["text"] = f["text"].rstrip(".") + f", {label} only."
         facts += rowed
     names = await more.user_names(user.org_id)
+    org = user.org_id
     if "targets" in domains:
-        facts += await ops.target_facts(user.org_id, terms, fy, names, history)
+        facts += await _soft(plan, "targets", terms, lambda t: ops.target_facts(org, t, fy, names, history))
     if "approvals" in domains:
-        facts += await ops.approval_facts(user.org_id, terms, fy, names)
+        facts += await _soft(plan, "approvals", terms, lambda t: ops.approval_facts(org, t, fy, names))
     if "assignments" in domains:
-        facts += await ops.assignment_facts(user.org_id, terms, fy, names, history)
+        facts += await _soft(plan, "assignments", terms, lambda t: ops.assignment_facts(org, t, fy, names, history))
     if "evidence" in domains:
-        facts += await ops.evidence_facts(user.org_id, terms, fy, names)
+        facts += await _soft(plan, "evidence", terms, lambda t: ops.evidence_facts(org, t, fy, names))
     if "calculation" in domains:
-        facts += await ops.calculation_facts(user.org_id, terms)
+        facts += await ops.calculation_facts(org, terms)
     for section in ("social", "governance"):
         if section in domains:
-            facts += await more.record_facts(user.org_id, section, terms, fy, names, window)
-    facts += await more.response_facts(user.org_id, terms, fy, strict="responses" not in domains)
+            facts += await _soft(plan, section, terms, lambda t, section=section: more.record_facts(org, section, t, fy, names, window))
+    facts += await more.response_facts(org, terms, fy, strict="responses" not in domains)
     if history:
-        facts += await more.history_facts(user.org_id, terms, fy, names)
+        facts += await _soft(plan, "history", terms, lambda t: more.history_facts(org, t, fy, names))
     if fy or not window:
         facts += await appdata.kpi_facts(get_adapter(), user.org_id, domains, fy or appdata.current_fy(), token)
     return facts
@@ -198,16 +220,25 @@ async def _candidates(user: User, body: Ask, token: str | None = None) -> tuple[
     plan = {"domains": [], "fy": None, "wants_evidence": False}
     if body.include_app_data:
         plan = appdata.route(body.question)
-        terms = more.terms_of(body.question)
-        if not plan["domains"]:      # the word lists found nothing: a small AI step picks the data sets from their descriptions (it never sees the figures)
-            try:
-                routed, usage = await more.choose(body.question, ai.call_json)
-                await credits.record_ai(user.org_id, user.email, "repo_pilot.ask", usage, "Choosing SustainRepo data sets: " + body.question[:100], None)
-                plan["domains"], terms = routed["datasets"], routed["terms"] or terms
-            except ai.AIUnavailable:
-                pass
-        plan["terms"], plan["history"] = terms, more.wants_history(body.question) or "history" in plan["domains"]
+        periods_mod.set_start(await _fiscal_start(user.org_id))
+        words = list(plan["domains"])
+        terms, planned, calcs = more.terms_of(body.question), [], []
+        try:      # a small AI step always plans which data sets the question needs; the word lists are only a safety net added to its choice
+            routed, usage = await more.choose(body.question, ai.call_json)
+            await credits.record_ai(user.org_id, user.email, "repo_pilot.ask", usage, "Planning: " + body.question[:100], None)
+            planned, terms, calcs = routed["datasets"], routed["terms"], routed["calculations"]
+            plan["domains"] = [*planned, *[d for d in words if d not in planned]]
+            plan["planned_history"] = routed["history"]
+        except ai.AIUnavailable:
+            pass
+        plan["trace"] = {"from_planner": planned, "from_words": words, "terms": terms, "calculations": calcs, "dropped_filters": []}
+        plan["terms"], plan["history"] = terms, more.wants_history(body.question) or plan.get("planned_history", False) or "history" in plan["domains"]
+        plan["calcs"] = calcs
         facts = await _by_period(user, body, plan, terms, token)
+        if "targets" in plan["domains"]:
+            ids = [i for f in facts if f["id"].startswith("r:target:") for i in f["record_ids"]]
+            facts += await calc.target_progress_facts(user.org_id, list(dict.fromkeys(ids)))
+        facts += calc.period_changes(facts)
         for f in facts:
             f["wants_evidence"] = plan["wants_evidence"]
         found += facts
@@ -237,7 +268,7 @@ async def restore_answers() -> int:
     return count
 
 
-MAX_RECORD_FACTS = 12
+MAX_RECORD_FACTS = 40      # up to this many SustainRepo facts are all shown to the answer; more than this are cut and the answer is told
 
 
 def pick_passages(ranked: list[tuple[dict, float]], top_k: int) -> list[dict]:
@@ -264,7 +295,12 @@ async def ask(body: Ask, user: User = Depends(current_user)):
     if body.period:
         body.question = periods_mod.reword(body.question, body.period)
     candidates, plan = await _candidates(user, body)
-    shown = pick_passages(Index(candidates).search(body.question, 60), settings.top_k)
+    ranked = Index(candidates).search(body.question, 60)
+    every = body.include_app_data and 0 < len(candidates) <= MAX_RECORD_FACTS
+    shown = [p for p, _ in ranked] if every else pick_passages(ranked, settings.top_k)
+    cut = max(len(candidates) - len(shown), 0) if body.include_app_data else 0
+    if plan.get("trace"):
+        plan["trace"].update({"facts_built": len(candidates), "facts_shown": len(shown), "partial": bool(cut)})
     base = {"question": body.question, "title": body.question[:120], "doc_ids": body.doc_ids,
             "include_app_data": body.include_app_data, "internal_data": plan, "include_peers": body.include_peers, "mode": body.mode, "passages_shown": [p["id"] for p in shown]}
     if plan.get("clarify"):
@@ -278,7 +314,7 @@ async def ask(body: Ask, user: User = Depends(current_user)):
                   else "Nothing in your documents matches this question."}
         return await _store_answer(user.org_id, {**base, **result, "ai": None}, user.email)
     try:
-        raw, usage = await ai.call_json(answer_mod.SYSTEM, answer_mod.present(body.question, shown), answer_mod.SCHEMA, mode=body.mode, feature="ask")
+        raw, usage = await ai.call_json(answer_mod.SYSTEM, answer_mod.present(body.question + (f"\n(Only the {len(shown)} most relevant of {len(candidates)} SustainRepo facts are shown. If the answer needs all of them, say that it is partial.)" if cut else ""), shown), answer_mod.SCHEMA, mode=body.mode, feature="ask")
     except ai.AIUnavailable as exc:
         # No AI answer: hand back the passages themselves so the user can still read the sources.
         result = {"found": False, "status": "ai_unavailable", "summary": str(exc), "blocks": [],

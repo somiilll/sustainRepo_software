@@ -6,9 +6,18 @@ from __future__ import annotations
 
 import calendar
 import re
+from contextvars import ContextVar
 from datetime import date
 
-START = 4      # first month of the financial year
+_START = ContextVar("fy_start", default=4)      # first month of the reporting year: 4 for a financial year (April to March), 1 for a calendar year
+
+
+def start() -> int:
+    return _START.get()
+
+
+def set_start(month: int) -> None:
+    _START.set(month)
 MONTHS = {name.lower(): i for i, name in enumerate(calendar.month_name) if name}
 MONTHS.update({"jan": 1, "feb": 2, "mar": 3, "apr": 4, "jun": 6, "jul": 7, "aug": 8, "sep": 9, "sept": 9, "oct": 10, "nov": 11, "dec": 12})
 _MON = "|".join(sorted(MONTHS, key=len, reverse=True))
@@ -28,15 +37,16 @@ def _year(s: str) -> int:
 
 
 def fy_label(start_year: int) -> str:
-    return f"FY {start_year}-{start_year + 1}"
+    return f"FY {start_year}-{start_year + 1}" if start() != 1 else f"CY {start_year}"
 
 
 def _fy(start_year: int) -> dict:
-    return {"kind": "fy", "label": fy_label(start_year), "fy": fy_label(start_year), "start": f"{start_year}-{START:02d}", "end": f"{start_year + 1}-{START - 1:02d}"}
+    ey, em = _shift(start_year, start(), 11)
+    return {"kind": "fy", "label": fy_label(start_year), "fy": fy_label(start_year), "start": f"{start_year}-{start():02d}", "end": f"{ey}-{em:02d}"}
 
 
 def fy_of_month(year: int, month: int) -> str:
-    return fy_label(year if month >= START else year - 1)
+    return fy_label(year if month >= start() else year - 1)
 
 
 def _month(year: int, month: int) -> dict:
@@ -50,7 +60,7 @@ def _shift(year: int, month: int, n: int) -> tuple[int, int]:
 
 
 def _quarter(q: int, start_year: int, calendar_year: bool = False) -> dict:
-    first = 1 if calendar_year else START
+    first = 1 if calendar_year else start()
     y, m = _shift(start_year, first, (q - 1) * 3)
     ey, em = _shift(y, m, 2)
     label = f"Q{q} {'CY ' + str(start_year) if calendar_year else fy_label(start_year)}"
@@ -58,7 +68,7 @@ def _quarter(q: int, start_year: int, calendar_year: bool = False) -> dict:
 
 
 def current_fy_start(today: date) -> int:
-    return today.year if today.month >= START else today.year - 1
+    return today.year if today.month >= start() else today.year - 1
 
 
 def parse(question: str, today: date | None = None) -> tuple[list[dict], list[str] | None]:
@@ -72,8 +82,8 @@ def parse(question: str, today: date | None = None) -> tuple[list[dict], list[st
             fys.append(_fy(a))
     if not fys:
         singles = [_year(m.group(1)) for m in _SINGLE.finditer(q)]
-        fys = [_fy(end - 1) for end in dict.fromkeys(singles)]      # FY 2025 and FY25 are April 2024 to March 2025
-        if len(fys) == 1:
+        fys = [_fy(end if start() == 1 else end - 1) for end in dict.fromkeys(singles)]      # for a financial year, FY 2025 and FY25 are April 2024 to March 2025
+        if len(fys) == 1 and start() != 1:
             alt = [fy_label(singles[0] - 1), fy_label(singles[0])]
     cy = _CY.search(q)
     base_start = fys[0]["start"] if fys else None
@@ -88,8 +98,8 @@ def parse(question: str, today: date | None = None) -> tuple[list[dict], list[st
         return months, None
     only = [MONTHS[m.group(1).lower()] for m in _MONTH_ONLY.finditer(q)]
     if only:
-        start = int(base_start[:4]) if base_start else current_fy_start(today)
-        return [_month(start if mo >= START else start + 1, mo) for mo in only], None
+        first = int(base_start[:4]) if base_start else current_fy_start(today)
+        return [_month(first if mo >= start() else first + 1, mo) for mo in only], None
     if cy:
         y = _year(cy.group(1))
         return [{"kind": "cy", "label": f"CY {y}", "fy": f"CY {y}", "start": f"{y}-01", "end": f"{y}-12"}], None
@@ -103,10 +113,10 @@ def parse(question: str, today: date | None = None) -> tuple[list[dict], list[st
     if re.search(r"\b(?:this|current)\s+month\b", low):
         return [_month(today.year, today.month)], None
     if re.search(r"\b(?:last|previous|prior)\s+quarter\b", low):
-        qn = ((today.month - START) % 12) // 3 + 1
+        qn = ((today.month - start()) % 12) // 3 + 1
         return [_quarter(qn - 1, cur) if qn > 1 else _quarter(4, cur - 1)], None
     if re.search(r"\b(?:this|current)\s+quarter\b", low):
-        return [_quarter(((today.month - START) % 12) // 3 + 1, cur)], None
+        return [_quarter(((today.month - start()) % 12) // 3 + 1, cur)], None
     if re.search(r"\b(?:last|previous|prior)\s+(?:year|fy|financial\s+year|fiscal\s+year)\b", low):
         return [_fy(cur - 1)], None
     if re.search(r"\b(?:this|current)\s+(?:year|fy|financial\s+year|fiscal\s+year)\b", low):
@@ -123,13 +133,14 @@ def months_of(period: dict | None) -> tuple[str, str] | None:
         return f"{int(y)}-{int(m):02d}", f"{int(y)}-{int(m):02d}"
     fy = period.get("financial_year")
     if fy and (r := _RANGE.search(str(fy))):
-        a = _year(r.group(1))
-        return f"{a}-{START:02d}", f"{a + 1}-{START - 1:02d}"
+        p = _fy(_year(r.group(1)))
+        return p["start"], p["end"]
     if y and q and str(q).lstrip("Qq").isdigit():
         p = _quarter(int(str(q).lstrip("Qq")), int(y))
         return p["start"], p["end"]
     if y:
-        return f"{int(y)}-{START:02d}", f"{int(y) + 1}-{START - 1:02d}"
+        p = _fy(int(y))
+        return p["start"], p["end"]
     return None
 
 
