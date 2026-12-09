@@ -48,3 +48,13 @@ def test_unlisted_collection_and_unlisted_reference_fail():
 def test_an_organisation_is_required():
     with pytest.raises(ValueError):
         scoped.OrgDB("")
+
+
+def test_child_rows_need_a_parent_of_the_organisation(monkeypatch):
+    import asyncio
+
+    async def no_parent(self, name, query=None, projection=None):
+        return None
+
+    monkeypatch.setattr(scoped.OrgDB, "find_one", no_parent)
+    assert asyncio.run(scoped.OrgDB("org-1").child("esg_target_versions", "target_id", "esg_targets", "someone-elses-target")) == []

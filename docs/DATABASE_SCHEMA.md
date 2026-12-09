@@ -19,7 +19,7 @@ The text is in Simplified Technical English (ASD-STE100).
 - **Type**: the data type in MongoDB. A name with a dot, for example `address.city`, is a field inside an object.
 - **Present**: `always` means all sampled documents have the field. `some` means only a part of them have it.
 
-Collections: 193. Last made: 2026-12-09.
+Collections: 194. Last made: 2026-12-09.
 
 ## Collection list
 
@@ -165,6 +165,7 @@ Collections: 193. Last made: 2026-12-09.
 | [`peers_briefings`](#peers_briefings) | Stores the executive briefing that the system writes for a financial year of Peer Benchmarking AI: the headline, strengths, gaps, and actions. |
 | [`peers_companies`](#peers_companies) | Stores the peer companies for Peer Benchmarking AI. Each record is one peer for one financial year, with the KPI values that the system read from the peer's report and a review status for each value. Hazardous waste, when the report prints no hazardous total, is stored as the sum of the waste categories the AI classified as hazardous, with each category row, its page and its class kept inside the value. |
 | [`pending_records`](#pending_records) | Stores records that wait for a decision before the system saves them. |
+| [`pilot_aliases`](#pilot_aliases) | Stores the other names an organisation uses for its own record names (for example HSD for Diesel), kept only after a verified Repo-Pilot answer used them. Each row holds the organisation, the alias in lower case and the real name it stands for. |
 | [`pilot_answers`](#pilot_answers) | Stores the questions that users ask in Repo-Pilot AI, the answers, and the sources with proof for each answer. A deleted answer keeps a deletion mark. |
 | [`production_quantities`](#production_quantities) | Stores the production quantity of each facility and period. |
 | [`production_quantity_history`](#production_quantity_history) | Stores each change to a production quantity. |
@@ -3532,6 +3533,7 @@ Stores the saved answers to GRI and BRSR questions. One document holds one answe
 | `value` | integer, list of objects, number, object, string | some |
 | `value.address` | string | some |
 | `value.advertising` | object | some |
+| `value.answer` | string | some |
 | `value.bod` | object | some |
 | `value.child_labour` | object | some |
 | `value.city` | string | some |
@@ -3558,8 +3560,10 @@ Stores the saved answers to GRI and BRSR questions. One document holds one answe
 | `value.fatalities_employees` | object | some |
 | `value.fatalities_workers` | object | some |
 | `value.female` | object | some |
+| `value.fields` | object | some |
 | `value.forced_labour` | object | some |
 | `value.groundwater` | object | some |
+| `value.has_value` | boolean | some |
 | `value.health_safety` | object | some |
 | `value.high_consequence_employees` | object | some |
 | `value.high_consequence_workers` | object | some |
@@ -3598,6 +3602,7 @@ Stores the saved answers to GRI and BRSR questions. One document holds one answe
 | `value.sexual_harassment` | object | some |
 | `value.state` | string | some |
 | `value.surface_water` | object | some |
+| `value.text` | string | some |
 | `value.third_party` | object | some |
 | `value.total` | object | some |
 | `value.total_consumption` | object | some |
@@ -3912,6 +3917,16 @@ Stores records that wait for a decision before the system saves them.
 
 No documents yet. The fields are not known.
 
+### pilot_aliases
+
+Stores the other names an organisation uses for its own record names (for example HSD for Diesel), kept only after a verified Repo-Pilot answer used them. Each row holds the organisation, the alias in lower case and the real name it stands for.
+
+| Field | Type | Present |
+| --- | --- | --- |
+| `alias` | string | always |
+| `canonical` | string | always |
+| `org_id` | string | always |
+
 ### pilot_answers
 
 Stores the questions that users ask in Repo-Pilot AI, the answers, and the sources with proof for each answer. A deleted answer keeps a deletion mark.
@@ -3925,6 +3940,7 @@ Stores the questions that users ask in Repo-Pilot AI, the answers, and the sourc
 | `ai.model` | string | some |
 | `ai.output_tokens` | integer | some |
 | `blocks` | list, list of objects | always |
+| `choices` | list of objects | some |
 | `created_at` | string | always |
 | `created_by` | string | always |
 | `doc_ids` | list, null | always |
@@ -3932,14 +3948,25 @@ Stores the questions that users ask in Repo-Pilot AI, the answers, and the sourc
 | `include_app_data` | boolean | always |
 | `include_peers` | boolean | always |
 | `internal_data` | object | always |
+| `internal_data.alias_candidates` | list, list of objects | some |
+| `internal_data.calcs` | list | some |
 | `internal_data.domains` | list | always |
-| `internal_data.fy` | null | always |
+| `internal_data.filters` | object | some |
+| `internal_data.fy` | null, string | always |
+| `internal_data.history` | boolean | some |
 | `internal_data.only_app` | boolean | some |
+| `internal_data.periods` | list | some |
+| `internal_data.planned_history` | boolean | some |
+| `internal_data.show_all` | boolean | some |
+| `internal_data.subject` | list | some |
+| `internal_data.terms` | list | some |
+| `internal_data.trace` | object | some |
 | `internal_data.wants_evidence` | boolean | always |
 | `mode` | string | always |
 | `note` | string | some |
 | `notes` | list | some |
 | `org_id` | string | always |
+| `partial` | boolean | some |
 | `passages_shown` | list | always |
 | `question` | string | always |
 | `sources` | list, list of objects | always |

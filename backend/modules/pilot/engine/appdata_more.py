@@ -36,7 +36,7 @@ _UNITS = {"l": ("litres", 1), "litre": ("litres", 1), "litres": ("litres", 1), "
           "kilolitres": ("litres", 1000), "m3": ("litres", 1000), "m³": ("litres", 1000), "kg": ("kg", 1), "t": ("kg", 1000), "tonne": ("kg", 1000), "tonnes": ("kg", 1000), "tons": ("kg", 1000)}
 STOP = set("""what which where when who whom whose how much many does did the our this that these those have has had with from into for and are was were been being
 is of in on at to by an a as or it its their there than then any org organisation organization company entity total number value values data record records show tell give list please about during over under per""".split())
-MAX_FACTS = 30
+MAX_FACTS = 200      # a reader never cuts quietly; the answer step cuts and says so
 
 
 def terms_of(question: str) -> list[str]:
@@ -247,28 +247,6 @@ async def history_facts(org_id: str, terms: list[str], fy: str | None, users: di
 
 async def user_names(org_id: str) -> dict:
     return {u["id"]: (u.get("name") or u.get("email") or "") async for u in OrgDB(org_id).find("users", None, {"id": 1, "name": 1, "email": 1})}
-
-
-ROUTE_SYSTEM = """You plan how to answer a question from SustainRepo's own data. You only plan; you never answer.
-Return:
-- datasets: the keys of every data set that could hold part of the answer. A question that compares things needs a data set for each thing.
-- terms: only words that name the subject asked about, such as a fuel, a facility, a KPI, a topic or a field Include the word used in the question and the other names the record may be stored under (for HSD: hsd, diesel; for purchased electricity: electricity, grid, scope 2). \
-Never put words that name the kind of data asked for (progress, status, history, trend, total, change) in terms. Return an empty list when the question names no specific subject.
-- history: true when the question asks who changed something, when, or what the earlier value was.
-- calculations: target_progress when the question asks how a target is going, period_change when it compares years or asks about growth or reduction. Otherwise an empty list.
-Return an empty datasets list only when no data set can answer.
-
-Data sets:
-""" + "\n".join(f"- {k}: {v}" for k, v in DATASETS.items())
-ROUTE_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["datasets", "terms", "history", "calculations"],
-                "properties": {"datasets": {"type": "array", "items": {"type": "string", "enum": list(DATASETS)}}, "terms": {"type": "array", "items": {"type": "string"}},
-                               "history": {"type": "boolean"}, "calculations": {"type": "array", "items": {"type": "string", "enum": ["target_progress", "period_change"]}}}}
-
-
-async def choose(question: str, call_json) -> tuple[dict, dict]:
-    raw, usage = await call_json(ROUTE_SYSTEM, f"Question: {question}", ROUTE_SCHEMA, mode="standard", feature="extract")
-    return {"datasets": [d for d in raw.get("datasets", []) if d in DATASETS], "terms": list(dict.fromkeys(w for t in raw.get("terms", []) for w in terms_of(str(t))))[:10],
-            "history": bool(raw.get("history")), "calculations": raw.get("calculations", [])}, usage
 
 
 def wants_history(question: str) -> bool:

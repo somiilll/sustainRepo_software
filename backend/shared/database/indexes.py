@@ -38,6 +38,7 @@ ADDON_INDEXES = {
     "ai_documents": [_org_id(("id", 1), unique=True), _org_id(("feature", 1), ("updated_at", -1)), _org_id(("sha256", 1))],
     "ai_passages": [_org_id(("doc_id", 1), ("page", 1)), _org_id(("id", 1))],
     "ai_audit": [_org_id(("at", -1)), _org_id(("entity", 1), ("entity_id", 1), ("at", -1))],
+    "pilot_aliases": [_org_id(("alias", 1), unique=True)],
     "pilot_answers": [_org_id(("id", 1), unique=True), _org_id(("created_by", 1), ("created_at", -1))],
     "peers_companies": [_org_id(("id", 1), unique=True), _org_id(("fy", 1))],
     "peers_briefings": [_org_id(("fy", 1), unique=True)],

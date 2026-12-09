@@ -24,6 +24,7 @@ You are given a question and numbered passages. Passages come from the organisat
 Rules, each for a reason:
 - Answer only from the passages. If they do not contain the answer, set found to false and say in summary \
 what is missing. A wrong answer is worse for an audit than no answer.
+- In SustainRepo records every figure appears inside a token such as [[P2.3=727.67]]. Whenever you use such a figure, in the summary or in a block, write the whole token and never type its digits yourself. Code replaces the token with the printed figure.
 - Do not calculate. No sums, differences, ratios, unit conversions or rounding. Copy figures exactly as \
 printed, including commas, decimals and units. If the question needs a calculation the passages do not \
 already show, give the figures it would need and say the calculation is not shown in the sources.

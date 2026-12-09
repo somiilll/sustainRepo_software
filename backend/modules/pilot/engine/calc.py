@@ -35,20 +35,34 @@ async def target_progress_facts(org_id: str, target_ids: list[str]) -> list[dict
 
 
 def period_changes(facts: list[dict]) -> list[dict]:
-    """Change in GHG totals between consecutive years, for each scope, facility and category that has two or more years."""
-    groups: dict[tuple, dict[str, tuple[float, dict]]] = defaultdict(dict)
+    """Change between consecutive years for every figure that has two or more years: GHG totals and the energy, water, waste and safety KPIs."""
+    groups: dict[str, dict[str, tuple[float, dict]]] = defaultdict(dict)
     for f in facts:
-        if f["id"].startswith("r:ghg:") and _PERCENT.match(str(f.get("value") or "")):
-            fl = f["filters"]
-            groups[(fl["scope"], fl["facility"], fl["category"])][fl["fy"]] = (float(str(f["value"]).replace(",", "")), f)
+        year = (f.get("filters") or {}).get("fy")
+        if year and f["id"].startswith(("r:ghg:", "r:kpi:")) and _PERCENT.match(str(f.get("value") or "")):
+            groups[f["id"].replace(year, "#", 1)][year] = (float(str(f["value"]).replace(",", "")), f)
     out = []
-    for (scope, fac, cat), years in sorted(groups.items()):
+    for key, years in sorted(groups.items()):
         ys = sorted(years)
         for a, b in zip(ys, ys[1:]):
             (va, fa), (vb, fb) = years[a], years[b]
-            what = f"{scope}{', ' + cat if cat else ''}, {fac}"
-            pct = f" ({(vb - va) / va * 100:+.1f}%)" if va else ""
-            out.append(_fact(f"r:calc:change:{scope}|{fac}|{cat}|{a}|{b}", "SustainRepo change between years",
-                             f"Change in GHG emissions, {what}, from {a} to {b}: {_n(vb - va)} tCO2e{pct}; {a} was {_n(va)} tCO2e and {b} was {_n(vb)} tCO2e (worked out by code from the two yearly totals).",
-                             "/environment/ghg/logs", fa["record_ids"] + fb["record_ids"], {"fy": b, "section": "ghg"}))
-    return out[:20]
+            unit = fa.get("unit") or "tCO2e"
+            what = fa["text"].split(", FY")[0].split(", CY")[0]
+            pct = f" ({(vb - va) / va * 100:+.1f}%)" if va and unit != "%" else ""
+            out.append(_fact(f"r:calc:change:{key}|{a}|{b}", "SustainRepo change between years",
+                             f"Change in {what} from {a} to {b}: {_n(vb - va)} {unit}{pct}; {a} was {_n(va)} {unit} and {b} was {_n(vb)} {unit} (worked out by code from the two yearly figures).",
+                             fa["link"], fa["record_ids"] + fb["record_ids"], {"fy": b, "section": "change"}))
+    return out[:30]
+
+
+_UNAVAILABLE = {"intensity": "Intensity (per revenue or per employee)", "ratio": "Ratios between two figures", "top_n": "Ranking the highest or lowest items", "share": "Shares other than female and male pairs"}
+
+
+def unavailable(calcs: list[str], facts: list[dict]) -> list[dict]:
+    """A calculation the question needs but Repo-Pilot cannot do yet is said so in a fact, so the answer cannot leave it out silently."""
+    out = [_fact(f"r:calc:unavailable:{c}", "Calculation not available", f"{_UNAVAILABLE[c]} cannot be worked out by Repo-Pilot yet. State this in the answer and give only the figures that exist.",
+                 "/", [], {"fy": None, "section": "calculation"}) for c in calcs if c in _UNAVAILABLE]
+    if "period_change" in calcs and not any(f["id"].startswith("r:calc:change:") for f in facts):
+        out.append(_fact("r:calc:unavailable:period_change", "Calculation not available",
+                         "Change between years cannot be worked out: this data exists for only one year, or the question names no second year. State this in the answer.", "/", [], {"fy": None, "section": "calculation"}))
+    return out

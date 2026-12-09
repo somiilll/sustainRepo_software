@@ -19,7 +19,7 @@ from ..engine import evidence
 from ..engine import appdata, ingest, proof
 from ..engine import appdata_more as more
 from ..engine import appdata_ops as ops
-from ..engine import calc, periods as periods_mod
+from ..engine import calc, figures as figures_mod, names as names_mod, periods as periods_mod
 from ..engine.scoped import OrgDB
 from ..engine.search import Index
 from .access import can_see
@@ -144,6 +144,8 @@ async def _facts_pass(user: User, plan: dict, terms: list[str], token: str | Non
         rows = await get_adapter().ghg_records(user.org_id, token)
         if window:
             rows = [r for r in rows if window[0] <= r["period"] <= window[1]]
+        want = plan.get("filters") or {}
+        rows = [r for r in rows if (not want.get("facility") or r["facility"] in want["facility"]) and (not want.get("scope") or r["scope"] in want["scope"])]
         rowed = []
         if "ghg" in domains:
             rowed += [f for f in appdata.ghg_facts(rows) if not fy or f["filters"]["fy"] == fy]
@@ -167,7 +169,7 @@ async def _facts_pass(user: User, plan: dict, terms: list[str], token: str | Non
     for section in ("social", "governance", "environment"):
         if section in domains or (section == "environment" and {"energy", "water", "waste"} & set(domains)):
             facts += await _soft(plan, section, terms, lambda t, section=section: more.record_facts(org, section, t, fy, names, window))
-    facts += await more.response_facts(org, terms, fy, strict="responses" not in domains)
+    facts += await more.response_facts(org, [*terms, *plan.get("subject", [])], fy, strict="responses" not in domains)
     if history:
         facts += await _soft(plan, "history", terms, lambda t: more.history_facts(org, t, fy, names))
     if fy or not window:
@@ -232,16 +234,18 @@ async def _candidates(user: User, body: Ask, token: str | None = None) -> tuple[
         plan = appdata.route(body.question)
         periods_mod.set_start(await _fiscal_start(user.org_id))
         words = list(plan["domains"])
-        terms, planned, calcs = more.terms_of(body.question), [], []
-        try:      # a small AI step always plans which data sets the question needs; the word lists are only a safety net added to its choice
-            routed, usage = await more.choose(body.question, ai.call_json)
-            await credits.record_ai(user.org_id, user.email, "repo_pilot.ask", usage, "Planning: " + body.question[:100], None)
+        terms, planned, calcs, trace = more.terms_of(body.question), [], [], {}
+        try:      # a small AI step always plans the question as typed filters over the organisation's real names; the word lists are only a safety net added to its choice
+            routed, usage = await names_mod.plan(body.question, user.org_id, ai.call_json)
+            if usage:
+                await credits.record_ai(user.org_id, user.email, "repo_pilot.ask", usage, "Planning: " + body.question[:100], None)
             planned, terms, calcs = routed["datasets"], routed["terms"], routed["calculations"]
             plan["domains"] = [*planned, *[d for d in words if d not in planned]]
-            plan["planned_history"] = routed["history"]
+            plan.update({"planned_history": routed["history"], "filters": {"facility": routed["facility"], "scope": routed["scope"]}, "subject": routed["subject"], "alias_candidates": routed["aliases"]})
+            trace = {"group_by": routed["group_by"], "unresolved": routed["dropped"], "aliases": routed["aliases"], "net_added": [d for d in words if d not in planned]}
         except ai.AIUnavailable:
             pass
-        plan["trace"] = {"from_planner": planned, "from_words": words, "terms": terms, "calculations": calcs, "dropped_filters": []}
+        plan["trace"] = {"from_planner": planned, "from_words": words, "terms": terms, "calculations": calcs, "dropped_filters": [], **trace}
         plan["terms"], plan["history"] = terms, more.wants_history(body.question) or plan.get("planned_history", False) or "history" in plan["domains"]
         plan["calcs"] = calcs
         facts = await _by_period(user, body, plan, terms, token)
@@ -249,6 +253,7 @@ async def _candidates(user: User, body: Ask, token: str | None = None) -> tuple[
             ids = [i for f in facts if f["id"].startswith("r:target:") for i in f["record_ids"]]
             facts += await calc.target_progress_facts(user.org_id, list(dict.fromkeys(ids)))
         facts += calc.period_changes(facts)
+        facts += calc.unavailable(plan["calcs"], facts)
         for f in facts:
             f["wants_evidence"] = plan["wants_evidence"]
         found += facts
@@ -278,7 +283,7 @@ async def restore_answers() -> int:
     return count
 
 
-MAX_RECORD_FACTS = 40      # up to this many SustainRepo facts are all shown to the answer; more than this are cut and the answer is told
+MAX_RECORD_FACTS = 150      # up to this many SustainRepo facts are all shown to the answer; more than this are cut and the answer is told
 
 
 def pick_passages(ranked: list[tuple[dict, float]], top_k: int) -> list[dict]:
@@ -306,8 +311,7 @@ async def ask(body: Ask, user: User = Depends(current_user)):
         body.question = periods_mod.reword(body.question, body.period)
     candidates, plan = await _candidates(user, body)
     ranked = Index(candidates).search(body.question, 60)
-    every = body.include_app_data and 0 < len(candidates) <= MAX_RECORD_FACTS
-    shown = [p for p, _ in ranked] if every else pick_passages(ranked, settings.top_k)
+    shown = [p for p, _ in ranked][:MAX_RECORD_FACTS] if body.include_app_data and candidates else pick_passages(ranked, settings.top_k)
     cut = max(len(candidates) - len(shown), 0) if body.include_app_data else 0
     asked_words = set(re.findall(r"[a-z0-9]+", body.question.lower()))
     extra = [t for t in (plan.get("trace") or {}).get("terms", []) if t not in asked_words]
@@ -326,8 +330,9 @@ async def ask(body: Ask, user: User = Depends(current_user)):
                   else "Nothing in your documents matches this question."}
         return await _store_answer(user.org_id, {**base, **result, "ai": None}, user.email)
     try:
+        tagged, values = figures_mod.tag_passages(shown)
         raw, usage = await ai.call_json(answer_mod.SYSTEM, answer_mod.present(body.question + (f"\n(The planner also searched for these names: {', '.join(extra)}. If you use a fact found under one of them, say in the answer that it was matched by name.)" if extra else "")
-        + (f"\n(Only the {len(shown)} most relevant of {len(candidates)} SustainRepo facts are shown. If the answer needs all of them, say that it is partial.)" if cut else ""), shown), answer_mod.SCHEMA, mode=body.mode, feature="ask")
+        + (f"\n(Only the {len(shown)} most relevant of {len(candidates)} SustainRepo facts are shown. If the answer needs all of them, say that it is partial.)" if cut else ""), tagged), answer_mod.SCHEMA, mode=body.mode, feature="ask")
     except ai.AIUnavailable as exc:
         # No AI answer: hand back the passages themselves so the user can still read the sources.
         result = {"found": False, "status": "ai_unavailable", "summary": str(exc), "blocks": [],
@@ -340,7 +345,14 @@ async def ask(body: Ask, user: User = Depends(current_user)):
     def words(doc_id: str, page: int) -> list[dict]:
         return ingest.page_words(user.org_id, doc_id, page)
 
+    raw, typed, bad = figures_mod.render(raw, values)
     result = await asyncio.to_thread(answer_mod.check_answer, raw, shown, words)
+    result["partial"] = bool(cut)
+    if result["status"] == "verified" and plan.get("alias_candidates"):
+        await names_mod.remember(user.org_id, plan["alias_candidates"])
+    if (typed or bad) and result["found"]:
+        result["status"] = "check"
+        result["notes"] = [*result["notes"], "Some figures were typed by the AI instead of copied by the system: " + ", ".join(typed or bad) + "."]
     row = await _store_answer(user.org_id, {**base, **result, "ai": usage}, user.email)
     event = await credits.record_ai(user.org_id, user.email, "repo_pilot.ask", usage, body.question, row["id"])
     return {**row, "credits": event["credits"] if event else 0}

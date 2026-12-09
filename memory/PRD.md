@@ -1333,3 +1333,11 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 ## 2026-12-07 Peers + Repo-Pilot
 - Peers: consolidated-first prompts; printed-ratio fallback (units ghg_int/energy_int/water_int, *_printed KPIs, as_printed flag); wider retry pass for blank KPIs.
 - Repo-Pilot: appdata.route() picks internal data sets (ghg, water, waste, safety) + FY + evidence request from the question; GHG evidence_url surfaced in sources; internal_data stored on each saved answer (pilot_answers in Mongo).
+
+## Repo-Pilot SustainRepo-data engine (Dec 2026)
+- Flow: planner (typed filters over the organisation's real names, `engine/names.py`) -> readers via `OrgDB` (`engine/scoped.py`) -> code calculations (`engine/calc.py`: target progress, change between years, "not available" facts) -> answer with figure tokens (`engine/figures.py`, code writes the numbers) -> checks -> credits and trace.
+- Data sets: GHG and fuel, energy, water, waste, safety, environment/social/governance entries, BRSR/GRI answers, targets, approvals, assignments, evidence, calculation methods and factors, version history.
+- Periods: `engine/periods.py` (FY, calendar year, quarter, month, relative words, comparisons); reporting year start comes from organisation details (financial = April, calendar = January). Clarifying questions for ambiguous or empty periods (`needs_choice`, `period` field on Ask).
+- Aliases: `pilot_aliases` collection, stored only after a verified answer.
+- Evaluation: `scripts/pilot_eval_build.py` builds `tests/pilot_eval_set.json` (144 cases, 30% held out, expected figures from direct DB reads); `scripts/pilot_eval_run.py dev|holdout|all` scores it without using organisation credits. Unit tests: `tests/test_pilot_*.py`.
+- Not done: cross-organisation test data, mixed-unit conversion beyond litres/kg families, intensity/ratio/top-N tools, Deep mode still uses the larger model, word-list safety net kept (trace `net_added` measures it).
