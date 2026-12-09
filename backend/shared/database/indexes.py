@@ -11,6 +11,40 @@ import logging
 logger = logging.getLogger(__name__)
 
 
+def _org_id(*extra, unique=False, options=None):
+    return ([("org_id", 1), *extra], {"unique": unique, **(options or {})})
+
+
+def _token(field):
+    return ([(field, 1)], {"unique": True, "partialFilterExpression": {field: {"$type": "string"}}})
+
+
+# Collections of the add-on modules (Materiality `ma_*`, shared AI `ai_*`, Repo-Pilot `pilot_*`, Peer Benchmarking `peers_*`).
+# They are created here if missing, so a new environment has them (and their indexes) from the first start.
+ADDON_INDEXES = {
+    "ma_assessments": [_org_id(("id", 1), unique=True), _org_id(("fy", 1), ("status", 1)), _token("survey_token"), _token("business_token")],
+    "ma_topics": [_org_id(("id", 1), unique=True), _org_id(("assessment_id", 1))],
+    "ma_groups": [_org_id(("id", 1), unique=True), _org_id(("assessment_id", 1))],
+    "ma_participants": [_org_id(("id", 1), unique=True), _org_id(("assessment_id", 1), ("group_id", 1)), _token("token")],
+    "ma_scores": [_org_id(("assessment_id", 1), ("topic_id", 1), ("kind", 1), ("rater", 1)), _org_id(("rater", 1)), _org_id(("topic_id", 1)),
+                  _org_id(("group_id", 1))],
+    "ma_iros": [_org_id(("id", 1), unique=True), _org_id(("assessment_id", 1)), _org_id(("topic_id", 1)), _org_id(("attachments.id", 1))],
+    "ma_iro_scores": [_org_id(("assessment_id", 1), ("rater", 1)), _org_id(("rater", 1))],
+    "ma_scopes": [_org_id(("fy", 1), ("status", 1)), _org_id(("assessment_id", 1), ("status", 1)), _org_id(("overrides.id", 1))],
+    "ma_versions": [_org_id(("id", 1), unique=True), _org_id(("assessment_id", 1), ("created_at", -1))],
+    "ma_audit": [_org_id(("at", -1)), _org_id(("entity", 1), ("entity_id", 1), ("at", -1))],
+    "ma_settings": [_org_id(unique=True)],
+    "ma_topic_suggestions": [_org_id(("id", 1), unique=True), _org_id(("assessment_id", 1), ("participant_id", 1), ("status", 1))],
+    "ai_documents": [_org_id(("id", 1), unique=True), _org_id(("feature", 1), ("updated_at", -1)), _org_id(("sha256", 1))],
+    "ai_passages": [_org_id(("doc_id", 1), ("page", 1)), _org_id(("id", 1))],
+    "ai_audit": [_org_id(("at", -1)), _org_id(("entity", 1), ("entity_id", 1), ("at", -1))],
+    "pilot_answers": [_org_id(("id", 1), unique=True), _org_id(("created_by", 1), ("created_at", -1))],
+    "peers_companies": [_org_id(("id", 1), unique=True), _org_id(("fy", 1))],
+    "peers_briefings": [_org_id(("fy", 1), unique=True)],
+}
+ADDON_COLLECTIONS = list(ADDON_INDEXES)
+
+
 async def ensure_indexes(db: AsyncIOMotorDatabase):
     """Create all required indexes. Idempotent."""
 
@@ -231,7 +265,16 @@ async def ensure_indexes(db: AsyncIOMotorDatabase):
         "kpi_source_decisions": [
             ([("organization_id", 1), ("framework", 1), ("reporting_period", 1), ("question_key", 1)], {"unique": True}),
         ],
+        **ADDON_INDEXES,
     }
+
+    existing = set(await db.list_collection_names())
+    for name in ADDON_COLLECTIONS:
+        if name not in existing:
+            try:
+                await db.create_collection(name)
+            except Exception as e:
+                logger.warning(f"Collection creation failed for {name}: {e}")
 
     total = 0
     for collection_name, indexes in index_specs.items():
