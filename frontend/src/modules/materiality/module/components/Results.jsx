@@ -47,7 +47,7 @@ export default function Results({ a, reload, canEdit }) {
         <KpiCard label="Topics assessed" value={res.summary.complete} unit={`of ${res.summary.topics}`} icon={<Scale size={18}/>} accent="green" bar={res.summary.topics ? res.summary.complete / res.summary.topics : 0}/>
         <KpiCard label="Material topics" value={res.summary.material} icon={<Info size={18}/>} accent="teal" delta={changed ? "What-if thresholds (not saved)" : undefined}/>
         <KpiCard label={single ? "Risks" : dbl ? "Impact only" : "High priority"} value={single ? res.rows.filter((r) => r.direction === "risk").length : dbl ? res.rows.filter((r) => r.perspective === "impact").length : res.rows.filter((r) => r.priority === "High").length} icon={<Info size={18}/>} accent="red"/>
-        <KpiCard label="Judgement overrides" value={res.summary.overridden} icon={<Info size={18}/>} accent="amber" delta="Each needs a written justification"/>
+        <KpiCard label="Judgement overrides" value={res.summary.overridden} icon={<Info size={18}/>} accent="amber"/>
         <KpiCard label="KPIs switched on" value={sc ? sc.items.filter((i) => i.id !== "3-3: 2021").length : "–"} icon={<CheckCircle2 size={18}/>} accent="blue"/>
         <KpiCard label="From material topics" value={sc?.counts?.material ?? "–"} icon={<ShieldCheck size={18}/>} accent="green"/>
         <KpiCard label="Always required" value={sc?.counts?.mandatory ?? "–"} icon={<Lock size={18}/>} accent="slate"/>

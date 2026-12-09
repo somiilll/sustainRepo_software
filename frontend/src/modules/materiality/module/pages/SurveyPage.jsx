@@ -208,7 +208,7 @@ export default function SurveyPage({ tokenProp }) {
                   {topics.map((t) => (<div key={t.id} className="flex flex-col gap-2 px-3 py-3 sm:px-4">
                       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
                         <div className="min-w-0 flex-1 basis-60">
-                          <div className="flex flex-wrap items-center gap-2"><span className="text-[15px] font-semibold">{t.name}</span>{t.gri && <span className="rounded bg-gray-100 px-1.5 py-0.5 text-[11px] text-ink-soft">{t.gri}</span>}</div>
+                          <div className="flex flex-wrap items-center gap-2"><span className="text-[15px] font-semibold">{t.name}</span></div>
                           {t.description && <p className="mt-0.5 text-[13px] leading-snug text-ink-soft">{t.description}</p>}
                         </div>
                         {!multi && qs[0] && <Dots topicId={t.id} q={qs[0]}/>}
