@@ -3,12 +3,11 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 import shutil
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Query, Response, UploadFile
 from pydantic import BaseModel, Field
-
-from shared.database.mongo import db as app_db
 
 from ..adapters.base import get_adapter
 from ..ai import client as ai
@@ -21,6 +20,7 @@ from ..engine import appdata, ingest, proof
 from ..engine import appdata_more as more
 from ..engine import appdata_ops as ops
 from ..engine import calc, periods as periods_mod
+from ..engine.scoped import OrgDB
 from ..engine.search import Index
 from .access import can_see
 
@@ -110,14 +110,14 @@ class Ask(BaseModel):
 
 async def _fiscal_start(org_id: str) -> int:
     """First month of the organisation's reporting year, from its details: financial year starts in April, calendar year in January."""
-    org = await app_db.organizations.find_one({"id": org_id}, {"_id": 0, "reporting_year_type": 1})
+    org = await OrgDB(org_id).find_one("organizations", None, {"reporting_year_type": 1})
     return 1 if (org or {}).get("reporting_year_type") == "calendar_year" else 4
 
 
 async def _soft(plan: dict, name: str, terms: list[str], run) -> list[dict]:
-    """A subject filter never empties a data set: when no record matches the words, show them all and say so."""
+    """A subject filter never empties the whole answer: when nothing at all matches the words, each chosen data set shows all its records and says so."""
     found = await run(terms)
-    if found or not terms:
+    if found or not terms or not plan.get("show_all"):
         return found
     found = await run([])
     for f in found:
@@ -129,6 +129,15 @@ async def _soft(plan: dict, name: str, terms: list[str], run) -> list[dict]:
 
 async def _facts_for(user: User, plan: dict, terms: list[str], token: str | None, fy: str | None, window: tuple[str, str] | None, label: str = "") -> list[dict]:
     """Everything SustainRepo holds on the question for one financial year, or one window of months; with neither, for all years."""
+    plan["show_all"] = False
+    facts = await _facts_pass(user, plan, terms, token, fy, window, label)
+    if terms and not [f for f in facts if not f["id"].startswith(("r:calc:", "r:resp:"))]:
+        plan["show_all"] = True
+        facts = await _facts_pass(user, plan, terms, token, fy, window, label)
+    return facts
+
+
+async def _facts_pass(user: User, plan: dict, terms: list[str], token: str | None, fy: str | None, window: tuple[str, str] | None, label: str) -> list[dict]:
     facts = []
     domains, history = plan["domains"], plan["history"]
     if {"ghg", "energy"} & set(domains):
@@ -155,8 +164,8 @@ async def _facts_for(user: User, plan: dict, terms: list[str], token: str | None
         facts += await _soft(plan, "evidence", terms, lambda t: ops.evidence_facts(org, t, fy, names))
     if "calculation" in domains:
         facts += await ops.calculation_facts(org, terms)
-    for section in ("social", "governance"):
-        if section in domains:
+    for section in ("social", "governance", "environment"):
+        if section in domains or (section == "environment" and {"energy", "water", "waste"} & set(domains)):
             facts += await _soft(plan, section, terms, lambda t, section=section: more.record_facts(org, section, t, fy, names, window))
     facts += await more.response_facts(org, terms, fy, strict="responses" not in domains)
     if history:
@@ -166,8 +175,9 @@ async def _facts_for(user: User, plan: dict, terms: list[str], token: str | None
     return facts
 
 
-def _dated(facts: list[dict]) -> list[dict]:
-    return [f for f in facts if (f.get("filters") or {}).get("fy")]
+def _dated(facts: list[dict], plan: dict | None = None) -> list[dict]:
+    """Facts that belong to a year. Questionnaire answers found only by a loose match do not count when the question did not ask for them."""
+    return [f for f in facts if (f.get("filters") or {}).get("fy") and (plan is None or "responses" in plan["domains"] or not f["id"].startswith("r:resp:"))]
 
 
 async def _by_period(user: User, body: Ask, plan: dict, terms: list[str], token: str | None) -> list[dict]:
@@ -179,7 +189,7 @@ async def _by_period(user: User, body: Ask, plan: dict, terms: list[str], token:
         return await _facts_for(user, plan, terms, token, None, None)
     if alt:      # a single year such as FY 2025 could be FY 2024-2025 or FY 2025-2026: use the one that has data, ask when both do
         got = {fy: await _facts_for(user, plan, terms, token, fy, None) for fy in alt}
-        have = [fy for fy, fs in got.items() if _dated(fs)]
+        have = [fy for fy, fs in got.items() if _dated(fs, plan)]
         if len(have) == 2:
             plan["clarify"] = {"message": "That year could mean two financial years, and SustainRepo has data for both. Which one do you mean?",
                                "choices": [{"label": fy, "period": fy} for fy in have]}
@@ -192,9 +202,9 @@ async def _by_period(user: User, body: Ask, plan: dict, terms: list[str], token:
     for pr in periods:
         window = (pr["start"], pr["end"]) if pr["kind"] != "fy" and pr.get("start") else None
         facts += await _facts_for(user, plan, terms, token, None if pr["kind"] == "cy" else pr["fy"], window, pr["label"])
-    if _dated(facts) or not plan["domains"]:
+    if _dated(facts, plan) or not plan["domains"]:
         return facts
-    others = _dated(await _facts_for(user, plan, terms, token, None, None))
+    others = _dated(await _facts_for(user, plan, terms, token, None, None), plan)
     years = sorted({f["filters"]["fy"] for f in others})
     if years:
         plan["clarify"] = {"message": f"SustainRepo has no data on this for {', '.join(p['label'] for p in periods)}. It does have data for {', '.join(years[:6])}. Which period would you like?",
@@ -299,6 +309,8 @@ async def ask(body: Ask, user: User = Depends(current_user)):
     every = body.include_app_data and 0 < len(candidates) <= MAX_RECORD_FACTS
     shown = [p for p, _ in ranked] if every else pick_passages(ranked, settings.top_k)
     cut = max(len(candidates) - len(shown), 0) if body.include_app_data else 0
+    asked_words = set(re.findall(r"[a-z0-9]+", body.question.lower()))
+    extra = [t for t in (plan.get("trace") or {}).get("terms", []) if t not in asked_words]
     if plan.get("trace"):
         plan["trace"].update({"facts_built": len(candidates), "facts_shown": len(shown), "partial": bool(cut)})
     base = {"question": body.question, "title": body.question[:120], "doc_ids": body.doc_ids,
@@ -314,7 +326,8 @@ async def ask(body: Ask, user: User = Depends(current_user)):
                   else "Nothing in your documents matches this question."}
         return await _store_answer(user.org_id, {**base, **result, "ai": None}, user.email)
     try:
-        raw, usage = await ai.call_json(answer_mod.SYSTEM, answer_mod.present(body.question + (f"\n(Only the {len(shown)} most relevant of {len(candidates)} SustainRepo facts are shown. If the answer needs all of them, say that it is partial.)" if cut else ""), shown), answer_mod.SCHEMA, mode=body.mode, feature="ask")
+        raw, usage = await ai.call_json(answer_mod.SYSTEM, answer_mod.present(body.question + (f"\n(The planner also searched for these names: {', '.join(extra)}. If you use a fact found under one of them, say in the answer that it was matched by name.)" if extra else "")
+        + (f"\n(Only the {len(shown)} most relevant of {len(candidates)} SustainRepo facts are shown. If the answer needs all of them, say that it is partial.)" if cut else ""), shown), answer_mod.SCHEMA, mode=body.mode, feature="ask")
     except ai.AIUnavailable as exc:
         # No AI answer: hand back the passages themselves so the user can still read the sources.
         result = {"found": False, "status": "ai_unavailable", "summary": str(exc), "blocks": [],

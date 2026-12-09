@@ -1,18 +1,143 @@
 {
   "org_id": "9067d872-8a3a-4ed9-8494-e3ef04952f7c",
-  "user": {"id": "e3e7ec7e-5b3d-4011-a752-40cd67be84c0", "email": "goyalsomil2001@gmail.com", "role": "admin"},
+  "user": {
+    "id": "e3e7ec7e-5b3d-4011-a752-40cd67be84c0",
+    "email": "goyalsomil2001@gmail.com",
+    "role": "admin"
+  },
   "cases": [
-    {"q": "what is % of female employees in the org", "datasets": ["social"], "must_contain": ["32.0%", "1,013"]},
-    {"q": "how much diesel was consumed", "datasets": ["ghg"], "must_contain": ["249,207"]},
-    {"q": "how much diesel was consumed in April 2026", "datasets": ["ghg"], "must_contain": ["637"]},
-    {"q": "diesel consumed in Q1 FY 2026-27", "datasets": ["ghg"], "must_contain": ["2,388"]},
-    {"q": "is there any anti-corruption policy of the org", "datasets": ["responses"], "must_contain": ["policy"]},
-    {"q": "what is my target progress?", "datasets": ["targets"], "must_contain": ["36.6%"]},
-    {"q": "what is the progress of my female target", "datasets": ["targets"], "must_contain": ["36.6%"]},
-    {"q": "what is the emission factor, density and calorific value used for diesel", "datasets": ["calculation"], "must_contain": ["74,100", "0.913"]},
-    {"q": "which GWP values are used", "datasets": ["calculation"], "must_contain": ["28", "273"]},
-    {"q": "who is assigned to water consumption", "datasets": ["assignments"], "must_contain": ["editor"]},
-    {"q": "what evidence is attached to employee diversity", "datasets": ["evidence"], "must_contain": ["raw_material_purchase_invoice.pdf"]},
-    {"q": "how much diesel in FY 2020-21", "status": "needs_choice"}
+    {
+      "q": "what is % of female employees in the org",
+      "datasets": [
+        "social"
+      ],
+      "must_contain": [
+        "32.0%",
+        "1,013"
+      ]
+    },
+    {
+      "q": "how much diesel was consumed",
+      "datasets": [
+        "ghg"
+      ],
+      "must_contain": [
+        "249,207"
+      ]
+    },
+    {
+      "q": "how much diesel was consumed in April 2026",
+      "datasets": [
+        "ghg"
+      ],
+      "must_contain": [
+        "637"
+      ]
+    },
+    {
+      "q": "diesel consumed in Q1 FY 2026-27",
+      "datasets": [
+        "ghg"
+      ],
+      "must_contain": [
+        "2,388"
+      ]
+    },
+    {
+      "q": "is there any anti-corruption policy of the org",
+      "datasets": [
+        "responses"
+      ],
+      "must_contain": [
+        "policy"
+      ]
+    },
+    {
+      "q": "what is my target progress?",
+      "datasets": [
+        "targets"
+      ],
+      "must_contain": [
+        "36.6%"
+      ]
+    },
+    {
+      "q": "what is the progress of my female target",
+      "datasets": [
+        "targets"
+      ],
+      "must_contain": [
+        "36.6%"
+      ]
+    },
+    {
+      "q": "what is the emission factor, density and calorific value used for diesel",
+      "datasets": [
+        "calculation"
+      ],
+      "must_contain": [
+        "74,100",
+        "0.913"
+      ]
+    },
+    {
+      "q": "which GWP values are used",
+      "datasets": [
+        "calculation"
+      ],
+      "must_contain": [
+        "28",
+        "273"
+      ]
+    },
+    {
+      "q": "who is assigned to water consumption",
+      "datasets": [
+        "assignments"
+      ],
+      "must_contain": [
+        "editor"
+      ]
+    },
+    {
+      "q": "what evidence is attached to employee diversity",
+      "datasets": [
+        "evidence"
+      ],
+      "must_contain": [
+        "raw_material_purchase_invoice.pdf"
+      ]
+    },
+    {
+      "q": "how much diesel in FY 2020-21",
+      "status": "needs_choice"
+    },
+    {
+      "q": "renewable heating energy usage",
+      "datasets": [
+        "environment"
+      ],
+      "must_contain": [
+        "TJ"
+      ]
+    },
+    {
+      "q": "what is the target progress of Fy 2026-2027",
+      "datasets": [
+        "targets"
+      ],
+      "must_contain": [
+        "36.6"
+      ]
+    },
+    {
+      "q": "what is the emission factor of HSD",
+      "datasets": [
+        "calculation"
+      ],
+      "must_contain": [
+        "Diesel"
+      ]
+    }
   ]
 }

@@ -55,6 +55,7 @@ DOMAINS = {
     "assignments": {"label": "Assignments", "words": ["assign", "responsible for", "due date", "reminder", "who is filling", "who fills"]},
     "evidence": {"label": "Evidence", "words": ["evidence", "attachment", "attached", "uploaded file", "supporting file", "proof"]},
     "calculation": {"label": "Calculation", "words": ["emission factor", "gwp", "global warming", "calorific", "density", "methodology", "formula", "calculated", "calculation", "ncv", "gcv"]},
+    "environment": {"label": "Environment entries", "words": ["heating", "renewable heating", "discharge", "recycled water", "disposed", "diverted from disposal"]},
     "energy": {"label": "Energy", "words": ["energy", "electricity", "power", "renewable", "solar", "wind", "fuel", "kwh", "mwh", "gigajoule"]},
 }
 EVIDENCE_WORDS = ("evidence", "proof", "prove", "bill", "invoice", "supporting", "support document", "audit trail", "source file", "receipt", "backup", "verify")
