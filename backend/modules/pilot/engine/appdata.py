@@ -48,6 +48,11 @@ DOMAINS = {
     "social": {"label": "Social", "words": ["employee", "worker", "workforce", "female", "women", "gender", "diversity", "headcount", "training hours", "wage", "salary", "human rights", "grievance", "community", "attrition", "new hires"]},
     "governance": {"label": "Governance", "words": ["board", "director", "governance", "ethic", "corruption", "bribery", "whistle", "procurement", "payable", "tax", "polic"]},
     "responses": {"label": "BRSR and GRI responses", "words": ["brsr", "gri ", "gri-", "disclosure", "principle", "questionnaire", "our response", "we reported", "reported in"]},
+    "targets": {"label": "Targets", "words": ["target", "baseline", "net zero", "net-zero", "sbti", "reduction goal"]},
+    "approvals": {"label": "Approvals", "words": ["approv", "reject", "pending", "awaiting", "sign off", "sign-off"]},
+    "assignments": {"label": "Assignments", "words": ["assign", "responsible for", "due date", "reminder", "who is filling", "who fills"]},
+    "evidence": {"label": "Evidence", "words": ["evidence", "attachment", "attached", "uploaded file", "supporting file", "proof"]},
+    "calculation": {"label": "Calculation", "words": ["emission factor", "gwp", "global warming", "calorific", "density", "methodology", "formula", "calculated", "calculation", "ncv", "gcv"]},
     "energy": {"label": "Energy", "words": ["energy", "electricity", "power", "renewable", "solar", "wind", "fuel", "kwh", "mwh", "gigajoule"]},
 }
 EVIDENCE_WORDS = ("evidence", "proof", "prove", "bill", "invoice", "supporting", "support document", "audit trail", "source file", "receipt", "backup", "verify")

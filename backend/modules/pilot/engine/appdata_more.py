@@ -22,6 +22,11 @@ DATASETS = {
     "social": "Social data entries: employees and workers (headcount by gender and type, diversity), training, wages, health and safety, community, human rights, grievances.",
     "governance": "Governance data entries: board, ethics, anti-corruption, policies, procurement, tax and financial governance metrics.",
     "responses": "Answers already written in the BRSR and GRI questionnaires (text and tables) for each financial year.",
+    "targets": "ESG targets: target value, goal, baseline, reporting period, status and the version history of each target.",
+    "approvals": "Approval requests and their status: who submitted, which level they are at, who approved or rejected, comments and dates.",
+    "assignments": "Assignments: who is assigned to fill which category and period, how often, due dates and the approval chain, with assignment history.",
+    "evidence": "Evidence files attached to data entries, BRSR/GRI answers and GHG logs: file names, who uploaded and when.",
+    "calculation": "How figures are calculated: the formula (methodology), emission factors, calorific value, density, conversion factors and the GWP values used.",
     "history": "Version history of data entries and questionnaire answers: who changed what and when, earlier values, reasons.",
 }
 HISTORY_WORDS = ("history", "version", "changed", "change", "previous value", "earlier", "edited", "revised", "modified", "updated", "audit", "original value", "who entered", "who changed")

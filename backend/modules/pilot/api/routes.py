@@ -17,6 +17,7 @@ from ..engine import answer as answer_mod
 from ..engine import evidence
 from ..engine import appdata, ingest, proof
 from ..engine import appdata_more as more
+from ..engine import appdata_ops as ops
 from ..engine.search import Index
 from .access import can_see
 
@@ -136,7 +137,18 @@ async def _candidates(user: User, body: Ask, token: str | None = None) -> tuple[
             if "ghg" in plan["domains"]:
                 facts += [f for f in appdata.ghg_facts(rows) if not plan["fy"] or f["filters"]["fy"] == plan["fy"]]
             facts += more.fuel_facts(rows, terms, plan["fy"])
-        names = await more.user_names(user.org_id) if plan["history"] else {}
+        names = await more.user_names(user.org_id)
+        history = plan["history"]
+        if "targets" in plan["domains"]:
+            facts += await ops.target_facts(user.org_id, terms, plan["fy"], names, history)
+        if "approvals" in plan["domains"]:
+            facts += await ops.approval_facts(user.org_id, terms, plan["fy"], names)
+        if "assignments" in plan["domains"]:
+            facts += await ops.assignment_facts(user.org_id, terms, plan["fy"], names, history)
+        if "evidence" in plan["domains"]:
+            facts += await ops.evidence_facts(user.org_id, terms, plan["fy"], names)
+        if "calculation" in plan["domains"]:
+            facts += await ops.calculation_facts(user.org_id, terms)
         for section in ("social", "governance"):
             if section in plan["domains"]:
                 facts += await more.record_facts(user.org_id, section, terms, plan["fy"], names)
@@ -206,7 +218,7 @@ async def ask(body: Ask, user: User = Depends(current_user)):
             "include_app_data": body.include_app_data, "internal_data": plan, "include_peers": body.include_peers, "mode": body.mode, "passages_shown": [p["id"] for p in shown]}
     if not shown:
         result = {"found": False, "status": "not_found", "blocks": [], "sources": [], "summary_unverified_numbers": [],
-                  "summary": ("No SustainRepo data matches this question. SustainRepo data covers GHG emissions and fuel records, energy, water, waste, safety, social and governance data entries, BRSR and GRI responses, and their version history; "
+                  "summary": ("No SustainRepo data matches this question. SustainRepo data covers GHG emissions and fuel records, energy, water, waste, safety, social and governance data entries, BRSR and GRI responses, targets, approvals, assignments, evidence, calculation methods and factors, and version history; "
                               "documents are not searched while SustainRepo data is on. Switch it off to search your documents.") if body.include_app_data
                   else "Nothing in your documents matches this question."}
         return await _store_answer(user.org_id, {**base, **result, "ai": None}, user.email)
