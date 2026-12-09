@@ -8,19 +8,9 @@ logger = logging.getLogger(__name__)
 
 TOPIC_ID, TOPIC = "306-2016", "Effluents and Waste"
 QUESTIONS = [
-    ("306-1", "Water discharge by quality and destination", "a",
-     "Total volume of planned and unplanned water discharges by destination, and the standards or methods used to decide the quality of the water."),
-    ("306-2", "Waste by type and disposal method", "a",
-     "Total weight of hazardous waste by disposal method (reuse, recycling, composting, recovery, incineration, landfill, on-site storage, other), and how the disposal method was determined."),
-    ("306-2", "Waste by type and disposal method", "b",
-     "Total weight of non-hazardous waste by disposal method (reuse, recycling, composting, recovery, incineration, landfill, on-site storage, other), and how the disposal method was determined."),
     ("306-3", "Significant spills", "a", "Total number and total volume of recorded significant spills."),
     ("306-3", "Significant spills", "b", "The following additional information for each spill that was reported in the organization's financial statements."),
     ("306-3", "Significant spills", "c", "Impacts of significant spills."),
-    ("306-4", "Transport of hazardous waste", "a",
-     "Total weight of hazardous waste transported, imported, exported or treated, and the percentage shipped internationally."),
-    ("306-5", "Water bodies affected by water discharges and/or runoff", "a",
-     "Water bodies and related habitats significantly affected by water discharges or runoff, with their size, protection status and biodiversity value."),
 ]
 
 
@@ -29,6 +19,7 @@ def _key(disclosure: str, letter: str) -> str:
 
 
 async def seed_gri_years() -> None:
+    await db.esg_question_configs.delete_many({"material_topic_id": TOPIC_ID, "question_key": {"$nin": [_key(d, l) for d, _, l, _ in QUESTIONS]}})
     now = datetime.now(timezone.utc).replace(tzinfo=None).isoformat(sep=" ")
     for order, (disclosure, name, letter, text) in enumerate(QUESTIONS, 1):
         await db.esg_question_configs.update_one(

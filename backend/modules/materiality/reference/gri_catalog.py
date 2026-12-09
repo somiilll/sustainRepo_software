@@ -93,7 +93,8 @@ def _build() -> tuple[dict[str, dict], dict[str, dict]]:
         # 304 has no PDF (withdrawn from the consolidated set) - handled below
         fams[fam] = {"family": fam, "kind": "gri", "title": legacy["title"], "theme": theme, "esrs": esrs,
                      "versions": [{"standard": f"GRI {number}", "year": legacy["year"], "effective_from": _parse_date(legacy.get("effective")),
-                                   "provisional": False, "disclosures": _disclosures(legacy)}]}
+                                   "provisional": False,
+                                   "disclosures": [d for d in _disclosures(legacy) if fam != "306-2016" or d["no"] == "306-3"]}]}
     # sector-specific pseudo-families (topics with no GRI topic standard)
     for num, sec in SECTOR_STANDARDS.items():
         for t in sec["topics"]:
