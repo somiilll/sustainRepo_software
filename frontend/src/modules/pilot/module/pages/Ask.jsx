@@ -135,16 +135,16 @@ export default function Ask() {
     const [uploading, setUploading] = useState(false);
     const activeId = thread.length ? thread[thread.length - 1].id : null;
     const pickedAnswer = picked ? thread.find((a) => a.id === picked.id) : undefined;
-    return (<div className="flex h-full">
+    return (<div className="flex h-full min-h-0">
       <HistoryRail activeId={activeId} onNew={reset} onDeleted={(id) => { if (thread.some((a) => a.id === id))
         reset(); }}/>
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <PageHeader icon={<Bot size={22}/>} title="Repo-Pilot" subtitle="Answers from your documents and SustainRepo data, each with proof." actions={<>
             <CreditsBadge />
             {docsEnabled && <button className="btn-primary" onClick={() => setUploading(true)}><Upload size={15}/> Upload</button>}
           </>}/>
 
-        <div className="flex-1 overflow-y-auto px-7 py-6">
+        <div className="min-h-0 flex-1 overflow-y-auto px-7 py-6">
           <div className="mx-auto flex min-h-full max-w-[880px] flex-col space-y-10">
             {thread.length === 0 && !ask.isPending && (<div className="card my-auto p-7">
                 <h2 className="text-[17px] font-semibold text-ink">Ask about your reports and data</h2>
@@ -169,7 +169,7 @@ export default function Ask() {
           </div>
         </div>
 
-        <form onSubmit={submit} className="px-7 pb-5 pt-2">
+        <form onSubmit={submit} className="shrink-0 px-7 pb-5 pt-2">
           <div className="mx-auto max-w-[880px]">
             <div className="rounded-2xl border border-line bg-white shadow-card transition focus-within:border-brand focus-within:ring-2 focus-within:ring-mint">
               <textarea value={question} onChange={(e) => setQuestion(e.target.value)} rows={2} maxLength={2000} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) {

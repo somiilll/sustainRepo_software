@@ -57,6 +57,7 @@ export default function Layout() {
   const isExplicitlyLockedSupplierRoute = isSupplierLockedRoute(location.pathname);
   const isSupplierAssessmentRoute = location.pathname.startsWith('/supplier-assessment');
   const isSupplierAssessmentWorkspace = isSupplier && isSupplierAssessmentRoute;
+  const isPilotPage = location.pathname === '/pilot' || location.pathname.startsWith('/pilot/');
   const supplierGhgIsAssigned = supplierModules?.includes('ghg');
   const requiredSupplierModule = SUPPLIER_MODULE_ROUTES.find(({ path }) => location.pathname === path || location.pathname.startsWith(`${path}/`))?.module;
   const isDisabledSupplierModuleRoute = isSupplier && Array.isArray(supplierModules) && requiredSupplierModule && !supplierModules.includes(requiredSupplierModule);
@@ -160,10 +161,12 @@ export default function Layout() {
             </button>
           </div>
         )}
-        <div className={`flex-1 overflow-y-auto ${isSupplierAssessmentWorkspace ? 'bg-white' : ''}`}>
+        <div className={`min-h-0 flex-1 ${isPilotPage ? 'overflow-hidden' : 'overflow-y-auto'} ${isSupplierAssessmentWorkspace ? 'bg-white' : ''}`}>
             <div
               className={
-                isDashboardPage
+                isPilotPage
+                  ? 'h-full w-full pt-14 lg:pt-0'
+                  : isDashboardPage
                   ? 'w-full px-4 pt-14 pb-4 lg:px-5 lg:pt-0'
                   : isSupplierAssessmentRoute
                     ? 'w-full px-4 pb-4 pt-14 lg:px-5 lg:pt-4'
