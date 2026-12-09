@@ -13,6 +13,8 @@ from datetime import date
 
 from shared.database.mongo import db as app_db
 
+from . import periods
+
 DATASETS = {
     "ghg": "GHG emission records: one row per fuel or activity entered, with category, fuel type, quantity, unit, facility, month and tCO2e. Use for fuel consumed (diesel, petrol, gas, coal), activity data and emissions.",
     "energy": "Energy totals for a financial year: electricity, renewable and non-renewable energy.",
@@ -140,12 +142,12 @@ def _shares(values: dict) -> list[str]:
     return out
 
 
-async def record_facts(org_id: str, section: str, terms: list[str], fy: str | None, users: dict) -> list[dict]:
+async def record_facts(org_id: str, section: str, terms: list[str], fy: str | None, users: dict, window: tuple[str, str] | None = None) -> list[dict]:
     """Current social or governance data entries whose category, sub-category, field names or values match the question."""
     facts = []
     async for r in app_db[f"{section}_records"].find({"org_id": org_id, "is_current": {"$ne": False}}, {"_id": 0}):
         year = fy_of(r.get("reporting_period"))
-        if fy and year and year != fy:
+        if (fy and year and year != fy) or not periods.overlaps(periods.months_of(r.get("reporting_period")), window):
             continue
         fields = {k: v for k, v in (r.get("field_values") or {}).items() if v not in ("", None) and not k.endswith("_unit") and isinstance(v, (int, float, str))}
         head = f"{r.get('category')} / {r.get('subcategory')}"

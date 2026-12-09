@@ -18,6 +18,7 @@ from ..engine import evidence
 from ..engine import appdata, ingest, proof
 from ..engine import appdata_more as more
 from ..engine import appdata_ops as ops
+from ..engine import periods as periods_mod
 from ..engine.search import Index
 from .access import can_see
 
@@ -100,8 +101,84 @@ class Ask(BaseModel):
     question: str = Field(min_length=3, max_length=2000)
     doc_ids: list[str] | None = None          # search exactly these documents (peer reports included if named)
     include_app_data: bool = True
+    period: str | None = Field(default=None, max_length=40)      # a period picked from a clarifying question, used instead of reading one from the words
     mode: str = Field(default="standard", pattern="^(standard|deep)$")   # reasoning depth: Standard or Deep
     include_peers: bool = False               # with no doc_ids: also search peer reports, not only the organisation's own
+
+
+async def _facts_for(user: User, plan: dict, terms: list[str], token: str | None, fy: str | None, window: tuple[str, str] | None, label: str = "") -> list[dict]:
+    """Everything SustainRepo holds on the question for one financial year, or one window of months; with neither, for all years."""
+    facts = []
+    domains, history = plan["domains"], plan["history"]
+    if {"ghg", "energy"} & set(domains):
+        rows = await get_adapter().ghg_records(user.org_id, token)
+        if window:
+            rows = [r for r in rows if window[0] <= r["period"] <= window[1]]
+        rowed = []
+        if "ghg" in domains:
+            rowed += [f for f in appdata.ghg_facts(rows) if not fy or f["filters"]["fy"] == fy]
+        rowed += more.fuel_facts(rows, terms, fy)
+        for f in rowed:
+            if window:
+                f["text"] = f["text"].rstrip(".") + f", {label} only."
+        facts += rowed
+    names = await more.user_names(user.org_id)
+    if "targets" in domains:
+        facts += await ops.target_facts(user.org_id, terms, fy, names, history)
+    if "approvals" in domains:
+        facts += await ops.approval_facts(user.org_id, terms, fy, names)
+    if "assignments" in domains:
+        facts += await ops.assignment_facts(user.org_id, terms, fy, names, history)
+    if "evidence" in domains:
+        facts += await ops.evidence_facts(user.org_id, terms, fy, names)
+    if "calculation" in domains:
+        facts += await ops.calculation_facts(user.org_id, terms)
+    for section in ("social", "governance"):
+        if section in domains:
+            facts += await more.record_facts(user.org_id, section, terms, fy, names, window)
+    facts += await more.response_facts(user.org_id, terms, fy, strict="responses" not in domains)
+    if history:
+        facts += await more.history_facts(user.org_id, terms, fy, names)
+    if fy or not window:
+        facts += await appdata.kpi_facts(get_adapter(), user.org_id, domains, fy or appdata.current_fy(), token)
+    return facts
+
+
+def _dated(facts: list[dict]) -> list[dict]:
+    return [f for f in facts if (f.get("filters") or {}).get("fy")]
+
+
+async def _by_period(user: User, body: Ask, plan: dict, terms: list[str], token: str | None) -> list[dict]:
+    """Facts for the period named in the question (any style), or a question back when the period is unclear or has no data."""
+    periods, alt = periods_mod.parse(body.period or body.question)
+    plan["periods"] = [p["label"] for p in periods]
+    plan["fy"] = periods[0]["fy"] if len(periods) == 1 and periods[0]["kind"] == "fy" else None
+    if not periods:
+        return await _facts_for(user, plan, terms, token, None, None)
+    if alt:      # a single year such as FY 2025 could be FY 2024-2025 or FY 2025-2026: use the one that has data, ask when both do
+        got = {fy: await _facts_for(user, plan, terms, token, fy, None) for fy in alt}
+        have = [fy for fy, fs in got.items() if _dated(fs)]
+        if len(have) == 2:
+            plan["clarify"] = {"message": "That year could mean two financial years, and SustainRepo has data for both. Which one do you mean?",
+                               "choices": [{"label": fy, "period": fy} for fy in have]}
+            return []
+        if have:
+            plan["periods"], plan["fy"] = [have[0]], have[0]
+            return got[have[0]]
+        periods = [{"kind": "fy", "label": fy, "fy": fy} for fy in alt]
+    facts = []
+    for pr in periods:
+        window = (pr["start"], pr["end"]) if pr["kind"] != "fy" and pr.get("start") else None
+        facts += await _facts_for(user, plan, terms, token, None if pr["kind"] == "cy" else pr["fy"], window, pr["label"])
+    if _dated(facts) or not plan["domains"]:
+        return facts
+    others = _dated(await _facts_for(user, plan, terms, token, None, None))
+    years = sorted({f["filters"]["fy"] for f in others})
+    if years:
+        plan["clarify"] = {"message": f"SustainRepo has no data on this for {', '.join(p['label'] for p in periods)}. It does have data for {', '.join(years[:6])}. Which period would you like?",
+                           "choices": [{"label": y, "period": y} for y in years[:6]]}
+        return []
+    return facts
 
 
 async def _candidates(user: User, body: Ask, token: str | None = None) -> tuple[list[dict], dict]:
@@ -130,35 +207,7 @@ async def _candidates(user: User, body: Ask, token: str | None = None) -> tuple[
             except ai.AIUnavailable:
                 pass
         plan["terms"], plan["history"] = terms, more.wants_history(body.question) or "history" in plan["domains"]
-        fy = plan["fy"] or appdata.current_fy()
-        facts = []
-        if {"ghg", "energy"} & set(plan["domains"]):
-            rows = await get_adapter().ghg_records(user.org_id, token)
-            if "ghg" in plan["domains"]:
-                facts += [f for f in appdata.ghg_facts(rows) if not plan["fy"] or f["filters"]["fy"] == plan["fy"]]
-            facts += more.fuel_facts(rows, terms, plan["fy"])
-        names = await more.user_names(user.org_id)
-        history = plan["history"]
-        if "targets" in plan["domains"]:
-            facts += await ops.target_facts(user.org_id, terms, plan["fy"], names, history)
-        if "approvals" in plan["domains"]:
-            facts += await ops.approval_facts(user.org_id, terms, plan["fy"], names)
-        if "assignments" in plan["domains"]:
-            facts += await ops.assignment_facts(user.org_id, terms, plan["fy"], names, history)
-        if "evidence" in plan["domains"]:
-            facts += await ops.evidence_facts(user.org_id, terms, plan["fy"], names)
-        if "calculation" in plan["domains"]:
-            facts += await ops.calculation_facts(user.org_id, terms)
-        for section in ("social", "governance"):
-            if section in plan["domains"]:
-                facts += await more.record_facts(user.org_id, section, terms, plan["fy"], names)
-        asked = await more.response_facts(user.org_id, terms, plan["fy"], strict="responses" not in plan["domains"])
-        if asked and "responses" not in plan["domains"]:      # questionnaire answers whose question wording matches are always searched too
-            plan["domains"] = [*plan["domains"], "responses"]
-        facts += asked
-        if plan["history"]:
-            facts += await more.history_facts(user.org_id, terms, plan["fy"], names)
-        facts += await appdata.kpi_facts(get_adapter(), user.org_id, plan["domains"], fy, token)
+        facts = await _by_period(user, body, plan, terms, token)
         for f in facts:
             f["wants_evidence"] = plan["wants_evidence"]
         found += facts
@@ -212,10 +261,16 @@ def pick_passages(ranked: list[tuple[dict, float]], top_k: int) -> list[dict]:
 async def ask(body: Ask, user: User = Depends(current_user)):
     await assert_access(user.org_id, "repo_pilot.internal_data_ai" if body.include_app_data else "repo_pilot.data_retrieval")
     await credits.require(user.org_id)
+    if body.period:
+        body.question = periods_mod.reword(body.question, body.period)
     candidates, plan = await _candidates(user, body)
     shown = pick_passages(Index(candidates).search(body.question, 60), settings.top_k)
     base = {"question": body.question, "title": body.question[:120], "doc_ids": body.doc_ids,
             "include_app_data": body.include_app_data, "internal_data": plan, "include_peers": body.include_peers, "mode": body.mode, "passages_shown": [p["id"] for p in shown]}
+    if plan.get("clarify"):
+        c = plan.pop("clarify")
+        result = {"found": False, "status": "needs_choice", "blocks": [], "sources": [], "summary_unverified_numbers": [], "summary": c["message"], "choices": c["choices"]}
+        return await _store_answer(user.org_id, {**base, **result, "ai": None}, user.email)
     if not shown:
         result = {"found": False, "status": "not_found", "blocks": [], "sources": [], "summary_unverified_numbers": [],
                   "summary": ("No SustainRepo data matches this question. SustainRepo data covers GHG emissions and fuel records, energy, water, waste, safety, social and governance data entries, BRSR and GRI responses, targets, approvals, assignments, evidence, calculation methods and factors, and version history; "

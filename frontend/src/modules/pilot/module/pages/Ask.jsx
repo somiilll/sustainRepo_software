@@ -106,8 +106,8 @@ export default function Ask() {
         }
     }, [past.data]);
     const ask = useMutation({
-        mutationFn: (q) => api.post("/ask", {
-            question: q, include_app_data: appData, mode: getMode(),
+        mutationFn: ({ q, period }) => api.post("/ask", {
+            question: q, period: period ?? null, include_app_data: appData, mode: getMode(),
             doc_ids: scope === "custom" ? docIds : scope === "peers" ? peerIds : null, include_peers: scope === "all",
         }),
         onSuccess: (a) => {
@@ -127,8 +127,10 @@ export default function Ask() {
         if (text.length < 3 || ask.isPending || noCredits || nothingToSearch)
             return;
         setQuestion("");
-        ask.mutate(text);
+        ask.mutate({ q: text });
     };
+    const choose = (a, period) => { if (!ask.isPending)
+        ask.mutate({ q: a.question, period }); };
     const submit = (e) => { e.preventDefault(); send(question); };
     const reset = () => { setThread([]); setPicked(null); setQuestion(""); ask.reset(); setUploading(false); if (answerId)
         nav("/pilot"); };
@@ -159,9 +161,9 @@ export default function Ask() {
                 </div>
                 {docsEnabled && ownCount === 0 && <button type="button" onClick={() => setUploading(true)} className="btn-primary mt-5"><Files size={15}/> Upload a document</button>}
               </div>)}
-            {thread.map((a) => (<div key={a.id} className="border-t border-line pt-10 first:border-t-0 first:pt-0" data-testid="chat-turn"><AnswerCard answer={a} active={picked?.id === a.id ? picked.n : null} onPick={(n) => setPicked({ id: a.id, n })}/></div>))}
+            {thread.map((a) => (<div key={a.id} className="border-t border-line pt-10 first:border-t-0 first:pt-0" data-testid="chat-turn"><AnswerCard answer={a} onChoose={(period) => choose(a, period)} active={picked?.id === a.id ? picked.n : null} onPick={(n) => setPicked({ id: a.id, n })}/></div>))}
             {ask.isPending && (<div className="space-y-3">
-                <div className="flex justify-end"><div className="max-w-[80%] rounded-2xl rounded-br-md bg-brand px-4 py-2.5 text-[14.5px] text-white">{ask.variables}</div></div>
+                <div className="flex justify-end"><div className="max-w-[80%] rounded-2xl rounded-br-md bg-brand px-4 py-2.5 text-[14.5px] text-white">{ask.variables?.q}</div></div>
                 <div className="card flex items-center gap-3 p-5 text-sm text-ink-soft"><Loader2 size={16} className="animate-spin text-brand"/> Searching, writing the answer and checking each source</div>
               </div>)}
             <ErrorNote error={ask.error ?? past.error}/>

@@ -18,7 +18,7 @@ export function answerNotes(a) {
     const own = (a.note ?? "").trim();
     return [...(own ? [own] : []), ...(a.notes ?? [])];
 }
-export function AnswerCard({ answer, active, onPick }) {
+export function AnswerCard({ answer, active, onPick, onChoose }) {
     const notes = answerNotes(answer);
     const groups = groupSources(answer.sources);
     const manyDocs = new Set(groups.filter((g) => g.kind === "page").map((g) => g.doc_id)).size > 1;
@@ -45,6 +45,9 @@ export function AnswerCard({ answer, active, onPick }) {
         <p className="text-[15px] leading-relaxed text-ink">
           <Cited text={answer.summary} sources={answer.sources} onPick={onPick} active={active}/>
         </p>
+        {answer.choices?.length > 0 && (<div className="mt-3 flex flex-wrap gap-2" data-testid="answer-choices">
+            {answer.choices.map((c) => (<button type="button" key={c.period} onClick={() => onChoose?.(c.period)} data-testid={`answer-choice-${c.period.replace(/\s+/g, "-")}`} className="rounded-full border border-line bg-white px-3.5 py-1.5 text-[13px] font-medium text-ink transition hover:border-brand hover:bg-mint">{c.label}</button>))}
+          </div>)}
         {answer.blocks.length > 0 && (<div className="mt-4 space-y-4">
             {answer.blocks.map((b, i) => <BlockView key={i} block={b} sources={answer.sources} onPick={onPick} active={active}/>)}
           </div>)}
