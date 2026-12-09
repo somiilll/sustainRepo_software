@@ -140,8 +140,10 @@ async def _candidates(user: User, body: Ask, token: str | None = None) -> tuple[
         for section in ("social", "governance"):
             if section in plan["domains"]:
                 facts += await more.record_facts(user.org_id, section, terms, plan["fy"], names)
-        if "responses" in plan["domains"]:
-            facts += await more.response_facts(user.org_id, terms, plan["fy"])
+        asked = await more.response_facts(user.org_id, terms, plan["fy"], strict="responses" not in plan["domains"])
+        if asked and "responses" not in plan["domains"]:      # questionnaire answers whose question wording matches are always searched too
+            plan["domains"] = [*plan["domains"], "responses"]
+        facts += asked
         if plan["history"]:
             facts += await more.history_facts(user.org_id, terms, plan["fy"], names)
         facts += await appdata.kpi_facts(get_adapter(), user.org_id, plan["domains"], fy, token)

@@ -28,7 +28,7 @@ HISTORY_WORDS = ("history", "version", "changed", "change", "previous value", "e
 _UNITS = {"l": ("litres", 1), "litre": ("litres", 1), "litres": ("litres", 1), "liter": ("litres", 1), "liters": ("litres", 1), "kl": ("litres", 1000), "kilolitre": ("litres", 1000),
           "kilolitres": ("litres", 1000), "m3": ("litres", 1000), "m³": ("litres", 1000), "kg": ("kg", 1), "t": ("kg", 1000), "tonne": ("kg", 1000), "tonnes": ("kg", 1000), "tons": ("kg", 1000)}
 STOP = set("""what which where when who whom whose how much many does did the our this that these those have has had with from into for and are was were been being
-is of in on at to by an a as or it its their there than then total number value values data record records show tell give list please about during over under per""".split())
+is of in on at to by an a as or it its their there than then any org organisation organization company entity total number value values data record records show tell give list please about during over under per""".split())
 MAX_FACTS = 30
 
 
@@ -159,29 +159,33 @@ async def record_facts(org_id: str, section: str, terms: list[str], fy: str | No
 
 def _value_text(v) -> str:
     if isinstance(v, list):
-        return " | ".join(", ".join(f"{_label(k)}: {x}" for k, x in row.items()) if isinstance(row, dict) else str(row) for row in v)[:600]
+        return " | ".join(_value_text(x) for x in v)[:600]
     if isinstance(v, dict):
-        return ", ".join(f"{_label(k)}: {x}" for k, x in v.items())[:600]
+        return ", ".join(f"{_label(k)}: {_value_text(x)}" for k, x in v.items())[:600]
     return str(v)[:600]
 
 
-async def response_facts(org_id: str, terms: list[str], fy: str | None) -> list[dict]:
-    """Answers written in the BRSR and GRI questionnaires whose question or answer matches the question."""
+async def response_facts(org_id: str, terms: list[str], fy: str | None, strict: bool = False) -> list[dict]:
+    """Answers written in the BRSR and GRI questionnaires. Matched on the full question wording and the answer; when strict, only questions whose wording shares at least two words with the user's question."""
     rows = [r async for r in app_db.organization_esg_responses.find({"org_id": org_id, "value": {"$nin": [None, "", []]}}, {"_id": 0})]
-    labels = {c["question_key"]: (c.get("description") or c.get("disclosure_name") or "") async for c in app_db.esg_question_configs.find(
-        {"question_key": {"$in": [r["question_key"] for r in rows]}}, {"_id": 0, "question_key": 1, "description": 1, "disclosure_name": 1})}
-    facts = []
+    labels = {c["question_key"]: (c.get("question") or c.get("description") or c.get("disclosure_name") or "") async for c in app_db.esg_question_configs.find(
+        {"question_key": {"$in": [r["question_key"] for r in rows]}}, {"_id": 0, "question_key": 1, "question": 1, "description": 1, "disclosure_name": 1})}
+    scored = []
     for r in rows:
         if fy and r.get("reporting_year") != fy:
             continue
-        label = labels.get(r["question_key"]) or _label(re.sub(r"^(brsr|gri|env|soc|gov)_", "", r["question_key"]))
+        label = labels.get(r["question_key"]) or _label(re.sub(r"^(brsr|gri|env|soc|gov|p\d+)_", "", r["question_key"]))
         answer = _value_text(r["value"])
-        if terms and not _hit(f"{label} {r['question_key']} {answer}", terms):
+        in_question = sum(_hit(label, [t]) for t in terms)
+        if strict and in_question < min(2, len(terms)):
             continue
-        facts.append(_fact(f"r:resp:{r['question_key']}:{r.get('reporting_year')}", f"{r['framework']} response",
-                           f"{r['framework']} answer in SustainRepo, {r.get('reporting_year')} ({r.get('section')}), {label[:300]}: {answer} (status {r.get('status')}).",
-                           "/esg-questionnaire", [r["question_key"]], {"fy": r.get("reporting_year"), "framework": r["framework"]}))
-    return facts[:MAX_FACTS]
+        if not strict and terms and not _hit(f"{label} {r['question_key']} {answer}", terms):
+            continue
+        scored.append((in_question, _fact(f"r:resp:{r['question_key']}:{r.get('reporting_year')}", f"{r['framework']} response",
+                                          f"{r['framework']} answer in SustainRepo, {r.get('reporting_year')} ({r.get('section')}), question: {label[:300]} Answer: {answer} (status {r.get('status')}).",
+                                          "/esg-questionnaire", [r["question_key"]], {"fy": r.get("reporting_year"), "framework": r["framework"]})))
+    scored.sort(key=lambda x: -x[0])
+    return [f for _, f in scored[:8 if strict else MAX_FACTS]]
 
 
 async def history_facts(org_id: str, terms: list[str], fy: str | None, users: dict) -> list[dict]:
