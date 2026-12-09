@@ -19,7 +19,7 @@ export const GRITopicCard = ({ topic, answered, total, showMaterial, open, onTog
             {showMaterial && <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-200">Material</Badge>}
           </div>
           <p className="text-sm text-text-muted">
-            {topic.standard?.startsWith('MA-') ? 'Custom topic · ' : topic.standard ? `GRI ${topic.standard} · ` : ''}{topic.disclosures.length} disclosures · {total} questions
+            {topic.standard?.startsWith('MA-') ? 'Custom topic · ' : topic.standard ? `GRI ${topic.standard.replace(/-\d{4}$/, '')} · ` : ''}{topic.disclosures.length} disclosures · {total} questions
           </p>
         </div>
         <div className="hidden sm:flex items-center gap-3 shrink-0">

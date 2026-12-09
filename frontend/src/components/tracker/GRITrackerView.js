@@ -137,7 +137,7 @@ export function GRILedger({ sections, renderPanel, onAssign, onRemind, reminding
       if (!map.has(key)) map.set(key, { id: key, name: s.topic_name || `GRI ${key}`, sections: [] });
       map.get(key).sections.push(s);
     });
-    return [...map.values()].sort((a, b) => (Number.isNaN(Number(a.id)) || Number.isNaN(Number(b.id)) ? String(a.id).localeCompare(String(b.id)) : Number(a.id) - Number(b.id)));
+    return [...map.values()].sort((a, b) => (Number.isNaN(parseInt(a.id, 10)) || Number.isNaN(parseInt(b.id, 10)) ? String(a.id).localeCompare(String(b.id)) : parseInt(a.id, 10) - parseInt(b.id, 10) || String(a.id).localeCompare(String(b.id))));
   }, [sections]);
 
   return (
@@ -148,7 +148,7 @@ export function GRILedger({ sections, renderPanel, onAssign, onRemind, reminding
       {groups.map((group) => (
         <div key={group.id} data-testid={`gri-topic-group-${group.id}`}>
           <div className="flex items-center gap-3 border-b border-stone-200 bg-stone-100/70 px-5 py-2.5">
-            <span className="rounded-md bg-stone-900 px-2 py-0.5 text-xs font-semibold tabular-nums text-white">{group.id}</span>
+            <span className="rounded-md bg-stone-900 px-2 py-0.5 text-xs font-semibold tabular-nums text-white">{String(group.id).replace(/-\d{4}$/, '')}</span>
             <span className="text-sm font-semibold text-stone-900">{group.name}</span>
           </div>
           {group.sections.map((s) => {

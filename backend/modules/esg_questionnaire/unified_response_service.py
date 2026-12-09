@@ -305,7 +305,9 @@ class UnifiedResponseService:
         
         if approval_status:
             update_fields["approval_status"] = approval_status
-        
+        if framework == "GRI" and (cfg := await self._configs.find_one({"question_key": question_key}, {"_id": 0, "standard_year": 1})) and cfg.get("standard_year"):
+            update_fields["standard_year"] = cfg["standard_year"]
+
         result = await self._collection.update_one(
             {
                 "org_id": org_id,
@@ -359,7 +361,9 @@ class UnifiedResponseService:
         
         if approval_status:
             sub_data["approval_status"] = approval_status
-        
+        cfg = await self._configs.find_one({"question_key": parent_key}, {"_id": 0, "standard_year": 1}) if framework == "GRI" else None
+        year_fields = {"standard_year": cfg["standard_year"]} if cfg and cfg.get("standard_year") else {}
+
         result = await self._collection.update_one(
             {
                 "org_id": org_id,
@@ -368,6 +372,7 @@ class UnifiedResponseService:
             },
             {
                 "$set": {
+                    **year_fields,
                     f"sub_responses.{sub_key}": sub_data,
                     "framework": framework,
                     "section": section,

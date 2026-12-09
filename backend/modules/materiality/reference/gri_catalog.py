@@ -19,6 +19,7 @@ Versioning
 from __future__ import annotations
 
 import json
+import re
 from datetime import date, datetime
 from pathlib import Path
 
@@ -32,7 +33,7 @@ _META: dict[str, tuple[str, list[str]]] = {
     "101": ("Environment", ["E4"]), "102": ("Environment", ["E1"]), "103": ("Environment", ["E1"]),
     "205": ("Governance", ["G1"]), "206": ("Governance", ["G1"]), "207": ("Economic", ["G1"]),
     "301": ("Environment", ["E5"]), "302": ("Environment", ["E1"]), "303": ("Environment", ["E3"]), "304": ("Environment", ["E4"]),
-    "305": ("Environment", ["E1", "E2"]), "306": ("Environment", ["E5"]), "308": ("Environment", ["E1", "E2", "E3", "E4", "E5"]),
+    "305": ("Environment", ["E1", "E2"]), "306": ("Environment", ["E5"]), "306-2016": ("Environment", ["E2", "E3"]), "308": ("Environment", ["E1", "E2", "E3", "E4", "E5"]),
     "401": ("Social", ["S1"]), "402": ("Social", ["S1"]), "403": ("Social", ["S1"]), "404": ("Social", ["S1"]), "405": ("Social", ["S1"]),
     "406": ("Social", ["S1"]), "407": ("Social", ["S1", "S2"]), "408": ("Social", ["S1", "S2"]), "409": ("Social", ["S1", "S2"]),
     "410": ("Social", ["S3"]), "411": ("Social", ["S3"]), "413": ("Social", ["S3"]), "414": ("Social", ["S2"]), "415": ("Governance", ["G1"]),
@@ -42,7 +43,7 @@ _META: dict[str, tuple[str, list[str]]] = {
 _REPLACED_BY = {"304": "101", "305": "102", "302": "103"}
 RETAINED = {"305": ["305-6", "305-7"]}
 # the legacy-standard year used (GRI 306 exists as 2016 and 2020; 2020 is in force)
-_LEGACY_YEAR = {"306": "2020"}
+_LEGACY_YEAR = {"306": "2020", "306-2016": "2016"}   # 306-2016: the earlier Effluents and Waste standard, a topic of its own
 
 _MONTHS = {m: i for i, m in enumerate(["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"], 1)}
 
@@ -87,10 +88,11 @@ SECTOR_TOPIC_MAP: list[tuple[str, list[str]]] = [
 def _build() -> tuple[dict[str, dict], dict[str, dict]]:
     fams: dict[str, dict] = {}
     for fam, (theme, esrs) in _META.items():
-        legacy = next(s for s in _STD[fam] if s["year"] == _LEGACY_YEAR.get(fam, s["year"]))
+        number = fam.split("-")[0]
+        legacy = next(s for s in _STD[number] if s["year"] == _LEGACY_YEAR.get(fam, s["year"]))
         # 304 has no PDF (withdrawn from the consolidated set) - handled below
         fams[fam] = {"family": fam, "kind": "gri", "title": legacy["title"], "theme": theme, "esrs": esrs,
-                     "versions": [{"standard": f"GRI {fam}", "year": legacy["year"], "effective_from": _parse_date(legacy.get("effective")),
+                     "versions": [{"standard": f"GRI {number}", "year": legacy["year"], "effective_from": _parse_date(legacy.get("effective")),
                                    "provisional": False, "disclosures": _disclosures(legacy)}]}
     # sector-specific pseudo-families (topics with no GRI topic standard)
     for num, sec in SECTOR_STANDARDS.items():
@@ -129,8 +131,6 @@ _STD.setdefault("304", [{"standard": "GRI 304", "year": "2016", "title": "Biodiv
     {"no": "304-4", "title": "IUCN Red List species and national conservation list species"}]}])
 
 FAMILIES, GENERAL = _build()
-# GRI Reporting also asks the 2016 "Significant spills" disclosure under GRI 306 (kept next to the 2020 standard)
-FAMILIES["306"]["versions"][0]["disclosures"].append({"no": "306-3 (2016)", "id": disc_id("306-3", "2016"), "title": "Significant spills"})
 GRI3_NO_MGMT = "3-3: 2021"
 
 
@@ -167,7 +167,7 @@ def library(fy: str | None = None) -> list[dict]:
         v = standard_for(f["family"], fy_end(fy) if fy else date.today())
         out.append({"family": f["family"], "kind": f["kind"], "title": f["title"], "theme": f["theme"], "esrs": f["esrs"],
                     "standard": v["standard"], "year": v["year"], "disclosure_count": len(v["disclosures"])})
-    return sorted(out, key=lambda x: (x["kind"] != "gri", [int(p) for p in x["family"].split(".")]))
+    return sorted(out, key=lambda x: (x["kind"] != "gri", [int(p) for p in re.split(r"[.-]", x["family"])]))
 
 
 def fy_end(fy: str) -> date:

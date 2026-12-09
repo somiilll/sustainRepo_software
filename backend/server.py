@@ -4120,6 +4120,11 @@ async def startup_event():
         await seed_gri_foundation()
     except Exception:
         logging.getLogger(__name__).exception("GRI 1/3 seed failed")
+    try:
+        from modules.esg_questionnaire.gri_years_seed import seed_gri_years
+        await seed_gri_years()
+    except Exception:
+        logging.getLogger(__name__).exception("GRI standard years seed failed")
     global mis_reports_scheduler_task
     mis_reports_scheduler_task = asyncio.create_task(run_mis_reports_scheduler())
 

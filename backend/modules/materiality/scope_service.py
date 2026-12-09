@@ -44,12 +44,16 @@ async def approved_disclosure_ids(org_id: str, reporting_period: str) -> Optiona
         return None
     from .api.routes import _scope_payload
     payload = await _scope_payload(org_id, db.clean(sdoc))
-    return {disclosure_key(i) for i in payload["match_ids"]}
+    return set(payload["match_ids"])
 
 
 def in_scope(config: dict, ids: Set[str]) -> bool:
-    key = disclosure_key(config.get("disclosure_id") or "")
-    return key in ids or key.startswith("1-")
+    key, year = disclosure_key(config.get("disclosure_id") or ""), config.get("standard_year")
+    if key.startswith("1-"):
+        return True
+    if year:
+        return f"{key}: {year}" in ids
+    return any(i.split(":")[0] == key for i in ids)
 
 
 async def reportable_families() -> dict:

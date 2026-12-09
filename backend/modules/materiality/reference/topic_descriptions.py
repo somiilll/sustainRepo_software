@@ -18,6 +18,7 @@ DESCRIPTIONS: dict[str, str] = {
     "304": "Operations near protected or high-biodiversity areas and effects on species and habitats.",
     "305": "Greenhouse gas emissions (Scope 1, 2 and 3), emission intensity, ozone-depleting substances and air pollutants.",
     "306": "Waste generated, how it is diverted from or sent to disposal, and the significant impacts of waste.",
+    "306-2016": "Water discharges, waste by type and disposal method, significant spills, transport of hazardous waste and water bodies affected by discharges.",
     "308": "Screening of suppliers for environmental impacts and action on negative findings.",
     "401": "New hires and turnover, benefits for full-time staff and parental leave.",
     "402": "Notice periods given to employees and workers before significant operational changes.",

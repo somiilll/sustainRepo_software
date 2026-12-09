@@ -450,7 +450,7 @@ def _topic_doc(aid: str, family: str | None, body: dict) -> dict:
         if not f:
             raise HTTPException(400, f"Unknown GRI topic family {family}")
         return {"assessment_id": aid, "family": family, "name": body.get("name") or f["title"], "theme": f["theme"], "esrs": f["esrs"],
-                "disclosures": [], "source": body.get("source", "library"), "reasons": body.get("reasons", [])}
+                "standard_year": f["versions"][0]["year"], "disclosures": [], "source": body.get("source", "library"), "reasons": body.get("reasons", [])}
     if not body.get("name"):
         raise HTTPException(400, "A custom topic needs a name")
     section = body.get("section")

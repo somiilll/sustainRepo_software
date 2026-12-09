@@ -19,7 +19,7 @@ The text is in Simplified Technical English (ASD-STE100).
 - **Type**: the data type in MongoDB. A name with a dot, for example `address.city`, is a field inside an object.
 - **Present**: `always` means all sampled documents have the field. `some` means only a part of them have it.
 
-Collections: 193. Last made: 2026-12-08.
+Collections: 193. Last made: 2026-12-09.
 
 ## Collection list
 
@@ -291,7 +291,7 @@ Stores the documents that users upload to the AI features (Repo-Pilot AI and Pee
 | `id` | string | always |
 | `created_at` | string | always |
 | `created_by` | string | always |
-| `credits` | integer | always |
+| `credits` | integer, number | always |
 | `feature` | string | always |
 | `filename` | string | always |
 | `image_only_pages` | list | always |
@@ -2124,6 +2124,7 @@ Stores the questions of the frameworks, with their sub-questions and settings. Q
 | `required` | boolean | some |
 | `response_mode` | string | always |
 | `section` | string | always |
+| `standard_year` | string | some |
 | `static_note` | string | some |
 | `sub_questions` | list of objects | some |
 | `table_columns` | list of objects | some |
@@ -2807,38 +2808,20 @@ Stores the materiality assessments of organizations. Each assessment has a type 
 
 | Field | Type | Present |
 | --- | --- | --- |
-| `id` | string | expected |
-| `approval_note` | string | expected |
-| `approved_at` | string | expected |
-| `approved_by` | string | expected |
-| `approved_seq` | integer | expected |
-| `created_at` | string | expected |
-| `created_by` | string | expected |
-| `fy` | string | expected |
-| `name` | string | expected |
-| `org_id` | string | expected |
-| `sector` | string | expected |
-| `settings` | object, object (changing keys) | expected |
-| `settings.business_mode` | string | expected |
-| `settings.criteria_weights` | object | expected |
-| `settings.cutoff_rationale` | string | expected |
-| `settings.material_rule` | string | expected |
-| `settings.modes` | list | expected |
-| `settings.scale` | integer | expected |
-| `settings.survey_about` | string | expected |
-| `settings.survey_contact` | string | expected |
-| `settings.survey_deadline` | string | expected |
-| `settings.survey_instructions` | string | expected |
-| `settings.x_threshold` | number | expected |
-| `settings.y_threshold` | number | expected |
-| `status` | string | expected |
-| `step` | integer | expected |
-| `submitted_by` | string | expected |
-| `subsector` | string | expected |
-| `survey_token` | string | expected |
-| `type` | string | expected |
-| `updated_at` | string | expected |
-| `first_published_at` | string | expected |
+| `id` | string | always |
+| `created_at` | string | always |
+| `created_by` | string | always |
+| `fy` | string | always |
+| `name` | string | always |
+| `org_id` | string | always |
+| `sector` | string | always |
+| `settings` | object (changing keys) | always |
+| `status` | string | always |
+| `step` | integer | always |
+| `subsector` | string | always |
+| `survey_token` | string | always |
+| `type` | string | always |
+| `updated_at` | string | always |
 
 ### ma_audit
 
@@ -2846,80 +2829,22 @@ Stores the audit log of the materiality module. It starts when an assessment is 
 
 | Field | Type | Present |
 | --- | --- | --- |
-| `id` | string | expected |
-| `action` | string | expected |
-| `after` | object, object (changing keys) | expected |
-| `after.action` | string | expected |
-| `after.always_on` | list | expected |
-| `after.approved_at` | string | expected |
-| `after.approved_by` | string | expected |
-| `after.ask` | string | expected |
-| `after.ask_financial` | boolean | expected |
-| `after.assessment_id` | string | expected |
-| `after.assessment_name` | string | expected |
-| `after.audience` | string | expected |
-| `after.brsr_core` | boolean | expected |
-| `after.by` | string | expected |
-| `after.count` | integer | expected |
-| `after.created_at` | string | expected |
-| `after.created_by` | string | expected |
-| `after.disclosure` | string | expected |
-| `after.disclosures` | list | expected |
-| `after.email` | string | expected |
-| `after.email_count` | integer | expected |
-| `after.entered_by` | string | expected |
-| `after.esrs` | list | expected |
-| `after.family` | string | expected |
-| `after.fy` | string | expected |
-| `after.group_id` | string | expected |
-| `after.id` | string | expected |
-| `after.kind` | string | expected |
-| `after.label` | string | expected |
-| `after.last_email_at` | null | expected |
-| `after.last_email_status` | null | expected |
-| `after.material_topics` | list of objects | expected |
-| `after.name` | string | expected |
-| `after.org_id` | string | expected |
-| `after.reason` | string | expected |
-| `after.reasons` | list | expected |
-| `after.responded_at` | null | expected |
-| `after.scope_id` | string | expected |
-| `after.sector` | string | expected |
-| `after.seq` | integer | expected |
-| `after.settings` | object, object (changing keys) | expected |
-| `after.snapshot` | object | expected |
-| `after.source` | string | expected |
-| `after.status` | string | expected |
-| `after.step` | integer | expected |
-| `after.submitted_by` | string | expected |
-| `after.subsector` | string | expected |
-| `after.survey_token` | string | expected |
-| `after.theme` | string | expected |
-| `after.token` | string | expected |
-| `after.type` | string | expected |
-| `after.updated_at` | string | expected |
-| `after.weight` | number | expected |
-| `at` | string | expected |
-| `before` | null, object | expected |
-| `before.created_at` | string | expected |
-| `before.created_by` | string | expected |
-| `before.fy` | string | expected |
-| `before.id` | string | expected |
-| `before.name` | string | expected |
-| `before.org_id` | string | expected |
-| `before.sector` | string | expected |
-| `before.settings` | object | expected |
-| `before.status` | string | expected |
-| `before.step` | integer | expected |
-| `before.submitted_by` | string | expected |
-| `before.subsector` | string | expected |
-| `before.survey_token` | string | expected |
-| `before.type` | string | expected |
-| `before.updated_at` | string | expected |
-| `entity` | string | expected |
-| `entity_id` | string | expected |
-| `org_id` | string | expected |
-| `user` | string | expected |
+| `id` | string | always |
+| `action` | string | always |
+| `after` | object | always |
+| `after.assessment_id` | string | always |
+| `after.body` | string | always |
+| `after.error` | null | always |
+| `after.participant_id` | string | always |
+| `after.status` | string | always |
+| `after.subject` | string | always |
+| `after.to` | string | always |
+| `at` | string | always |
+| `before` | null | always |
+| `entity` | string | always |
+| `entity_id` | string | always |
+| `org_id` | string | always |
+| `user` | string | always |
 
 ### ma_groups
 
@@ -2927,17 +2852,17 @@ Stores the stakeholder groups and business groups of an assessment, with their w
 
 | Field | Type | Present |
 | --- | --- | --- |
-| `id` | string | expected |
-| `ask` | string | expected |
-| `ask_financial` | boolean | expected |
-| `assessment_id` | string | expected |
-| `audience` | string | expected |
-| `created_at` | string | expected |
-| `created_by` | string | expected |
-| `name` | string | expected |
-| `org_id` | string | expected |
-| `updated_at` | string | expected |
-| `weight` | number | expected |
+| `id` | string | always |
+| `ask` | string | always |
+| `ask_financial` | boolean | always |
+| `assessment_id` | string | always |
+| `audience` | string | always |
+| `created_at` | string | always |
+| `created_by` | string | always |
+| `name` | string | always |
+| `org_id` | string | always |
+| `updated_at` | string | always |
+| `weight` | number | always |
 
 ### ma_iro_scores
 
@@ -2987,22 +2912,21 @@ Stores the people who give scores to an assessment: survey respondents, business
 
 | Field | Type | Present |
 | --- | --- | --- |
-| `id` | string | expected |
-| `assessment_id` | string | expected |
-| `audience` | string | expected |
-| `created_at` | string | expected |
-| `created_by` | string | expected |
-| `email` | string | expected |
-| `email_count` | integer | expected |
-| `group_id` | string | expected |
-| `last_email_at` | null, string | expected |
-| `last_email_status` | null, string | expected |
-| `name` | string | expected |
-| `org_id` | string | expected |
-| `responded_at` | null, string | expected |
-| `role` | string | expected |
-| `token` | string | expected |
-| `updated_at` | string | expected |
+| `id` | string | always |
+| `assessment_id` | string | always |
+| `audience` | string | always |
+| `created_at` | string | always |
+| `created_by` | string | always |
+| `email` | string | always |
+| `email_count` | integer | always |
+| `group_id` | string | always |
+| `last_email_at` | string | always |
+| `last_email_status` | string | always |
+| `name` | string | always |
+| `org_id` | string | always |
+| `responded_at` | null, string | always |
+| `token` | string | always |
+| `updated_at` | string | always |
 
 ### ma_scopes
 
@@ -3033,21 +2957,20 @@ Stores the scores that stakeholders give to the topics of an assessment.
 
 | Field | Type | Present |
 | --- | --- | --- |
-| `id` | string | expected |
-| `assessment_id` | string | expected |
-| `comment` | string | expected |
-| `created_at` | string | expected |
-| `created_by` | string | expected |
-| `criterion` | null, string | expected |
-| `entered_by` | string | expected |
-| `group_id` | null, string | expected |
-| `kind` | string | expected |
-| `org_id` | string | expected |
-| `rater` | string | expected |
-| `source` | string | expected |
-| `topic_id` | string | expected |
-| `updated_at` | string | expected |
-| `value` | number | expected |
+| `id` | string | always |
+| `assessment_id` | string | always |
+| `comment` | string | always |
+| `created_at` | string | always |
+| `created_by` | string | always |
+| `criterion` | null | always |
+| `group_id` | string | always |
+| `kind` | string | always |
+| `org_id` | string | always |
+| `rater` | string | always |
+| `source` | string | always |
+| `topic_id` | string | always |
+| `updated_at` | string | always |
+| `value` | number | always |
 
 ### ma_settings
 
@@ -3082,23 +3005,19 @@ Stores the topics that an assessment evaluates, such as GRI topics or custom top
 
 | Field | Type | Present |
 | --- | --- | --- |
-| `id` | string | expected |
-| `assessment_id` | string | expected |
-| `created_at` | string | expected |
-| `created_by` | string | expected |
-| `description` | string | expected |
-| `disclosures` | list | expected |
-| `esrs` | list | expected |
-| `family` | string | expected |
-| `name` | string | expected |
-| `narrative_only` | boolean | expected |
-| `org_id` | string | expected |
-| `questions` | list of objects | expected |
-| `reasons` | list | expected |
-| `section` | string | expected |
-| `source` | string | expected |
-| `theme` | string | expected |
-| `updated_at` | string | expected |
+| `id` | string | always |
+| `assessment_id` | string | always |
+| `created_at` | string | always |
+| `created_by` | string | always |
+| `disclosures` | list | always |
+| `esrs` | list | always |
+| `family` | string | always |
+| `name` | string | always |
+| `org_id` | string | always |
+| `reasons` | list | always |
+| `source` | string | always |
+| `theme` | string | always |
+| `updated_at` | string | always |
 
 ### ma_versions
 
@@ -3971,6 +3890,7 @@ Stores the peer companies for Peer Benchmarking AI. Each record is one peer for 
 | `ai.input_tokens` | integer | always |
 | `ai.mode` | string | always |
 | `ai.output_tokens` | integer | always |
+| `basis_confirmed` | boolean | always |
 | `created_at` | string | always |
 | `created_by` | string | always |
 | `credits` | number | always |
@@ -3980,6 +3900,7 @@ Stores the peer companies for Peer Benchmarking AI. Each record is one peer for 
 | `fy` | string | always |
 | `name` | string | always |
 | `org_id` | string | always |
+| `other_basis` | integer | always |
 | `source_type` | string | always |
 | `status` | string | always |
 | `updated_at` | string | always |
