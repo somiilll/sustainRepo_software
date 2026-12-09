@@ -45,6 +45,9 @@ DOMAINS = {
     "water": {"label": "Water", "words": ["water", "withdrawal", "kilolitre", "kl "]},
     "waste": {"label": "Waste", "words": ["waste", "recycl", "recovered", "landfill", "hazardous"]},
     "safety": {"label": "Safety", "words": ["ltifr", "injur", "safety", "accident", "lost time"]},
+    "social": {"label": "Social", "words": ["employee", "worker", "workforce", "female", "women", "gender", "diversity", "headcount", "training hours", "wage", "salary", "human rights", "grievance", "community", "attrition", "new hires"]},
+    "governance": {"label": "Governance", "words": ["board", "director", "governance", "ethic", "corruption", "bribery", "whistle", "procurement", "payable", "tax", "polic"]},
+    "responses": {"label": "BRSR and GRI responses", "words": ["brsr", "gri ", "gri-", "disclosure", "principle", "questionnaire", "our response", "we reported", "reported in"]},
     "energy": {"label": "Energy", "words": ["energy", "electricity", "power", "renewable", "solar", "wind", "fuel", "kwh", "mwh", "gigajoule"]},
 }
 EVIDENCE_WORDS = ("evidence", "proof", "prove", "bill", "invoice", "supporting", "support document", "audit trail", "source file", "receipt", "backup", "verify")

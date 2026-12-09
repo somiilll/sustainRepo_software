@@ -16,6 +16,7 @@ from ..core.config import settings
 from ..engine import answer as answer_mod
 from ..engine import evidence
 from ..engine import appdata, ingest, proof
+from ..engine import appdata_more as more
 from ..engine.search import Index
 from .access import can_see
 
@@ -119,10 +120,30 @@ async def _candidates(user: User, body: Ask, token: str | None = None) -> tuple[
     plan = {"domains": [], "fy": None, "wants_evidence": False}
     if body.include_app_data:
         plan = appdata.route(body.question)
+        terms = more.terms_of(body.question)
+        if not plan["domains"]:      # the word lists found nothing: a small AI step picks the data sets from their descriptions (it never sees the figures)
+            try:
+                routed, usage = await more.choose(body.question, ai.call_json)
+                await credits.record_ai(user.org_id, user.email, "repo_pilot.ask", usage, "Choosing SustainRepo data sets: " + body.question[:100], None)
+                plan["domains"], terms = routed["datasets"], routed["terms"] or terms
+            except ai.AIUnavailable:
+                pass
+        plan["terms"], plan["history"] = terms, more.wants_history(body.question) or "history" in plan["domains"]
         fy = plan["fy"] or appdata.current_fy()
         facts = []
-        if "ghg" in plan["domains"]:
-            facts += [f for f in appdata.ghg_facts(await get_adapter().ghg_records(user.org_id, token)) if not plan["fy"] or f["filters"]["fy"] == plan["fy"]]
+        if {"ghg", "energy"} & set(plan["domains"]):
+            rows = await get_adapter().ghg_records(user.org_id, token)
+            if "ghg" in plan["domains"]:
+                facts += [f for f in appdata.ghg_facts(rows) if not plan["fy"] or f["filters"]["fy"] == plan["fy"]]
+            facts += more.fuel_facts(rows, terms, plan["fy"])
+        names = await more.user_names(user.org_id) if plan["history"] else {}
+        for section in ("social", "governance"):
+            if section in plan["domains"]:
+                facts += await more.record_facts(user.org_id, section, terms, plan["fy"], names)
+        if "responses" in plan["domains"]:
+            facts += await more.response_facts(user.org_id, terms, plan["fy"])
+        if plan["history"]:
+            facts += await more.history_facts(user.org_id, terms, plan["fy"], names)
         facts += await appdata.kpi_facts(get_adapter(), user.org_id, plan["domains"], fy, token)
         for f in facts:
             f["wants_evidence"] = plan["wants_evidence"]
@@ -183,7 +204,7 @@ async def ask(body: Ask, user: User = Depends(current_user)):
             "include_app_data": body.include_app_data, "internal_data": plan, "include_peers": body.include_peers, "mode": body.mode, "passages_shown": [p["id"] for p in shown]}
     if not shown:
         result = {"found": False, "status": "not_found", "blocks": [], "sources": [], "summary_unverified_numbers": [],
-                  "summary": ("No SustainRepo data matches this question. SustainRepo data covers GHG emissions, energy, water, waste and safety; "
+                  "summary": ("No SustainRepo data matches this question. SustainRepo data covers GHG emissions and fuel records, energy, water, waste, safety, social and governance data entries, BRSR and GRI responses, and their version history; "
                               "documents are not searched while SustainRepo data is on. Switch it off to search your documents.") if body.include_app_data
                   else "Nothing in your documents matches this question."}
         return await _store_answer(user.org_id, {**base, **result, "ai": None}, user.email)
