@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
-import { CheckCircle2, Clock, History, Loader2, Paperclip, RefreshCw, XCircle } from 'lucide-react';
+import { Ban, CheckCircle2, Clock, History, Loader2, Paperclip, RefreshCw, XCircle } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from './ui/dialog';
 import { Badge } from './ui/badge';
 import { useAuth } from '../contexts/AuthContext';
@@ -186,6 +186,15 @@ const EVENT_STYLES = {
   EVIDENCE_DISCARDED: { label: 'Evidence discarded (rejected)', icon: Paperclip, tone: 'text-red-700 bg-red-50 border-red-200' },
   EVIDENCE_RESTORED: { label: 'Evidence kept (removal rejected)', icon: Paperclip, tone: 'text-stone-700 bg-stone-50 border-stone-200' },
   EVIDENCE_REMOVED: { label: 'Evidence removed', icon: Paperclip, tone: 'text-orange-700 bg-orange-50 border-orange-200' },
+  OMISSION_ADDED: { label: 'Disclosure omitted', icon: Ban, tone: 'text-orange-800 bg-orange-50 border-orange-200' },
+  OMISSION_CHANGED: { label: 'Omission changed', icon: Ban, tone: 'text-orange-800 bg-orange-50 border-orange-200' },
+  OMISSION_REMOVED: { label: 'Omission removed - disclosure will be reported', icon: Ban, tone: 'text-emerald-700 bg-emerald-50 border-emerald-200' },
+  OMISSION_REQUESTED: { label: 'Omission requested (pending approval)', icon: Clock, tone: 'text-blue-700 bg-blue-50 border-blue-200' },
+  OMISSION_CHANGE_REQUESTED: { label: 'Omission change requested (pending approval)', icon: Clock, tone: 'text-blue-700 bg-blue-50 border-blue-200' },
+  OMISSION_REPORT_REQUESTED: { label: 'Updated from Omitted disclosure to report it', icon: Clock, tone: 'text-blue-700 bg-blue-50 border-blue-200' },
+  OMISSION_REPORTING_ACCEPTED: { label: 'Reporting accepted', icon: CheckCircle2, tone: 'text-emerald-700 bg-emerald-50 border-emerald-200' },
+  OMISSION_LEVEL_APPROVED: { label: 'Approved at an approval level', icon: CheckCircle2, tone: 'text-emerald-700 bg-emerald-50 border-emerald-200' },
+  OMISSION_REQUEST_REJECTED: { label: 'Omission request rejected', icon: XCircle, tone: 'text-red-700 bg-red-50 border-red-200' },
 };
 
 const eventStyle = (type) =>
@@ -194,7 +203,7 @@ const eventStyle = (type) =>
 const actorLabel = (type) => {
   if (type === 'CREATED' || type === 'UPDATED') return 'Saved by';
   if (type === 'APPROVER_SUBMITTED') return 'Updated by';
-  if (type.startsWith('EVIDENCE_')) return 'Updated by';
+  if (type.startsWith('EVIDENCE_') || type.startsWith('OMISSION_')) return 'By';
   if (type === 'KPI_OVERRIDE_REVERTED') return 'Switched by';
   if (type === 'KPI_SYNCED' || type === 'FRAMEWORK_LINKED' || type === 'ORG_PROFILE_SYNCED') return 'Source';
   return 'Requested by';
@@ -218,12 +227,18 @@ const valueBg = (type, side) => {
 
 /* ───────────── Main component ───────────── */
 
+const timelineTone = (event, style) => {
+  if (event.event_type !== 'APPROVER_SUBMITTED') return style.tone;
+  const hadValue = event.submitted_value !== null && event.submitted_value !== undefined;
+  return (hadValue ? EVENT_STYLES.UPDATED : EVENT_STYLES.CREATED).tone;
+};
+
 const timelineLabel = (event, style) => {
   const modified = event.approver_edited ? ' & Modified' : '';
   if (event.event_type === 'LEVEL_APPROVED') return `Level ${event.level} of ${event.total_levels} Approved${modified}`;
   if (event.event_type === 'APPROVER_SUBMITTED') {
     const hadValue = event.submitted_value !== null && event.submitted_value !== undefined;
-    return `${hadValue ? 'Value updated' : 'Response created'} - submitted for Level ${event.level + 1} of ${event.total_levels} approval`;
+    return `${hadValue ? 'Value updated' : 'Response created'} - submitted for approval`;
   }
   if (event.event_type === 'APPROVED') return `${style.label}${modified}${event.level ? ` (Level ${event.level} of ${event.total_levels})` : ''}`;
   return event.level ? `${style.label} (Level ${event.level} of ${event.total_levels})` : style.label;
@@ -291,7 +306,8 @@ export const QuestionVersionHistory = ({ open, onOpenChange, framework, question
               timeline.events.map((event, idx) => {
                 const style = eventStyle(event.event_type);
                 const Icon = style.icon;
-                const hasValues = event.submitted_value != null || event.final_value != null;
+                const isOmission = event.event_type.startsWith('OMISSION_');
+                const hasValues = !isOmission && (event.submitted_value != null || event.final_value != null);
                 const [leftLabel, rightLabel] = valueLabels(event.event_type);
                 const leftBg = valueBg(event.event_type, 'left');
                 const rightBg = valueBg(event.event_type, 'right');
@@ -299,7 +315,7 @@ export const QuestionVersionHistory = ({ open, onOpenChange, framework, question
                 return (
                   <article key={`${event.source}-${event.timestamp}-${idx}`} className="border border-stone-200 rounded-lg p-4" data-testid={`question-timeline-event-${idx}`}>
                     <div className="flex items-start justify-between gap-3">
-                      <Badge className={`border ${style.tone}`} data-testid={`question-timeline-event-type-${idx}`}>
+                      <Badge className={`border ${timelineTone(event, style)}`} data-testid={`question-timeline-event-type-${idx}`}>
                         <Icon className="w-3 h-3 mr-1" />{timelineLabel(event, style)}
                       </Badge>
                       {event.period_label && <Badge variant="outline" data-testid={`question-timeline-event-period-${idx}`}>{event.period_label}</Badge>}
@@ -318,6 +334,10 @@ export const QuestionVersionHistory = ({ open, onOpenChange, framework, question
                       {event.evidence_filename && <p data-testid={`question-timeline-evidence-${idx}`}>File: <strong>{event.evidence_filename}</strong></p>}
                       {event.rejection_reason && <p className="text-red-700">Reason: {event.rejection_reason}</p>}
                     </div>
+
+                    {isOmission && event.final_value && (
+                      <p className="mt-3 rounded-md border border-orange-100 bg-orange-50/60 p-3 text-sm text-stone-800 whitespace-pre-wrap" data-testid={`question-timeline-omission-${idx}`}>{event.final_value}</p>
+                    )}
 
                     {hasValues && (
                       <div className={`mt-3 grid gap-3 ${rightLabel && !isPolicyMatrix(event.final_value) && !isPolicyMatrix(event.submitted_value) ? 'sm:grid-cols-2' : ''}`}>

@@ -47,12 +47,17 @@ import {
   Pencil,
   X,
   Send,
-  Trash2
+  Trash2,
+  Ban
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { QuestionVersionHistory } from './QuestionVersionHistory';
 import { StaticNoteBlock } from './StaticNoteBlock';
 import { GRITopicCard, topicSlug } from './GRITopicCard';
+import { GRIOmissionPanel } from './GRIOmissionPanel';
+import { GRIDisclosureTag } from './GRIDisclosureTag';
+import { MiniRing, LiveValueBlock, AddResponseButton, STATUS_ACCENT } from './GRIParts';
+import { Skeleton } from './ui/skeleton';
 import { getCurrentReportingYear, generateReportingYears } from '../utils/reportingYearUtils';
 
 const API = process.env.REACT_APP_BACKEND_URL;
@@ -64,12 +69,6 @@ const API = process.env.REACT_APP_BACKEND_URL;
  * 
  * @param {string} section - 'general' | 'environment' | 'social' | 'governance'
  */
-const LiveValueBlock = ({ text, testId }) => (
-  <div className="p-3 bg-white rounded-lg border border-stone-200 min-h-[60px]" data-testid={testId}>
-    <p className="text-sm text-text-primary whitespace-pre-wrap">{text}</p>
-  </div>
-);
-
 export default function GRIQuestionnaire({ section, reportingPeriod: externalPeriod, statusFilter = 'all', questionProgress = {}, materialOnly, onSaved }) {
   const { getAuthHeader, token, user } = useAuth();
   const canEditNotes = user?.role === 'admin' || user?.role === 'super_admin';
@@ -89,16 +88,20 @@ export default function GRIQuestionnaire({ section, reportingPeriod: externalPer
     const byName = new Map();
     disclosures.forEach((disclosure) => {
       const name = disclosure.material_topic || 'General disclosures';
-      if (!byName.has(name)) byName.set(name, { name, slug: topicSlug(name), standard: disclosure.material_topic_id || '', disclosures: [] });
-      byName.get(name).disclosures.push(disclosure);
+      const key = `${disclosure.material_topic_id || ''}|${name}`;
+      if (!byName.has(key)) byName.set(key, { name, slug: topicSlug(`${name}-${disclosure.material_topic_id || ''}`), standard: disclosure.material_topic_id || '', disclosures: [] });
+      byName.get(key).disclosures.push(disclosure);
     });
     return [...byName.values()];
   }, [disclosures]);
   const onSavedRef = useRef(onSaved);
   onSavedRef.current = onSaved;
   const [liveValues, setLiveValues] = useState({});
+  const [liveSources, setLiveSources] = useState({});
   const [reportingYears, setReportingYears] = useState([]);
   const [historyDialog, setHistoryDialog] = useState({ open: false, questionKey: null, history: [] });
+  const [omissions, setOmissions] = useState({});
+  const [omissionRequests, setOmissionRequests] = useState({});
   const [userDrafts, setUserDrafts] = useState({});  // Drafts keyed by disclosure_id
   const filterByMateriality = materialOnly ?? true;
 
@@ -136,9 +139,20 @@ export default function GRIQuestionnaire({ section, reportingPeriod: externalPer
   useEffect(() => {
     if (!reportingPeriod || !token) return;
     axios.get(`${API}/api/esg-questionnaire/gri-live-emissions`, { headers: getAuthHeader(), params: { reporting_period: reportingPeriod } })
-      .then((res) => setLiveValues(res.data.values || {}))
-      .catch(() => setLiveValues({}));
+      .then((res) => { setLiveValues(res.data.values || {}); setLiveSources(res.data.sources || {}); })
+      .catch(() => { setLiveValues({}); setLiveSources({}); });
   }, [reportingPeriod, token, getAuthHeader]);
+
+  const loadOmissions = useCallback(() => {
+    if (!reportingPeriod || !token) return;
+    axios.get(`${API}/api/esg-questionnaire/gri-omissions`, { headers: getAuthHeader(), params: { reporting_period: reportingPeriod } })
+      .then((res) => { setOmissions(res.data.omissions || {}); setOmissionRequests(res.data.requests || {}); })
+      .catch(() => { setOmissions({}); setOmissionRequests({}); });
+  }, [reportingPeriod, token, getAuthHeader]);
+
+  useEffect(() => { loadOmissions(); }, [loadOmissions]);
+
+  const omissionChanged = () => { loadOmissions(); onSavedRef.current?.(); };
 
   useEffect(() => {
     if (externalPeriod) setReportingPeriod(externalPeriod);
@@ -304,7 +318,7 @@ export default function GRIQuestionnaire({ section, reportingPeriod: externalPer
       if (status === 'completed') promptAfterSave([responseKey]);
     } catch (error) {
       console.error('Failed to save response:', error);
-      toast.error('Failed to save response');
+      toast.error(error.response?.data?.message || 'Failed to save response');
     } finally {
       setSaving(prev => ({ ...prev, [responseKey]: false }));
     }
@@ -339,7 +353,7 @@ export default function GRIQuestionnaire({ section, reportingPeriod: externalPer
       await fetchDisclosures();
     } catch (error) {
       console.error('Failed to save draft:', error);
-      toast.error('Failed to save draft');
+      toast.error(error.response?.data?.message || 'Failed to save draft');
     } finally {
       setSaving(prev => ({ ...prev, [draftKey]: false }));
     }
@@ -411,7 +425,7 @@ export default function GRIQuestionnaire({ section, reportingPeriod: externalPer
       await fetchDisclosures();
     } catch (error) {
       console.error('Failed to save draft:', error);
-      toast.error('Failed to save draft');
+      toast.error(error.response?.data?.message || 'Failed to save draft');
     } finally {
       setSaving(prev => ({ ...prev, [disclosure.disclosure_id]: false }));
     }
@@ -478,6 +492,10 @@ export default function GRIQuestionnaire({ section, reportingPeriod: externalPer
         r => r.value?.data?.submitted_for_approval
       );
       
+      const failure = results.find(r => r.status === 'rejected');
+      if (failure) {
+        toast.error(failure.reason?.response?.data?.message || 'Failed to save some responses');
+      }
       if (approvalSubmissions.length > 0) {
         toast.info(`${approvalSubmissions.length} response(s) submitted for approval`);
       } else if (successes.length > 0) {
@@ -494,7 +512,7 @@ export default function GRIQuestionnaire({ section, reportingPeriod: externalPer
       }
     } catch (error) {
       console.error('Failed to save disclosure:', error);
-      toast.error('Failed to save responses');
+      toast.error(error.response?.data?.message || 'Failed to save responses');
     } finally {
       setSaving(prev => ({ ...prev, [disclosure.disclosure_id]: false }));
     }
@@ -592,7 +610,7 @@ export default function GRIQuestionnaire({ section, reportingPeriod: externalPer
     const canEditQuestion = !isLiveOnly && (!question.static_note || canEditNotes);
     
     return (
-      <div key={question.question_key} className="space-y-3">
+      <div key={question.question_key} className="group/q space-y-3" data-testid={`gri-question-row-${question.question_key}`}>
         {/* Question Label with Status */}
         <div className="flex items-start justify-between gap-4">
           <Label className="text-sm font-medium text-text-primary flex items-start gap-2 flex-1">
@@ -605,40 +623,43 @@ export default function GRIQuestionnaire({ section, reportingPeriod: externalPer
             )}
           </Label>
           
-          {/* Status Badge & History Button */}
-          <div className="flex items-center gap-2 shrink-0">
-            {canEditQuestion && (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => toggleQuestionEdit(question.question_key)}
-                className={`h-7 px-2 text-xs ${isEditing ? 'text-red-600 hover:text-red-700' : 'text-stone-500 hover:text-blue-600'}`}
-                title={isEditing ? 'Done editing' : 'Edit answer'}
-                data-testid={`edit-${question.question_key}`}
-              >
-                {isEditing ? <X className="w-4 h-4" /> : <Pencil className="w-4 h-4" />}
-              </Button>
-            )}
-            {getStatusBadge(question.status)}
+          <div className="flex flex-wrap items-center justify-end gap-2 shrink-0">
             <LinkedFromTag questionKey={question.question_key} />
             <MatchKpiButton framework="GRI" questionKey={question.question_key} label={question.description} period={reportingPeriod}
                             overrides={kpiOverrides} getAuthHeader={getAuthHeader} onResolved={() => { refreshKpiOverrides(); fetchDisclosures(); }} />
-            <QuestionEvidence framework="gri" questionKey={question.question_key} reportingPeriod={reportingPeriod} canEdit={canEditQuestion} />
-            {!hasSubQuestions && <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => fetchHistory(question.question_key)}
-              className="h-7 px-2 text-xs text-stone-500 hover:text-blue-600"
-              title="View version history"
-              data-testid={`history-${question.question_key}`}
-            >
-              <History className="w-4 h-4" />
-            </Button>}
+            <QuestionEvidence compact framework="gri" questionKey={question.question_key} reportingPeriod={reportingPeriod} canEdit={canEditQuestion} />
+            {getStatusBadge(question.status)}
+            <div className={`flex items-center gap-0.5 transition-opacity duration-200 sm:opacity-0 sm:group-hover/q:opacity-100 sm:focus-within:opacity-100 ${isEditing ? 'sm:opacity-100' : ''}`}>
+              {canEditQuestion && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => toggleQuestionEdit(question.question_key)}
+                  className={`h-7 px-2 text-xs ${isEditing ? 'text-red-600 hover:text-red-700' : 'text-stone-500 hover:text-emerald-700'}`}
+                  title={isEditing ? 'Done editing' : 'Edit answer'}
+                  aria-label={isEditing ? 'Done editing' : 'Edit answer'}
+                  data-testid={`edit-${question.question_key}`}
+                >
+                  {isEditing ? <X className="w-4 h-4" /> : <Pencil className="w-4 h-4" />}
+                </Button>
+              )}
+              {!hasSubQuestions && <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => fetchHistory(question.question_key)}
+                className="h-7 px-2 text-xs text-stone-500 hover:text-emerald-700"
+                title="View version history"
+                aria-label="View version history"
+                data-testid={`history-${question.question_key}`}
+              >
+                <History className="w-4 h-4" />
+              </Button>}
+            </div>
           </div>
         </div>
-        
+
         {hasSubQuestions && liveValues[question.question_key] && (
-          <div className="ml-8"><LiveValueBlock text={liveValues[question.question_key]} testId={`live-${question.question_key}`} /></div>
+          <div className="ml-8"><LiveValueBlock text={liveValues[question.question_key]} sources={liveSources[question.question_key]} testId={`live-${question.question_key}`} /></div>
         )}
         {hasSubQuestions ? (
           // Render sub-questions with individual textareas
@@ -651,13 +672,13 @@ export default function GRIQuestionnaire({ section, reportingPeriod: externalPer
                     <span className="flex-1 leading-relaxed">{sub.label}</span>
                   </Label>
                   <div className="flex items-center gap-1 shrink-0">
-                    {getStatusBadge(sub.response_status || 'pending')}
+                    {sub.response_status && sub.response_status !== 'pending' && getStatusBadge(sub.response_status)}
                     <LinkedFromTag questionKey={sub.response_key} />
                     <Button
                       variant="ghost"
                       size="sm"
                       onClick={() => fetchHistory(sub.response_key)}
-                      className="h-7 px-2 text-xs text-stone-500 hover:text-blue-600"
+                      className="h-7 px-2 text-xs text-stone-500 hover:text-emerald-700 transition-opacity duration-200 sm:opacity-0 sm:group-hover/q:opacity-100 sm:focus-visible:opacity-100"
                       title="View subquestion version history"
                       data-testid={`history-${sub.response_key}`}
                     >
@@ -667,7 +688,7 @@ export default function GRIQuestionnaire({ section, reportingPeriod: externalPer
                 </div>
                 
                 {liveValues[sub.response_key] ? (
-                  <LiveValueBlock text={liveValues[sub.response_key]} testId={`live-${sub.response_key}`} />
+                  <LiveValueBlock text={liveValues[sub.response_key]} sources={liveSources[sub.response_key]} testId={`live-${sub.response_key}`} />
                 ) : isEditing ? (
                   <div className="space-y-2">
                     <Textarea
@@ -741,15 +762,15 @@ export default function GRIQuestionnaire({ section, reportingPeriod: externalPer
                     </div>
                   </div>
                 ) : (
-                  <div className="p-3 bg-white rounded-lg border border-stone-200 min-h-[50px]">
-                    {responses[sub.response_key] ? (
-                      <p className="text-sm text-text-primary whitespace-pre-wrap">
-                        {responses[sub.response_key]}
-                      </p>
-                    ) : (
-                      <p className="text-sm text-text-muted italic">No response provided</p>
-                    )}
-                  </div>
+                  responses[sub.response_key] ? (
+                    <div className="p-3 bg-white rounded-lg border border-stone-200">
+                      <p className="text-sm text-stone-800 whitespace-pre-wrap">{responses[sub.response_key]}</p>
+                    </div>
+                  ) : canEditQuestion ? (
+                    <AddResponseButton testId={`add-response-btn-${sub.response_key}`} onClick={() => toggleQuestionEdit(question.question_key)} />
+                  ) : (
+                    <p className="text-sm text-stone-400 italic">No response provided</p>
+                  )
                 )}
               </div>
             ))}
@@ -757,11 +778,25 @@ export default function GRIQuestionnaire({ section, reportingPeriod: externalPer
         ) : (
           // Simple question without sub-parts
           liveValues[question.question_key] ? (
-            <LiveValueBlock text={liveValues[question.question_key]} testId={`live-${question.question_key}`} />
+            <LiveValueBlock text={liveValues[question.question_key]} sources={liveSources[question.question_key]} testId={`live-${question.question_key}`} />
           ) : question.static_note ? (
             <StaticNoteBlock questionKey={question.question_key} text={question.static_note} editing={isEditing} onClose={() => toggleQuestionEdit(question.question_key)} getAuthHeader={getAuthHeader} onSaved={fetchDisclosures} />
           ) : isEditing ? (
             <div className="space-y-2">
+              {question.input_type === 'number' ? (
+                <div className="flex items-center gap-2">
+                  <input
+                    type="number"
+                    step="any"
+                    value={responses[question.question_key] || ''}
+                    onChange={(e) => handleResponseChange(question.question_key, e.target.value)}
+                    placeholder="Enter a number..."
+                    className="h-10 w-56 rounded-md border border-stone-200 bg-white px-3 text-sm"
+                    data-testid={`input-${question.question_key}`}
+                  />
+                  {question.unit && <span className="text-sm text-text-muted">{question.unit}</span>}
+                </div>
+              ) : (
               <Textarea
                 value={responses[question.question_key] || ''}
                 onChange={(e) => handleResponseChange(question.question_key, e.target.value)}
@@ -770,11 +805,14 @@ export default function GRIQuestionnaire({ section, reportingPeriod: externalPer
                 className="bg-white"
                 data-testid={`input-${question.question_key}`}
               />
+              )}
               <div className="flex justify-between items-center">
                 <div className="flex items-center gap-2">
+                  {question.input_type !== 'number' && (
                   <span className="text-xs text-text-muted">
                     {(responses[question.question_key] || '').length} / {question.validation_rules?.max_length || 10000} characters
                   </span>
+                  )}
                   {/* Show if user has a draft (different from saved value) */}
                   {question.has_user_draft && question.saved_status === 'completed' && (
                     <Badge className="text-xs bg-yellow-100 text-yellow-700">
@@ -832,15 +870,15 @@ export default function GRIQuestionnaire({ section, reportingPeriod: externalPer
               </div>
             </div>
           ) : (
-            <div className="p-3 bg-white rounded-lg border border-stone-200 min-h-[60px]">
-              {responses[question.question_key] ? (
-                <p className="text-sm text-text-primary whitespace-pre-wrap">
-                  {responses[question.question_key]}
-                </p>
-              ) : (
-                <p className="text-sm text-text-muted italic">No response provided</p>
-              )}
-            </div>
+            responses[question.question_key] ? (
+              <div className="p-3 bg-white rounded-lg border border-stone-200">
+                <p className="text-sm text-stone-800 whitespace-pre-wrap">{responses[question.question_key]}</p>
+              </div>
+            ) : canEditQuestion ? (
+              <AddResponseButton testId={`add-response-btn-${question.question_key}`} onClick={() => toggleQuestionEdit(question.question_key)} />
+            ) : (
+              <p className="text-sm text-stone-400 italic">No response provided</p>
+            )
           )
         )}
       </div>
@@ -849,9 +887,18 @@ export default function GRIQuestionnaire({ section, reportingPeriod: externalPer
 
   if (loading || !reportingPeriod) {
     return (
-      <div className="flex items-center justify-center py-12">
-        <Loader2 className="w-6 h-6 animate-spin text-blue-600" />
-        <span className="ml-2 text-text-muted">Loading GRI disclosures...</span>
+      <div className="space-y-4" data-testid="gri-loading-skeleton">
+        {[0, 1, 2].map((i) => (
+          <div key={i} className="rounded-2xl border border-stone-200/80 bg-white p-5 space-y-3">
+            <div className="flex items-center gap-4">
+              <Skeleton className="h-12 w-12 rounded-2xl bg-stone-200" />
+              <div className="flex-1 space-y-2"><Skeleton className="h-4 w-48 bg-stone-200" /><Skeleton className="h-3 w-32 bg-stone-100" /></div>
+              <Skeleton className="h-2 w-32 rounded-full bg-stone-200" />
+            </div>
+            <Skeleton className="h-12 w-full rounded-xl bg-stone-100" />
+            <Skeleton className="h-12 w-full rounded-xl bg-stone-100" />
+          </div>
+        ))}
       </div>
     );
   }
@@ -871,13 +918,13 @@ export default function GRIQuestionnaire({ section, reportingPeriod: externalPer
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between" data-testid="gri-topics-header">
-        <h2 className="text-lg font-semibold text-text-primary">Topics and disclosures</h2>
+        <h2 className="font-heading text-lg font-semibold tracking-tight text-stone-900">Topics and disclosures</h2>
         <div className="flex items-center gap-2 text-sm">
-          <Button variant="ghost" size="sm" data-testid="gri-expand-all" onClick={() => {
+          <Button variant="ghost" size="sm" className="text-stone-600 hover:bg-stone-100 hover:text-stone-900" data-testid="gri-expand-all" onClick={() => {
             setOpenTopics(Object.fromEntries(topics.map((t) => [t.slug, true])));
             setOpenDisclosures(Object.fromEntries(disclosures.map((d) => [d.disclosure_id, true])));
           }}>Expand all</Button>
-          <Button variant="ghost" size="sm" data-testid="gri-collapse-all" onClick={() => {
+          <Button variant="ghost" size="sm" className="text-stone-600 hover:bg-stone-100 hover:text-stone-900" data-testid="gri-collapse-all" onClick={() => {
             setOpenTopics(Object.fromEntries(topics.map((t) => [t.slug, false])));
             setOpenDisclosures({});
           }}>Collapse all</Button>
@@ -889,7 +936,7 @@ export default function GRIQuestionnaire({ section, reportingPeriod: externalPer
         const topicQuestions = topic.disclosures.flatMap((d) => d.questions);
         const visibleCount = topic.disclosures.reduce((n, d) => n + (statusFilter === 'all' ? d.questions.length : d.questions.filter((q) => questionProgress[q.question_key] === statusFilter).length), 0);
         if (!visibleCount) return null;
-                const answered = topicQuestions.filter((q) => ['completed', 'approved'].includes(questionProgress[q.question_key])).length;
+                const answered = topicQuestions.filter((q) => ['completed', 'approved', 'omitted'].includes(questionProgress[q.question_key])).length;
         return (
           <GRITopicCard key={topic.slug} topic={topic} answered={answered} total={topicQuestions.length} showMaterial={filterByMateriality && section !== 'general'}
             open={openTopics[topic.slug] !== false} onToggle={() => setOpenTopics((prev) => ({ ...prev, [topic.slug]: prev[topic.slug] === false }))}>
@@ -898,6 +945,10 @@ export default function GRIQuestionnaire({ section, reportingPeriod: externalPer
         const isEditing = visibleQuestions.some((q) => editingQuestions[q.question_key]);
         if (!visibleQuestions.length) return null;
         const completion = getDisclosureCompletion(disclosure);
+        const omission = omissions[disclosure.disclosure_id];
+        const omissionLocked = !!omission && !omission.reporting_unlocked;
+        const accent = omissionLocked ? STATUS_ACCENT.omitted : completion.percentage === 100 ? STATUS_ACCENT.complete : completion.completed > 0 ? STATUS_ACCENT.partial : STATUS_ACCENT.none;
+        const ringPercent = omissionLocked ? 100 : completion.percentage;
         const isOpen = openDisclosures[disclosure.disclosure_id];
         
         return (
@@ -907,64 +958,45 @@ export default function GRIQuestionnaire({ section, reportingPeriod: externalPer
             open={isOpen}
             onOpenChange={() => toggleDisclosure(disclosure.disclosure_id)}
           >
-            <Card className="overflow-hidden">
+            <Card className="group relative overflow-hidden rounded-xl border-stone-200/80 shadow-none transition-[border-color,box-shadow] duration-200 hover:border-stone-300 hover:shadow-sm">
               {/* Disclosure Header */}
               <CollapsibleTrigger asChild>
                 <button
-                  className="w-full px-4 py-3 flex items-center justify-between hover:bg-stone-50 transition-colors text-left"
+                  type="button"
+                  aria-expanded={!!isOpen}
+                  className="w-full pl-5 pr-4 py-3 flex items-center justify-between gap-3 hover:bg-stone-50/70 transition-colors duration-200 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-700"
                   data-testid={`disclosure-trigger-${disclosure.disclosure_id}`}
                 >
+                  <span className="absolute inset-y-0 left-0 w-1 transition-colors duration-300" style={{ backgroundColor: accent }} data-testid={`disclosure-accent-${disclosure.disclosure_id}`} />
                   <div className="flex items-center gap-3 min-w-0 flex-1">
-                    {isOpen ? (
-                      <ChevronDown className="w-4 h-4 text-stone-400 shrink-0" />
-                    ) : (
-                      <ChevronRight className="w-4 h-4 text-stone-400 shrink-0" />
-                    )}
-                    <Badge variant="outline" className="text-xs font-mono bg-blue-50 text-blue-700 border-blue-200 shrink-0">
+                    <ChevronRight className={`w-4 h-4 text-stone-400 shrink-0 transition-transform duration-200 ${isOpen ? 'rotate-90' : ''}`} />
+                    <Badge variant="outline" className="text-xs font-mono font-semibold bg-stone-100 text-stone-700 border-stone-200/80 shrink-0 transition-colors group-hover:bg-emerald-50 group-hover:text-emerald-800 group-hover:border-emerald-200">
                       {disclosure.disclosure_id}
                     </Badge>
-                    <span className="font-medium text-text-primary text-sm truncate">
-                      {disclosure.disclosure_name}
-                    </span>
-                    {/* <span className="text-[11px] text-text-muted shrink-0">
-                      {disclosure.questions.length}q
-                    </span> */}
-                  </div>
-                  
-                  {/* Completion Badge + Progress */}
-                  <div className="flex items-center gap-3">
-                    <div className="w-20 h-1.5 rounded-full bg-stone-100 overflow-hidden">
-                      <div
-                        className="h-full rounded-full transition-all duration-500"
-                        style={{
-                          width: `${completion.percentage}%`,
-                          backgroundColor: completion.percentage === 100 ? '#059669' : completion.completed > 0 ? '#f59e0b' : '#d6d3d1',
-                        }}
-                      />
+                    <div className="min-w-0">
+                      <p className="font-heading text-sm font-semibold text-stone-900 truncate">{disclosure.disclosure_name}</p>
+                      <p className="text-xs font-medium text-stone-500 truncate">
+                        {completion.total} question{completion.total === 1 ? '' : 's'} · {omissionLocked ? 'omitted' : `${completion.completed} answered`}
+                      </p>
                     </div>
-                    <span className="text-xs tabular-nums text-stone-500 w-16 text-right">
-                      {completion.completed}/{completion.total}
-                    </span>
-                    {completion.percentage === 100 ? (
-                      <Badge className="bg-emerald-100 text-emerald-700 hover:bg-emerald-100">
-                        <CheckCircle2 className="w-3 h-3 mr-1" />
-                        Complete
+                  </div>
+                  <div className="flex items-center gap-3 shrink-0">
+                    {omissionLocked ? (
+                      <Badge className="bg-orange-100 text-orange-800 hover:bg-orange-100" data-testid={`omitted-badge-${disclosure.disclosure_id}`}>
+                        <Ban className="w-3 h-3 mr-1" />
+                        Omitted
                       </Badge>
-                    ) : completion.completed > 0 ? (
-                      <Badge variant="outline" className="text-amber-600 border-amber-200">
-                        {completion.percentage}%
-                      </Badge>
-                    ) : (
-                      <Badge variant="outline" className="text-stone-400">
-                        0%
-                      </Badge>
-                    )}
+                    ) : (<>
+                      <GRIDisclosureTag disclosure={disclosure} request={omissionRequests[disclosure.disclosure_id]} isAdmin={['admin', 'super_admin'].includes(user?.role)} />
+                      <span className="hidden sm:inline font-mono text-xs tabular-nums font-semibold text-stone-600">{completion.completed}/{completion.total}</span>
+                    </>)}
+                    <MiniRing percent={ringPercent} color={accent} testId={`disclosure-progress-${disclosure.disclosure_id}`} />
                   </div>
                 </button>
               </CollapsibleTrigger>
 
               {/* Disclosure Content */}
-              <CollapsibleContent>
+              <CollapsibleContent className="gri-collapsible-content">
                 <div className="border-t border-stone-100 p-4 space-y-6 bg-stone-50/50">
                   {/* Draft Status Banner */}
                   {userDrafts[disclosure.disclosure_id] && (
@@ -982,9 +1014,11 @@ export default function GRIQuestionnaire({ section, reportingPeriod: externalPer
                     </div>
                   )}
                   
-                  <div className="flex flex-col gap-8">
+                  <GRIOmissionPanel disclosure={disclosure} omission={omission} request={omissionRequests[disclosure.disclosure_id]} canEdit={canEditNotes || !['viewer', 'auditor'].includes(user?.role)} reportingPeriod={reportingPeriod}
+                                    getAuthHeader={getAuthHeader} onChanged={omissionChanged} />
+                  {!omissionLocked && <div className="flex flex-col gap-8">
                     {visibleQuestions.map((question, qIndex) => renderQuestion(question, qIndex))}
-                  </div>
+                  </div>}
                 </div>
               </CollapsibleContent>
             </Card>

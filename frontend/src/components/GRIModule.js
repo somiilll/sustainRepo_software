@@ -19,12 +19,13 @@ import GRIQuestionnaire from './GRIQuestionnaire';
 import { ModulePageHeader } from './ModulePageHeader';
 import { BRSRSectionCards, BRSRProgressPanel, BRSRPageNav } from './BRSRProgress';
 import { BRSRExportButton } from '../modules/brsr-export';
+import { GRIReadinessWidget } from './GRIReadinessWidget';
 import { LinkedFrameworksProvider } from '../modules/framework-links';
 
 const API = process.env.REACT_APP_BACKEND_URL;
 
 const GRI_SECTIONS = [
-  { key: 'general', label: 'GRI 2: General Disclosure', subtitle: 'General disclosures', icon: BookOpen, testId: 'gri-general-tab' },
+  { key: 'general', label: 'GRI 1, 2 & 3: General', subtitle: 'Foundation, general and material topics', icon: BookOpen, testId: 'gri-general-tab' },
   { key: 'environment', label: 'Environment', subtitle: 'Environmental disclosures', icon: Leaf, testId: 'gri-environment-tab' },
   { key: 'social', label: 'Social', subtitle: 'Social disclosures', icon: Users, testId: 'gri-social-tab' },
   { key: 'governance', label: 'Governance', subtitle: 'Governance disclosures', icon: Shield, testId: 'gri-governance-tab' },
@@ -142,13 +143,16 @@ export default function GRIModule() {
       <BRSRSectionCards progress={progress} activeTab={activeTab} onSelect={selectTab} sections={GRI_SECTIONS} prefix="gri-report" />
       <BRSRProgressPanel progress={progress} activeTab={activeTab} statusFilter={statusFilter} onFilter={setStatusFilter} sections={GRI_SECTIONS} prefix="gri-report" trailing={materialSwitch} />
 
-      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_280px] gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_300px] gap-6 items-start">
         <Tabs value={activeTab} onValueChange={selectTab} className="min-w-0">
           {reportingPeriod && GRI_SECTIONS.map(({ key }) => (
             <React.Fragment key={key}>{renderSection(key)}</React.Fragment>
           ))}
         </Tabs>
-        <BRSRPageNav progress={progress} activeTab={activeTab} prefix="gri-report" />
+        <div className="space-y-4 lg:sticky lg:top-24 lg:self-start lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto" data-testid="gri-right-rail">
+          <GRIReadinessWidget progress={progress} reportingPeriod={reportingPeriod} />
+          <BRSRPageNav progress={progress} activeTab={activeTab} prefix="gri-report" />
+        </div>
       </div>
     </div>
     </LinkedFrameworksProvider>

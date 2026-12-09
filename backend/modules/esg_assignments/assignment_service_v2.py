@@ -28,6 +28,7 @@ import logging
 import re
 import uuid
 from shared.database.mongo import db
+from modules.materiality.custom_questions import scoped
 from .assignees_service import assignment_assignees_service
 
 logger = logging.getLogger(__name__)
@@ -1331,7 +1332,7 @@ class AssignmentServiceV2:
         # Get all questions in this section
         # esg_question_configs stores question definitions
         questions = await db.esg_question_configs.find(
-            {
+            scoped({
                 "$or": [
                     {"section": section_id},
                     {"section": section_id.replace("_", " ").title()},  # e.g., "Section B"
@@ -1339,21 +1340,21 @@ class AssignmentServiceV2:
                 ],
                 "framework_id": {"$in": [framework_id, framework_id.lower(), framework_id.upper()]},
                 "is_active": {"$ne": False},
-            },
+            }, organization_id),
             {"_id": 0, "question_key": 1, "question_id": 1, "title": 1, "section": 1}
         ).to_list(500)
         
         if not questions:
             # Try without framework filter
             questions = await db.esg_question_configs.find(
-                {
+                scoped({
                     "$or": [
                         {"section": section_id},
                         {"section": section_id.replace("_", " ").title()},
                         {"section_id": section_id},
                     ],
                     "is_active": {"$ne": False},
-                },
+                }, organization_id),
                 {"_id": 0, "question_key": 1, "question_id": 1, "title": 1, "section": 1}
             ).to_list(500)
         

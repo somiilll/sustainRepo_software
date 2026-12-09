@@ -14,8 +14,9 @@ const STATUS_META = [
   { key: 'completed', label: 'Completed', color: '#3b6aa0' },
   { key: 'approved', label: 'Approved', color: '#1f7a4d' },
   { key: 'rejected', label: 'Rejected', color: '#b03a3a' },
+  { key: 'omitted', label: 'Omitted', color: '#d97706' },
 ];
-const SEGMENT_ORDER = ['approved', 'completed', 'in_progress', 'draft', 'rejected', 'pending'];
+const SEGMENT_ORDER = ['approved', 'completed', 'in_progress', 'draft', 'rejected', 'omitted', 'pending'];
 const colorOf = (key) => STATUS_META.find((s) => s.key === key).color;
 
 export function BRSRSectionCards({ progress, activeTab, onSelect, sections = SECTION_META, prefix = 'brsr' }) {
@@ -74,7 +75,7 @@ export function BRSRProgressPanel({ progress, activeTab, statusFilter, onFilter,
   if (!section || !section.total) return null;
   const { counts, total } = section;
   const approvalEnabled = progress.approval_enabled;
-  const visibleStatuses = STATUS_META.filter((s) => approvalEnabled || !['approved', 'rejected'].includes(s.key));
+  const visibleStatuses = STATUS_META.filter((s) => s.key === 'omitted' ? counts.omitted > 0 : approvalEnabled || !['approved', 'rejected'].includes(s.key));
   const chips = [{ key: 'all', label: 'All', count: total }, ...visibleStatuses.map((s) => ({ ...s, count: counts[s.key] }))];
   return (
     <div className="rounded-xl border border-stone-200 bg-white px-5 py-4 flex flex-col gap-4 lg:flex-row lg:items-center"
@@ -84,13 +85,13 @@ export function BRSRProgressPanel({ progress, activeTab, statusFilter, onFilter,
         <div>
           <p className="font-semibold text-stone-900" data-testid={`${prefix}-progress-title`}>{meta.label} progress</p>
           <p className="text-sm text-stone-500" data-testid={`${prefix}-progress-summary`}>
-            {section.answered} of {total} answered{approvalEnabled ? ` · ${counts.approved} approved` : ''}
+            {section.answered} of {total} answered{approvalEnabled ? ` · ${counts.approved} approved` : ''}{counts.omitted > 0 ? ` · ${counts.omitted} omitted` : ''}
           </p>
         </div>
       </div>
       <div className="flex-1 min-w-0 space-y-3">
         <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-stone-100" data-testid={`${prefix}-progress-bar`}>
-          {SEGMENT_ORDER.filter((key) => approvalEnabled || !['approved', 'rejected'].includes(key)).map((key) => (
+          {SEGMENT_ORDER.filter((key) => key === 'omitted' ? counts.omitted > 0 : approvalEnabled || !['approved', 'rejected'].includes(key)).map((key) => (
             <div key={key} style={{ width: `${total ? (counts[key] / total) * 100 : 0}%`, backgroundColor: colorOf(key) }} />
           ))}
         </div>

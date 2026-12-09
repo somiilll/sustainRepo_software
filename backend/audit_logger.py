@@ -66,6 +66,7 @@ class AuditModule(str, Enum):
     FILE = "file"
     SUBSCRIPTION = "subscription"
     SETTINGS = "settings"
+    GRI_OMISSION = "gri_omission"
 
 
 class AuditLogger:

@@ -1,0 +1,21 @@
+const RANK = { verified: 0, not_checked: 1, unverified: 2 };
+export function groupSources(sources) {
+    const groups = new Map();
+    sources.forEach((s, i) => {
+        const record = s.kind === "record" || !s.doc_id;
+        const key = record ? "records" : `${s.doc_id}:${s.page}`;
+        const g = groups.get(key) ?? {
+            key, kind: record ? "records" : "page", doc_id: s.doc_id, page: s.page, ns: [], status: "verified",
+            title: record ? "SustainRepo data" : `${s.doc_title ?? "Document"}, page ${s.page}`,
+        };
+        g.ns.push(i + 1);
+        if (RANK[s.status] > RANK[g.status])
+            g.status = s.status;
+        groups.set(key, g);
+    });
+    return Array.from(groups.values());
+}
+/** "HPCL_BRSR_2024-25" -> "HPCL", "tata_power_..." -> "tata": enough to tell documents apart on a small tag. */
+export function shortDoc(title) {
+    return (title ?? "").split(/[_\s-]/)[0].slice(0, 12);
+}

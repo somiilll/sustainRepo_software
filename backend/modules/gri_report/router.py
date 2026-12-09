@@ -11,6 +11,7 @@ from modules.brsr_report.docx_builder import html_to_docx
 from modules.brsr_report.service import BRSRReportService
 from modules.brsr_report.version_service import CONTENT_TYPES
 from modules.esg_questionnaire.gri_live_emissions import sync_gri_live_values
+from modules.esg_questionnaire.gri_omissions import get_omissions
 from modules.esg_questionnaire.service import esg_questionnaire_service
 from modules.framework_links.service import sync_linked_values
 from shared.database.mongo import db
@@ -48,7 +49,7 @@ async def generate_gri_report(reporting_period: str, format: str = FORMAT, curre
             result = await esg_questionnaire_service.get_gri_disclosures(
                 org_id=org_id, section=section, reporting_period=reporting_period, filter_by_assignment=False, filter_by_materiality=True)
             questions += result["questions"]
-        html_content = build_gri_html(organization, reporting_period, questions)
+        html_content = build_gri_html(organization, reporting_period, questions, await get_omissions(org_id, reporting_period))
         pdf_bytes = await BRSRReportService.generate_pdf(html_content)
         docx_bytes = html_to_docx(html_content)
         answers = {q["question_key"]: q.get("response_value") if not q.get("sub_questions")

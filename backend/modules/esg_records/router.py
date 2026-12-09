@@ -1611,6 +1611,22 @@ async def get_my_tasks(
         ],
     })
     
+    from modules.esg_questionnaire.gri_omissions import disclosure_of, omitted_disclosures_any_period
+    omitted = await omitted_disclosures_any_period(org_id)
+    if omitted:
+        assignment_ids = list({t["assignment_id"] for t in tasks if t.get("assignment_id")})
+        assignments = await db.esg_assignments.find(
+            {"id": {"$in": assignment_ids}, "entity_type": "question", "entity_id": {"$regex": "^gri_"}},
+            {"_id": 0, "id": 1, "entity_id": 1, "reporting_period": 1}).to_list(len(assignment_ids) or 1)
+        by_id = {a["id"]: a for a in assignments}
+        for task in tasks:
+            assignment = by_id.get(task.get("assignment_id"))
+            if not assignment:
+                continue
+            hit = omitted.get(f"{await disclosure_of(assignment['entity_id'])}|{assignment.get('reporting_period')}")
+            if hit:
+                task["omitted"] = True
+                task["omission_reason"] = hit["reason_label"]
     return {"tasks": tasks, "total": len(tasks), "assignment_count": assignment_count}
 
 

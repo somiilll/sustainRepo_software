@@ -245,7 +245,7 @@ function TaskLedgerRow({ task, isQuestionsOnly, isMetricsOnly }) {
     return (
       <div 
         className={`grid grid-cols-12 gap-2 px-4 py-3 items-center hover:bg-stone-50 transition-colors ${
-          dueInfo.isOverdue ? 'bg-red-50/50' : ''
+          task.omitted ? 'bg-orange-50/40 opacity-80' : dueInfo.isOverdue ? 'bg-red-50/50' : ''
         }`}
         data-testid={`task-ledger-row-${task.id}`}
       >
@@ -257,6 +257,11 @@ function TaskLedgerRow({ task, isQuestionsOnly, isMetricsOnly }) {
                 ? displayInfo.primary.substring(0, 100) + '...' 
                 : displayInfo.primary}
             </span>
+            {task.omitted && (
+              <Badge className="bg-orange-100 text-orange-800 text-xs px-1.5 py-0" title={task.omission_reason} data-testid={`task-omitted-${task.id}`}>
+                Omitted{task.omission_reason ? ` · ${task.omission_reason}` : ''}
+              </Badge>
+            )}
             {/* Backfill/Future Tags */}
             {taskType === TASK_TYPE.BACKFILL && (
               <Badge className="bg-amber-100 text-amber-700 text-xs px-1.5 py-0">
@@ -274,12 +279,12 @@ function TaskLedgerRow({ task, isQuestionsOnly, isMetricsOnly }) {
         {/* Due Date */}
         <div className="col-span-2">
           <span className={`text-sm ${
-            dueInfo.isOverdue ? 'text-red-600 font-medium' : 
+            task.omitted ? 'text-stone-500' : dueInfo.isOverdue ? 'text-red-600 font-medium' : 
             dueInfo.isUrgent ? 'text-orange-600' : 'text-text-primary'
           }`}>
             {formatTaskDueLabel(task, orgTimezone())}
           </span>
-          {dueInfo.isOverdue && (
+          {dueInfo.isOverdue && !task.omitted && (
             <Badge className="ml-1 bg-red-100 text-red-700 text-xs px-1.5 py-0">
               Overdue
             </Badge>
@@ -288,7 +293,7 @@ function TaskLedgerRow({ task, isQuestionsOnly, isMetricsOnly }) {
 
         {/* Status */}
         <div className="col-span-2">
-          <OperationalStatusBadge status={task.status} />
+          {task.omitted ? <Badge className="bg-orange-100 text-orange-800 text-xs px-1.5 py-0">Omitted</Badge> : <OperationalStatusBadge status={task.status} />}
         </div>
 
         {/* Approval Status */}

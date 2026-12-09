@@ -10,6 +10,7 @@ from modules.kpi_source.guard import apply_decision
 from typing import Optional, List, Dict, Any, Tuple
 from datetime import datetime, timezone, timedelta
 from shared.database.mongo import db
+from modules.materiality.custom_questions import visible_to, scoped
 from modules.esg_questionnaire.status_rules import mirror_hidden_dependents, merge_tracker_children, resolved_status, TRACKER_EXCLUDED
 from shared.helpers.email import send_email
 
@@ -33,12 +34,38 @@ DUE_SOON_DAYS = 7
 
 
 
+def rollup_gri_subparts(response_map: dict, configs: list) -> None:
+    """GRI answers are stored per sub-part; give each parent question one response so summaries count them."""
+    for config in configs:
+        subs = config.get("sub_questions") or []
+        if not subs or str(config.get("framework") or "").upper() != "GRI":
+            continue
+        key = config["question_key"]
+        found = [p for p in (response_map.get(f"{key}_{sub.get('sub_key', '')}") for sub in subs) if p]
+        if not found:
+            continue
+        filled = sum(1 for p in found if p.get("value") not in (None, "", [], {}))
+        states = {p.get("approval_status") for p in found}
+        approval = next((st for st in ("rejected", "pending_approval") if st in states), None)
+        if approval is None and filled == len(subs) and "approved" in states and states <= {"approved", None}:
+            approval = "approved"
+        stamps = [p["updated_at"] for p in found if p.get("updated_at")]
+        response_map[key] = {
+            "question_key": key, "status": "completed", "approval_status": approval,
+            "value": {"subparts_completed": filled, "total_subparts": len(subs)} if filled == len(subs) else None,
+            "progress": {"filled": filled, "total": len(subs)},
+            "updated_at": max(stamps, key=str) if stamps else None,
+        }
+
+
 def _unfinished_status(response: Optional[dict], config: Optional[dict]) -> Optional[str]:
     """Answers the reporting module counts as in progress (BRSR also draft or still pending) are not complete."""
     progress = (response or {}).get("progress")
     if progress and 0 < progress.get("filled", 0) < progress.get("total", 0):
         return "in_progress"
     frameworks = {str(f).upper() for f in ([config.get("framework")] + list(config.get("frameworks") or [])) if f} if config else set()
+    if frameworks == {"GRI"} and (response or {}).get("approval_status") in ("pending_approval", "rejected"):
+        return "in_progress"
     if not response or not response.get("value") or (frameworks and not frameworks & {"BRSR", "GRI"}):
         return None
     status = response.get("resolved_status") or resolved_status({"question_key": (config or {}).get("question_key"), **response}, (config or {}).get("table_config"))
@@ -168,13 +195,13 @@ class TrackingService:
         if domain == TrackingDomain.ALL:
             # Fetch all sections including BRSR section_b/section_c
             configs = await self._configs.find(
-                {"section": {"$in": ["environment", "social", "governance", "section_a", "section_b", "section_c"]}},
+                {"section": {"$in": ["environment", "social", "governance", "section_a", "section_b", "section_c"]}, **visible_to(organization_id)},
                 {"_id": 0}
             ).to_list(5000)
         else:
             section = domain_section_map.get(domain)
             configs = await self._configs.find(
-                {"section": section},
+                {"section": section, **visible_to(organization_id)},
                 {"_id": 0}
             ).to_list(1000)
         
@@ -208,6 +235,7 @@ class TrackingService:
         response_map = {r["question_key"]: r for r in responses if r.get("question_key")}
         mirror_hidden_dependents(response_map, configs)
         merge_tracker_children(response_map)
+        rollup_gri_subparts(response_map, configs)
         
         # Get all assignments for this org and period
         assignments = await self._assignments.find(
@@ -225,6 +253,8 @@ class TrackingService:
         stale_cutoff = now - timedelta(days=stale_threshold)
         
         summaries = []
+        from modules.esg_questionnaire.gri_omissions import get_omissions
+        gri_omitted = await get_omissions(organization_id, reporting_period)
         
         for fw_id, fw_configs in framework_configs.items():
             if fw_id not in enabled_frameworks:
@@ -247,12 +277,13 @@ class TrackingService:
                 # Check completion - value must be non-empty (not None, not "", not [], not {})
                 response_value = response.get("value") if response else None
                 value_is_empty = response_value is None or response_value == "" or response_value == [] or response_value == {}
-                is_completed = response is not None and not value_is_empty and not _unfinished_status(response, config)
+                is_omitted = fw_id == "gri" and config.get("disclosure_id") in gri_omitted
+                is_completed = is_omitted or (response is not None and not value_is_empty and not _unfinished_status(response, config))
                 if is_completed:
                     completed += 1
                     
                     # Check if stale
-                    resp_updated = response.get("updated_at")
+                    resp_updated = response.get("updated_at") if response else None
                     if resp_updated:
                         if isinstance(resp_updated, str):
                             try:
@@ -382,18 +413,14 @@ class TrackingService:
                 ]
             }
         
-        configs = await self._configs.find(config_query, {"_id": 0}).to_list(5000)
+        configs = await self._configs.find(scoped(config_query, organization_id), {"_id": 0}).to_list(5000)
         
         # Filter by materiality for GRI
         if filter_by_materiality and framework_id.upper() == "GRI":
-            from modules.materiality.service import materiality_service
-            material_codes = await materiality_service.get_material_topic_codes_for_org(organization_id)
-            if material_codes:
-                # Filter configs - disclosure_id format is "302-1", topic code is first part
-                configs = [
-                    c for c in configs
-                    if c.get("disclosure_id", "").split("-")[0] in material_codes
-                ]
+            from modules.materiality.scope_service import approved_disclosure_ids, in_scope
+            scope_ids = await approved_disclosure_ids(organization_id, reporting_period)
+            if scope_ids is not None:
+                configs = [c for c in configs if in_scope(c, scope_ids)]
         
         # Get responses from unified collection (flat storage — one doc per question_key)
         responses = await self._responses.find(
@@ -431,6 +458,7 @@ class TrackingService:
         
         mirror_hidden_dependents(response_map, configs)
         merge_tracker_children(response_map)
+        rollup_gri_subparts(response_map, configs)
         configs = [c for c in configs if c["question_key"] not in TRACKER_EXCLUDED]
 
         # Get assignments
@@ -461,6 +489,8 @@ class TrackingService:
             section_configs[sec_id].append(config)
         
         summaries = []
+        from modules.esg_questionnaire.gri_omissions import get_omissions
+        gri_omitted = await get_omissions(organization_id, reporting_period) if framework_id and framework_id.upper() == "GRI" else {}
         
         for sec_id, sec_configs in section_configs.items():
             total = len(sec_configs)
@@ -484,13 +514,14 @@ class TrackingService:
                 response_value = response.get("value") if response else None
                 value_is_empty = response_value is None or response_value == "" or response_value == [] or response_value == {}
                 unfinished = _unfinished_status(response, config)
-                is_completed = response is not None and not value_is_empty and not unfinished
-                if unfinished in ("in_progress", "draft"):
+                is_omitted = sec_id in gri_omitted
+                is_completed = is_omitted or (response is not None and not value_is_empty and not unfinished)
+                if unfinished in ("in_progress", "draft") and not is_omitted:
                     in_progress += 1
                 if is_completed:
                     completed += 1
                     
-                    resp_updated = response.get("updated_at")
+                    resp_updated = response.get("updated_at") if response else None
                     if resp_updated:
                         if isinstance(resp_updated, str):
                             try:
@@ -573,6 +604,8 @@ class TrackingService:
                 completion_percentage=round(completion_pct, 1),
                 assigned_users=assigned_users,
                 last_updated=last_updated,
+                omitted=sec_id in gri_omitted,
+                omission_reason=(gri_omitted.get(sec_id) or {}).get("reason_label"),
             ))
         
         # Sort by section name
@@ -671,7 +704,7 @@ class TrackingService:
                 ]
             }
         
-        configs = await self._configs.find(config_query, {"_id": 0}).to_list(500)
+        configs = await self._configs.find(scoped(config_query, organization_id), {"_id": 0}).to_list(500)
         if framework_id.lower() == "brsr":
             configs.sort(key=lambda c: c.get("order") or 0)
         
@@ -1280,7 +1313,7 @@ class TrackingService:
                     {"disclosure_id": request.section_id},  # For GRI which uses disclosure_id
                 ]
         
-        configs = await self._configs.find(config_query, {"_id": 0, "question_key": 1, "disclosure_id": 1}).to_list(500)
+        configs = await self._configs.find(scoped(config_query, organization_id), {"_id": 0, "question_key": 1, "disclosure_id": 1}).to_list(500)
         
         # Filter to specific disclosure IDs if provided
         # Support both question_key and disclosure_id matching
@@ -1294,6 +1327,16 @@ class TrackingService:
                     filtered_configs.append(c)
             configs = filtered_configs
         
+        if request.framework_id.lower() == "gri" and configs:
+            from modules.materiality.scope_service import approved_disclosure_ids, in_scope
+            scope_ids = await approved_disclosure_ids(organization_id, reporting_period)
+            if scope_ids is not None:
+                before = len(configs)
+                configs = [c for c in configs if in_scope(c, scope_ids)]
+                if before and not configs:
+                    return {"success": False, "error": "Only material topics can be assigned. This topic is not material for the reporting period.",
+                            "created_count": 0, "updated_count": 0, "skipped_count": before}
+
         # Get user IDs - support both legacy single user and new multiple users
         user_ids = request.assigned_user_ids or []
         if request.assigned_to_user_id and request.assigned_to_user_id not in user_ids:
@@ -1683,6 +1726,7 @@ class TrackingService:
             {
                 "section": domain_section,
                 "framework": {"$regex": f"^{framework_id}$", "$options": "i"},
+                **visible_to(organization_id),
             },
             {"_id": 0}
         ).to_list(1000)

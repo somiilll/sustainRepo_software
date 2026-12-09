@@ -1,145 +1,254 @@
 {
-  "project_title": "Enterprise ESG & BRSR Reporting Analytics Platform — Modern Premium SaaS Design System Recommendations",
-  "document_type": "Executive UI/UX Architectural & Visual Review",
-  "review_mode": "ADVISORY_RECOMMENDATIONS_ONLY_NO_CODE_CHANGES",
-  "target_persona": "Indian Enterprise Sustainability Directors, ESG Heads, Chief Sustainability Officers, Auditors & Board Reviewers",
-  "design_principles": {
-    "principle_1": "Audit-First Precision: Data in ESG is legally and financially binding under SEBI BRSR Core. Visual design must inspire audit confidence through transparent lineage, tabular numerics, explicit boundary labels, and zero ambiguous decoration.",
-    "principle_2": "Tactile Modernity over Flat SaaS: Move beyond generic Vercel/Stripe clones into an authoritative 'Modern Swiss Enterprise' aesthetic pairing crisp micro-borders, deep forest and mineral jewel tones, subtle tactile surfaces, and generous asymmetric negative space.",
-    "principle_3": "Progressive Disclosure: High-level KPI velocity for executive scanning transitioning seamlessly to click-to-trace calculation audit trees, emission factor lineage, and facility-level diagnostics without page context switches.",
-    "principle_4": "Dual-Theme Cohesion: Seamlessly switchable Light (Warm Mineral Stone) and Dark (Deep Obsidian Carbon) modes engineered with APCA-compliant contrast ratios."
-  },
-  "prioritized_recommendations": [
-    {
-      "priority": "P0 - Immediate Visual Impact",
-      "category": "Design System Tokens & Surface Elevation",
-      "issue_analysis": "The current cards rely on a basic 'stone-200 border + 3px static gradient accent strip' on top. This looks templated and creates visual clutter when 10+ KPI cards are tiled together.",
-      "concrete_recommendation": "Adopt a 'Tactile Layered Elevation' system. Replace the flat colored top-strip with an integrated card architecture: 1px subtle inner border ('border-stone-200/80' light, 'border-white/[0.08]' dark), subtle inner-top highlight (1px inset box shadow 'rgba(255,255,255,0.8)' in light mode), and contextual micro-badges instead of full-width stripes.",
-      "token_specifications": {
-        "light_surface_base": "#FBFBF9 (Warm Off-white Canvas)",
-        "light_card_bg": "#FFFFFF",
-        "light_border_subtle": "rgba(28, 25, 23, 0.08)",
-        "light_shadow_ambient": "0 1px 3px 0 rgba(28, 25, 23, 0.04), 0 6px 16px -4px rgba(28, 25, 23, 0.06)",
-        "dark_surface_base": "#0C0F0E (Deep Obsidian Carbon)",
-        "dark_card_bg": "#141916 (Tinted Forest Obsidian)",
-        "dark_border_subtle": "rgba(255, 255, 255, 0.08)",
-        "dark_shadow_ambient": "0 1px 2px 0 rgba(0, 0, 0, 0.3), 0 8px 24px -6px rgba(0, 0, 0, 0.45)"
-      }
-    },
-    {
-      "priority": "P0 - Immediate Visual Impact",
-      "category": "Typography Hierarchy & Tabular Numerics",
-      "issue_analysis": "Dashboard numbers and headings currently mix font weights without strict proportional rules, causing visual fatigue across dense 10-KPI grids.",
-      "concrete_recommendation": "Enforce a distinct 3-tier font stack: 'Cabinet Grotesk' or 'Outfit' for Display/Hero headings, 'Inter' for crisp body copy and micro-labels, and 'JetBrains Mono' for all quantitative values, dates, and unit measures with 'font-variant-numeric: tabular-nums'.",
-      "token_specifications": {
-        "display_heading_font": "'Cabinet Grotesk', 'Outfit', sans-serif (tracking-tight, font-bold, text-3xl to text-4xl max for dashboards)",
-        "body_font": "'Inter', -apple-system, sans-serif (text-xs to text-sm, text-stone-600)",
-        "metric_value_font": "'JetBrains Mono', 'IBM Plex Mono', monospace (tabular-nums font-semibold tracking-tight text-2xl lg:text-3xl)",
-        "section_overline": "uppercase tracking-[0.18em] text-[10px] font-bold text-stone-400"
-      }
-    },
-    {
-      "priority": "P0 - Core Dashboard Feature",
-      "category": "KPI Card Row Architecture (Density & Hierarchy)",
-      "issue_analysis": "The Executive dashboard renders 10 KPI cards in an unranked 2x5 or 5-column grid. All metrics (Total Emissions vs AP Days vs LTIFR) are treated with equal visual weight, diluting executive focus.",
-      "concrete_recommendation": "Restructure the top deck into a 3-Tier Bento Hierarchy: Tier 1 (Hero Anchor: Total Carbon & Net Emissions with mini sparklines, 2-column span), Tier 2 (Operational Resource Intensities: GHG Intensity, Energy Mix, Water Recycled, Waste Recovery, 1-column spans), Tier 3 (Governance & Human Capital: Employees/Female %, LTIFR, AP Days grouped into a compact micro-metric strip).",
-      "layout_formula": "Grid 12-cols: Hero Card (col-span-4), Operational Intensity Cards (2 x col-span-4 or 4 x col-span-2), Workforce & Governance Strip (col-span-12 or docked sidebar widget)"
-    },
-    {
-      "priority": "P1 - Data Visualization & Charts",
-      "category": "Recharts Modernization & Semantic Palette",
-      "issue_analysis": "Default Recharts tooltips and harsh neon fills look outdated. Tooltips lack financial/audit metadata (variance percentage, reporting methodology, baseline comparisons).",
-      "concrete_recommendation": "Deploy a bespoke Recharts Theme: Custom Frosted Glass Tooltips ('backdrop-blur-md bg-stone-900/90 text-white rounded-xl shadow-2xl p-3 border border-stone-800'), subtle dot markers (radius 3 with 2px card-color ring on hover), soft rounded bar tops ('radius={[6, 6, 0, 0]}'), and subtle gradient fills with 15% opacity drop for area charts.",
-      "color_tokens": {
-        "scope1": "#702459 (Deep Mulberry Plum - authoritative, distinct from warnings)",
-        "scope2": "#0284C7 (Crisp Cyan Cerulean - grid electricity)",
-        "scope3": "#4F46E5 (Deep Indigo - value chain)",
-        "biogenic": "#854D0E (Warm Amber Sepia)",
-        "renewable": "#10B981 (Emerald Mint)",
-        "non_renewable": "#EA580C (Burnt Terracotta Orange)",
-        "water_withdrawn": "#0284C7",
-        "water_consumed": "#38BDF8",
-        "water_recycled": "#059669",
-        "waste_hazardous": "#E11D48 (Crimson Red)",
-        "waste_non_hazardous": "#78716C (Warm Pebble Slate)"
-      }
-    },
-    {
-      "priority": "P1 - User Interaction & Experience",
-      "category": "Sticky Filter Bar & Action Strip Refinement",
-      "issue_analysis": "The current filter bar is functional but feels heavy with separate dropdowns, plain borders, and an abrupt accordion toggle that pushes the dashboard content down.",
-      "concrete_recommendation": "Upgrade to a 'Floating Command Bar' with Crystal Glassmorphism ('bg-white/85 dark:bg-[#111613]/85 backdrop-blur-xl border-b border-stone-200/70 shadow-sm'). Integrate quick-preset pills ('FY25-26 YTD', 'Q3 Review', 'Full Year BRSR') alongside the custom date picker. Include a direct 'Audit Trail / Restatement' indicator next to the facility selector.",
-      "interaction_details": "Quick-filter segmented pills with smooth layout transition ('framer-motion' layoutId), facility badge counter (e.g. '4 of 12 Sites Selected' popover), and one-click 'Generate SEBI BRSR Core Export' button with state feedback."
-    },
-    {
-      "priority": "P1 - Auditability & Trust",
-      "category": "Evidence & Calculation Traceability",
-      "issue_analysis": "Executive viewers cannot immediately verify where a KPI figure came from without navigating away into the raw GHG forms or settings.",
-      "concrete_recommendation": "Add a micro 'Click-to-Inspect' hover action on all primary KPI cards. Clicking the card opens a slide-over 'Metric Lineage Sheet' displaying: Calculation formula, Emission factor dataset (e.g. CEA CO2 Database v20.0 / IPCC AR6), Data source completeness (e.g. 98.4% metered, 1.6% estimated), and Auditor sign-off stamp.",
-      "ux_pattern": "Shadcn Sheet sliding from right with zero dashboard refresh, preserving current filter context."
-    },
-    {
-      "priority": "P2 - Edge States & Transitions",
-      "category": "Skeleton Loading, Empty States & Micro-interactions",
-      "issue_analysis": "Currently uses full-screen spinners ('RefreshCw animate-spin') during data fetch, creating blank screen flickers during facility or year filter switching.",
-      "concrete_recommendation": "Implement Staggered Skeleton Placeholders that mirror the exact layout geometry of charts and KPI cards ('Skeleton' component with subtle pulse). Add rich SVG/illustrated empty states for upcoming periods or single-value metrics with actionable calls to action ('Upload Utility Bill' or 'Configure Target').",
-      "micro_interaction_spec": "Number counter animation on load with ease-out cubic-bezier, smooth 150ms transitions on hover without transforms on grid children, and distinct keyboard focus rings (:focus-visible ring-2 ring-emerald-600 ring-offset-2)."
-    },
-    {
-      "priority": "P2 - Modern Enterprise Feature",
-      "category": "Native Dark Mode ('Obsidian Sustainability')",
-      "issue_analysis": "Modern enterprise dashboards viewed on executive conference monitors or late-night reporting sessions benefit from high-contrast dark modes, which also represent energy consciousness.",
-      "concrete_recommendation": "Provide an integrated Theme Toggle in the header using Tailwind's 'dark:' class variant. Utilize rich charcoal and tinted obsidian surfaces ('#0A0D0C', '#121714') with emerald and cyan kinetic accents rather than flat washed-out grays.",
-      "contrast_standard": "All text and interactive controls verified to meet APCA and WCAG AAA (contrast ratio > 7:1 for data points, > 4.5:1 for labels)."
-    }
+  "project_name": "SustainRepo - Materiality Assessment Results Redesign",
+  "archetype": "ARCHETYPE 1: ORGANIC & EARTHY paired with ARCHETYPE 2: TACTICAL ESG PRECISION",
+  "theme_mode": "light",
+  "context": "Enterprise ESG Materiality Results Hub (SaaS App Dashboard Step)",
+  "instructions_to_main_agent": [
+    "Refactor the Results step in /app/frontend/src/modules/materiality/module/components/Results.jsx, /app/frontend/src/modules/materiality/module/pages/Workspace.jsx, and /app/frontend/src/modules/materiality/module/components/Approval.jsx without breaking data logic, APIs, or testIds.",
+    "Implement the consolidated 7-card KPI row at the top of the Results view: 'Topics assessed', 'Material topics', 'High priority / Impact only / Risks', 'Judgement overrides', 'KPIs switched on', 'From material topics', 'Always required'. Consolidate from Results.jsx and Approval.jsx preview query data.",
+    "Remove the topic-code legend box below the scatter chart. Bubble details must be shown exclusively on hover tooltip (with formatted badge, clean coordinates, and status indicator) and click (driver inspection drawer/card).",
+    "Remove the 'What will be asked after publishing' table from the bottom of the section.",
+    "Remove all 'Approval' wording; the final section must strictly be titled 'Save and publish' with data-testid='materiality-publish-section'.",
+    "Keep all existing functionality: live what-if threshold sliders (Reset / Save cut-offs with reason modal), sector cross-check collapsible section, material topics chips, results table with score columns and Explain drawer with overrides, exports (PDF/Excel), draft disclosure text, and version history.",
+    "Apply premium SaaS styling: subtle 1px stone borders (border-stone-200/90), backdrop blur, pill-shaped tags, refined typography (Manrope headings, tabular JetBrains Mono numerals), micro-shadows, and smooth transitions.",
+    "Ensure all interactive items have strict data-testid attributes (kebab-case, role-based).",
+    "All file paths are JavaScript (.jsx / .js)."
   ],
-  "component_guidelines": {
-    "kpi_card": {
-      "component_path": "/app/frontend/src/modules/dashboard/components/kpi/PremiumKpiCard.jsx",
-      "improvements": [
-        "Eliminate top color bar; use subtle colored icon backdrop (12% opacity) and 1px border hover glow.",
-        "Display metric values in JetBrains Mono with tabular-nums.",
-        "Add micro Sparkline SVG inside the card for 12-month trajectory.",
-        "Incorporate a subtle data health indicator pill: 'Verified', 'Estimated', or 'Audited'.",
-        "Add data-testid on every interactive slot and metric value."
-      ]
-    },
-    "section_card": {
-      "component_path": "/app/frontend/src/modules/dashboard/components/layout/SectionCard.jsx",
-      "improvements": [
-        "Replace raw gradient bar with clean header structure: Title + Subtitle + Action slot (Download CSV, Expand View, View Methodology).",
-        "Add subtle rounded borders (rounded-xl / 14px) and soft ambient shadow.",
-        "Ensure direct child compatibility for grid layout to prevent stretch distortion."
-      ]
-    },
-    "filter_bar": {
-      "component_path": "/app/frontend/src/modules/dashboard/components/filters/StickyFilterBar.jsx",
-      "improvements": [
-        "Use backdrop-blur-xl bg-white/80 dark:bg-stone-900/80 sticky top-0 z-40.",
-        "Display active filter summary chips (e.g. 'FY24-25', 'All Facilities', 'Scope 1-3').",
-        "Ensure all interactive dropdowns use shadcn popover/command primitives instead of native raw HTML selects."
-      ]
-    },
-    "charts": {
-      "components": [
-        "/app/frontend/src/modules/dashboard/components/charts/ScopeTrendChart.jsx",
-        "/app/frontend/src/modules/dashboard/components/charts/EmissionsByScopeDonut.jsx",
-        "/app/frontend/src/modules/dashboard/components/charts/StackedMonthlyBars.jsx"
-      ],
-      "improvements": [
-        "Custom Tooltip with CSS glassmorphism, category color indicator dots, and formatted numeric delta vs prior period.",
-        "Animate stroke and bar grow on initial entry with ease-out timing (duration 800ms).",
-        "Interactive legend allowing clicking to mute/unmute individual series with visual feedback.",
-        "Subtle gridlines: stroke='#E5E7EB' strokeDasharray='3 3' with zero vertical grid clutter."
-      ]
+  "typography": {
+    "font_family_headings": "Manrope, sans-serif",
+    "font_family_body": "Inter, -apple-system, BlinkMacSystemFont, sans-serif",
+    "font_family_numbers_code": "JetBrains Mono, monospace",
+    "scales": {
+      "section_title": "text-xl sm:text-2xl font-bold tracking-tight text-emerald-950 font-heading",
+      "card_title": "text-sm sm:text-base font-semibold tracking-tight text-stone-900 font-heading",
+      "card_subtitle": "text-xs text-stone-500 font-normal leading-relaxed",
+      "kpi_label": "text-[11px] font-semibold uppercase tracking-[0.08em] text-stone-500",
+      "kpi_value": "font-mono text-2xl sm:text-3xl font-bold tracking-tight text-stone-900 tabular-nums",
+      "kpi_unit": "text-xs font-medium text-stone-400 font-mono",
+      "table_header": "text-xs font-semibold text-stone-600 uppercase tracking-wider py-3 px-4",
+      "table_cell": "text-sm text-stone-800 py-3.5 px-4",
+      "table_mono": "font-mono text-xs font-medium text-stone-700 tabular-nums",
+      "chip_badge": "text-xs font-medium px-2.5 py-1 rounded-full",
+      "code_bubble": "font-mono text-[10px] sm:text-[11px] font-bold"
     }
   },
-  "implementation_roadmap_for_user": [
-    "Phase 1: Token & Typography Alignment — Add font tokens ('Cabinet Grotesk' / 'Outfit' for headers, 'JetBrains Mono' for numbers) and define Tailwind color semantic variables in tailwind.config.js.",
-    "Phase 2: Card & Surface Elevation — Refactor PremiumKpiCard and SectionCard to use the refined border, shadow, and tabular typography styles.",
-    "Phase 3: Chart Polish & Tooltip System — Build a shared Recharts tooltip component with glassmorphism and apply consistent border-radii on all bar and area charts.",
-    "Phase 4: Filter Bar & Layout Bento — Introduce Quick-Preset pills to StickyFilterBar and organize the Executive Dashboard KPI row into prioritized visual tiers.",
-    "Phase 5: Dark Mode & Audit Lineage — Enable the obsidian theme toggle and add slide-over methodology drawers for enterprise transparency."
-  ],
-  "testing_attributes_requirement": "All interactive buttons, selectors, filter pills, chart toggles, and metric containers must retain or include data-testid attributes conforming to role-based kebab-case (e.g. data-testid='kpi-total-emissions-value', data-testid='filter-financial-year-trigger')."
+  "colors": {
+    "palette": {
+      "canvas": "#F5F7F5",
+      "surface_white": "#FFFFFF",
+      "surface_subtle": "#F9FAF9",
+      "surface_muted": "#F0F3F0",
+      "surface_elevated": "#FFFFFF",
+      "border_subtle": "#E5E7EB",
+      "border_active": "#D1D5DB",
+      "stone_dark": "#1C1917",
+      "stone_muted": "#78716C",
+      "brand_emerald": "#1A4D2E",
+      "brand_emerald_hover": "#14532d",
+      "brand_emerald_light": "#ECFDF5",
+      "brand_emerald_border": "#A7F3D0",
+      "teal_primary": "#0D9488",
+      "teal_light": "#F0FDFA",
+      "amber_alert": "#D97706",
+      "amber_light": "#FFFBEB",
+      "amber_border": "#FDE68A",
+      "red_danger": "#DC2626",
+      "red_light": "#FEF2F2",
+      "blue_info": "#2563EB",
+      "blue_light": "#EFF6FF"
+    },
+    "kpi_accents": {
+      "topics_assessed": {
+        "color": "#16a34a",
+        "border": "border-t-4 border-emerald-600",
+        "bg_icon": "bg-emerald-50 text-emerald-700"
+      },
+      "material_topics": {
+        "color": "#0d9488",
+        "border": "border-t-4 border-teal-600",
+        "bg_icon": "bg-teal-50 text-teal-700"
+      },
+      "priority_risks": {
+        "color": "#dc2626",
+        "border": "border-t-4 border-rose-600",
+        "bg_icon": "bg-rose-50 text-rose-700"
+      },
+      "judgement_overrides": {
+        "color": "#f59e0b",
+        "border": "border-t-4 border-amber-500",
+        "bg_icon": "bg-amber-50 text-amber-700"
+      },
+      "kpis_switched_on": {
+        "color": "#0284c7",
+        "border": "border-t-4 border-sky-600",
+        "bg_icon": "bg-sky-50 text-sky-700"
+      },
+      "from_material_topics": {
+        "color": "#4f46e5",
+        "border": "border-t-4 border-indigo-600",
+        "bg_icon": "bg-indigo-50 text-indigo-700"
+      },
+      "always_required": {
+        "color": "#475569",
+        "border": "border-t-4 border-slate-600",
+        "bg_icon": "bg-slate-100 text-slate-700"
+      }
+    }
+  },
+  "layout_and_grids": {
+    "kpi_row": {
+      "container": "grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 gap-3 sm:gap-4",
+      "card_style": "dash-card p-4 flex flex-col justify-between bg-white border border-stone-200/80 rounded-xl shadow-card hover:shadow-md transition-all duration-200"
+    },
+    "matrix_section": {
+      "container": "grid grid-cols-1 lg:grid-cols-12 gap-5 items-start",
+      "chart_column": "lg:col-span-8 bg-white border border-stone-200/80 rounded-2xl shadow-card p-5 sm:p-6",
+      "side_column": "lg:col-span-4 flex flex-col gap-5"
+    },
+    "table_section": {
+      "container": "bg-white border border-stone-200/80 rounded-2xl shadow-card overflow-hidden"
+    },
+    "save_and_publish_section": {
+      "container": "flex flex-col gap-6 border-t border-stone-200 pt-8 mt-4",
+      "grid": "grid grid-cols-1 lg:grid-cols-2 gap-5"
+    }
+  },
+  "component_specifications": {
+    "kpi_cards_consolidated_row": {
+      "description": "7 metric cards arranged horizontally across the top of the Results step.",
+      "items": [
+        {
+          "key": "topics_assessed",
+          "label": "Topics assessed",
+          "value": "res.summary.complete",
+          "unit": "of {res.summary.topics}",
+          "progress_bar": true,
+          "delta": null
+        },
+        {
+          "key": "material_topics",
+          "label": "Material topics",
+          "value": "res.summary.material",
+          "unit": null,
+          "progress_bar": false,
+          "delta": "changed ? 'What-if thresholds (unsaved)' : 'At saved thresholds'"
+        },
+        {
+          "key": "priority_risks",
+          "label": "High priority / Impact only / Risks",
+          "value": "single ? risks_count : dbl ? impact_only_count : high_priority_count",
+          "unit": null,
+          "progress_bar": false,
+          "delta": null
+        },
+        {
+          "key": "judgement_overrides",
+          "label": "Judgement overrides",
+          "value": "res.summary.overridden",
+          "unit": null,
+          "progress_bar": false,
+          "delta": "Written justification logged"
+        },
+        {
+          "key": "kpis_switched_on",
+          "label": "KPIs switched on",
+          "value": "sc ? active_kpis_count : '–'",
+          "unit": null,
+          "progress_bar": false,
+          "delta": "Active in scope"
+        },
+        {
+          "key": "from_material_topics",
+          "label": "From material topics",
+          "value": "sc?.counts?.material ?? '–'",
+          "unit": null,
+          "progress_bar": false,
+          "delta": "Triggered by matrix"
+        },
+        {
+          "key": "always_required",
+          "label": "Always required",
+          "value": "sc?.counts?.mandatory ?? '–'",
+          "unit": null,
+          "progress_bar": false,
+          "delta": "Universal ESG baselines"
+        }
+      ]
+    },
+    "matrix_scatter_chart": {
+      "description": "Scatter chart with coded bubbles (E1, S2, G1). No legend below. Interactive tooltip with full topic details on hover.",
+      "dimensions": "h-[450px] w-full",
+      "grid_style": "strokeDasharray='3 3' stroke='#E2E8F0'",
+      "bubble_styling": "Circle r=13, fill=themeColor when material, white with 2px stroke when not material; amber ring with 3px stroke when overridden. Centered label with code.",
+      "tooltip_design": "Modern floating card with bg-white/95 backdrop-blur-md border border-stone-200/90 shadow-xl rounded-xl p-3 min-w-[200px]. Shows theme dot, code, topic name, X and Y scores with 2 decimal precision, status badge (Material/Not material), and override note if applicable.",
+      "on_click_interaction": "Clicking bubble opens topic detail inspection or sets focused bubble for drivers inspection without needing an external legend box."
+    },
+    "thresholds_widget": {
+      "description": "Card with slider controls for what-if sensitivity analysis, Save cut-offs button, and Reset button.",
+      "styling": "bg-white border border-stone-200/80 rounded-xl p-5 shadow-card",
+      "slider_styling": "h-2 bg-stone-100 rounded-lg accent-emerald-800 cursor-pointer w-full",
+      "actions": "Primary pill button 'Save cut-offs' with Save icon, outline button 'Reset' that resets state to saved thresholds."
+    },
+    "material_topics_badge_cloud": {
+      "description": "Pill-style chips for all currently material topics.",
+      "chip_styling": "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border shadow-xs transition-all hover:scale-105",
+      "material_color": "bg-emerald-50 text-emerald-800 border-emerald-200/80",
+      "override_color": "bg-amber-50 text-amber-800 border-amber-200/80",
+      "empty_state": "text-sm text-stone-400 italic"
+    },
+    "results_table": {
+      "description": "Comprehensive table showing each assessed topic with theme indicator, code badge, standard tags, score values, outcome chip, and Explain trigger.",
+      "styling": "w-full text-left border-collapse",
+      "row_styling": "border-t border-stone-100 hover:bg-stone-50/80 transition-colors cursor-pointer",
+      "explain_action": "inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 hover:text-emerald-900 group"
+    },
+    "sector_cross_check": {
+      "description": "Collapsible section benchmarking topics against sector profile. Must preserve state and Comply-or-explain rationale inputs.",
+      "styling": "border border-stone-200/80 rounded-xl p-5 bg-white shadow-card mb-4"
+    },
+    "save_and_publish": {
+      "description": "Clean final publish section replacing previous 'Approval' wording. Checklist of requirements, Save and publish CTA, report exports, and draft disclosure previews.",
+      "title": "Save and publish",
+      "checklist_icons": "CheckCircle2 in emerald-600 when fulfilled, Circle in stone-300 when pending",
+      "cta_button": "btn-primary rounded-full px-6 py-2.5 bg-emerald-800 hover:bg-emerald-900 text-white font-medium shadow-sm flex items-center gap-2",
+      "export_buttons": "btn-outline rounded-lg border-stone-200 text-stone-700 hover:bg-stone-50 flex items-center gap-2"
+    }
+  },
+  "motion_and_microinteractions": {
+    "kpi_counter_hover": "hover:-translate-y-0.5 hover:shadow-md transition-all duration-200",
+    "bubble_hover": "cursor-pointer transform hover:scale-110 transition-transform duration-150",
+    "drawer_spring": "Drawer transitions smoothly with backdrop opacity blur",
+    "reduced_motion": "Wrap custom keyframes with @media (prefers-reduced-motion: reduce) { animation: none; }"
+  },
+  "accessibility_and_testing": {
+    "wcag": "AA contrast compliant, min 4.5:1 on text and 3:1 on icons and charts",
+    "test_id_mapping": {
+      "kpi_row": "materiality-results-kpi-row",
+      "kpi_topics_assessed": "kpi-topics-assessed",
+      "kpi_material_topics": "kpi-material-topics",
+      "kpi_priority_risks": "kpi-priority-risks",
+      "kpi_judgement_overrides": "kpi-judgement-overrides",
+      "kpi_switched_on": "kpi-switched-on",
+      "kpi_from_material": "kpi-from-material",
+      "kpi_always_required": "kpi-always-required",
+      "matrix_chart_card": "materiality-matrix-chart-card",
+      "scatter_chart": "materiality-scatter-chart",
+      "thresholds_card": "materiality-thresholds-card",
+      "material_topics_chips": "material-topics-chips-card",
+      "results_table": "materiality-results-table",
+      "sector_check_toggle": "sector-check-toggle",
+      "save_and_publish_section": "materiality-publish-section",
+      "publish_button": "materiality-publish-btn",
+      "export_pdf_button": "materiality-export-pdf-btn",
+      "export_excel_button": "materiality-export-excel-btn"
+    }
+  },
+  "UNIVERSAL GUIDELINES FOR MAIN AGENT": [
+    "Do NOT introduce AI generic gradients or centered alignments. Keep the dashboard left-aligned with clean rhythm.",
+    "Do NOT restore the topic-code legend beneath the scatter chart. Keep bubble identification on hover and on click.",
+    "Do NOT re-add the 'What will be asked after publishing' table at the bottom.",
+    "Ensure all 7 KPI cards sit together in a unified row at the top of the Results step.",
+    "Ensure the final section is explicitly titled 'Save and publish' and does NOT use 'Approval' or 'Approve' headings.",
+    "Maintain all existing testIds and add the specific role-based data-testids outlined in the mapping."
+  ]
 }

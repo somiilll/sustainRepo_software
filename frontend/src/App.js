@@ -51,7 +51,6 @@ import OrgSectionKPI from './pages/OrgSectionKPI';
 import Social from './pages/Social';
 import HRWorkforce from './pages/HRWorkforce';
 import SBTiTargets from './pages/SBTiTargets';
-import RepoPilot from './pages/RepoPilot';
 import Governance from './pages/Governance';
 import ESGConfig from './pages/ESGConfig';
 import KPIDefinitions from './pages/KPIDefinitions';
@@ -71,12 +70,14 @@ import WaterAnalysis from './pages/WaterAnalysis';
 import WasteAnalysis from './pages/WasteAnalysis';
 import SocialAnalysis from './pages/SocialAnalysis';
 import GovernanceAnalysis from './pages/GovernanceAnalysis';
-import MaterialityAssessment from './pages/MaterialityAssessment';
+import MaterialityModule, { MaterialityPublicPage } from './modules/materiality/module/MaterialityModule';
+import SurveyPage, { SharedSurveyPage } from './modules/materiality/module/pages/SurveyPage';
+import PanelPage from './modules/materiality/module/pages/PanelPage';
+import PilotModule, { DocumentsModule, PeersModule } from './modules/pilot/module/PilotModule';
 import ESGTargetsTab from './components/ESGTargetsTab';
 import WorkflowApproverQueue from './pages/WorkflowApproverQueue';
 import WorkflowTracker from './pages/WorkflowTracker';
 import WorkflowMyTask from './pages/WorkflowMyTask';
-import PeerBenchmarking from './pages/PeerBenchmarking';
 import PcfModule from './modules/pcf/module/PcfModule';
 import ValueChainCustomerModule from './modules/value-chain/customer/CustomerModule';
 import ValueChainSupplierModule, { ValueChainPublicPage } from './modules/value-chain/supplier/SupplierModule';
@@ -193,6 +194,9 @@ const AppRoutes = () => {
         <Route path="/login" element={user ? <Navigate to={defaultRoute} replace /> : <Login />} />
         <Route path="/cbam/supplier/:token" element={<CbamPublicPage><SupplierPortal /></CbamPublicPage>} />
         <Route path="/cbam/verifier/:token" element={<CbamPublicPage><VerifierPortal /></CbamPublicPage>} />
+        <Route path="/materiality/survey/a/:stoken" element={<MaterialityPublicPage><SharedSurveyPage /></MaterialityPublicPage>} />
+        <Route path="/materiality/survey/:token" element={<MaterialityPublicPage><SurveyPage /></MaterialityPublicPage>} />
+        <Route path="/materiality/panel/:token" element={<MaterialityPublicPage><PanelPage /></MaterialityPublicPage>} />
         <Route path="/vc-verify/:code" element={<ValueChainPublicPage />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/reset-password" element={<ResetPassword />} />
@@ -368,7 +372,7 @@ const AppRoutes = () => {
           <Route path="reporting/brsr" element={<BRSRModule />} />
           <Route path="reporting/gri" element={<GRIModule />} />
           <Route path="reporting/materiality" element={<PlaceholderPage title="Materiality Assessment" />} />
-          <Route path="materiality" element={<MaterialityAssessment />} />
+          <Route path="materiality/*" element={<EntitlementRoute entitlement="materiality" moduleName="Materiality Assessment"><MaterialityModule /></EntitlementRoute>} />
           <Route path="workflow/tracker" element={<AdminRoute><WorkflowTracker /></AdminRoute>} />
           <Route path="workflow/my-task" element={<WorkflowMyTask />} />
           <Route path="workflow/approver-queue" element={<WorkflowApproverQueue />} />
@@ -381,7 +385,7 @@ const AppRoutes = () => {
           <Route path="targets/voluntary/social" element={<ESGTargetsTab section="social" />} />
           <Route path="targets/voluntary/governance" element={<ESGTargetsTab section="governance" />} />
           <Route path="targets/sbti" element={<SBTiTargets />} />
-          <Route path="repo-pilot" element={<RepoPilot />} />
+          <Route path="repo-pilot" element={<Navigate to="/pilot" replace />} />
           <Route path="my-assignments" element={<Navigate to="/workflow/my-task" replace />} />
           <Route path="approver-queue" element={<Navigate to="/workflow/approver-queue" replace />} />
           <Route path="bulk-upload" element={<Navigate to="/uploads/bulk" replace />} />
@@ -389,7 +393,10 @@ const AppRoutes = () => {
           <Route path="targets/voluntary/ghg" element={<Navigate to="/targets/voluntary/environment" replace />} />
           <Route path="reports" element={<Reports />} />
           <Route path="mis-reports" element={<MISReports />} />
-          <Route path="peer-benchmarking" element={<PeerBenchmarking />} />
+          <Route path="peer-benchmarking" element={<Navigate to="/peers" replace />} />
+          <Route path="pilot/*" element={<EntitlementRoute entitlement="repo_pilot" moduleName="Repo-Pilot"><PilotModule /></EntitlementRoute>} />
+          <Route path="documents/*" element={<DocumentsModule />} />
+          <Route path="peers/*" element={<EntitlementRoute entitlement="peer_benchmarking" moduleName="Peer Benchmarking"><PeersModule /></EntitlementRoute>} />
           <Route path="cbam/*" element={<EntitlementRoute entitlement="cbam" moduleName="CBAM"><CbamModule /></EntitlementRoute>} />
           <Route path="pcf-studio/*" element={<EntitlementRoute entitlement="pcf_studio" moduleName="PCF Studio"><PcfModule /></EntitlementRoute>} />
           <Route path="supplier-assessment/pcf/*" element={<EntitlementRoute entitlement="supplier_assessment" moduleName="Supplier Assessment"><EntitlementRoute entitlement="value_chain" moduleName="PCF"><ValueChainCustomerModule /></EntitlementRoute></EntitlementRoute>} />

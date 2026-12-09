@@ -1,0 +1,33 @@
+"""Settings for Repo-Pilot and Peer Benchmarking, taken from the host app's environment."""
+import os
+from pathlib import Path
+
+BACKEND_DIR = Path(__file__).resolve().parents[3]
+
+
+class _Settings:
+    adapter = "app"
+    mongo_url = "app"                                  # always the host app's database (disables the in-memory restore paths)
+    data_dir: Path = BACKEND_DIR / "data" / "ai_docs"    # working cache only; the durable copy is in object storage (core/blobs.py)
+    reader_tier = os.environ.get("PILOT_READER_TIER", "agentic")     # cost_effective | agentic | agentic_plus
+    reader_mode = os.environ.get("PILOT_READER_MODE", "auto")        # auto = only table / complex / scanned pages; all = every page
+    max_upload_mb = 60
+    max_pages = 600
+    top_k = 8
+    ai_ask_standard = "claude-sonnet-5-5:medium"
+    ai_ask_deep = "claude-opus-5-5:high"
+    ai_extract_standard = "claude-haiku-5-5:medium"
+    ai_extract_deep = "claude-opus-5-5:high"
+    ai_briefing_standard = "claude-haiku-5-5:medium"
+    ai_briefing_deep = "claude-sonnet-5-5:high"
+
+    @property
+    def llama_cloud_api_key(self) -> str:
+        return os.environ.get("LLAMA_CLOUD_API_KEY", "")
+
+    @property
+    def anthropic_api_key(self) -> str:
+        return os.environ.get("ANTHROPIC_API_KEY", "")
+
+
+settings = _Settings()

@@ -841,7 +841,7 @@ export default function ESGTrackingTab({
             filterByMateriality={filterByMateriality}
             onToggleMateriality={() => setFilterByMateriality((v) => !v)}
             title={isGriFramework ? 'GRI Standards' : 'BRSR'}
-            showMateriality={isGriFramework}
+            showMateriality={isGriFramework && !frameworkFilter}
           />
           {sections.length > 0 && (
             <GRIFilters filters={griFilters} onChange={setGriFilters} owners={ownersOf(sections)}

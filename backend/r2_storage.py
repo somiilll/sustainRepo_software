@@ -52,6 +52,7 @@ class R2Storage:
             'esg_metrics': os.environ.get('R2_BUCKET_ESG_METRICS', 'esg-metrics-dev'),
             'mis_reports': os.environ.get('R2_BUCKET_MIS_REPORTS'),
             'repo_pilot': os.environ.get('R2_BUCKET_REPO_PILOT', 'repo-pilot-dev'),
+            'ai_documents': os.environ.get('R2_BUCKET_AI_DOCUMENTS', 'ai-documents-dev'),
             'software_images': os.environ.get('R2_BUCKET_SOFTWARE_IMAGES', 'software-image-dev'),
             'ocr_temp': os.environ.get('R2_BUCKET_OCR_TEMP', 'ocr-temp-invoices')
             , 'supplier_assessment': os.environ.get('R2_BUCKET_SUPPLIER_ASSESSMENT')

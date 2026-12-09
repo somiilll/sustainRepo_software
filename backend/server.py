@@ -121,6 +121,7 @@ from modules.esg.router import router as esg_config_router
 from modules.frameworks.router import router as frameworks_router
 from modules.framework_details.router import router as framework_details_router
 from modules.esg_questionnaire.router import router as esg_questionnaire_router
+from modules.esg_questionnaire.gri_omissions import router as gri_omissions_router
 from modules.esg_records.router import router as esg_records_router
 from modules.hr_workforce.router import router as hr_workforce_router
 from modules.governance.router import router as governance_router
@@ -128,7 +129,12 @@ from modules.esg_records.admin_router import admin_router as esg_records_admin_r
 from modules.esg_assignments.router import router as esg_assignments_router
 from modules.esg_targets.router import router as esg_targets_router
 from modules.esg_kpi_definitions.router import router as esg_kpi_definitions_router
-from modules.materiality.router import router as materiality_router
+from modules.pilot.api.routes import router as pilot_router
+from modules.pilot.api.access import router as pilot_access_router
+from modules.pilot.api.peers import router as pilot_peers_router
+from modules.materiality.api.routes import router as materiality_router, public as materiality_survey_public
+from modules.materiality.api.extras import router as materiality_extras_router
+from modules.materiality.api.panel import router as materiality_panel_router, public as materiality_panel_public
 from modules.airports.router import router as airports_router
 
 # Set Playwright browsers path BEFORE any playwright imports
@@ -231,6 +237,7 @@ api_router.include_router(frameworks_router)
 api_router.include_router(framework_details_router)
 # ESG Questionnaire system (config-driven questions)
 api_router.include_router(esg_questionnaire_router)
+api_router.include_router(gri_omissions_router)
 # ESG Records system (Environment/Social/Governance records)
 api_router.include_router(esg_records_router)
 api_router.include_router(hr_workforce_router, dependencies=[Depends(require_entitlement("social"))])
@@ -264,9 +271,6 @@ api_router.include_router(internal_ai_router, tags=["Internal Data AI"])
 # Peer Benchmarking Module
 from modules.benchmarking.router import router as benchmarking_router
 api_router.include_router(benchmarking_router, tags=["Peer Benchmarking"], dependencies=[Depends(require_entitlement("peer_benchmarking"))])
-
-# Materiality Assessment Module
-api_router.include_router(materiality_router, tags=["Materiality Assessment"], dependencies=[Depends(require_entitlement("materiality"))])
 
 # Supplier Assessment Module
 from modules.supplier_assessment.router import router as supplier_assessment_router
@@ -3466,7 +3470,8 @@ async def get_audit_filter_options(
         {"value": "calculation_engine", "label": "Calculation Engine"},
         {"value": "file", "label": "File Operations"},
         {"value": "subscription", "label": "Subscription"},
-        {"value": "settings", "label": "Settings"}
+        {"value": "settings", "label": "Settings"},
+        {"value": "gri_omission", "label": "GRI Omissions"}
     ]
     
     # Get list of actions (excluding login/logout)
@@ -4033,6 +4038,17 @@ from modules.cbam.api import operator as cbam_operator, workflow as cbam_workflo
 from modules.cbam.api.routes import public as cbam_public, router as cbam_router
 for _cbam_router in (cbam_router, cbam_workflow.router, cbam_operator.router):
     app.include_router(_cbam_router, tags=["CBAM"], dependencies=[Depends(require_entitlement("cbam"))])
+
+# Materiality Assessment (own /api/materiality prefix; survey and scoring-panel links are public)
+for _materiality_router in (materiality_router, materiality_extras_router, materiality_panel_router):
+    app.include_router(_materiality_router, tags=["Materiality Assessment"], dependencies=[Depends(require_entitlement("materiality"))])
+for _materiality_public in (materiality_survey_public, materiality_panel_public):
+    app.include_router(_materiality_public, tags=["Materiality public links"])
+
+# Repo-Pilot and Peer Benchmarking (own /api/pilot and /api/peers prefixes)
+app.include_router(pilot_router, tags=["Repo-Pilot"])
+app.include_router(pilot_access_router, tags=["Repo-Pilot"], dependencies=[Depends(require_entitlement("repo_pilot"))])
+app.include_router(pilot_peers_router, tags=["Peer Benchmarking"])
 from modules.cron_jobs.router import router as cron_jobs_router
 app.include_router(cron_jobs_router)
 from modules.pcf.api.routes import router as pcf_router
@@ -4099,6 +4115,16 @@ async def startup_event():
         await apply_bundle_once()
     except Exception:
         logging.getLogger(__name__).exception("Catalog bundle sync failed")
+    try:
+        from modules.esg_questionnaire.gri_foundation_seed import seed_gri_foundation
+        await seed_gri_foundation()
+    except Exception:
+        logging.getLogger(__name__).exception("GRI 1/3 seed failed")
+    try:
+        from modules.esg_questionnaire.gri_years_seed import seed_gri_years
+        await seed_gri_years()
+    except Exception:
+        logging.getLogger(__name__).exception("GRI standard years seed failed")
     global mis_reports_scheduler_task
     mis_reports_scheduler_task = asyncio.create_task(run_mis_reports_scheduler())
 

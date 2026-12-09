@@ -1,0 +1,2113 @@
+{
+ "standards": {
+  "101": [
+   {
+    "standard": "GRI 101",
+    "year": "2024",
+    "title": "Biodiversity",
+    "effective": "1 January 2026",
+    "disclosures": [
+     {
+      "no": "101-1",
+      "title": "Policies to halt and reverse biodiversity loss"
+     },
+     {
+      "no": "101-2",
+      "title": "Management of biodiversity impacts"
+     },
+     {
+      "no": "101-3",
+      "title": "Access and benefit-sharing"
+     },
+     {
+      "no": "101-4",
+      "title": "Identification of biodiversity impacts"
+     },
+     {
+      "no": "101-5",
+      "title": "Locations with biodiversity impacts"
+     },
+     {
+      "no": "101-6",
+      "title": "Direct drivers of biodiversity loss"
+     },
+     {
+      "no": "101-7",
+      "title": "Changes to the state of biodiversity"
+     },
+     {
+      "no": "101-8",
+      "title": "Ecosystem services"
+     }
+    ]
+   }
+  ],
+  "102": [
+   {
+    "standard": "GRI 102",
+    "year": "2025",
+    "title": "Climate Change",
+    "effective": "1 January 2027",
+    "disclosures": [
+     {
+      "no": "102-1",
+      "title": "Transition plan for climate change mitigation"
+     },
+     {
+      "no": "102-2",
+      "title": "Climate change adaptation plan"
+     },
+     {
+      "no": "102-3",
+      "title": "Just transition"
+     },
+     {
+      "no": "102-4",
+      "title": "GHG emissions reduction targets and progress"
+     },
+     {
+      "no": "102-5",
+      "title": "Scope 1 GHG emissions"
+     },
+     {
+      "no": "102-6",
+      "title": "Scope 2 GHG emissions"
+     },
+     {
+      "no": "102-7",
+      "title": "Scope 3 GHG emissions"
+     },
+     {
+      "no": "102-8",
+      "title": "GHG emissions intensity"
+     },
+     {
+      "no": "102-9",
+      "title": "GHG removals in the value chain"
+     },
+     {
+      "no": "102-10",
+      "title": "Carbon credits"
+     }
+    ]
+   }
+  ],
+  "103": [
+   {
+    "standard": "GRI 103",
+    "year": "2025",
+    "title": "Energy",
+    "effective": "1 January 2027",
+    "disclosures": [
+     {
+      "no": "103-1",
+      "title": "Energy policies and commitments"
+     },
+     {
+      "no": "103-2",
+      "title": "Energy consumption and self-generation within the organization"
+     },
+     {
+      "no": "103-3",
+      "title": "Upstream and downstream energy consumption"
+     },
+     {
+      "no": "103-4",
+      "title": "Energy intensity"
+     },
+     {
+      "no": "103-5",
+      "title": "Reduction in energy consumption"
+     }
+    ]
+   }
+  ],
+  "201": [
+   {
+    "standard": "GRI 201",
+    "year": "2016",
+    "title": "Economic Performance",
+    "effective": "1 July 2018",
+    "disclosures": [
+     {
+      "no": "201-1",
+      "title": "Direct economic value generated and distributed"
+     },
+     {
+      "no": "201-2",
+      "title": "Financial implications and other risks and opportunities due to"
+     },
+     {
+      "no": "201-3",
+      "title": "Defined benefit plan obligations and other retirement plans"
+     },
+     {
+      "no": "201-4",
+      "title": "Financial assistance received from government"
+     }
+    ]
+   }
+  ],
+  "202": [
+   {
+    "standard": "GRI 202",
+    "year": "2016",
+    "title": "Market Presence",
+    "effective": "1 July 2018",
+    "disclosures": [
+     {
+      "no": "202-1",
+      "title": "Ratios of standard entry level wage by gender compared to local"
+     },
+     {
+      "no": "202-2",
+      "title": "Proportion of senior management hired from the local community"
+     }
+    ]
+   }
+  ],
+  "203": [
+   {
+    "standard": "GRI 203",
+    "year": "2016",
+    "title": "Indirect Economic Impacts",
+    "effective": "1 July 2018",
+    "disclosures": [
+     {
+      "no": "203-1",
+      "title": "Infrastructure investments and services supported"
+     },
+     {
+      "no": "203-2",
+      "title": "Significant indirect economic impacts"
+     }
+    ]
+   }
+  ],
+  "204": [
+   {
+    "standard": "GRI 204",
+    "year": "2016",
+    "title": "Procurement Practices",
+    "effective": "1 July 2018",
+    "disclosures": [
+     {
+      "no": "204-1",
+      "title": "Proportion of spending on local suppliers"
+     }
+    ]
+   }
+  ],
+  "205": [
+   {
+    "standard": "GRI 205",
+    "year": "2016",
+    "title": "Anti-corruption",
+    "effective": "1 July 2018",
+    "disclosures": [
+     {
+      "no": "205-1",
+      "title": "Operations assessed for risks related to corruption"
+     },
+     {
+      "no": "205-2",
+      "title": "Communication and training about anti-corruption policies and"
+     },
+     {
+      "no": "205-3",
+      "title": "Confirmed incidents of corruption and actions taken"
+     }
+    ]
+   }
+  ],
+  "206": [
+   {
+    "standard": "GRI 206",
+    "year": "2016",
+    "title": "Anti-competitive Behavior",
+    "effective": "1 July 2018",
+    "disclosures": [
+     {
+      "no": "206-1",
+      "title": "Legal actions for anti-competitive behavior, anti-trust, and"
+     }
+    ]
+   }
+  ],
+  "207": [
+   {
+    "standard": "GRI 207",
+    "year": "2019",
+    "title": "Tax",
+    "effective": "1 January 2021",
+    "disclosures": [
+     {
+      "no": "207-1",
+      "title": "Approach to tax"
+     },
+     {
+      "no": "207-2",
+      "title": "Tax governance, control, and risk management"
+     },
+     {
+      "no": "207-3",
+      "title": "Stakeholder engagement and management of concerns related"
+     },
+     {
+      "no": "207-4",
+      "title": "Country-by-country reporting"
+     }
+    ]
+   }
+  ],
+  "2": [
+   {
+    "standard": "GRI 2",
+    "year": "2021",
+    "title": "General Disclosures",
+    "effective": "1 January 2023",
+    "disclosures": [
+     {
+      "no": "2-1",
+      "title": "Organizational details"
+     },
+     {
+      "no": "2-2",
+      "title": "Entities included in the organization's sustainability reporting"
+     },
+     {
+      "no": "2-3",
+      "title": "Reporting period, frequency and contact point"
+     },
+     {
+      "no": "2-4",
+      "title": "Restatements of information"
+     },
+     {
+      "no": "2-5",
+      "title": "External assurance"
+     },
+     {
+      "no": "2-6",
+      "title": "Activities, value chain and other business relationships"
+     },
+     {
+      "no": "2-7",
+      "title": "Employees"
+     },
+     {
+      "no": "2-8",
+      "title": "Workers who are not employees"
+     },
+     {
+      "no": "2-9",
+      "title": "Governance structure and composition"
+     },
+     {
+      "no": "2-10",
+      "title": "Nomination and selection of the highest governance body"
+     },
+     {
+      "no": "2-11",
+      "title": "Chair of the highest governance body"
+     },
+     {
+      "no": "2-12",
+      "title": "Role of the highest governance body in overseeing the"
+     },
+     {
+      "no": "2-13",
+      "title": "Delegation of responsibility for managing impacts"
+     },
+     {
+      "no": "2-14",
+      "title": "Role of the highest governance body in sustainability reporting"
+     },
+     {
+      "no": "2-15",
+      "title": "Conflicts of interest"
+     },
+     {
+      "no": "2-16",
+      "title": "Communication of critical concerns"
+     },
+     {
+      "no": "2-17",
+      "title": "Collective knowledge of the highest governance body"
+     },
+     {
+      "no": "2-18",
+      "title": "Evaluation of the performance of the highest governance body"
+     },
+     {
+      "no": "2-19",
+      "title": "Remuneration policies"
+     },
+     {
+      "no": "2-20",
+      "title": "Process to determine remuneration"
+     },
+     {
+      "no": "2-21",
+      "title": "Annual total compensation ratio"
+     },
+     {
+      "no": "2-22",
+      "title": "Statement on sustainable development strategy"
+     },
+     {
+      "no": "2-23",
+      "title": "Policy commitments"
+     },
+     {
+      "no": "2-24",
+      "title": "Embedding policy commitments"
+     },
+     {
+      "no": "2-25",
+      "title": "Processes to remediate negative impacts"
+     },
+     {
+      "no": "2-26",
+      "title": "Mechanisms for seeking advice and raising concerns"
+     },
+     {
+      "no": "2-27",
+      "title": "Compliance with laws and regulations"
+     },
+     {
+      "no": "2-28",
+      "title": "Membership associations"
+     },
+     {
+      "no": "2-29",
+      "title": "Approach to stakeholder engagement"
+     },
+     {
+      "no": "2-30",
+      "title": "Collective bargaining agreements"
+     }
+    ]
+   }
+  ],
+  "301": [
+   {
+    "standard": "GRI 301",
+    "year": "2016",
+    "title": "Materials",
+    "effective": "1 July 2018",
+    "disclosures": [
+     {
+      "no": "301-1",
+      "title": "Materials used by weight or volume"
+     },
+     {
+      "no": "301-2",
+      "title": "Recycled input materials used"
+     },
+     {
+      "no": "301-3",
+      "title": "Reclaimed products and their packaging materials"
+     }
+    ]
+   }
+  ],
+  "302": [
+   {
+    "standard": "GRI 302",
+    "year": "2016",
+    "title": "Energy",
+    "effective": null,
+    "disclosures": [
+     {
+      "no": "302-1",
+      "title": "Energy consumption within the organization"
+     },
+     {
+      "no": "302-2",
+      "title": "Energy consumption outside of the organization"
+     },
+     {
+      "no": "302-3",
+      "title": "Energy intensity"
+     },
+     {
+      "no": "302-4",
+      "title": "Reduction of energy consumption"
+     },
+     {
+      "no": "302-5",
+      "title": "Reductions in energy requirements of products and services"
+     }
+    ]
+   }
+  ],
+  "303": [
+   {
+    "standard": "GRI 303",
+    "year": "2018",
+    "title": "Water and Effluents",
+    "effective": "1 January 2021",
+    "disclosures": [
+     {
+      "no": "303-1",
+      "title": "Interactions with water as a shared resource"
+     },
+     {
+      "no": "303-2",
+      "title": "Management of water discharge-related impacts"
+     },
+     {
+      "no": "303-3",
+      "title": "Water withdrawal"
+     },
+     {
+      "no": "303-4",
+      "title": "Water discharge"
+     },
+     {
+      "no": "303-5",
+      "title": "Water consumption"
+     }
+    ]
+   }
+  ],
+  "305": [
+   {
+    "standard": "GRI 305",
+    "year": "2016",
+    "title": "Emissions",
+    "effective": "1 July 2018",
+    "disclosures": [
+     {
+      "no": "305-1",
+      "title": "Direct (Scope 1) GHG emissions"
+     },
+     {
+      "no": "305-2",
+      "title": "Energy indirect (Scope 2) GHG emissions"
+     },
+     {
+      "no": "305-3",
+      "title": "Other indirect (Scope 3) GHG emissions"
+     },
+     {
+      "no": "305-4",
+      "title": "GHG emissions intensity"
+     },
+     {
+      "no": "305-5",
+      "title": "Reduction of GHG emissions"
+     },
+     {
+      "no": "305-6",
+      "title": "Emissions of ozone-depleting substances (ODS)"
+     },
+     {
+      "no": "305-7",
+      "title": "Nitrogen oxides (NOx), sulfur oxides (SOx), and other significant"
+     }
+    ]
+   }
+  ],
+  "306": [
+   {
+    "standard": "GRI 306",
+    "year": "2016",
+    "title": "Effluents and Waste",
+    "effective": "1 July 2018",
+    "disclosures": [
+     {
+      "no": "306-1",
+      "title": "Water discharge by quality and destination"
+     },
+     {
+      "no": "306-2",
+      "title": "Waste by type and disposal method"
+     },
+     {
+      "no": "306-3",
+      "title": "Significant spills"
+     },
+     {
+      "no": "306-4",
+      "title": "Transport of hazardous waste"
+     },
+     {
+      "no": "306-5",
+      "title": "Water bodies affected by water discharges and/or runoff"
+     }
+    ]
+   },
+   {
+    "standard": "GRI 306",
+    "year": "2020",
+    "title": "Waste",
+    "effective": "1 January 2022",
+    "disclosures": [
+     {
+      "no": "306-1",
+      "title": "Waste generation and significant waste-related impacts"
+     },
+     {
+      "no": "306-2",
+      "title": "Management of significant waste-related impacts"
+     },
+     {
+      "no": "306-3",
+      "title": "Waste generated"
+     },
+     {
+      "no": "306-4",
+      "title": "Waste diverted from disposal"
+     },
+     {
+      "no": "306-5",
+      "title": "Waste directed to disposal"
+     }
+    ]
+   }
+  ],
+  "308": [
+   {
+    "standard": "GRI 308",
+    "year": "2016",
+    "title": "Supplier Environmental Assessment",
+    "effective": "1 July 2018",
+    "disclosures": [
+     {
+      "no": "308-1",
+      "title": "New suppliers that were screened using environmental criteria"
+     },
+     {
+      "no": "308-2",
+      "title": "Negative environmental impacts in the supply chain and actions"
+     }
+    ]
+   }
+  ],
+  "3": [
+   {
+    "standard": "GRI 3",
+    "year": "2021",
+    "title": "Material Topics",
+    "effective": "1 January 2023",
+    "disclosures": [
+     {
+      "no": "3-1",
+      "title": "Process to determine material topics"
+     },
+     {
+      "no": "3-2",
+      "title": "List of material topics"
+     },
+     {
+      "no": "3-3",
+      "title": "Management of material topics"
+     }
+    ]
+   }
+  ],
+  "401": [
+   {
+    "standard": "GRI 401",
+    "year": "2016",
+    "title": "Employment",
+    "effective": "1 July 2018",
+    "disclosures": [
+     {
+      "no": "401-1",
+      "title": "New employee hires and employee turnover"
+     },
+     {
+      "no": "401-2",
+      "title": "Benefits provided to full-time employees that are not provided to"
+     },
+     {
+      "no": "401-3",
+      "title": "Parental leave"
+     }
+    ]
+   }
+  ],
+  "402": [
+   {
+    "standard": "GRI 402",
+    "year": "2016",
+    "title": "Labor and Management Relations",
+    "effective": "1 July 2018",
+    "disclosures": [
+     {
+      "no": "402-1",
+      "title": "Minimum notice periods regarding operational changes"
+     }
+    ]
+   }
+  ],
+  "403": [
+   {
+    "standard": "GRI 403",
+    "year": "2018",
+    "title": "Occupational Health and Safety",
+    "effective": "1 January 2021",
+    "disclosures": [
+     {
+      "no": "403-1",
+      "title": "Occupational health and safety management system"
+     },
+     {
+      "no": "403-2",
+      "title": "Hazard identification, risk assessment, and incident investigation"
+     },
+     {
+      "no": "403-3",
+      "title": "Occupational health services"
+     },
+     {
+      "no": "403-4",
+      "title": "Worker participation, consultation, and communication on"
+     },
+     {
+      "no": "403-5",
+      "title": "Worker training on occupational health and safety"
+     },
+     {
+      "no": "403-6",
+      "title": "Promotion of worker health"
+     },
+     {
+      "no": "403-7",
+      "title": "Prevention and mitigation of occupational health and safety"
+     },
+     {
+      "no": "403-8",
+      "title": "Workers covered by an occupational health and safety"
+     },
+     {
+      "no": "403-9",
+      "title": "Work-related injuries"
+     },
+     {
+      "no": "403-10",
+      "title": "Work-related ill health"
+     }
+    ]
+   }
+  ],
+  "404": [
+   {
+    "standard": "GRI 404",
+    "year": "2016",
+    "title": "Training and Education",
+    "effective": "1 July 2018",
+    "disclosures": [
+     {
+      "no": "404-1",
+      "title": "Average hours of training per year per employee"
+     },
+     {
+      "no": "404-2",
+      "title": "Programs for upgrading employee skills and transition assistance"
+     },
+     {
+      "no": "404-3",
+      "title": "Percentage of employees receiving regular performance and"
+     }
+    ]
+   }
+  ],
+  "405": [
+   {
+    "standard": "GRI 405",
+    "year": "2016",
+    "title": "Diversity and Equal Opportunity",
+    "effective": "1 July 2018",
+    "disclosures": [
+     {
+      "no": "405-1",
+      "title": "Diversity of governance bodies and employees"
+     },
+     {
+      "no": "405-2",
+      "title": "Ratio of basic salary and remuneration of women to men"
+     }
+    ]
+   }
+  ],
+  "406": [
+   {
+    "standard": "GRI 406",
+    "year": "2016",
+    "title": "Non-discrimination",
+    "effective": "1 July 2018",
+    "disclosures": [
+     {
+      "no": "406-1",
+      "title": "Incidents of discrimination and corrective actions taken"
+     }
+    ]
+   }
+  ],
+  "407": [
+   {
+    "standard": "GRI 407",
+    "year": "2016",
+    "title": "Freedom of Association and Collective Bargaining",
+    "effective": "1 July 2018",
+    "disclosures": [
+     {
+      "no": "407-1",
+      "title": "Operations and suppliers in which the right to freedom of"
+     }
+    ]
+   }
+  ],
+  "408": [
+   {
+    "standard": "GRI 408",
+    "year": "2016",
+    "title": "Child Labor",
+    "effective": "1 July 2018",
+    "disclosures": [
+     {
+      "no": "408-1",
+      "title": "Operations and suppliers at significant risk for incidents of child"
+     }
+    ]
+   }
+  ],
+  "409": [
+   {
+    "standard": "GRI 409",
+    "year": "2016",
+    "title": "Forced or Compulsory Labor",
+    "effective": "1 July 2018",
+    "disclosures": [
+     {
+      "no": "409-1",
+      "title": "Operations and suppliers at significant risk for incidents of forced"
+     }
+    ]
+   }
+  ],
+  "410": [
+   {
+    "standard": "GRI 410",
+    "year": "2016",
+    "title": "Security Practices",
+    "effective": "1 July 2018",
+    "disclosures": [
+     {
+      "no": "410-1",
+      "title": "Security personnel trained in human rights policies or procedures"
+     }
+    ]
+   }
+  ],
+  "411": [
+   {
+    "standard": "GRI 411",
+    "year": "2016",
+    "title": "Rights of Indigenous Peoples",
+    "effective": "1 July 2018",
+    "disclosures": [
+     {
+      "no": "411-1",
+      "title": "Incidents of violations involving rights of indigenous peoples"
+     }
+    ]
+   }
+  ],
+  "413": [
+   {
+    "standard": "GRI 413",
+    "year": "2016",
+    "title": "Local Communities",
+    "effective": "1 July 2018",
+    "disclosures": [
+     {
+      "no": "413-1",
+      "title": "Operations with local community engagement, impact"
+     },
+     {
+      "no": "413-2",
+      "title": "Operations with significant actual and potential negative impacts"
+     }
+    ]
+   }
+  ],
+  "414": [
+   {
+    "standard": "GRI 414",
+    "year": "2016",
+    "title": "Supplier Social Assessment",
+    "effective": "1 July 2018",
+    "disclosures": [
+     {
+      "no": "414-1",
+      "title": "New suppliers that were screened using social criteria"
+     },
+     {
+      "no": "414-2",
+      "title": "Negative social impacts in the supply chain and actions taken"
+     }
+    ]
+   }
+  ],
+  "415": [
+   {
+    "standard": "GRI 415",
+    "year": "2016",
+    "title": "Public Policy",
+    "effective": "1 July 2018",
+    "disclosures": [
+     {
+      "no": "415-1",
+      "title": "Political contributions"
+     }
+    ]
+   }
+  ],
+  "416": [
+   {
+    "standard": "GRI 416",
+    "year": "2016",
+    "title": "Customer Health and Safety",
+    "effective": "1 July 2018",
+    "disclosures": [
+     {
+      "no": "416-1",
+      "title": "Assessment of the health and safety impacts of product and"
+     },
+     {
+      "no": "416-2",
+      "title": "Incidents of non-compliance concerning the health and safety"
+     }
+    ]
+   }
+  ],
+  "417": [
+   {
+    "standard": "GRI 417",
+    "year": "2016",
+    "title": "Marketing and Labeling",
+    "effective": "1 July 2018",
+    "disclosures": [
+     {
+      "no": "417-1",
+      "title": "Requirements for product and service information and labeling"
+     },
+     {
+      "no": "417-2",
+      "title": "Incidents of non-compliance concerning product and service"
+     },
+     {
+      "no": "417-3",
+      "title": "Incidents of non-compliance concerning marketing"
+     }
+    ]
+   }
+  ],
+  "418": [
+   {
+    "standard": "GRI 418",
+    "year": "2016",
+    "title": "Customer Privacy",
+    "effective": "1 July 2018",
+    "disclosures": [
+     {
+      "no": "418-1",
+      "title": "Substantiated complaints concerning breaches of customer"
+     }
+    ]
+   }
+  ]
+ },
+ "sector": {
+  "11": {
+   "standard": "GRI 11",
+   "year": "2021",
+   "title": "Oil and Gas Sector",
+   "topics": [
+    {
+     "topic": "11.1",
+     "title": "Climate change",
+     "gri": [
+      "102",
+      "103"
+     ],
+     "sector_disclosures": [
+      "11.1.2",
+      "11.1.3",
+      "11.1.4",
+      "11.1.5",
+      "11.1.6",
+      "11.1.7",
+      "11.1.8",
+      "11.1.9",
+      "11.1.10",
+      "11.1.11",
+      "11.1.12",
+      "11.1.14",
+      "11.1.15",
+      "11.1.16"
+     ]
+    },
+    {
+     "topic": "11.3",
+     "title": "Air emissions",
+     "gri": [
+      "305",
+      "416"
+     ],
+     "sector_disclosures": []
+    },
+    {
+     "topic": "11.4",
+     "title": "Biodiversity",
+     "gri": [
+      "101"
+     ],
+     "sector_disclosures": [
+      "11.4.2",
+      "11.4.3",
+      "11.4.4",
+      "11.4.5",
+      "11.4.6",
+      "11.4.7",
+      "11.4.8"
+     ]
+    },
+    {
+     "topic": "11.5",
+     "title": "Waste",
+     "gri": [
+      "301",
+      "306"
+     ],
+     "sector_disclosures": [
+      "11.5.2",
+      "11.5.3",
+      "11.5.4",
+      "11.5.5",
+      "11.5.6"
+     ]
+    },
+    {
+     "topic": "11.6",
+     "title": "Water and effluents",
+     "gri": [
+      "303"
+     ],
+     "sector_disclosures": [
+      "11.6.2",
+      "11.6.3",
+      "11.6.4",
+      "11.6.5",
+      "11.6.6"
+     ]
+    },
+    {
+     "topic": "11.7",
+     "title": "Closure and rehabilitation",
+     "gri": [
+      "402",
+      "404"
+     ],
+     "sector_disclosures": [
+      "11.7.2",
+      "11.7.3",
+      "11.7.4",
+      "11.7.5",
+      "11.7.6"
+     ]
+    },
+    {
+     "topic": "11.8",
+     "title": "Asset integrity and critical incident management",
+     "gri": [
+      "303",
+      "306"
+     ],
+     "sector_disclosures": [
+      "11.8.2",
+      "11.8.4"
+     ]
+    },
+    {
+     "topic": "11.9",
+     "title": "Occupational health and safety",
+     "gri": [
+      "403"
+     ],
+     "sector_disclosures": [
+      "11.9.2",
+      "11.9.3",
+      "11.9.4",
+      "11.9.5",
+      "11.9.6",
+      "11.9.7",
+      "11.9.8",
+      "11.9.9",
+      "11.9.10",
+      "11.9.11"
+     ]
+    },
+    {
+     "topic": "11.10",
+     "title": "Employment practices",
+     "gri": [
+      "401",
+      "402",
+      "404",
+      "414"
+     ],
+     "sector_disclosures": [
+      "11.10.2",
+      "11.10.4",
+      "11.10.5",
+      "11.10.6",
+      "11.10.7"
+     ]
+    },
+    {
+     "topic": "11.11",
+     "title": "Non-discrimination and equal opportunity",
+     "gri": [
+      "202",
+      "401",
+      "404",
+      "405",
+      "406"
+     ],
+     "sector_disclosures": [
+      "11.11.2",
+      "11.11.3",
+      "11.11.4",
+      "11.11.5",
+      "11.11.6",
+      "11.11.7"
+     ]
+    },
+    {
+     "topic": "11.12",
+     "title": "Forced labor and modern slavery",
+     "gri": [
+      "408",
+      "409",
+      "414"
+     ],
+     "sector_disclosures": [
+      "11.12.3"
+     ]
+    },
+    {
+     "topic": "11.13",
+     "title": "Freedom of association and collective bargaining",
+     "gri": [
+      "407"
+     ],
+     "sector_disclosures": []
+    },
+    {
+     "topic": "11.14",
+     "title": "Economic impacts",
+     "gri": [
+      "201",
+      "202",
+      "203",
+      "204"
+     ],
+     "sector_disclosures": [
+      "11.14.2",
+      "11.14.3",
+      "11.14.4",
+      "11.14.5",
+      "11.14.6"
+     ]
+    },
+    {
+     "topic": "11.15",
+     "title": "Local communities",
+     "gri": [
+      "413"
+     ],
+     "sector_disclosures": [
+      "11.15.2"
+     ]
+    },
+    {
+     "topic": "11.16",
+     "title": "Land and resource rights",
+     "gri": [],
+     "sector_disclosures": [
+      "11.16.2"
+     ]
+    },
+    {
+     "topic": "11.17",
+     "title": "Rights of Indigenous Peoples",
+     "gri": [
+      "411"
+     ],
+     "sector_disclosures": [
+      "11.17.2",
+      "11.17.3",
+      "11.17.4"
+     ]
+    },
+    {
+     "topic": "11.18",
+     "title": "Conflict and security",
+     "gri": [
+      "410"
+     ],
+     "sector_disclosures": [
+      "11.18.2"
+     ]
+    },
+    {
+     "topic": "11.19",
+     "title": "Anti-competitive behavior",
+     "gri": [
+      "206"
+     ],
+     "sector_disclosures": []
+    },
+    {
+     "topic": "11.20",
+     "title": "Anti-corruption",
+     "gri": [
+      "205"
+     ],
+     "sector_disclosures": [
+      "11.20.2",
+      "11.20.3",
+      "11.20.4",
+      "11.20.6"
+     ]
+    },
+    {
+     "topic": "11.21",
+     "title": "Payments to governments",
+     "gri": [
+      "201",
+      "207"
+     ],
+     "sector_disclosures": [
+      "11.21.2",
+      "11.21.3",
+      "11.21.4",
+      "11.21.5",
+      "11.21.7"
+     ]
+    },
+    {
+     "topic": "11.22",
+     "title": "Public policy",
+     "gri": [
+      "415"
+     ],
+     "sector_disclosures": [
+      "11.22.2"
+     ]
+    }
+   ]
+  },
+  "12": {
+   "standard": "GRI 12",
+   "year": "2022",
+   "title": "Coal Sector",
+   "topics": [
+    {
+     "topic": "12.1",
+     "title": "Climate change",
+     "gri": [
+      "102",
+      "103"
+     ],
+     "sector_disclosures": [
+      "12.1.2",
+      "12.1.3",
+      "12.1.4",
+      "12.1.5",
+      "12.1.6",
+      "12.1.7",
+      "12.1.8",
+      "12.1.9",
+      "12.1.10",
+      "12.1.11",
+      "12.1.12",
+      "12.1.14",
+      "12.1.15",
+      "12.1.16"
+     ]
+    },
+    {
+     "topic": "12.3",
+     "title": "Closure and rehabilitation",
+     "gri": [
+      "402",
+      "404"
+     ],
+     "sector_disclosures": [
+      "12.3.2",
+      "12.3.3",
+      "12.3.5",
+      "12.3.6"
+     ]
+    },
+    {
+     "topic": "12.4",
+     "title": "Air emissions",
+     "gri": [
+      "305"
+     ],
+     "sector_disclosures": []
+    },
+    {
+     "topic": "12.5",
+     "title": "Biodiversity",
+     "gri": [
+      "101"
+     ],
+     "sector_disclosures": [
+      "12.5.2",
+      "12.5.3",
+      "12.5.4",
+      "12.5.5",
+      "12.5.6",
+      "12.5.7",
+      "12.5.8"
+     ]
+    },
+    {
+     "topic": "12.6",
+     "title": "Waste",
+     "gri": [
+      "306"
+     ],
+     "sector_disclosures": [
+      "12.6.2",
+      "12.6.3",
+      "12.6.4",
+      "12.6.5",
+      "12.6.6"
+     ]
+    },
+    {
+     "topic": "12.7",
+     "title": "Water and effluents",
+     "gri": [
+      "303"
+     ],
+     "sector_disclosures": [
+      "12.7.2",
+      "12.7.3",
+      "12.7.4",
+      "12.7.5",
+      "12.7.6"
+     ]
+    },
+    {
+     "topic": "12.8",
+     "title": "Economic impacts",
+     "gri": [
+      "201",
+      "202",
+      "203",
+      "204"
+     ],
+     "sector_disclosures": [
+      "12.8.2",
+      "12.8.3",
+      "12.8.4",
+      "12.8.5",
+      "12.8.6"
+     ]
+    },
+    {
+     "topic": "12.9",
+     "title": "Local communities",
+     "gri": [
+      "413"
+     ],
+     "sector_disclosures": [
+      "12.9.2"
+     ]
+    },
+    {
+     "topic": "12.10",
+     "title": "Land and resource rights",
+     "gri": [],
+     "sector_disclosures": [
+      "12.10.2"
+     ]
+    },
+    {
+     "topic": "12.11",
+     "title": "Rights of Indigenous Peoples",
+     "gri": [
+      "411"
+     ],
+     "sector_disclosures": [
+      "12.11.2",
+      "12.11.3",
+      "12.11.4"
+     ]
+    },
+    {
+     "topic": "12.12",
+     "title": "Conflict and security",
+     "gri": [
+      "410"
+     ],
+     "sector_disclosures": [
+      "12.12.2"
+     ]
+    },
+    {
+     "topic": "12.13",
+     "title": "Asset integrity and critical incident management",
+     "gri": [
+      "303",
+      "306"
+     ],
+     "sector_disclosures": [
+      "12.13.2",
+      "12.13.4"
+     ]
+    },
+    {
+     "topic": "12.14",
+     "title": "Occupational health and safety",
+     "gri": [
+      "403"
+     ],
+     "sector_disclosures": [
+      "12.14.2",
+      "12.14.3",
+      "12.14.4",
+      "12.14.5",
+      "12.14.6",
+      "12.14.7",
+      "12.14.8",
+      "12.14.9",
+      "12.14.10",
+      "12.14.11"
+     ]
+    },
+    {
+     "topic": "12.15",
+     "title": "Employment practices",
+     "gri": [
+      "401",
+      "402",
+      "404",
+      "414"
+     ],
+     "sector_disclosures": [
+      "12.15.2",
+      "12.15.4",
+      "12.15.5",
+      "12.15.6",
+      "12.15.7"
+     ]
+    },
+    {
+     "topic": "12.16",
+     "title": "Child labor",
+     "gri": [
+      "408",
+      "414"
+     ],
+     "sector_disclosures": []
+    },
+    {
+     "topic": "12.17",
+     "title": "Forced labor and modern slavery",
+     "gri": [
+      "409",
+      "414"
+     ],
+     "sector_disclosures": [
+      "12.17.3"
+     ]
+    },
+    {
+     "topic": "12.18",
+     "title": "Freedom of association and collective bargaining",
+     "gri": [
+      "407"
+     ],
+     "sector_disclosures": []
+    },
+    {
+     "topic": "12.19",
+     "title": "Non-discrimination and equal opportunity",
+     "gri": [
+      "202",
+      "401",
+      "404",
+      "405",
+      "406"
+     ],
+     "sector_disclosures": [
+      "12.19.3",
+      "12.19.4",
+      "12.19.5",
+      "12.19.6",
+      "12.19.7"
+     ]
+    },
+    {
+     "topic": "12.20",
+     "title": "Anti-corruption",
+     "gri": [
+      "205"
+     ],
+     "sector_disclosures": [
+      "12.20.2",
+      "12.20.3",
+      "12.20.4",
+      "12.20.6"
+     ]
+    },
+    {
+     "topic": "12.21",
+     "title": "Payments to governments",
+     "gri": [
+      "201",
+      "207"
+     ],
+     "sector_disclosures": [
+      "12.21.2",
+      "12.21.3",
+      "12.21.4",
+      "12.21.5",
+      "12.21.7"
+     ]
+    },
+    {
+     "topic": "12.22",
+     "title": "Public policy",
+     "gri": [
+      "415"
+     ],
+     "sector_disclosures": [
+      "12.22.2"
+     ]
+    }
+   ]
+  },
+  "13": {
+   "standard": "GRI 13",
+   "year": "2022",
+   "title": "Agriculture, Aquaculture and Fishing Sectors",
+   "topics": [
+    {
+     "topic": "13.1",
+     "title": "Emissions",
+     "gri": [
+      "102",
+      "305"
+     ],
+     "sector_disclosures": [
+      "13.1.2",
+      "13.1.3",
+      "13.1.4",
+      "13.1.5",
+      "13.1.6",
+      "13.1.7",
+      "13.1.8",
+      "13.1.9",
+      "13.1.10",
+      "13.1.11"
+     ]
+    },
+    {
+     "topic": "13.2",
+     "title": "Climate adaptation",
+     "gri": [
+      "102"
+     ],
+     "sector_disclosures": [
+      "13.2.2",
+      "13.2.3"
+     ]
+    },
+    {
+     "topic": "13.3",
+     "title": "Biodiversity",
+     "gri": [
+      "101"
+     ],
+     "sector_disclosures": [
+      "13.3.2",
+      "13.3.3",
+      "13.3.4",
+      "13.3.5",
+      "13.3.6",
+      "13.3.7",
+      "13.3.8",
+      "13.3.9",
+      "13.3.11"
+     ]
+    },
+    {
+     "topic": "13.4",
+     "title": "Natural ecosystem conversion",
+     "gri": [
+      "101"
+     ],
+     "sector_disclosures": [
+      "13.4.2",
+      "13.4.3",
+      "13.4.4",
+      "13.4.5"
+     ]
+    },
+    {
+     "topic": "13.5",
+     "title": "Soil health",
+     "gri": [],
+     "sector_disclosures": []
+    },
+    {
+     "topic": "13.6",
+     "title": "Pesticides use",
+     "gri": [],
+     "sector_disclosures": []
+    },
+    {
+     "topic": "13.7",
+     "title": "Water and effluents",
+     "gri": [
+      "303"
+     ],
+     "sector_disclosures": [
+      "13.7.2",
+      "13.7.4",
+      "13.7.5",
+      "13.7.6"
+     ]
+    },
+    {
+     "topic": "13.8",
+     "title": "Waste",
+     "gri": [
+      "306"
+     ],
+     "sector_disclosures": [
+      "13.8.2",
+      "13.8.3",
+      "13.8.4",
+      "13.8.5",
+      "13.8.6"
+     ]
+    },
+    {
+     "topic": "13.9",
+     "title": "Food security",
+     "gri": [],
+     "sector_disclosures": []
+    },
+    {
+     "topic": "13.10",
+     "title": "Food safety",
+     "gri": [
+      "416"
+     ],
+     "sector_disclosures": [
+      "13.10.2",
+      "13.10.3",
+      "13.10.4",
+      "13.10.5"
+     ]
+    },
+    {
+     "topic": "13.11",
+     "title": "Animal health and welfare",
+     "gri": [],
+     "sector_disclosures": [
+      "13.11.3"
+     ]
+    },
+    {
+     "topic": "13.12",
+     "title": "Local communities",
+     "gri": [
+      "413"
+     ],
+     "sector_disclosures": []
+    },
+    {
+     "topic": "13.13",
+     "title": "Land and resource rights",
+     "gri": [],
+     "sector_disclosures": [
+      "13.13.2",
+      "13.13.3"
+     ]
+    },
+    {
+     "topic": "13.14",
+     "title": "Rights of Indigenous Peoples",
+     "gri": [
+      "411"
+     ],
+     "sector_disclosures": [
+      "13.14.2",
+      "13.14.3",
+      "13.14.4"
+     ]
+    },
+    {
+     "topic": "13.15",
+     "title": "Non-discrimination and equal opportunity",
+     "gri": [
+      "405",
+      "406"
+     ],
+     "sector_disclosures": [
+      "13.15.2",
+      "13.15.3",
+      "13.15.4"
+     ]
+    },
+    {
+     "topic": "13.16",
+     "title": "Forced or compulsory labor",
+     "gri": [
+      "409"
+     ],
+     "sector_disclosures": []
+    },
+    {
+     "topic": "13.17",
+     "title": "Child labor",
+     "gri": [
+      "408"
+     ],
+     "sector_disclosures": []
+    },
+    {
+     "topic": "13.18",
+     "title": "Freedom of association and collective bargaining",
+     "gri": [
+      "407"
+     ],
+     "sector_disclosures": []
+    },
+    {
+     "topic": "13.19",
+     "title": "Occupational health and safety",
+     "gri": [
+      "403"
+     ],
+     "sector_disclosures": [
+      "13.19.2",
+      "13.19.3",
+      "13.19.4",
+      "13.19.5",
+      "13.19.6",
+      "13.19.7",
+      "13.19.8",
+      "13.19.9",
+      "13.19.10",
+      "13.19.11"
+     ]
+    },
+    {
+     "topic": "13.20",
+     "title": "Employment practices",
+     "gri": [
+      "401"
+     ],
+     "sector_disclosures": []
+    },
+    {
+     "topic": "13.21",
+     "title": "Living income and living wage",
+     "gri": [],
+     "sector_disclosures": [
+      "13.21.3"
+     ]
+    },
+    {
+     "topic": "13.22",
+     "title": "Economic inclusion",
+     "gri": [
+      "201",
+      "203",
+      "204"
+     ],
+     "sector_disclosures": [
+      "13.22.2",
+      "13.22.3",
+      "13.22.4"
+     ]
+    },
+    {
+     "topic": "13.23",
+     "title": "Supply chain traceability",
+     "gri": [
+      "204"
+     ],
+     "sector_disclosures": [
+      "13.23.3",
+      "13.23.4"
+     ]
+    },
+    {
+     "topic": "13.24",
+     "title": "Public policy",
+     "gri": [
+      "415"
+     ],
+     "sector_disclosures": [
+      "13.24.2"
+     ]
+    },
+    {
+     "topic": "13.25",
+     "title": "Anti-competitive behavior",
+     "gri": [
+      "206"
+     ],
+     "sector_disclosures": []
+    },
+    {
+     "topic": "13.26",
+     "title": "Anti-corruption",
+     "gri": [
+      "205"
+     ],
+     "sector_disclosures": [
+      "13.26.2",
+      "13.26.3",
+      "13.26.4"
+     ]
+    }
+   ]
+  },
+  "14": {
+   "standard": "GRI 14",
+   "year": "2024",
+   "title": "Mining Sector",
+   "topics": [
+    {
+     "topic": "14.1",
+     "title": "Climate change",
+     "gri": [
+      "102",
+      "103"
+     ],
+     "sector_disclosures": [
+      "14.1.2",
+      "14.1.3",
+      "14.1.4",
+      "14.1.5",
+      "14.1.6",
+      "14.1.7",
+      "14.1.8",
+      "14.1.9",
+      "14.1.10",
+      "14.1.11",
+      "14.1.12",
+      "14.1.14",
+      "14.1.15"
+     ]
+    },
+    {
+     "topic": "14.3",
+     "title": "Air emissions",
+     "gri": [
+      "305"
+     ],
+     "sector_disclosures": []
+    },
+    {
+     "topic": "14.4",
+     "title": "Biodiversity",
+     "gri": [
+      "101"
+     ],
+     "sector_disclosures": [
+      "14.4.2",
+      "14.4.3",
+      "14.4.4",
+      "14.4.5",
+      "14.4.6",
+      "14.4.7",
+      "14.4.8"
+     ]
+    },
+    {
+     "topic": "14.5",
+     "title": "Waste",
+     "gri": [
+      "306"
+     ],
+     "sector_disclosures": [
+      "14.5.2",
+      "14.5.3",
+      "14.5.4",
+      "14.5.5",
+      "14.5.6"
+     ]
+    },
+    {
+     "topic": "14.6",
+     "title": "Tailings",
+     "gri": [],
+     "sector_disclosures": [
+      "14.6.3"
+     ]
+    },
+    {
+     "topic": "14.7",
+     "title": "Water and effluents",
+     "gri": [
+      "303"
+     ],
+     "sector_disclosures": [
+      "14.7.2",
+      "14.7.3",
+      "14.7.4",
+      "14.7.5",
+      "14.7.6"
+     ]
+    },
+    {
+     "topic": "14.8",
+     "title": "Closure and rehabilitation",
+     "gri": [
+      "402",
+      "404"
+     ],
+     "sector_disclosures": [
+      "14.8.2",
+      "14.8.3",
+      "14.8.5",
+      "14.8.6",
+      "14.8.7",
+      "14.8.8",
+      "14.8.9"
+     ]
+    },
+    {
+     "topic": "14.9",
+     "title": "Economic impacts",
+     "gri": [
+      "201",
+      "202",
+      "203",
+      "204"
+     ],
+     "sector_disclosures": [
+      "14.9.2",
+      "14.9.3",
+      "14.9.4",
+      "14.9.5"
+     ]
+    },
+    {
+     "topic": "14.10",
+     "title": "Local communities",
+     "gri": [
+      "413"
+     ],
+     "sector_disclosures": [
+      "14.10.2"
+     ]
+    },
+    {
+     "topic": "14.11",
+     "title": "Rights of Indigenous Peoples",
+     "gri": [
+      "411"
+     ],
+     "sector_disclosures": [
+      "14.11.2",
+      "14.11.3",
+      "14.11.4"
+     ]
+    },
+    {
+     "topic": "14.12",
+     "title": "Land and resource rights",
+     "gri": [],
+     "sector_disclosures": [
+      "14.12.3"
+     ]
+    },
+    {
+     "topic": "14.13",
+     "title": "Artisanal and small-scale mining",
+     "gri": [],
+     "sector_disclosures": [
+      "14.13.3"
+     ]
+    },
+    {
+     "topic": "14.14",
+     "title": "Security practices",
+     "gri": [
+      "410"
+     ],
+     "sector_disclosures": [
+      "14.14.2"
+     ]
+    },
+    {
+     "topic": "14.15",
+     "title": "Critical incident management",
+     "gri": [
+      "303",
+      "306"
+     ],
+     "sector_disclosures": [
+      "14.15.2",
+      "14.15.3",
+      "14.15.4"
+     ]
+    },
+    {
+     "topic": "14.16",
+     "title": "Occupational health and safety",
+     "gri": [
+      "403"
+     ],
+     "sector_disclosures": [
+      "14.16.2",
+      "14.16.3",
+      "14.16.4",
+      "14.16.5",
+      "14.16.6",
+      "14.16.7",
+      "14.16.8",
+      "14.16.9",
+      "14.16.10",
+      "14.16.11"
+     ]
+    },
+    {
+     "topic": "14.17",
+     "title": "Employment practices",
+     "gri": [
+      "202",
+      "401",
+      "402",
+      "404",
+      "414"
+     ],
+     "sector_disclosures": [
+      "14.17.3",
+      "14.17.5",
+      "14.17.6",
+      "14.17.7",
+      "14.17.8",
+      "14.17.9"
+     ]
+    },
+    {
+     "topic": "14.18",
+     "title": "Child labor",
+     "gri": [
+      "408",
+      "414"
+     ],
+     "sector_disclosures": []
+    },
+    {
+     "topic": "14.19",
+     "title": "Forced labor and modern slavery",
+     "gri": [
+      "409",
+      "414"
+     ],
+     "sector_disclosures": [
+      "14.19.3"
+     ]
+    },
+    {
+     "topic": "14.20",
+     "title": "Freedom of association and collective bargaining",
+     "gri": [
+      "407"
+     ],
+     "sector_disclosures": [
+      "14.20.2"
+     ]
+    },
+    {
+     "topic": "14.21",
+     "title": "Non-discrimination and equal opportunity",
+     "gri": [
+      "202",
+      "401",
+      "404",
+      "405",
+      "406"
+     ],
+     "sector_disclosures": [
+      "14.21.2",
+      "14.21.3",
+      "14.21.4",
+      "14.21.5",
+      "14.21.6",
+      "14.21.7"
+     ]
+    },
+    {
+     "topic": "14.22",
+     "title": "Anti-corruption",
+     "gri": [
+      "205"
+     ],
+     "sector_disclosures": [
+      "14.22.2",
+      "14.22.3",
+      "14.22.4",
+      "14.22.6"
+     ]
+    },
+    {
+     "topic": "14.23",
+     "title": "Payments to governments",
+     "gri": [
+      "201",
+      "207"
+     ],
+     "sector_disclosures": [
+      "14.23.2",
+      "14.23.3",
+      "14.23.4",
+      "14.23.5",
+      "14.23.7"
+     ]
+    },
+    {
+     "topic": "14.24",
+     "title": "Public policy",
+     "gri": [
+      "415"
+     ],
+     "sector_disclosures": [
+      "14.24.2"
+     ]
+    },
+    {
+     "topic": "14.25",
+     "title": "Conflict-affected and high-risk areas",
+     "gri": [],
+     "sector_disclosures": [
+      "14.25.3",
+      "14.25.4"
+     ]
+    }
+   ]
+  }
+ }
+}

@@ -118,6 +118,7 @@ Provide dependable, organization-aware ESG and GHG management for customer organ
 - **P1 deferred — Supplier GHG period-specific frontend locking:** Keep Add GHG available for remaining open monthly/quarterly periods; disable Edit/Delete only for emission rows whose activity date falls in a submitted period; block locked dates in Add/Edit forms; disable annual additions after annual submission; and show per-period lock state in the ledger. Backend locking already exists; this is frontend-only binding and guidance work. No application behavior changed.
 - **P1 deferred — Training reassignment email semantics:** Reassigning a previously unassigned training does not send another email because notification delivery is deduplicated by `training + supplier relationship + training requirement ID`, and unassignment does not clear that delivery key. Decide whether reassignment should create a new notification event, expose an explicit resend action, or retain the current one-email-per-training behavior. No application behavior changed.
 - **P1 planned — Batched emission save endpoint:** Manual GHG saves currently POST one record per API call (monthly rows, C6 trips, C7 months each loop `axios.post(/api/emissions)` with compensating `submission_batch_id` rollback). Add a new `POST /api/emissions/batch` accepting `[{record1}, {record2}]`, reusing the single-record validator server-side with per-index errors and one `insert_many`, preserving per-row calc, audit, evidence, and OCR-finalize semantics. Bulk Upload already batches via `insert_many` and needs no change. No application behavior changed yet.
+- **P1 planned — Multi-level location hierarchy (Org → Facility → Warehouse → Department):** Make `facilities` a tree (keep the collection and `facility_id` field; add `parent_id`, `level_type`, `ancestor_ids`), with org-configurable level names and a depth cap (~4–5). Add one descendant-expansion resolver used by KPI engine, dashboards, reports, targets, and Internal AI queries so a node's totals = own + descendants (no overlap). Scope user access, assignments, and approvers to subtrees; replace facility dropdowns with a cascading/tree picker; update bulk upload, OCR facility aliases, and cascade delete. Existing data needs no migration (missing `parent_id` = top-level; existing `facility_id` values stay valid). Open decisions: equity-share inheritance per node; whether org-level (null facility) stays the root; moved nodes keep records at their original path. Estimate: Phase 1 (tree model, UI, resolver, access, core roll-ups) ~1.5–2.5 weeks; Phase 2 (reports, bulk upload, OCR, targets, base year, PCF, AI queries) ~1–2 weeks. Update `db_schema_descriptions.json` and regenerate `DATABASE_SCHEMA.md` when fields are added. No application behavior changed.
 - Verify and align the external preview/edge CORS policy with the application’s explicit `CORS_ORIGINS` list before supporting a separately hosted frontend. FastAPI’s internal preflight is correct; the preview edge currently rejects synthetic cross-origin preflight requests.
 - Add a parent-organization per-question ESG response review workflow. For each supplier, questionnaire, and reporting-period response, parent reviewers must be able to Accept, Reject (zero or reviewer-defined approved score, with rationale), or request Clarification. Clarification reopens only the affected question for supplier text and/or evidence follow-up, then returns it to review. Preserve the original supplier answer and earned score, reviewer decisions, reviewer-approved score, rationale, evidence, timestamps, actors, and every review/clarification cycle as an immutable audit trail. The hierarchical ESG result must use reviewed scores when a final decision exists and submitted scores while a question remains pending review.
 
@@ -1251,3 +1252,84 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 - Demo data from the zip's scripts ported to `backend/modules/value_chain/demo_seed.py` (runs scripts in `value_chain/demo/` in-process through the module endpoints; demo suppliers have `demo: true`, no platform login). Admin endpoint `POST /api/value-chain/customer/demo/load?replace=true`, status `GET .../demo/status`; "Load demo data" button on empty PCF Analysis. Loaded for ORG1 (replaced earlier TEST_ products/assignments).
 - PageHeader restyled to match Supplier Assessment > Suppliers (border-b, emerald tile, text-3xl); Flow card spacing fixed.
 - Not ported: demo "ageing" step (demo.py), hourly reminder scheduler.
+
+## 2026-12-01 - GRI "Omit this disclosure" (GRI 1 reasons for omission)
+- Admin can omit a GRI disclosure with reason (Not applicable / Legal prohibitions / Confidentiality constraints / Information unavailable-incomplete) + justification (20-1000 chars). Legal needs law reference; Info unavailable needs steps (+ optional expected date).
+- Backend: `modules/esg_questionnaire/gri_omissions.py` (GET/PUT/DELETE `/api/esg-questionnaire/gri-omissions`, soft-delete via `removed_at`, history kept in `gri_omissions`); `gri-progress` adds `omitted` status (counts as addressed); GRI PDF/Word report shows omission note + "Omissions" table.
+- Frontend: `components/GRIOmissionPanel.jsx`, wired into `GRIQuestionnaire.js`; Omitted chip/segment in `BRSRProgress.js`.
+- Verified via curl + screenshot (no testing agent, per user preference).
+
+## 2026-12-01 - GRI UI premium pass
+- Disclosure rows: left status accent bar, mono ID tag, meta line, animated mini progress ring; smooth expand animation (`gri-collapsible-content` in index.css).
+- Per-question declutter: one status badge, compact evidence chip, edit/history revealed on hover, dashed "Add response" placeholder; sub-question Pending badges hidden.
+- Auto-fill cue: `LiveValueBlock` shows "Live calculated · <source>" (`/gri-live-emissions` now also returns `sources`).
+- Report-readiness widget (`GRIReadinessWidget.jsx`) in sticky right rail with PDF/Word generate. Skeleton loader, topic card polish.
+
+## 2026-12-01 - GRI 1 & 3, Content Index, readiness cleanup
+- Readiness widget: generate/draft report buttons removed (header Generate Report remains).
+- GRI report now ends with a GRI Content Index (statement of use, GRI 1 used, per-disclosure status, location link, omission reason/explanation). Replaces the separate omissions table.
+- Added GRI 1 (Requirements 1-9) and GRI 3 (3-1, 3-2, 3-3) to the GRI general tab via `modules/esg_questionnaire/gri_foundation_seed.py` (idempotent upsert on startup; does not touch catalog bundle). General tab renamed "GRI 1, 2 & 3: General".
+- User asked "dont test": no further testing after this change.
+
+## 2026-12-01 - Omission audit trail, blocking, tracker tag
+- Omission add/edit/remove now writes to the Audit Trails log (module `gri_omission`, "GRI Omissions" filter) with old/new reason and explanation.
+- Backend blocks saving answers/drafts for omitted GRI disclosures (409) for everyone; admin must "Report instead" first.
+- Workflow tracker (GRI) sections get `omitted` + `omission_reason`; ledger shows an Omitted status chip and hides assign/remind. Omitted disclosures count as done in tracker totals. My Tasks rows show an Omitted tag (matched by period when the task has one, otherwise any period).
+
+## 2026-12-01 - Omission requests, approvals, history
+- Assigned non-admins can request omit/edit/un-omit; with approval workflow on it goes to the disclosure's approvers/admins (single decision, no per-level routing); rejected requests leave the disclosure reportable. Admins/approvers apply directly. Endpoints: PUT/DELETE `/gri-omissions`, POST `/gri-omissions/decision`.
+- Omitted disclosures never show Pending/Overdue (tracker, My Tasks); overdue emails and due reminders skip omitted assignments. Omitted disclosures can still be assigned.
+- Omission events appear in each question's version history (source `gri_omissions`) and in Audit Trails (approve/reject included).
+
+## 2026-12-02 - Omission requests via approval engine
+- Omission requests (omit/edit/remove) now create real `approval_requests` (entity_type `gri_omission`, added to approval EntityType enum): level-by-level routing along the disclosure's assignment chain (admin fallback), approver-queue card (`GRIOmissionQueueCard.jsx` in ApprovalModule), bell notification, audit trail. Hooks in approval_workflow/service.py call `apply_approved_request` / `apply_rejected_request` in gri_omissions.py.
+- Inline banner Approve/Reject on the GRI page delegates to `ApprovalWorkflowService.make_decision`. Legacy pending requests get a queue entry lazily (`_ensure_approval_request`).
+
+## 2026-12-02 - My Tasks omitted tag fix (UNTESTED, user said "dont test")
+- Root cause: question tasks in `esg_reporting_tasks` have no `entity_type`/`entity_id`; the omitted lookup in `GET /tasks/my-tasks` never matched. Now matches via the task's assignment (`entity_id` + `reporting_period`).
+
+## 2026-12-02 - My Task GRI tab omitted tag (UNTESTED, user said "dont test")
+- GRI tab in My Task is fed by `/api/tracking/my-disclosures` -> `assignment_service.get_user_assignments`, not `/esg-records/tasks/my-tasks`. Questions in omitted disclosures now get `omitted` + `omission_reason` there and are excluded from pending/overdue counts. Frontend `calculateTaskStats` ignores omitted questions for awaiting/rejected; `TaskLedger` row shows Omitted tag/status.
+
+## 2026-12-02 - Omission queue/banner tweaks (UNTESTED beyond lint + backend startup)
+- Approver Queue card: removed "Level X of Y"; approver can Edit reason/justification (and law ref / steps / expected date) and "Save and approve" via new `PUT /esg-questionnaire/gri-omissions/requests/{request_id}` (current approver or admin; not for report-instead requests).
+- GRI page banner: no Approve/Reject; shows "Awaiting approval for omission" (or "omission change" / "to report this disclosure"). Rejected banner unchanged.
+
+## 2026-12-02 - Mutual blocks between omissions and pending answers
+- Omit/edit/request-omission is refused (409) while any question of the disclosure has an answer awaiting approval: "Resolve the pending approval for <question_key> first".
+- Saving an answer or draft is refused (409) while an omit/edit omission request is pending: "Resolve the pending omission request for GRI <id> first". A pending "report instead" request still unlocks answering.
+- Omitted answers stay in the database (hidden, not deleted) so removing the omission restores them and the audit trail remains intact.
+
+## 2026-12-02 - Omitting deletes answers; Org1 local GRI data cleared
+- Omitting a disclosure now deletes its stored answers (`_delete_answers` in gri_omissions.py). The removed values are saved on the omission history event and shown as "Answer removed: ..." in each question's version history. Removing the omission does not restore them.
+- One-off: Org1 local GRI data cleared (omissions, responses, question audit log, GRI/omission approval requests + history, omission audit logs). No backup kept (per earlier data-leak instruction). GRI report versions, evidence, assignments and tasks left intact.
+
+## 2026-12-02 - Omission history wording (UNTESTED, user said "dont test")
+- Version history: intermediate-level approvals now recorded ("Approved at Level N"); report-instead requests read "Updated from Omitted disclosure to report it"; approved ones read "Reporting accepted" with By: approver. Omit-blocked message: "Cannot omit the disclosure as a response for this disclosure is awaiting approval". Queue card no longer shows the "assignee can answer" note.
+
+## 2026-12 GRI omission: drafts purge
+- Omitting a GRI disclosure now also deletes its rows in esg_response_drafts (org + period + disclosure), so old answers no longer reappear after "Report instead". Not tested per user request.
+
+## Database schema doc (standing rule)
+- /app/docs/DATABASE_SCHEMA.md lists every MongoDB collection and its fields in ASD-STE100 English.
+- After ANY collection or field is added, removed or changed: update the sentence in /app/scripts/db_schema_descriptions.json, then run `cd /app/backend && python ../scripts/generate_db_schema_doc.py`.
+
+## 2026-12-07 Materiality workspace polish
+- Gap below step tabs fixed (module-wide space-y replaced by flex gap; platform wraps children in spans).
+- Workspace header uses same 30px title as other pages.
+- Approval tab removed; Approve & publish / Reopen now sit at the bottom of the Results step (admin approves directly, no submit-for-review step).
+
+## 2026-12-07 Materiality: custom topics, carry-forward, workflow
+- Custom topics: description, section (Environment/Social/Governance) and questions (text/number). On approval they are written to esg_question_configs with organization_id and appear in GRI Reporting/tracker for that org only; answers use the normal GRI approval chain.
+- Scope carry-forward: a year with no approved assessment uses the latest earlier approved scope; admin can Reconfirm (POST /api/materiality/scope/reconfirm).
+- Workflow tracker (GRI) is material-only (no toggle); assigning non-material GRI disclosures is rejected server-side.
+- Reporting GRI: topics grouped by id+name (103/302 separate); 305-7 moved under Emissions (DB change on preview only, no seed file).
+- Not browser-tested end to end: answering/approving a custom question; assigning a custom topic in Workflow UI.
+
+## 2026-12-07 Materiality collections merged + audit policy
+- Merged ma_tokens->ma_participants (token field), ma_scope_overrides->ma_scopes.overrides, ma_outbox->ma_audit (entity outbox), ma_files->ma_iros.attachments. 12 ma_* collections now.
+- ma_audit starts at first publish (assessments.first_published_at): nothing before is logged (outbox emails excepted); first publish logs a Created entry, later changes log exact field diffs and who.
+
+## 2026-12-07 Peers + Repo-Pilot
+- Peers: consolidated-first prompts; printed-ratio fallback (units ghg_int/energy_int/water_int, *_printed KPIs, as_printed flag); wider retry pass for blank KPIs.
+- Repo-Pilot: appdata.route() picks internal data sets (ghg, water, waste, safety) + FY + evidence request from the question; GHG evidence_url surfaced in sources; internal_data stored on each saved answer (pilot_answers in Mongo).

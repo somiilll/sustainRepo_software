@@ -52,6 +52,7 @@ import {
 import { toast } from 'sonner';
 import SubmissionReviewPanel from './SubmissionReviewPanel';
 import QuestionnaireApprovalPanel from './QuestionnaireApprovalPanel';
+import GRIOmissionQueueCard from './GRIOmissionQueueCard';
 import { getCurrentReportingYear, generateReportingYears } from '../utils/reportingYearUtils';
 
 const API = process.env.REACT_APP_BACKEND_URL;
@@ -63,7 +64,8 @@ export default function ApprovalModule({
   hideFilters = false,
   compact = false
 }) {
-  const { getAuthHeader, token } = useAuth();
+  const { getAuthHeader, token, user } = useAuth();
+  const isOrgAdmin = user?.role === 'admin' || user?.role === 'super_admin';
   const { formatDateTime } = useDateFormatter();
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -162,11 +164,21 @@ export default function ApprovalModule({
         return { data: { items: [] } };
       });
       
-      const [questionnaireRes, recordApprovalsRes, questionnaireApprovalsRes] = await Promise.all([
+      const omissionPromise = axios.get(
+        `${API}/api/approval-workflows/requests`,
+        { headers: getAuthHeader(), params: { entity_type: 'gri_omission', my_approvals: !isOrgAdmin } }
+      ).catch(() => ({ data: { requests: [] } }));
+
+      const [questionnaireRes, recordApprovalsRes, questionnaireApprovalsRes, omissionRes] = await Promise.all([
         questionnairePromise,
         recordApprovalsPromise,
-        questionnaireApprovalsPromise
+        questionnaireApprovalsPromise,
+        omissionPromise
       ]);
+
+      const omissionRequests = (omissionRes.data.requests || [])
+        .filter(r => r.entity_type === 'gri_omission')
+        .map(r => ({ ...r, question_key: `gri_omission_${r.entity_id}`, _source: 'gri_omission' }));
       
       // Transform record approvals to match submission format
       const recordApprovals = (recordApprovalsRes.data.requests || [])
@@ -221,7 +233,8 @@ export default function ApprovalModule({
       const allSubmissions = [
         ...(questionnaireRes.data.submissions || []),
         ...recordApprovals,
-        ...questionnaireApprovals
+        ...questionnaireApprovals,
+        ...omissionRequests
       ];
       
       setSubmissions(allSubmissions);
@@ -232,7 +245,7 @@ export default function ApprovalModule({
       setLoading(false);
       setRefreshing(false);
     }
-  }, [getAuthHeader, reportingPeriod, sectionFilter, entityType]);
+  }, [getAuthHeader, reportingPeriod, sectionFilter, entityType, isOrgAdmin]);
 
   useEffect(() => {
     fetchSubmissions();
@@ -401,6 +414,9 @@ export default function ApprovalModule({
       ) : (
         <div className="space-y-3">
           {filteredSubmissions.map((questionGroup) => {
+            if (questionGroup._source === 'gri_omission') {
+              return <GRIOmissionQueueCard key={questionGroup.id} item={questionGroup} getAuthHeader={getAuthHeader} onDone={() => fetchSubmissions(true)} />;
+            }
             // Determine item source type
             const isV2Questionnaire = questionGroup._source === 'questionnaire_approval_v2';
             const isMetricApproval = questionGroup._source === 'approval_workflow';

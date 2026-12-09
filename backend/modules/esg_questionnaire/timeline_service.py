@@ -49,8 +49,31 @@ class QuestionResponseTimelineService:
         version_events: list[dict],
         excluded_unscoped_events: int = 0,
         evidence_events: list[dict] | None = None,
+        omission_events: list[dict] | None = None,
     ) -> QuestionResponseTimeline:
         events: list[QuestionTimelineEvent] = []
+        from modules.esg_questionnaire.gri_omissions import REASONS
+        omission_types = {"omitted": "OMISSION_ADDED", "updated": "OMISSION_CHANGED", "removed": "OMISSION_REMOVED", "requested": "OMISSION_REQUESTED", "request_rejected": "OMISSION_REQUEST_REJECTED"}
+        for entry in omission_events or []:
+            reason = REASONS.get(entry.get("reason"), entry.get("reason"))
+            action, request_type = entry.get("action"), entry.get("request_type")
+            if action == "requested":
+                event_type = {"remove": "OMISSION_REPORT_REQUESTED", "edit": "OMISSION_CHANGE_REQUESTED"}.get(request_type, "OMISSION_REQUESTED")
+            elif action == "removed" and entry.get("via_request"):
+                event_type = "OMISSION_REPORTING_ACCEPTED"
+            elif action == "level_approved":
+                event_type = "OMISSION_LEVEL_APPROVED"
+            else:
+                event_type = omission_types.get(action, "OMISSION_UPDATED")
+            events.append(QuestionTimelineEvent(
+                event_type=event_type,
+                timestamp=cls._timestamp(entry.get("at")),
+                requester=cls._actor(entry.get("by"), None),
+                final_value=(f"Approved at Level {entry.get('level')}" if action == "level_approved" else None) or ((f"{reason}: {entry.get('justification')}" if reason and entry.get("justification") else "")
+                             + (f"\nAnswer removed: {entry['removed_text']}" if entry.get("removed_text") else "")) or None,
+                rejection_reason=entry.get("rejection_reason"),
+                source="gri_omissions",
+            ))
         evidence_types = {"added": "EVIDENCE_ADDED", "reused": "EVIDENCE_LINKED", "removed": "EVIDENCE_REMOVED", "remove_requested": "EVIDENCE_REMOVAL_PROPOSED", "discarded": "EVIDENCE_DISCARDED", "restored": "EVIDENCE_RESTORED", "approved": "EVIDENCE_APPROVED"}
         for entry in evidence_events or []:
             events.append(QuestionTimelineEvent(
@@ -213,7 +236,7 @@ class QuestionResponseTimelineService:
 
         events.sort(key=lambda event: event.timestamp or "", reverse=True)
         sources = []
-        for source, rows in (("organization_esg_responses", [current_response] if current_response else []), ("esg_response_submissions", submissions), ("question_audit_log", audit_events), ("approval_requests", approval_requests), ("esg_responses_versions", version_events), ("report_evidence_history", evidence_events or [])):
+        for source, rows in (("organization_esg_responses", [current_response] if current_response else []), ("esg_response_submissions", submissions), ("question_audit_log", audit_events), ("approval_requests", approval_requests), ("esg_responses_versions", version_events), ("report_evidence_history", evidence_events or []), ("gri_omissions", omission_events or [])):
             if rows:
                 sources.append(source)
         state = TimelineEvidenceState.NOT_FOUND if not events and not current_response else (
@@ -262,6 +285,17 @@ class QuestionResponseTimelineService:
             {"organization_id": organization_id, "framework": normalized_framework.lower(), "question_key": question_key, "reporting_period": reporting_year},
             {"_id": 0},
         ).to_list(200)
+        omission_events = []
+        if normalized_framework.lower() == "gri":
+            from modules.esg_questionnaire.gri_omissions import disclosure_of
+            disclosure_id = await disclosure_of(question_key)
+            omission_doc = disclosure_id and await db.gri_omissions.find_one(
+                {"organization_id": organization_id, "reporting_period": reporting_year, "disclosure_id": disclosure_id}, {"_id": 0, "history": 1})
+            omission_events = []
+            for entry in (omission_doc or {}).get("history") or []:
+                removed = [r["value"] for r in entry.get("removed_answers") or []
+                           if r["question_key"] == question_key or r["question_key"].startswith(question_key + "_")]
+                omission_events.append({**entry, "removed_text": "; ".join(removed)})
         unscoped_approval_events = await db.approval_history.count_documents(
             {"organization_id": organization_id, "entity_type": "esg_response", "entity_id": question_key, "reporting_year": {"$exists": False}}
         )
@@ -276,6 +310,7 @@ class QuestionResponseTimelineService:
             version_events=version_events,
             excluded_unscoped_events=unscoped_approval_events,
             evidence_events=evidence_events,
+            omission_events=omission_events,
         )
         if question_key in self.MULTI_YEAR_QUESTIONS:
             await self._add_earlier_year_events(timeline, organization_id, normalized_framework, question_key, reporting_year)

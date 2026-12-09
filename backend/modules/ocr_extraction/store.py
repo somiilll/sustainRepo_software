@@ -23,20 +23,34 @@ _NOID = {"_id": 0}
 INSTANCE = f"{socket.gethostname()}-{os.getpid()}-{uuid.uuid4().hex[:6]}"
 
 
+def _migrate_org_field() -> None:
+    """One-time rename of the legacy `org` field to `organization_id` (idempotent)."""
+    for name in DB.list_collection_names():
+        if not name.startswith("ocr_ext_") or name.endswith(".chunks"):
+            continue
+        col = DB[name]
+        for idx_name, spec in col.index_information().items():
+            if idx_name != "_id_" and any(k == "org" for k, _ in spec["key"]):
+                col.drop_index(idx_name)
+        col.update_many({"org": {"$exists": True}, "organization_id": {"$exists": False}},
+                        [{"$set": {"organization_id": "$org"}}, {"$unset": "org"}])
+
+
 def ensure_indexes() -> None:
-    DB.ocr_ext_decisions.create_index([("org", ASCENDING), ("key", ASCENDING)], unique=True)
-    DB.ocr_ext_decisions.create_index([("org", ASCENDING), ("updated", DESCENDING)])
-    DB.ocr_ext_layouts.create_index([("org", ASCENDING), ("fingerprint", ASCENDING)], unique=True)
-    DB.ocr_ext_seen_docs.create_index([("org", ASCENDING), ("doc_key", ASCENDING)], unique=True)
-    DB.ocr_ext_facility_aliases.create_index([("org", ASCENDING), ("alias", ASCENDING)], unique=True)
-    DB.ocr_ext_history.create_index([("org", ASCENDING), ("key", ASCENDING), ("period", DESCENDING)])
-    DB.ocr_ext_usage_events.create_index([("org", ASCENDING), ("ts", ASCENDING)])
-    DB.ocr_ext_usage_events.create_index([("org", ASCENDING), ("job_id", ASCENDING)])
-    DB.ocr_ext_credit_grants.create_index([("org", ASCENDING), ("ts", DESCENDING)])
-    DB.ocr_ext_audit.create_index([("org", ASCENDING), ("job_id", ASCENDING), ("ts", DESCENDING)])
+    _migrate_org_field()
+    DB.ocr_ext_decisions.create_index([("organization_id", ASCENDING), ("key", ASCENDING)], unique=True)
+    DB.ocr_ext_decisions.create_index([("organization_id", ASCENDING), ("updated", DESCENDING)])
+    DB.ocr_ext_layouts.create_index([("organization_id", ASCENDING), ("fingerprint", ASCENDING)], unique=True)
+    DB.ocr_ext_seen_docs.create_index([("organization_id", ASCENDING), ("doc_key", ASCENDING)], unique=True)
+    DB.ocr_ext_facility_aliases.create_index([("organization_id", ASCENDING), ("alias", ASCENDING)], unique=True)
+    DB.ocr_ext_history.create_index([("organization_id", ASCENDING), ("key", ASCENDING), ("period", DESCENDING)])
+    DB.ocr_ext_usage_events.create_index([("organization_id", ASCENDING), ("ts", ASCENDING)])
+    DB.ocr_ext_usage_events.create_index([("organization_id", ASCENDING), ("job_id", ASCENDING)])
+    DB.ocr_ext_credit_grants.create_index([("organization_id", ASCENDING), ("ts", DESCENDING)])
+    DB.ocr_ext_audit.create_index([("organization_id", ASCENDING), ("job_id", ASCENDING), ("ts", DESCENDING)])
     DB.ocr_ext_queue.create_index([("job_id", ASCENDING)], unique=True)
     DB.ocr_ext_queue.create_index([("status", ASCENDING), ("queued_at", ASCENDING)])
-    DB.ocr_ext_jobs.create_index([("org", ASCENDING), ("created", DESCENDING)])
+    DB.ocr_ext_jobs.create_index([("organization_id", ASCENDING), ("created", DESCENDING)])
     DB.ocr_ext_jobs.create_index([("job_id", ASCENDING)], unique=True)
 
 
@@ -45,7 +59,7 @@ class MongoMemory:
         self._lock = threading.Lock()
 
     def get_decision(self, org, key):
-        d = DB.ocr_ext_decisions.find_one({"org": org, "key": key}, _NOID)
+        d = DB.ocr_ext_decisions.find_one({"organization_id": org, "key": key}, _NOID)
         return {"activity_id": d["activity_id"], "context": d.get("context") or {}, "source": d["source"], "hits": d.get("hits", 1)} if d else None
 
     def get_factor_choice(self, org, key):
@@ -54,31 +68,31 @@ class MongoMemory:
 
     def save_decision(self, org, key, activity_id, context, source):
         with self._lock:
-            cur = DB.ocr_ext_decisions.find_one({"org": org, "key": key}, {"source": 1})
+            cur = DB.ocr_ext_decisions.find_one({"organization_id": org, "key": key}, {"source": 1})
             now = time.time()
             if cur and cur["source"] == "user" and source != "user":
-                DB.ocr_ext_decisions.update_one({"org": org, "key": key}, {"$inc": {"hits": 1}, "$set": {"updated": now}})
+                DB.ocr_ext_decisions.update_one({"organization_id": org, "key": key}, {"$inc": {"hits": 1}, "$set": {"updated": now}})
             else:
-                DB.ocr_ext_decisions.update_one({"org": org, "key": key}, {"$set": {"activity_id": activity_id, "context": context or {},
+                DB.ocr_ext_decisions.update_one({"organization_id": org, "key": key}, {"$set": {"activity_id": activity_id, "context": context or {},
                                                 "source": source, "updated": now}, "$inc": {"hits": 1}}, upsert=True)
 
     def list_decisions(self, org, limit=500):
-        cur = DB.ocr_ext_decisions.find({"org": org}, _NOID).sort("updated", DESCENDING).limit(limit)
+        cur = DB.ocr_ext_decisions.find({"organization_id": org}, _NOID).sort("updated", DESCENDING).limit(limit)
         return [{"key": d["key"], "activity_id": d["activity_id"], "context": d.get("context") or {}, "source": d["source"],
                  "hits": d.get("hits", 1), "updated": d.get("updated")} for d in cur]
 
     def delete_decision(self, org, key):
-        return DB.ocr_ext_decisions.delete_one({"org": org, "key": key}).deleted_count > 0
+        return DB.ocr_ext_decisions.delete_one({"organization_id": org, "key": key}).deleted_count > 0
 
     def delete_all_decisions(self, org):
-        DB.ocr_ext_decisions.delete_many({"org": org})
+        DB.ocr_ext_decisions.delete_many({"organization_id": org})
 
     def set_decision(self, org, key, activity_id, context=None):
-        return DB.ocr_ext_decisions.update_one({"org": org, "key": key}, {"$set": {"activity_id": activity_id, "context": context or {},
+        return DB.ocr_ext_decisions.update_one({"organization_id": org, "key": key}, {"$set": {"activity_id": activity_id, "context": context or {},
                                                "source": "user", "updated": time.time()}}).matched_count > 0
 
     def confirm(self, org, key, activity_id):
-        return DB.ocr_ext_decisions.update_one({"org": org, "key": key, "source": "auto", "activity_id": activity_id},
+        return DB.ocr_ext_decisions.update_one({"organization_id": org, "key": key, "source": "auto", "activity_id": activity_id},
                                                {"$set": {"source": "user"}}).matched_count > 0
 
     def share_with_all_vendors(self, org, key):
@@ -89,16 +103,16 @@ class MongoMemory:
             return None
         desc, dim, _vendor = (key[2:].split("|") + ["", "", ""])[:3]
         new = f"d:{desc}|{dim}"
-        DB.ocr_ext_decisions.update_one({"org": org, "key": new}, {"$set": {"activity_id": d["activity_id"], "context": d["context"],
+        DB.ocr_ext_decisions.update_one({"organization_id": org, "key": new}, {"$set": {"activity_id": d["activity_id"], "context": d["context"],
                                         "source": "user", "updated": time.time()}, "$setOnInsert": {"hits": 0}}, upsert=True)
         return new
 
     def add_history(self, org, key, period, quantity, unit, job_id, row_id):
-        DB.ocr_ext_history.update_one({"org": org, "key": key, "period": period, "job_id": job_id, "row_id": row_id},
+        DB.ocr_ext_history.update_one({"organization_id": org, "key": key, "period": period, "job_id": job_id, "row_id": row_id},
                                       {"$set": {"quantity": quantity, "unit": unit}}, upsert=True)
 
     def get_history(self, org, key, limit=24):
-        cur = DB.ocr_ext_history.find({"org": org, "key": key}, _NOID).sort("period", DESCENDING).limit(limit)
+        cur = DB.ocr_ext_history.find({"organization_id": org, "key": key}, _NOID).sort("period", DESCENDING).limit(limit)
         return [(d["period"], d["quantity"], d.get("unit")) for d in cur]
 
     @staticmethod
@@ -106,41 +120,41 @@ class MongoMemory:
         return " ".join(str(name).lower().split())
 
     def get_facility_alias(self, org, name):
-        d = DB.ocr_ext_facility_aliases.find_one({"org": org, "alias": self._alias(name)})
+        d = DB.ocr_ext_facility_aliases.find_one({"organization_id": org, "alias": self._alias(name)})
         return d["facility_id"] if d else None
 
     def save_facility_alias(self, org, name, facility_id):
-        q = {"org": org, "alias": self._alias(name)}
+        q = {"organization_id": org, "alias": self._alias(name)}
         if facility_id:
             DB.ocr_ext_facility_aliases.update_one(q, {"$set": {"facility_id": facility_id}}, upsert=True)
         else:
             DB.ocr_ext_facility_aliases.delete_one(q)
 
     def get_layout(self, org, fingerprint):
-        d = DB.ocr_ext_layouts.find_one({"org": org, "fingerprint": fingerprint})
+        d = DB.ocr_ext_layouts.find_one({"organization_id": org, "fingerprint": fingerprint})
         return json.loads(d["spec"]) if d else None
 
     def save_layout(self, org, fingerprint, spec):
-        DB.ocr_ext_layouts.update_one({"org": org, "fingerprint": fingerprint},
+        DB.ocr_ext_layouts.update_one({"organization_id": org, "fingerprint": fingerprint},
                                       {"$set": {"spec": json.dumps(spec), "updated": time.time()}}, upsert=True)
 
     def seen(self, org, doc_key):
-        d = DB.ocr_ext_seen_docs.find_one({"org": org, "doc_key": doc_key})
+        d = DB.ocr_ext_seen_docs.find_one({"organization_id": org, "doc_key": doc_key})
         return {"file_name": d["file_name"], "job_id": d["job_id"], "seen_at": d["seen_at"]} if d else None
 
     def mark_seen(self, org, doc_key, file_name, job_id):
-        DB.ocr_ext_seen_docs.update_one({"org": org, "doc_key": doc_key},
+        DB.ocr_ext_seen_docs.update_one({"organization_id": org, "doc_key": doc_key},
                                         {"$setOnInsert": {"file_name": file_name, "job_id": job_id, "seen_at": time.time()}}, upsert=True)
 
     def stats(self, org):
-        return {"decisions": DB.ocr_ext_decisions.count_documents({"org": org}),
-                "user_corrections": DB.ocr_ext_decisions.count_documents({"org": org, "source": "user"}),
-                "layouts": DB.ocr_ext_layouts.count_documents({"org": org})}
+        return {"decisions": DB.ocr_ext_decisions.count_documents({"organization_id": org}),
+                "user_corrections": DB.ocr_ext_decisions.count_documents({"organization_id": org, "source": "user"}),
+                "layouts": DB.ocr_ext_layouts.count_documents({"organization_id": org})}
 
 
 class MongoAudit:
     def record(self, org, job_id, action, actor="reviewer", item_id=None, row_id=None, label=None, changes=None, note=None, ts=None):
-        DB.ocr_ext_audit.insert_one({"ts": ts or time.time(), "org": org, "job_id": job_id, "item_id": item_id, "row_id": row_id,
+        DB.ocr_ext_audit.insert_one({"ts": ts or time.time(), "organization_id": org, "job_id": job_id, "item_id": item_id, "row_id": row_id,
                                      "label": label, "action": action, "actor": actor, "changes": json.loads(json.dumps(changes or {}, default=str)),
                                      "note": note})
 
@@ -149,40 +163,40 @@ class MongoAudit:
         return [{**{k: v for k, v in d.items() if k != "_id"}, "id": str(d["_id"])} for d in cur]
 
     def for_item(self, org, job_id, item_id):
-        return self._out(DB.ocr_ext_audit.find({"org": org, "job_id": job_id, "item_id": item_id}).sort("ts", DESCENDING))
+        return self._out(DB.ocr_ext_audit.find({"organization_id": org, "job_id": job_id, "item_id": item_id}).sort("ts", DESCENDING))
 
     def for_job(self, org, job_id, limit=200):
-        return self._out(DB.ocr_ext_audit.find({"org": org, "job_id": job_id}).sort("ts", DESCENDING).limit(limit))
+        return self._out(DB.ocr_ext_audit.find({"organization_id": org, "job_id": job_id}).sort("ts", DESCENDING).limit(limit))
 
     def recent(self, org, limit=200):
-        return self._out(DB.ocr_ext_audit.find({"org": org}).sort("ts", DESCENDING).limit(limit))
+        return self._out(DB.ocr_ext_audit.find({"organization_id": org}).sort("ts", DESCENDING).limit(limit))
 
 
 class MongoLedger:
     def has_job(self, org, job_id):
-        return DB.ocr_ext_usage_events.find_one({"org": org, "job_id": job_id}, {"_id": 1}) is not None
+        return DB.ocr_ext_usage_events.find_one({"organization_id": org, "job_id": job_id}, {"_id": 1}) is not None
 
     def record(self, org, job_id, events, ts=None):
         ts = ts or time.time()
         if events:
-            who = DB.ocr_ext_jobs.find_one({"job_id": job_id, "org": org}, {"_id": 0, "created_by": 1, "created_by_id": 1}) or {}
+            who = DB.ocr_ext_jobs.find_one({"job_id": job_id, "organization_id": org}, {"_id": 0, "created_by": 1, "created_by_id": 1}) or {}
             tag = {"source": "OCR", "user_id": who.get("created_by_id"), "user_name": who.get("created_by")}
-            DB.ocr_ext_usage_events.insert_many([{**e, **tag, "org": org, "job_id": job_id, "ts": ts} for e in events])
+            DB.ocr_ext_usage_events.insert_many([{**e, **tag, "organization_id": org, "job_id": job_id, "ts": ts} for e in events])
 
     def grant(self, org, credits, note=""):
-        DB.ocr_ext_credit_grants.insert_one({"org": org, "ts": time.time(), "credits": credits, "note": note, "source": "OCR"})
+        DB.ocr_ext_credit_grants.insert_one({"organization_id": org, "ts": time.time(), "credits": credits, "note": note, "source": "OCR"})
 
     def forget_job(self, org, job_id):
-        DB.ocr_ext_usage_events.delete_many({"org": org, "job_id": job_id})
+        DB.ocr_ext_usage_events.delete_many({"organization_id": org, "job_id": job_id})
 
     def balance(self, org):
-        g = next(DB.ocr_ext_credit_grants.aggregate([{"$match": {"org": org}}, {"$group": {"_id": None, "c": {"$sum": "$credits"}}}]), {"c": 0})["c"]
-        u = next(DB.ocr_ext_usage_events.aggregate([{"$match": {"org": org}}, {"$group": {"_id": None, "c": {"$sum": "$credits"}}}]), {"c": 0})["c"]
+        g = next(DB.ocr_ext_credit_grants.aggregate([{"$match": {"organization_id": org}}, {"$group": {"_id": None, "c": {"$sum": "$credits"}}}]), {"c": 0})["c"]
+        u = next(DB.ocr_ext_usage_events.aggregate([{"$match": {"organization_id": org}}, {"$group": {"_id": None, "c": {"$sum": "$credits"}}}]), {"c": 0})["c"]
         return {"granted": round(g, 2), "used": round(u, 2), "remaining": round(g - u, 2)}
 
     def report(self, org, since):
         from extractor_core.usage import summarise
-        events = list(DB.ocr_ext_usage_events.find({"org": org, "ts": {"$gte": since}}, _NOID).sort("ts", ASCENDING))
+        events = list(DB.ocr_ext_usage_events.find({"organization_id": org, "ts": {"$gte": since}}, _NOID).sort("ts", ASCENDING))
         by_day, by_job = {}, {}
         for e in events:
             d = time.strftime("%Y-%m-%d", time.localtime(e["ts"]))
@@ -194,7 +208,7 @@ class MongoLedger:
             j["cost_usd"] = round(j["cost_usd"] + e["cost_usd"], 6)
             j["calls"] += e["calls"] if e["ok"] else 0
         grants = [{"ts": g["ts"], "credits": g["credits"], "note": g.get("note", "")}
-                  for g in DB.ocr_ext_credit_grants.find({"org": org}, _NOID).sort("ts", DESCENDING).limit(20)]
+                  for g in DB.ocr_ext_credit_grants.find({"organization_id": org}, _NOID).sort("ts", DESCENDING).limit(20)]
         return {"balance": self.balance(org), "summary": summarise(events), "by_day": by_day,
                 "by_job": sorted(by_job.values(), key=lambda j: -j["ts"]), "grants": grants}
 
@@ -209,10 +223,10 @@ class JobStore:
         blob = json.dumps(job, default=str).encode("utf-8")
         for old in self.fs.find({"filename": job["job_id"]}):
             self.fs.delete(old._id)
-        self.fs.put(io.BytesIO(blob), filename=job["job_id"], org=org)
+        self.fs.put(io.BytesIO(blob), filename=job["job_id"], organization_id=org)
 
     def read(self, org: str, job_id: str) -> dict | None:
-        f = self.fs.find_one({"filename": job_id, "org": org})
+        f = self.fs.find_one({"filename": job_id, "organization_id": org})
         return json.loads(f.read().decode("utf-8")) if f else None
 
     def delete(self, job_id: str) -> None:
@@ -241,7 +255,7 @@ class MongoJobQueue:
     def all(self, org=None, states=None):
         q = {}
         if org:
-            q["org"] = org
+            q["organization_id"] = org
         if states:
             q["status"] = {"$in": list(states)}
         return list(self.col.find(q, _NOID).sort("queued_at", ASCENDING))
@@ -254,7 +268,7 @@ class MongoJobQueue:
         running = [x for x in self.all(states=("running",)) if x["lane"] == j["lane"]]
         ahead = [x for x in self.all(states=("queued",)) if x["lane"] == j["lane"] and (x["queued_at"], x["job_id"]) < (j["queued_at"], j["job_id"])]
         slots = max(1, self.slots[j["lane"]])
-        org_running = sum(1 for x in self.all(states=("running",)) if x["org"] == j["org"])
+        org_running = sum(1 for x in self.all(states=("running",)) if x["organization_id"] == j["organization_id"])
         if slots - len(running) > len(ahead) and org_running < self.per_org:
             return {"position": len(ahead) + 1, "wait_seconds": 0}
         busy = sum(max(0.0, x["est_seconds"] - (now - (x.get("started") or now))) for x in running) + sum(x["est_seconds"] for x in ahead)
@@ -262,7 +276,7 @@ class MongoJobQueue:
 
     def submit(self, job_id, org, mode, lane, names, paths, pages=0, est_seconds=0, created=None):
         now = time.time()
-        self.col.replace_one({"job_id": job_id}, {"job_id": job_id, "org": org, "mode": mode, "lane": lane, "status": "queued", "names": names,
+        self.col.replace_one({"job_id": job_id}, {"job_id": job_id, "organization_id": org, "mode": mode, "lane": lane, "status": "queued", "names": names,
                              "paths": [str(p) for p in paths], "pages": pages, "est_seconds": est_seconds, "created": created or now,
                              "queued_at": now, "started": None, "finished": None, "error": None, "credits": 0, "attempts": 1,
                              "cancel_requested": False}, upsert=True)
@@ -313,9 +327,9 @@ class MongoJobQueue:
         used = {k: sum(1 for x in running if x["lane"] == k) for k in self.slots}
         per_org: dict[str, int] = {}
         for x in running:
-            per_org[x["org"]] = per_org.get(x["org"], 0) + 1
+            per_org[x["organization_id"]] = per_org.get(x["organization_id"], 0) + 1
         for j in self.all(states=("queued",)):
-            if used.get(j["lane"], 0) >= self.slots.get(j["lane"], 1) or per_org.get(j["org"], 0) >= self.per_org:
+            if used.get(j["lane"], 0) >= self.slots.get(j["lane"], 1) or per_org.get(j["organization_id"], 0) >= self.per_org:
                 continue
             claimed = self.col.find_one_and_update({"job_id": j["job_id"], "status": "queued"},
                                                    {"$set": {"status": "running", "started": time.time(), "error": None, "instance": INSTANCE}},
@@ -323,7 +337,7 @@ class MongoJobQueue:
             if not claimed:
                 continue
             used[j["lane"]] = used.get(j["lane"], 0) + 1
-            per_org[j["org"]] = per_org.get(j["org"], 0) + 1
+            per_org[j["organization_id"]] = per_org.get(j["organization_id"], 0) + 1
             ev = self._cancel[j["job_id"]] = threading.Event()
             threading.Thread(target=self._execute, args=(claimed, ev), daemon=True, name=f"ocr-job-{j['job_id']}").start()
             started += 1

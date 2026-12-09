@@ -182,11 +182,12 @@ async def get_gri_live_emissions(
     current_user: dict = Depends(get_current_user),
 ):
     """Read-only live GHG values for GRI 102-5/102-6/102-7 responses, keyed by question or response key."""
-    from modules.esg_questionnaire.gri_live_emissions import live_gri_emission_values
+    from modules.esg_questionnaire.gri_live_emissions import _compute_live_values
     org_id = current_user.get("organization_id") or current_user.get("org_id")
     if not org_id:
         raise HTTPException(status_code=400, detail="User not associated with an organization")
-    return {"values": await live_gri_emission_values(org_id, reporting_period)}
+    values, sources = await _compute_live_values(org_id, reporting_period)
+    return {"values": values, "sources": {key: sorted(src["source_tags"]) for key, src in sources.items()}}
 
 
 @router.post("/gri-live-kpi-autofill")
@@ -246,7 +247,7 @@ async def get_gri_disclosures(
 
 
 GRI_PROGRESS_STATUS = {"saved_approved": "approved", "approved": "approved", "completed": "completed", "saved": "completed", "pending_approval": "completed",
-                       "in_progress": "in_progress", "draft": "draft", "rejected": "rejected"}
+                       "in_progress": "in_progress", "draft": "draft", "rejected": "rejected", "omitted": "omitted"}
 
 
 @router.get("/gri-progress")
@@ -261,7 +262,9 @@ async def get_gri_progress(
         raise HTTPException(status_code=400, detail="No organization assigned")
     await refresh_resolved_status({"org_id": org_id})
     is_admin = current_user.get("role", "user") in ["admin", "super_admin"]
-    statuses = ("pending", "draft", "in_progress", "completed", "approved", "rejected")
+    statuses = ("pending", "draft", "in_progress", "completed", "approved", "rejected", "omitted")
+    from modules.esg_questionnaire.gri_omissions import get_omissions
+    omitted = await get_omissions(org_id, reporting_period)
     sections = {}
     for section in ("general", "environment", "social", "governance"):
         result = await esg_questionnaire_service.get_gri_disclosures(
@@ -269,15 +272,15 @@ async def get_gri_progress(
             filter_by_assignment=not is_admin, filter_by_materiality=material_only)
         counts, questions, groups = {k: 0 for k in statuses}, {}, {}
         for question in result["questions"]:
-            status = GRI_PROGRESS_STATUS.get(question.get("status"), "pending")
+            status = "omitted" if question.get("disclosure_id") in omitted else GRI_PROGRESS_STATUS.get(question.get("status"), "pending")
             questions[question["question_key"]] = status
             counts[status] += 1
             topic = question.get("material_topic") or "General disclosures"
             group = groups.setdefault(topic, {"id": re.sub(r"[^a-z0-9]+", "-", topic.lower()).strip("-"), "numeral": None, "label": topic, "total": 0, "answered": 0})
             group["total"] += 1
-            group["answered"] += status in ("completed", "approved")
+            group["answered"] += status in ("completed", "approved", "omitted")
         total = len(questions)
-        answered = counts["completed"] + counts["approved"]
+        answered = counts["completed"] + counts["approved"] + counts["omitted"]
         sections[section] = {"questions": questions, "counts": counts, "total": total, "answered": answered,
                              "percent": round(answered / total * 100) if total else 0, "groups": list(groups.values())}
     approval_enabled = await esg_questionnaire_service._has_approval_workflow_enabled(org_id)
@@ -326,6 +329,8 @@ async def save_gri_response(
     if not question_key or not reporting_period:
         raise HTTPException(status_code=400, detail="question_key and reporting_period are required")
     
+    from modules.esg_questionnaire.gri_omissions import assert_not_omitted
+    await assert_not_omitted(org_id, reporting_period, question_key=question_key)
     kpi_block = await kpi_source_guard(org_id, question_key, reporting_period, current_user, bool(data.get("confirm_override")))
     if kpi_block:
         return kpi_block
@@ -657,6 +662,9 @@ async def save_draft(
     draft_status = data.get("draft_status", "draft")
     assignment_id = data.get("assignment_id")
     
+    if str(framework_id).lower() == "gri" and disclosure_id and reporting_period:
+        from modules.esg_questionnaire.gri_omissions import assert_not_omitted
+        await assert_not_omitted(org_id, reporting_period, disclosure_id=disclosure_id)
     if not framework_id or not disclosure_id or not reporting_period:
         raise HTTPException(
             status_code=400, 

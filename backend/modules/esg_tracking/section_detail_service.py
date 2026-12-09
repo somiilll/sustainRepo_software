@@ -1,6 +1,7 @@
 """Expanded-panel data for a BRSR/GRI section: questions, assignment and approvers, activity."""
 from modules.kpi_source import service as kpi_source
 from modules.approval_workflow.approver_chain import normalize_chain
+import re
 from collections import Counter
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
@@ -174,6 +175,19 @@ async def save_section_notification_settings(
     return result.matched_count
 
 
+async def _questions_with_unanswered_parts(org_id: str, reporting_period: str, question_keys: List[str]) -> set:
+    """Questions made of sub-parts where at least one sub-part has no answer yet."""
+    if not question_keys:
+        return set()
+    configs = await db.esg_question_configs.find(
+        {"question_key": {"$in": question_keys}, "sub_questions.0": {"$exists": True}}, {"_id": 0, "question_key": 1, "sub_questions.sub_key": 1}).to_list(500)
+    wanted = {f"{c['question_key']}_{sub['sub_key']}": c["question_key"] for c in configs for sub in c["sub_questions"]}
+    answered = {r["question_key"] for r in await db.organization_esg_responses.find(
+        {"org_id": org_id, "reporting_year": reporting_period, "question_key": {"$in": list(wanted)}, "value": {"$nin": [None, "", [], {}]}},
+        {"_id": 0, "question_key": 1}).to_list(5000)}
+    return {parent for key, parent in wanted.items() if key not in answered}
+
+
 async def send_section_reminders(
     org_id: str, domain: str, framework_id: str, section_id: str, reporting_period: str, sender_name: str,
     question_key: Optional[str] = None,
@@ -196,19 +210,27 @@ async def send_section_reminders(
     for row in assignee_rows:
         assignees_by_assignment.setdefault(row["assignment_id"], []).append(row["user_id"])
     awaiting_approval = [i for i in assigned if i.approval_status in ("pending_approval", "pending")]
+    awaiting_keys = [i.question_key for i in awaiting_approval]
     open_requests = await db.approval_requests.find(
-        {"organization_id": org_id, "status": "pending", "entity_id": {"$in": [i.question_key for i in awaiting_approval]}},
+        {"organization_id": org_id, "status": "pending", "entity_type": {"$ne": "gri_omission"},
+         "entity_id": {"$regex": "^(" + "|".join(re.escape(k) for k in awaiting_keys) + ")(_|$)"} if awaiting_keys else {"$in": []}},
         {"_id": 0, "entity_id": 1, "current_approvers": 1}).to_list(2000)
-    approvers_by_question = {r["entity_id"]: r.get("current_approvers") or [] for r in open_requests}
+    approvers_by_question: Dict[str, List[str]] = {}
+    for r in open_requests:
+        parent = next((k for k in awaiting_keys if r["entity_id"] == k or r["entity_id"].startswith(f"{k}_")), None)
+        if parent:
+            approvers_by_question.setdefault(parent, []).extend(a for a in r.get("current_approvers") or [] if a not in approvers_by_question.get(parent, []))
+    unanswered = await _questions_with_unanswered_parts(org_id, reporting_period, awaiting_keys)
 
     entry_work: Dict[str, List[str]] = {}
     approval_work: Dict[str, List[str]] = {}
     for item in assigned:
-        if item in awaiting_approval:
+        is_awaiting = item in awaiting_approval
+        if is_awaiting:
             chain = _chain(item)
             for uid in approvers_by_question.get(item.question_key) or chain[:1]:
                 approval_work.setdefault(uid, []).append(item.disclosure_name)
-        elif not item.is_completed and item.approval_status not in ("approved", "rejected"):
+        if (is_awaiting and item.question_key in unanswered) or (not is_awaiting and not item.is_completed and item.approval_status not in ("approved", "rejected")):
             for uid in assignees_by_assignment.get(item.assignment_id, []):
                 entry_work.setdefault(uid, []).append(item.disclosure_name)
 

@@ -5,6 +5,8 @@ Business logic for config-driven ESG questionnaire system.
 """
 
 import re
+from collections import Counter
+from modules.materiality.custom_questions import visible_to
 import uuid
 from modules.evidence.snapshot import report_evidence_snapshot
 from modules.approval_workflow.approver_chain import DIRECT, entry_level, normalize_chain
@@ -248,6 +250,7 @@ class ESGQuestionnaireService:
             {
                 "framework": "GRI",
                 "section": section,
+                **visible_to(org_id),
             },
             {"_id": 0}
         ).sort([("disclosure_id", 1), ("question_order", 1)]).to_list(500)
@@ -263,16 +266,10 @@ class ESGQuestionnaireService:
         
         # General disclosures (GRI 2) apply to every organization, so materiality never filters them
         if filter_by_materiality and section != "general":
-            from modules.materiality.service import materiality_service
-            material_codes = await materiality_service.get_material_topic_codes_for_org(org_id)
-            if material_codes:
-                # Filter configs to only include disclosures from material topics
-                # disclosure_id format is "302-1", topic code is the first part
-                configs = [
-                    c for c in configs
-                    if c.get("disclosure_id", "").split("-")[0] in material_codes
-                ]
-            # If no material topics defined, show all (fallback behavior)
+            from modules.materiality.scope_service import approved_disclosure_ids, in_scope
+            scope_ids = await approved_disclosure_ids(org_id, reporting_period)
+            if scope_ids is not None:
+                configs = [c for c in configs if in_scope(c, scope_ids)]
         
         if not configs:
             return {
@@ -283,6 +280,8 @@ class ESGQuestionnaireService:
                 "filtered_by_materiality": filter_by_materiality,
             }
         
+        disclosure_question_counts = Counter(c.get("disclosure_id") for c in configs)
+
         # If filtering by assignment, get user's assigned disclosure/question IDs
         # Using V2 architecture: query esg_assignment_assignees junction table
         assigned_disclosure_ids = None
@@ -429,11 +428,13 @@ class ESGQuestionnaireService:
                 "question_order": config.get("question_order", 0),
                 "description": config.get("description"),
                 "input_type": config.get("input_type", "textarea"),
+                "unit": config.get("unit"),
                 "response_mode": config.get("response_mode", "single"),
                 "is_required": config.get("is_required", False),
                 "validation_rules": config.get("validation_rules"),
                 "visibility_conditions": config.get("visibility_conditions"),
                 "static_note": config.get("static_note"),
+                "disclosure_question_count": disclosure_question_counts[config.get("disclosure_id")],
             }
             
             if sub_questions:

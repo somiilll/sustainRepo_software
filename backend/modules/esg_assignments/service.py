@@ -769,6 +769,8 @@ class AssignmentService:
         pending_count = 0
         in_progress_count = 0
         now = datetime.now(timezone.utc)
+        from modules.esg_questionnaire.gri_omissions import disclosure_of, get_omissions
+        omitted_map = await get_omissions(organization_id, reporting_period) if reporting_period else {}
         
         for doc in docs:
             doc = await self._populate_user_names(doc)
@@ -807,9 +809,17 @@ class AssignmentService:
                     # Also set the completion status (for STATUS column in My Tasks)
                     doc["status"] = status_data.get("completion_status", doc.get("status"))
                 
+                if omitted_map and (entity_id or "").startswith("gri_"):
+                    omission = omitted_map.get(await disclosure_of(entity_id))
+                    if omission:
+                        doc["omitted"] = True
+                        doc["omission_reason"] = omission["reason_label"]
                 questions.append(doc)
             else:
                 records.append(doc)
+            
+            if doc.get("omitted"):
+                continue
             
             # Count statuses
             status = doc.get("status")

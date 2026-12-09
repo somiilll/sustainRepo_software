@@ -29,12 +29,6 @@ const sidebarConfig = [
     adminOnly: true,
   },
   {
-    key: 'repo_pilot',
-    label: 'Repo-Pilot',
-    icon: 'Bot',
-    path: '/repo-pilot',
-  },
-  {
     key: 'environment',
     label: 'Environment',
     icon: 'Leaf',
@@ -86,7 +80,10 @@ const sidebarConfig = [
     key: 'materiality',
     label: 'Materiality Assessment',
     icon: 'BarChart3',
-    path: '/materiality',
+    children: [
+      { key: 'materiality.analysis', label: 'Analysis', icon: 'LineChart', path: '/materiality' },
+      { key: 'materiality.assessments', label: 'Assessments', icon: 'ListChecks', path: '/materiality/assessments' },
+    ],
   },
   {
     key: 'reporting',
@@ -147,10 +144,23 @@ const sidebarConfig = [
     path: '/mis-reports',
   },
   {
+    key: 'repo_pilot',
+    label: 'Repo-Pilot',
+    icon: 'Sparkles',
+    path: '/pilot',
+  },
+  {
     key: 'peer_benchmarking',
     label: 'Peer Benchmarking',
-    icon: 'GitCompareArrows',
-    path: '/peer-benchmarking',
+    icon: 'Handshake',
+    path: '/peers',
+  },
+  {
+    key: 'documents',
+    label: 'Documents',
+    icon: 'Files',
+    path: '/documents',
+    accessScope: 'core',
   },
   {
     key: 'pcf_studio',

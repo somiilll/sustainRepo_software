@@ -10,9 +10,11 @@ const STATUS = {
   progress: { label: STATUS_TONE.in_progress.label, dot: STATUS_TONE.in_progress.dot, cls: STATUS_TONE.in_progress.pill },
   overdue: { label: STATUS_TONE.overdue.label, dot: STATUS_TONE.overdue.dot, cls: STATUS_TONE.overdue.pill },
   idle: { label: 'Not started', dot: STATUS_TONE.pending.dot, cls: STATUS_TONE.pending.pill },
+  omitted: { label: 'Omitted', dot: 'bg-orange-500', cls: 'border-orange-200 bg-orange-50 text-orange-800' },
 };
 
 const sectionStatus = (s) => {
+  if (s.omitted) return STATUS.omitted;
   if (s.total_disclosures > 0 && s.completed_disclosures >= s.total_disclosures) return STATUS.done;
   if (s.overdue_count > 0) return STATUS.overdue;
   if (s.completed_disclosures > 0 || s.in_progress_disclosures > 0) return STATUS.progress;
@@ -135,7 +137,7 @@ export function GRILedger({ sections, renderPanel, onAssign, onRemind, reminding
       if (!map.has(key)) map.set(key, { id: key, name: s.topic_name || `GRI ${key}`, sections: [] });
       map.get(key).sections.push(s);
     });
-    return [...map.values()].sort((a, b) => (Number.isNaN(Number(a.id)) || Number.isNaN(Number(b.id)) ? String(a.id).localeCompare(String(b.id)) : Number(a.id) - Number(b.id)));
+    return [...map.values()].sort((a, b) => (Number.isNaN(parseInt(a.id, 10)) || Number.isNaN(parseInt(b.id, 10)) ? String(a.id).localeCompare(String(b.id)) : parseInt(a.id, 10) - parseInt(b.id, 10) || String(a.id).localeCompare(String(b.id))));
   }, [sections]);
 
   return (
@@ -146,7 +148,7 @@ export function GRILedger({ sections, renderPanel, onAssign, onRemind, reminding
       {groups.map((group) => (
         <div key={group.id} data-testid={`gri-topic-group-${group.id}`}>
           <div className="flex items-center gap-3 border-b border-stone-200 bg-stone-100/70 px-5 py-2.5">
-            <span className="rounded-md bg-stone-900 px-2 py-0.5 text-xs font-semibold tabular-nums text-white">{group.id}</span>
+            <span className="rounded-md bg-stone-900 px-2 py-0.5 text-xs font-semibold tabular-nums text-white">{String(group.id).replace(/-\d{4}$/, '')}</span>
             <span className="text-sm font-semibold text-stone-900">{group.name}</span>
           </div>
           {group.sections.map((s) => {
@@ -173,11 +175,11 @@ export function GRILedger({ sections, renderPanel, onAssign, onRemind, reminding
                     <Segments total={s.total_disclosures} done={s.completed_disclosures} />
                   </div>
                   <Owner users={s.assigned_users} />
-                  <span className={`inline-flex w-fit items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium ${status.cls}`} data-testid={`gri-status-${s.section_id}`}>
+                  <span className={`inline-flex w-fit items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium ${status.cls}`} title={s.omitted ? s.omission_reason : undefined} data-testid={`gri-status-${s.section_id}`}>
                     <span className={`h-1.5 w-1.5 rounded-full ${status.dot}`} />{status.label}
                   </span>
                   <div className="flex items-center justify-end gap-2" onClick={(e) => e.stopPropagation()}>
-                    {s.total_disclosures - s.unassigned_count > 0 && (
+                    {!s.omitted && s.total_disclosures - s.unassigned_count > 0 && (
                       <button type="button" title="Send reminder" aria-label="Send reminder" onClick={() => onRemind(s)} disabled={remindingSection === s.section_id}
                               className="rounded-lg border border-stone-200 p-1.5 text-stone-600 transition-colors hover:bg-stone-100 disabled:opacity-50" data-testid={`section-remind-${s.section_id}`}>
                         <Bell className="h-4 w-4" />
