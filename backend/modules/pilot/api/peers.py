@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import asyncio
 from functools import partial
-import json
 import logging
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Response
@@ -13,7 +12,6 @@ from ..adapters.base import get_adapter
 from ..ai import client as ai
 from ..core import credits, db
 from ..core.auth import User, current_user, require_access, require_role
-from ..core.config import settings
 from ..engine import ingest, proof
 from ..peers import briefing as briefing_mod
 from ..peers import briefing_pdf
@@ -27,16 +25,8 @@ router = APIRouter(prefix="/api/peers", dependencies=[Depends(require_access("pe
 log = logging.getLogger("pilot.peers")
 
 
-def _save(company: dict) -> None:
-    """Test version: keep a copy on disk so peers survive a restart of the in-memory database."""
-    folder = settings.data_dir / company["org_id"] / "_peers"
-    folder.mkdir(parents=True, exist_ok=True)
-    (folder / f"{company['id']}.json").write_text(json.dumps(company), encoding="utf-8")
-
-
 async def _update(org_id: str, company_id: str, data: dict, user: str) -> dict:
     row = await db.update_doc("peer_companies", org_id, company_id, data, user)
-    _save(row)
     return row
 
 
@@ -119,7 +109,6 @@ async def add_company(body: NewPeer, background: BackgroundTasks, user: User = D
     row = await db.insert_doc("peer_companies", user.org_id, {
         "name": body.name.strip(), "fy": body.fy, "doc_id": body.doc_id, "doc_title": doc["title"],
         "status": "processing", "values": {}, "source_type": "pdf"}, user.email)
-    _save({**row, "org_id": user.org_id})
     background.add_task(run_extraction, user.org_id, row["id"], user.email, False, body.mode)
     return row
 
@@ -165,7 +154,6 @@ async def choose_basis(company_id: str, body: Basis, background: BackgroundTasks
 async def delete_company(company_id: str, user: User = Depends(require_role("editor"))):
     if not await db.delete_doc("peer_companies", user.org_id, company_id, user.email):
         raise HTTPException(404, "Peer not found")
-    (settings.data_dir / user.org_id / "_peers" / f"{company_id}.json").unlink(missing_ok=True)
     return {"deleted": True}
 
 
@@ -324,9 +312,6 @@ async def write_briefing(body: BriefingIn, user: User = Depends(require_role("ed
            "mode": body.mode, "generated_by": user.email, "generated_at": db.now(), "credits": event["credits"] if event else 0}
     await db.col("peer_briefings").delete_many({"org_id": user.org_id, "fy": body.fy})
     await db.col("peer_briefings").insert_one(dict(doc))
-    folder = settings.data_dir / user.org_id / "_briefings"
-    folder.mkdir(parents=True, exist_ok=True)
-    (folder / f"{body.fy.replace(' ', '_')}.json").write_text(json.dumps(doc), encoding="utf-8")
     return doc
 
 

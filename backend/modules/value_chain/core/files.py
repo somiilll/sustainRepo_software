@@ -1,9 +1,10 @@
-"""Uploaded files: evidence, BOMs, invoices. Stored under data/uploads by id, never by the user's file name."""
+"""Uploaded files: evidence, BOMs, invoices. Kept in object storage by id, never by the user's file name."""
 import re
 
 from fastapi import HTTPException, UploadFile
 
-from ..config import settings
+from r2_storage import get_r2_storage
+
 from .store import store
 
 MAX_BYTES = 10 * 1024 * 1024
@@ -14,10 +15,11 @@ ALLOWED = {
 MAGIC = {".pdf": b"%PDF", ".png": b"\x89PNG", ".jpg": b"\xff\xd8", ".jpeg": b"\xff\xd8", ".xlsx": b"PK"}
 
 
-def _dir():
-    d = settings.data_dir / "uploads"
-    d.mkdir(parents=True, exist_ok=True)
-    return d
+BUCKET = "supplier_assessment"
+
+
+def _key(file_id: str) -> str:
+    return f"value_chain/uploads/{file_id}.bin"
 
 
 def safe_name(name: str) -> str:
@@ -38,12 +40,15 @@ async def save_upload(file: UploadFile, *, customer_id: str, supplier_id: str, a
         raise HTTPException(415, "The file content does not match its type")
     doc = await store.files.insert({"customer_id": customer_id, "supplier_id": supplier_id, "assignment_id": assignment_id,
                                     "name": name, "mime": ALLOWED[ext], "size": len(raw), "kind": kind, "uploaded_by": uploader})
-    (_dir() / f"{doc['id']}.bin").write_bytes(raw)
+    up = await get_r2_storage().upload_file(raw, name, BUCKET, ALLOWED[ext], object_key=_key(doc["id"]))
+    if up.get("error"):
+        await store.files.delete(doc["id"])
+        raise HTTPException(415, up["error"])
     return doc, raw
 
 
-def read_file(file_id: str) -> bytes:
-    p = _dir() / f"{file_id}.bin"
-    if not p.is_file():
+async def read_file(file_id: str) -> bytes:
+    try:
+        return (await get_r2_storage().get_file(BUCKET, _key(file_id)))[0]
+    except FileNotFoundError:
         raise HTTPException(404, "File not found")
-    return p.read_bytes()

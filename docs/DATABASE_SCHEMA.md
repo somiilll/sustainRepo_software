@@ -19,7 +19,7 @@ The text is in Simplified Technical English (ASD-STE100).
 - **Type**: the data type in MongoDB. A name with a dot, for example `address.city`, is a field inside an object.
 - **Present**: `always` means all sampled documents have the field. `some` means only a part of them have it.
 
-Collections: 194. Last made: 2026-12-09.
+Collections: 190. Last made: 2026-12-10.
 
 ## Collection list
 
@@ -109,8 +109,6 @@ Collections: 194. Last made: 2026-12-09.
 | [`gwp_config`](#gwp_config) | Stores the global warming potential values of CO2, CH4 and N2O, by source and year. |
 | [`hr_workforce_data`](#hr_workforce_data) | Stores the workforce data of each facility and financial year. |
 | [`idempotency_cache`](#idempotency_cache) | Stores the keys of requests that the system already handles. This stops duplicate work. |
-| [`internal_ai_conversations`](#internal_ai_conversations) | Stores the chats with the internal AI assistant. |
-| [`internal_ai_embeddings`](#internal_ai_embeddings) | Stores text and vectors that the internal AI assistant searches. |
 | [`kpi_framework_mappings`](#kpi_framework_mappings) | Stores how each KPI maps to a framework question. |
 | [`kpi_source_decisions`](#kpi_source_decisions) | Stores the choice of a user on the source of a KPI value. |
 | [`login_attempts`](#login_attempts) | Stores sign-in attempts. The system uses it to find repeated failed attempts. |
@@ -170,8 +168,6 @@ Collections: 194. Last made: 2026-12-09.
 | [`production_quantities`](#production_quantities) | Stores the production quantity of each facility and period. |
 | [`production_quantity_history`](#production_quantity_history) | Stores each change to a production quantity. |
 | [`question_audit_log`](#question_audit_log) | Stores the audit trail of GRI and BRSR answers, drafts and submissions. |
-| [`repo_pilot_chunks`](#repo_pilot_chunks) | Stores the text parts and vectors of documents in the document assistant. |
-| [`repo_pilot_documents`](#repo_pilot_documents) | Stores the documents that users upload to the document assistant, with their processing state. |
 | [`report_evidence`](#report_evidence) | Stores the evidence files that users attach to report answers. |
 | [`report_evidence_history`](#report_evidence_history) | Stores each change to the evidence files of report answers. |
 | [`sbti_targets`](#sbti_targets) | Stores the SBTi targets of organizations. |
@@ -1519,17 +1515,15 @@ Stores the emission factor values that calculations use.
 | `created_by` | string | always |
 | `factor` | number | always |
 | `is_custom` | boolean | always |
-| `justification` | null, string | some |
+| `justification` | string | always |
 | `name` | string | always |
-| `organization_id` | string | some |
-| `references` | null, string | always |
+| `organization_id` | string | always |
+| `references` | null | always |
 | `region` | string | always |
 | `scope` | string | always |
 | `source` | string | always |
 | `sub_category` | string | always |
 | `unit` | string | always |
-| `updated_at` | string | some |
-| `updated_by` | string | some |
 
 ### emission_history
 
@@ -2712,28 +2706,6 @@ Stores the keys of requests that the system already handles. This stops duplicat
 
 No documents yet. The fields are not known.
 
-### internal_ai_conversations
-
-Stores the chats with the internal AI assistant.
-
-No documents yet. The fields are not known.
-
-### internal_ai_embeddings
-
-Stores text and vectors that the internal AI assistant searches.
-
-| Field | Type | Present |
-| --- | --- | --- |
-| `embedding` | list | always |
-| `entity_id` | string | always |
-| `entity_type` | string | always |
-| `metadata` | object | always |
-| `metadata.category` | string | some |
-| `metadata.fuel_name` | string | some |
-| `metadata.name` | string | some |
-| `organization_id` | string | always |
-| `text` | string | always |
-
 ### kpi_framework_mappings
 
 Stores how each KPI maps to a framework question.
@@ -2816,6 +2788,12 @@ Stores the materiality assessments of organizations. Each assessment has a type 
 | `name` | string | always |
 | `org_id` | string | always |
 | `sector` | string | always |
+| `sector_notes` | object | always |
+| `sector_notes.301` | object | always |
+| `sector_notes.302` | object | always |
+| `sector_notes.306` | object | always |
+| `sector_notes.414` | object | always |
+| `sector_notes.416` | object | always |
 | `settings` | object (changing keys) | always |
 | `status` | string | always |
 | `step` | integer | always |
@@ -2887,25 +2865,24 @@ Stores the impacts, risks, and opportunities of a topic in a double materiality 
 
 | Field | Type | Present |
 | --- | --- | --- |
-| `id` | string | expected |
-| `assessment_id` | string | expected |
-| `created_at` | string | expected |
-| `created_by` | string | expected |
-| `description` | string | expected |
-| `human_rights` | boolean | expected |
-| `kind` | string | expected |
-| `likelihood` | integer | expected |
-| `location` | string | expected |
-| `locations` | list | expected |
-| `magnitude` | integer | expected |
-| `nature` | string | expected |
-| `org_id` | string | expected |
-| `scale` | integer | expected |
-| `scope` | integer | expected |
-| `scored_by` | string | expected |
-| `topic_id` | string | expected |
-| `updated_at` | string | expected |
-| `attachments` | list of objects | expected |
+| `id` | string | always |
+| `assessment_id` | string | always |
+| `created_at` | string | always |
+| `created_by` | string | always |
+| `horizon` | string | always |
+| `human_rights` | boolean | always |
+| `irremediability` | integer | always |
+| `kind` | string | always |
+| `location` | string | always |
+| `locations` | list | always |
+| `nature` | string | always |
+| `org_id` | string | always |
+| `scale` | integer | always |
+| `scope` | integer | always |
+| `scored_by` | string | always |
+| `title` | string | always |
+| `topic_id` | string | always |
+| `updated_at` | string | always |
 
 ### ma_participants
 
@@ -3014,6 +2991,8 @@ Stores the topics that an assessment evaluates, such as GRI topics or custom top
 | `esrs` | list | always |
 | `family` | string | always |
 | `name` | string | always |
+| `none_financial` | boolean | some |
+| `none_impact` | boolean | some |
 | `org_id` | string | always |
 | `reasons` | list | always |
 | `source` | string | always |
@@ -3147,7 +3126,7 @@ Stores the OCR credits that an organization receives.
 
 | Field | Type | Present |
 | --- | --- | --- |
-| `credits` | integer | always |
+| `credits` | integer, number | always |
 | `note` | string | always |
 | `organization_id` | string | always |
 | `source` | string | always |
@@ -4051,44 +4030,6 @@ Stores the audit trail of GRI and BRSR answers, drafts and submissions.
 | `source.triggered_by_user_id` | string | some |
 | `source.type` | string | some |
 | `timestamp` | datetime, string | always |
-
-### repo_pilot_chunks
-
-Stores the text parts and vectors of documents in the document assistant.
-
-| Field | Type | Present |
-| --- | --- | --- |
-| `chunk_id` | string | always |
-| `doc_id` | string | always |
-| `embedding` | list | always |
-| `organization_id` | string | always |
-| `page_num` | integer | always |
-| `text` | string | always |
-
-### repo_pilot_documents
-
-Stores the documents that users upload to the document assistant, with their processing state.
-
-| Field | Type | Present |
-| --- | --- | --- |
-| `id` | string | always |
-| `chunks` | integer | always |
-| `created_at` | string | always |
-| `doc_id` | string | always |
-| `error_message` | null | always |
-| `filename` | string | always |
-| `image_keys` | object (changing keys) | always |
-| `image_urls` | object (changing keys) | always |
-| `organization_id` | string | always |
-| `pages` | integer | always |
-| `progress` | integer | always |
-| `r2_key` | string | always |
-| `r2_url` | string | always |
-| `split_2up` | boolean | always |
-| `stage` | string | always |
-| `status` | string | always |
-| `updated_at` | string | always |
-| `uploaded_by` | string | always |
 
 ### report_evidence
 

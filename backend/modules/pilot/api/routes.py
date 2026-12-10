@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import asyncio
-import json
 import re
 import shutil
 
@@ -274,26 +273,7 @@ async def _candidates(user: User, body: Ask, token: str | None = None) -> tuple[
 
 
 async def _store_answer(org_id: str, data: dict, user: str) -> dict:
-    """Save an answer. Test version: also kept on disk so History survives a restart of the in-memory database."""
-    row = await db.insert_doc("answers", org_id, data, user)
-    _write_answer(row)
-    return row
-
-
-def _write_answer(row: dict) -> None:
-    folder = settings.data_dir / row["org_id"] / "_answers"
-    folder.mkdir(parents=True, exist_ok=True)
-    (folder / f"{row['id']}.json").write_text(json.dumps(row), encoding="utf-8")
-
-
-async def restore_answers() -> int:
-    count = 0
-    for f in sorted(settings.data_dir.glob("*/_answers/*.json")):
-        row = json.loads(f.read_text(encoding="utf-8"))
-        if not await db.get_doc("answers", row["org_id"], row["id"]):
-            await db.col("answers").insert_one(row)
-            count += 1
-    return count
+    return await db.insert_doc("answers", org_id, data, user)
 
 
 MAX_RECORD_FACTS = 150      # up to this many SustainRepo facts are all shown to the answer; more than this are cut and the answer is told
@@ -432,7 +412,6 @@ async def edit_answer(answer_id: str, body: Edit, user: User = Depends(current_u
     if body.pinned is not None:
         change["pinned"] = body.pinned
     row = await db.update_doc("answers", user.org_id, answer_id, change, user.email)
-    _write_answer(row)
     return {"id": answer_id, "title": row.get("title") or row["question"][:120], "pinned": bool(row.get("pinned"))}
 
 
@@ -443,7 +422,6 @@ async def delete_answer(answer_id: str, user: User = Depends(current_user)):
     if not can_see(row, user):
         raise HTTPException(404, "Answer not found")
     row = await db.update_doc("answers", user.org_id, answer_id, {"deleted_at": db.now(), "deleted_by": user.email, "pinned": False}, user.email)
-    _write_answer(row)
     return {"deleted": True}
 
 
@@ -453,7 +431,6 @@ async def restore_answer(answer_id: str, user: User = Depends(require_role())):
     if not row or not row.get("deleted_at"):
         raise HTTPException(404, "Deleted chat not found")
     row = await db.update_doc("answers", user.org_id, answer_id, {"deleted_at": None, "deleted_by": None}, user.email)
-    _write_answer(row)
     return {"restored": True}
 
 

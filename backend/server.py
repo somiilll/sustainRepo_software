@@ -261,13 +261,6 @@ from modules.evidence.router import router as evidence_router
 api_router.include_router(evidence_router, tags=["Evidence"])
 from modules.sbti_targets.router import router as sbti_targets_router
 api_router.include_router(sbti_targets_router, prefix="/sbti-targets", tags=["SBTi Targets"], dependencies=[Depends(require_entitlement("targets"))])
-# Repo Pilot Module
-from modules.repo_pilot.router import router as repo_pilot_router
-api_router.include_router(repo_pilot_router, prefix="/repo-pilot", tags=["Repo Pilot"], dependencies=[Depends(require_entitlement("repo_pilot"))])
-
-from modules.internal_data_ai.router import router as internal_ai_router
-api_router.include_router(internal_ai_router, tags=["Internal Data AI"])
-
 # Peer Benchmarking Module
 from modules.benchmarking.router import router as benchmarking_router
 api_router.include_router(benchmarking_router, tags=["Peer Benchmarking"], dependencies=[Depends(require_entitlement("peer_benchmarking"))])

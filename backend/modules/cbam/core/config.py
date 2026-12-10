@@ -10,7 +10,6 @@ class Settings:
     adapter = "mock"
     sustainrepo_api_base = ""
     reference_dir = MODULE_DIR / "reference" / "data"
-    storage_dir = BACKEND_DIR / "storage" / "cbam"
     notifier = "log"
 
     @property
