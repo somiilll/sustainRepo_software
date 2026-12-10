@@ -56,6 +56,12 @@ DOMAINS = {
     "evidence": {"label": "Evidence", "words": ["evidence", "attachment", "attached", "uploaded file", "supporting file", "proof"]},
     "calculation": {"label": "Calculation", "words": ["emission factor", "gwp", "global warming", "calorific", "density", "methodology", "formula", "calculated", "calculation", "ncv", "gcv"]},
     "environment": {"label": "Environment entries", "words": ["heating", "renewable heating", "discharge", "recycled water", "disposed", "diverted from disposal"]},
+    "organization": {"label": "Organisation", "words": ["organisation details", "organization details", "org details", "mission", "vision", "company profile", "boundary approach", "corporate address"]},
+    "facilities": {"label": "Facilities", "words": ["facility", "facilities", "how many sites", "our plants"]},
+    "base_year": {"label": "Base year", "words": ["base year", "baseline year"]},
+    "sinks": {"label": "Sinks", "words": ["sink", "sequestration", "removals"]},
+    "sbti": {"label": "SBTi", "words": ["sbti", "science based", "science-based"]},
+    "reporting_progress": {"label": "Reporting progress", "words": ["completion", "% complete", "percent complete", "unanswered", "pending questions"]},
     "energy": {"label": "Energy", "words": ["energy", "electricity", "power", "renewable", "solar", "wind", "fuel", "kwh", "mwh", "gigajoule"]},
 }
 EVIDENCE_WORDS = ("evidence", "proof", "prove", "bill", "invoice", "supporting", "support document", "audit trail", "source file", "receipt", "backup", "verify")

@@ -13,7 +13,7 @@ ORG_FIELD = {
     "social_record_versions": _ORGANIZATION, "governance_record_versions": _ORGANIZATION, "environment_record_versions": _ORGANIZATION,
     "esg_responses_versions": _ORGANIZATION, "emission_history": _ORGANIZATION, "emission_records": _ORGANIZATION, "esg_targets": _ORGANIZATION,
     "approval_requests": _ORGANIZATION, "approval_history": _ORGANIZATION, "esg_assignments": _ORGANIZATION, "esg_assignment_assignees": _ORGANIZATION,
-    "report_evidence": _ORGANIZATION, "users": _ORGANIZATION, "organizations": "id", "facilities": _ORGANIZATION, "pilot_aliases": _ORG,
+    "report_evidence": _ORGANIZATION, "users": _ORGANIZATION, "organizations": "id", "facilities": _ORGANIZATION, "base_year_emissions": _ORGANIZATION, "base_year_history_events": _ORGANIZATION, "sinks": _ORGANIZATION, "sbti_targets": _ORGANIZATION, "pilot_aliases": _ORG,
 }
 REFERENCE = {"gwp_config", "fuel_database", "emission_factors", "ce_formula_versions", "esg_question_configs"}
 

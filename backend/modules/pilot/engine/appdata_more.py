@@ -29,6 +29,12 @@ DATASETS = {
     "assignments": "Assignments: who is assigned to fill which category and period, how often, due dates and the approval chain, with assignment history.",
     "evidence": "Evidence files attached to data entries, BRSR/GRI answers and GHG logs: file names, who uploaded and when.",
     "calculation": "How figures are calculated: the formula (methodology), emission factors, calorific value, density, conversion factors and the GWP values used.",
+    "organization": "The organisation's own profile: name, address, mission, vision, description, boundary approach, reporting frequency, base year and the person responsible.",
+    "facilities": "The organisation's facilities: how many there are, their names, locations, sectors, responsible people and reporting set-up.",
+    "base_year": "The configured GHG base year: its emissions by scope and category, status, justification and its change history.",
+    "sinks": "Carbon sinks: emissions removed or reduced, by facility and period, with evidence.",
+    "sbti": "Science Based Targets initiative (SBTi) targets: base year, target year, reduction, target value and status.",
+    "reporting_progress": "How complete the BRSR and GRI questionnaires are: answered of total questions, percent, by section and by status.",
     "history": "Version history of data entries and questionnaire answers: who changed what and when, earlier values, reasons.",
 }
 HISTORY_WORDS = ("history", "version", "changed", "change", "previous value", "earlier", "edited", "revised", "modified", "updated", "audit", "original value", "who entered", "who changed")

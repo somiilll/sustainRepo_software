@@ -19,6 +19,7 @@ from ..engine import evidence
 from ..engine import appdata, ingest, proof
 from ..engine import appdata_more as more
 from ..engine import appdata_ops as ops
+from ..engine import appdata_org as org_mod
 from ..engine import calc, figures as figures_mod, names as names_mod, periods as periods_mod
 from ..engine.scoped import OrgDB
 from ..engine.search import Index
@@ -166,6 +167,18 @@ async def _facts_pass(user: User, plan: dict, terms: list[str], token: str | Non
         facts += await _soft(plan, "evidence", terms, lambda t: ops.evidence_facts(org, t, fy, names))
     if "calculation" in domains:
         facts += await ops.calculation_facts(org, terms)
+    if "organization" in domains:
+        facts += await org_mod.organization_facts(org)
+    if "facilities" in domains:
+        facts += await _soft(plan, "facilities", terms, lambda t: org_mod.facility_facts(org, t))
+    if "base_year" in domains:
+        facts += await org_mod.base_year_facts(org, history)
+    if "sinks" in domains:
+        facts += await org_mod.sink_facts(org, terms)
+    if "sbti" in domains:
+        facts += await org_mod.sbti_facts(org)
+    if "reporting_progress" in domains:
+        facts += await org_mod.progress_facts(org, fy)
     for section in ("social", "governance", "environment"):
         if section in domains or (section == "environment" and {"energy", "water", "waste"} & set(domains)):
             facts += await _soft(plan, section, terms, lambda t, section=section: more.record_facts(org, section, t, fy, names, window))

@@ -12,7 +12,7 @@ from .appdata_more import MAX_FACTS, _fact, _hit, _label, fy_of, period_label
 
 ASK_WORDS = {"approval", "approvals", "approved", "approve", "approver", "approvers", "status", "pending", "rejected", "reject", "who", "when", "assigned", "assignment", "assignments",
              "assignee", "target", "targets", "evidence", "uploaded", "attached", "submitted", "history", "emission", "factor", "factors", "gwp", "density", "calorific", "value", "values",
-             "methodology", "formula", "calculation", "calculate", "calculated", "used", "use", "using", "scope", "current", "latest", "global", "warming", "potential"}
+             "facility", "facilities", "sink", "sinks", "organisation", "organization", "base", "year", "sbti", "mission", "vision", "details", "many", "methodology", "formula", "calculation", "calculate", "calculated", "used", "use", "using", "scope", "current", "latest", "global", "warming", "potential"}
 
 
 def topic_terms(terms: list[str]) -> list[str]:

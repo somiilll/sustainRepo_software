@@ -3257,6 +3257,468 @@
      "5 million"
     ]
    }
+  },
+  {
+   "id": "profile-001",
+   "type": "profile",
+   "split": "holdout",
+   "q": "Give me the organisation details",
+   "datasets": [
+    "organization"
+   ],
+   "expect": {
+    "status": [
+     "verified",
+     "check"
+    ],
+    "figures": [],
+    "text_any": [
+     "Gurgaon",
+     "Bangalore"
+    ],
+    "absent": []
+   }
+  },
+  {
+   "id": "profile-002",
+   "type": "profile",
+   "split": "dev",
+   "q": "What is the organisation's address?",
+   "datasets": [
+    "organization"
+   ],
+   "expect": {
+    "status": [
+     "verified",
+     "check"
+    ],
+    "figures": [],
+    "text_any": [
+     "Gurgaon",
+     "Bangalore"
+    ],
+    "absent": []
+   }
+  },
+  {
+   "id": "profile-003",
+   "type": "profile",
+   "split": "holdout",
+   "q": "Where is the head office located?",
+   "datasets": [
+    "organization"
+   ],
+   "expect": {
+    "status": [
+     "verified",
+     "check"
+    ],
+    "figures": [],
+    "text_any": [
+     "Gurgaon",
+     "Bangalore"
+    ],
+    "absent": []
+   }
+  },
+  {
+   "id": "profile-004",
+   "type": "profile",
+   "split": "holdout",
+   "q": "What is the org's mission?",
+   "datasets": [
+    "organization"
+   ],
+   "expect": {
+    "status": [
+     "verified",
+     "check"
+    ],
+    "figures": [],
+    "text_any": [
+     "To maintain status of sin"
+    ],
+    "absent": []
+   }
+  },
+  {
+   "id": "profile-005",
+   "type": "profile",
+   "split": "dev",
+   "q": "State our mission",
+   "datasets": [
+    "organization"
+   ],
+   "expect": {
+    "status": [
+     "verified",
+     "check"
+    ],
+    "figures": [],
+    "text_any": [
+     "To maintain status of sin"
+    ],
+    "absent": []
+   }
+  },
+  {
+   "id": "profile-006",
+   "type": "profile",
+   "split": "holdout",
+   "q": "what is our vision and mission",
+   "datasets": [
+    "organization"
+   ],
+   "expect": {
+    "status": [
+     "verified",
+     "check"
+    ],
+    "figures": [],
+    "text_any": [
+     "To maintain status of sin"
+    ],
+    "absent": []
+   }
+  },
+  {
+   "id": "profile-007",
+   "type": "profile",
+   "split": "dev",
+   "q": "How many facilities are there?",
+   "datasets": [
+    "facilities"
+   ],
+   "expect": {
+    "status": [
+     "verified",
+     "check"
+    ],
+    "figures": [
+     {
+      "value": 2,
+      "unit": "",
+      "period": ""
+     }
+    ],
+    "text_any": [],
+    "absent": []
+   }
+  },
+  {
+   "id": "profile-008",
+   "type": "profile",
+   "split": "dev",
+   "q": "How many facilities do we have?",
+   "datasets": [
+    "facilities"
+   ],
+   "expect": {
+    "status": [
+     "verified",
+     "check"
+    ],
+    "figures": [
+     {
+      "value": 2,
+      "unit": "",
+      "period": ""
+     }
+    ],
+    "text_any": [],
+    "absent": []
+   }
+  },
+  {
+   "id": "profile-009",
+   "type": "profile",
+   "split": "holdout",
+   "q": "number of sites",
+   "datasets": [
+    "facilities"
+   ],
+   "expect": {
+    "status": [
+     "verified",
+     "check"
+    ],
+    "figures": [
+     {
+      "value": 2,
+      "unit": "",
+      "period": ""
+     }
+    ],
+    "text_any": [],
+    "absent": []
+   }
+  },
+  {
+   "id": "profile-010",
+   "type": "profile",
+   "split": "dev",
+   "q": "What is my base year for scope 1?",
+   "datasets": [
+    "base_year"
+   ],
+   "expect": {
+    "status": [
+     "verified",
+     "check"
+    ],
+    "figures": [
+     {
+      "value": 1230.0,
+      "unit": "tCO2e",
+      "period": "FY 2025-2026"
+     }
+    ],
+    "text_any": [
+     "FY 2025-2026"
+    ],
+    "absent": []
+   }
+  },
+  {
+   "id": "profile-011",
+   "type": "profile",
+   "split": "holdout",
+   "q": "Which year is the base year?",
+   "datasets": [
+    "base_year"
+   ],
+   "expect": {
+    "status": [
+     "verified",
+     "check"
+    ],
+    "figures": [
+     {
+      "value": 1230.0,
+      "unit": "tCO2e",
+      "period": "FY 2025-2026"
+     }
+    ],
+    "text_any": [
+     "FY 2025-2026"
+    ],
+    "absent": []
+   }
+  },
+  {
+   "id": "profile-012",
+   "type": "profile",
+   "split": "holdout",
+   "q": "base year emissions for Scope 1",
+   "datasets": [
+    "base_year"
+   ],
+   "expect": {
+    "status": [
+     "verified",
+     "check"
+    ],
+    "figures": [
+     {
+      "value": 1230.0,
+      "unit": "tCO2e",
+      "period": "FY 2025-2026"
+     }
+    ],
+    "text_any": [
+     "FY 2025-2026"
+    ],
+    "absent": []
+   }
+  },
+  {
+   "id": "profile-013",
+   "type": "profile",
+   "split": "dev",
+   "q": "Are there any SBTi targets?",
+   "datasets": [
+    "sbti"
+   ],
+   "expect": {
+    "status": [
+     "verified",
+     "check"
+    ],
+    "figures": [
+     {
+      "value": 0.0,
+      "unit": "tCO2e",
+      "period": ""
+     }
+    ],
+    "text_any": [
+     "short term",
+     "SBTi"
+    ],
+    "absent": []
+   }
+  },
+  {
+   "id": "profile-014",
+   "type": "profile",
+   "split": "dev",
+   "q": "What is the SBTi target?",
+   "datasets": [
+    "sbti"
+   ],
+   "expect": {
+    "status": [
+     "verified",
+     "check"
+    ],
+    "figures": [
+     {
+      "value": 0.0,
+      "unit": "tCO2e",
+      "period": ""
+     }
+    ],
+    "text_any": [
+     "short term",
+     "SBTi"
+    ],
+    "absent": []
+   }
+  },
+  {
+   "id": "profile-015",
+   "type": "profile",
+   "split": "dev",
+   "q": "Do we have science based targets?",
+   "datasets": [
+    "sbti"
+   ],
+   "expect": {
+    "status": [
+     "verified",
+     "check"
+    ],
+    "figures": [
+     {
+      "value": 0.0,
+      "unit": "tCO2e",
+      "period": ""
+     }
+    ],
+    "text_any": [
+     "short term",
+     "SBTi"
+    ],
+    "absent": []
+   }
+  },
+  {
+   "id": "profile-016",
+   "type": "profile",
+   "split": "dev",
+   "q": "How much emissions were removed by sinks?",
+   "datasets": [
+    "sinks"
+   ],
+   "expect": {
+    "status": [
+     "verified",
+     "check"
+    ],
+    "figures": [
+     {
+      "value": 5.0,
+      "unit": "tCO2e",
+      "period": "2026-05"
+     }
+    ],
+    "text_any": [],
+    "absent": []
+   }
+  },
+  {
+   "id": "profile-017",
+   "type": "profile",
+   "split": "dev",
+   "q": "Do we have any carbon sinks?",
+   "datasets": [
+    "sinks"
+   ],
+   "expect": {
+    "status": [
+     "verified",
+     "check"
+    ],
+    "figures": [
+     {
+      "value": 5.0,
+      "unit": "tCO2e",
+      "period": "2026-05"
+     }
+    ],
+    "text_any": [],
+    "absent": []
+   }
+  },
+  {
+   "id": "profile-018",
+   "type": "profile",
+   "split": "dev",
+   "q": "What is the completion % in BRSR reporting?",
+   "datasets": [
+    "reporting_progress"
+   ],
+   "expect": {
+    "status": [
+     "verified",
+     "check"
+    ],
+    "figures": [],
+    "text_any": [
+     "%"
+    ],
+    "absent": []
+   }
+  },
+  {
+   "id": "profile-019",
+   "type": "profile",
+   "split": "dev",
+   "q": "How much of the BRSR is complete?",
+   "datasets": [
+    "reporting_progress"
+   ],
+   "expect": {
+    "status": [
+     "verified",
+     "check"
+    ],
+    "figures": [],
+    "text_any": [
+     "%"
+    ],
+    "absent": []
+   }
+  },
+  {
+   "id": "profile-020",
+   "type": "profile",
+   "split": "dev",
+   "q": "What is the GRI completion?",
+   "datasets": [
+    "reporting_progress"
+   ],
+   "expect": {
+    "status": [
+     "verified",
+     "check"
+    ],
+    "figures": [],
+    "text_any": [
+     "%"
+    ],
+    "absent": []
+   }
   }
  ]
 }

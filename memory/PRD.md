@@ -1341,3 +1341,4 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 - Aliases: `pilot_aliases` collection, stored only after a verified answer.
 - Evaluation: `scripts/pilot_eval_build.py` builds `tests/pilot_eval_set.json` (144 cases, 30% held out, expected figures from direct DB reads); `scripts/pilot_eval_run.py dev|holdout|all` scores it without using organisation credits. Unit tests: `tests/test_pilot_*.py`.
 - Not done: cross-organisation test data, mixed-unit conversion beyond litres/kg families, intensity/ratio/top-N tools, Deep mode still uses the larger model, word-list safety net kept (trace `net_added` measures it).
+- Added data sets (not yet tested): organisation profile (whitelisted fields only), facilities (count by code), base year (+history), sinks, SBTi targets, BRSR/GRI completion (from the app's progress services). Eval cases `profile-*` exist in `tests/pilot_eval_set.json` but have not been run.
