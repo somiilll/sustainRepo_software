@@ -7,6 +7,7 @@ from __future__ import annotations
 import re
 from collections import defaultdict
 
+from .fields import fuel_properties as _fuel_props
 from .scoped import OrgDB
 from .appdata_more import MAX_FACTS, _fact, _hit, _label, fy_of, period_label
 
@@ -144,12 +145,8 @@ def _fy_of_month(period: str | None, fy: str) -> bool:
     return bool(m) and f"FY {int(m[1]) - (1 if int(m[2]) < 4 else 0)}-{int(m[1]) + (0 if int(m[2]) < 4 else 1)}" == fy
 
 
-_FUEL_PROPS = [("calorific_value", "calorific value"), ("density", "density"), ("emission_factor_co2", "CO2 emission factor"), ("emission_factor_ch4", "CH4 emission factor"),
-               ("emission_factor_n2o", "N2O emission factor"), ("conversion_factor", "conversion factor")]
-
-
-def _fuel_props(f: dict) -> str:
-    return "; ".join(f"{label} {_n(f[k])} {f.get(k + '_unit') or ''}".strip() for k, label in _FUEL_PROPS if isinstance(f.get(k), (int, float)))
+def _named(expression: str, names: dict) -> str:
+    return re.sub(r"[A-Za-z_][A-Za-z0-9_]*", lambda m: f"[{names[m[0]]}]" if m[0] in names else m[0], expression)
 
 
 def _gwp_fact(g: dict) -> dict:
@@ -164,6 +161,9 @@ async def calculation_facts(org_id: str, terms: list[str]) -> list[dict]:
     gwp = await OrgDB(org_id).reference_one("gwp_config", {"is_active": True})
     if gwp:
         facts.append(_gwp_fact(gwp))
+    variables = [v async for v in OrgDB(org_id).reference("ce_variables", None, {"key": 1, "label": 1, "default_unit": 1})]
+    plain = {v["key"]: v["label"] for v in variables}
+    names = {v["key"]: f"{v['label']} ({v['default_unit']})" if v.get("default_unit") else v["label"] for v in variables}
     used: dict[tuple, dict] = {}
     async for r in OrgDB(org_id).find("emission_records", {"reporting_period": {"$regex": r"^\d{4}-\d{2}"}}, {"id": 1, "fuel_type": 1, "sub_category": 1, "category": 1, "scope": 1,
                                                                                                                               "fuel_database_id": 1, "formula_snapshot": 1, "calculation_methodology": 1, "dynamic_field_values": 1, "reporting_period": 1}):
@@ -177,11 +177,11 @@ async def calculation_facts(org_id: str, terms: list[str]) -> list[dict]:
         g["periods"].add(r["reporting_period"])
         for k, v in (r.get("dynamic_field_values") or {}).items():
             if isinstance(v, dict) and v.get("is_override") and v.get("value") is not None:
-                g["overrides"].add(f"{_label(k)} overridden to {_n(v['value'])} {v.get('unit') or ''} (justification: {v.get('justification') or 'none given'})".strip())
+                g["overrides"].add(f"{plain.get(k) or _label(k)} overridden to {_n(v['value'])} {v.get('unit') or ''} (justification: {v.get('justification') or 'none given'})".strip())
     for (name, fuel_id, version_id, method), g in list(used.items())[:12]:
         snap = g["r"].get("formula_snapshot") or {}
         ver = await OrgDB(org_id).reference_one("ce_formula_versions", {"id": version_id}) if version_id else None
-        steps = "; ".join(f"{s['name']} = {s['expression']}" for s in ((ver or {}).get("definition_snapshot") or {}).get("steps", []) if s.get("expression"))
+        steps = "; ".join(f"{names.get(s['name'], _label(s['name']))} = {_named(s['expression'], names)}" for s in ((ver or {}).get("definition_snapshot") or {}).get("steps", []) if s.get("expression"))
         fuel = await OrgDB(org_id).reference_one("fuel_database", {"id": fuel_id}) if fuel_id else None
         text = (f"Calculation of {name} ({g['r'].get('category')}, {g['r'].get('scope')}) in SustainRepo: method {_label(str(method or 'not recorded'))}; formula '{snap.get('name')}' version {snap.get('version_number')}"
                 + (f": {steps}" if steps else "") + ". "
@@ -193,8 +193,4 @@ async def calculation_facts(org_id: str, terms: list[str]) -> list[dict]:
             if _hit(f"{f.get('fuel_name')}", topic) and not any(k[1] == f["id"] for k in used):
                 facts.append(_fact(f"r:calc:fuel:{f['id']}", "SustainRepo fuel library", f"{f.get('fuel_name')} in the SustainRepo fuel library ({f.get('region')}, source {f.get('source')}, for {', '.join(f.get('categories') or [f.get('category') or 'any category'])}): {_fuel_props(f)}.",
                                    "/environment/ghg", [f["id"]], {"fy": None, "section": "calculation"}))
-        async for e in OrgDB(org_id).reference("emission_factors"):
-            if _hit(f"{e.get('name')} {e.get('sub_category')}", topic):
-                facts.append(_fact(f"r:calc:ef:{e['id']}", "SustainRepo emission factors", f"Emission factor {e.get('name')} ({e.get('category')}, {e.get('scope')}): {_n(e.get('factor'))} {e.get('unit')}, source {e.get('source')}, region {e.get('region')}.",
-                                   "/environment/ghg", [e["id"]], {"fy": None, "section": "calculation"}))
     return facts[:MAX_FACTS]

@@ -299,6 +299,16 @@ async def restore_answers() -> int:
 MAX_RECORD_FACTS = 150      # up to this many SustainRepo facts are all shown to the answer; more than this are cut and the answer is told
 
 
+COVERAGE = ", ".join(k.replace("_", " ") for k in more.DATASETS)
+
+
+def _ranked_then_rest(ranked: list[tuple[dict, float]], candidates: list[dict]) -> list[dict]:
+    """Ranking only orders the facts the readers built; a fact that shares no word with the question still stays."""
+    first = [p for p, _ in ranked]
+    seen = {p["id"] for p in first}
+    return first + [c for c in candidates if c["id"] not in seen]
+
+
 def pick_passages(ranked: list[tuple[dict, float]], top_k: int) -> list[dict]:
     """The top_k best passages, plus further SustainRepo record totals that score close to the best one.
 
@@ -324,7 +334,7 @@ async def ask(body: Ask, user: User = Depends(current_user)):
         body.question = periods_mod.reword(body.question, body.period)
     candidates, plan = await _candidates(user, body)
     ranked = Index(candidates).search(body.question, 60)
-    shown = [p for p, _ in ranked][:MAX_RECORD_FACTS] if body.include_app_data and candidates else pick_passages(ranked, settings.top_k)
+    shown = _ranked_then_rest(ranked, candidates)[:MAX_RECORD_FACTS] if body.include_app_data and candidates else pick_passages(ranked, settings.top_k)
     cut = max(len(candidates) - len(shown), 0) if body.include_app_data else 0
     asked_words = set(re.findall(r"[a-z0-9]+", body.question.lower()))
     extra = [t for t in (plan.get("trace") or {}).get("terms", []) if t not in asked_words]
@@ -338,7 +348,7 @@ async def ask(body: Ask, user: User = Depends(current_user)):
         return await _store_answer(user.org_id, {**base, **result, "ai": None}, user.email)
     if not shown:
         result = {"found": False, "status": "not_found", "blocks": [], "sources": [], "summary_unverified_numbers": [],
-                  "summary": ("No SustainRepo data matches this question. SustainRepo data covers GHG emissions and fuel records, energy, water, waste, safety, social and governance data entries, BRSR and GRI responses, targets, approvals, assignments, evidence, calculation methods and factors, and version history; "
+                  "summary": (f"No SustainRepo data matches this question. SustainRepo data covers: {COVERAGE}; "
                               "documents are not searched while SustainRepo data is on. Switch it off to search your documents.") if body.include_app_data
                   else "Nothing in your documents matches this question."}
         return await _store_answer(user.org_id, {**base, **result, "ai": None}, user.email)

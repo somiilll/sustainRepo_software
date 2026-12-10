@@ -45,79 +45,6 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
-# Super Admin - Emission Factors Management
-@router.post("/super-admin/emission-factors", response_model=EmissionFactorResponse)
-async def create_global_emission_factor(
-    factor_data: EmissionFactorCreate,
-    current_user: dict = Depends(get_super_admin_user)
-):
-    # Check for duplicate by Category + Subcategory + Region (unique combination for standard factors)
-    existing = await db.emission_factors.find_one({
-        "scope": factor_data.scope,
-        "category": factor_data.category,
-        "sub_category": factor_data.sub_category,
-        "region": factor_data.region or "Global (All Regions)",
-        "is_custom": False  # Only check against other standard factors
-    })
-    if existing:
-        raise HTTPException(
-            status_code=400, 
-            detail=f"A standard emission factor already exists for {factor_data.category} / {factor_data.sub_category} in {factor_data.region or 'Global (All Regions)'}. Please edit the existing factor instead."
-        )
-    
-    factor_dict = factor_data.model_dump()
-    factor_dict["id"] = str(uuid.uuid4())
-    factor_dict["created_by"] = current_user["id"]
-    factor_dict["created_at"] = datetime.now(timezone.utc).isoformat()
-    factor_dict["is_custom"] = False  # Super Admin factors are always Standard
-    factor_dict["region"] = factor_data.region or "Global (All Regions)"
-    
-    await db.emission_factors.insert_one(factor_dict)
-    return EmissionFactorResponse(**factor_dict)
-
-@router.put("/super-admin/emission-factors/{factor_id}", response_model=EmissionFactorResponse)
-async def update_emission_factor(
-    factor_id: str,
-    factor_data: EmissionFactorCreate,
-    current_user: dict = Depends(get_super_admin_user)
-):
-    existing = await db.emission_factors.find_one({"id": factor_id}, {"_id": 0})
-    if not existing:
-        raise HTTPException(status_code=404, detail="Emission factor not found")
-    
-    # Check for duplicate by Category + Subcategory + Region (excluding current factor)
-    duplicate = await db.emission_factors.find_one({
-        "id": {"$ne": factor_id},  # Exclude current factor
-        "scope": factor_data.scope,
-        "category": factor_data.category,
-        "sub_category": factor_data.sub_category,
-        "region": factor_data.region or "Global (All Regions)",
-        "is_custom": False  # Only check against other standard factors
-    })
-    if duplicate:
-        raise HTTPException(
-            status_code=400, 
-            detail=f"A standard emission factor already exists for {factor_data.category} / {factor_data.sub_category} in {factor_data.region or 'Global (All Regions)'}."
-        )
-    
-    update_dict = factor_data.model_dump()
-    update_dict["is_custom"] = False  # Super Admin factors remain Standard even after edit
-    update_dict["region"] = factor_data.region or "Global (All Regions)"
-    update_dict["updated_by"] = current_user["id"]
-    update_dict["updated_at"] = datetime.now(timezone.utc).isoformat()
-    
-    await db.emission_factors.update_one({"id": factor_id}, {"$set": update_dict})
-    
-    updated = await db.emission_factors.find_one({"id": factor_id}, {"_id": 0})
-    return EmissionFactorResponse(**updated)
-
-@router.delete("/super-admin/emission-factors/{factor_id}")
-async def delete_emission_factor(factor_id: str, current_user: dict = Depends(get_super_admin_user)):
-    result = await db.emission_factors.delete_one({"id": factor_id})
-    if result.deleted_count == 0:
-        raise HTTPException(status_code=404, detail="Emission factor not found")
-    return {"message": "Emission factor deleted successfully"}
-
 # ============================================
 # UNIT MANAGEMENT ENDPOINTS
 # ============================================
@@ -128,12 +55,6 @@ async def delete_emission_factor(factor_id: str, current_user: dict = Depends(ge
 # Phase B3: 6 facility routes moved to modules/facilities/router.py
 # Emission factors endpoints
 # NOTE: Standard factors endpoint removed - all standard factors now come from database via /emission-factors
-
-@router.get("/emission-factors/standard")
-async def get_standard_factors():
-    # Return standard factors from DB (created by Super Admin with is_custom=false)
-    factors = await db.emission_factors.find({"is_custom": False}, {"_id": 0}).to_list(1000)
-    return [EmissionFactorResponse(**f) for f in factors]
 
 @router.get("/emission-factors", response_model=List[EmissionFactorResponse])
 async def get_emission_factors(current_user: dict = Depends(get_current_user)):

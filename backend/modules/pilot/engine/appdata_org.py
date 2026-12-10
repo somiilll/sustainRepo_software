@@ -9,33 +9,26 @@ from collections import defaultdict
 
 from .appdata_more import MAX_FACTS, _fact, _hit
 from .appdata_ops import _day, _n, topic_terms
+from .fields import PRIVATE_ORG, flat
 from .scoped import OrgDB
 
-PROFILE_FIELDS = ["name", "corporate_address", "city", "state", "country", "pincode", "general_description", "mission", "vision", "process_description", "reporting_frequency",
-                  "org_boundaries_approach", "org_boundaries_equity_percentage", "base_year", "person_responsible", "report_purpose", "ghg_reduction_initiatives",
-                  "control_financial", "control_operational", "organization_size", "other_information"]      # plan, payment, notes and lead fields are never read
-
-
-def _line(label: str, value) -> str:
-    return f"{label}: {value}" if value not in (None, "", [], {}) else ""
+PROFILE_GROUPS = [("Mission and vision", ("mission", "vision")),
+                  ("Reporting set-up", ("reporting_frequency", "reporting_year_type", "org_boundaries_approach", "org_boundaries_equity_percentage", "control_financial", "control_operational", "base_year", "report_purpose",
+                                        "ghg_reduction_initiatives", "other_information", "uncertainty_assessment", "internal_performance_tracking"))]      # only decides which group a field is shown under; fields not listed still appear under "Organisation profile"
+PROFILE_LABELS = {"corporate_address": "address", "org_boundaries_approach": "organisational boundary approach", "org_boundaries_equity_percentage": "equity share reported (%)", "report_purpose": "purpose of the report",
+                  "control_financial": "financial control", "control_operational": "operational control", "reporting_year_type": "reporting year type"}
 
 
 async def organization_facts(org_id: str) -> list[dict]:
-    o = await OrgDB(org_id).find_one("organizations", None, {k: 1 for k in PROFILE_FIELDS})
+    """Every readable field of the organisation record, except system fields and payment, plan, contact and internal-note fields."""
+    o = await OrgDB(org_id).find_one("organizations")
     if not o:
         return []
-    place = ", ".join(str(o[k]) for k in ("corporate_address", "city", "state", "country", "pincode") if o.get(k))
-    groups = [
-        ("Organisation profile", [_line("name", o.get("name")), _line("address", place), _line("size", o.get("organization_size")), _line("description", o.get("general_description")),
-                                  _line("process description", o.get("process_description")), _line("person responsible", o.get("person_responsible"))]),
-        ("Mission and vision", [_line("mission", o.get("mission")), _line("vision", o.get("vision"))]),
-        ("Reporting set-up", [_line("reporting frequency", o.get("reporting_frequency")), _line("organisational boundary approach", str(o.get("org_boundaries_approach") or "").replace("_", " ")),
-                              _line("equity share reported (%)", o.get("org_boundaries_equity_percentage")), _line("financial control", o.get("control_financial")),
-                              _line("operational control", o.get("control_operational")), _line("base year", o.get("base_year")), _line("purpose of the report", o.get("report_purpose")),
-                              _line("GHG reduction initiatives", o.get("ghg_reduction_initiatives")), _line("other information", o.get("other_information"))]),
-    ]
-    return [_fact(f"r:org:{title}", "SustainRepo organisation", f"{title} in SustainRepo: " + "; ".join(x for x in parts if x) + ".", "/organization", [org_id], {"fy": None, "section": "organization"})
-            for title, parts in groups if any(parts)]
+    grouped = {k for _, keys in PROFILE_GROUPS for k in keys}
+    groups = [(title, flat(o, PRIVATE_ORG, set(o) - set(keys), PROFILE_LABELS, 1500)) for title, keys in PROFILE_GROUPS]
+    groups.insert(0, ("Organisation profile", flat(o, PRIVATE_ORG, grouped, PROFILE_LABELS, 1500)))
+    return [_fact(f"r:org:{title}", "SustainRepo organisation", f"{title} in SustainRepo: " + "; ".join(parts) + ".", "/organization", [org_id], {"fy": None, "section": "organization"})
+            for title, parts in groups if parts]
 
 
 async def facility_facts(org_id: str, terms: list[str]) -> list[dict]:
@@ -48,11 +41,7 @@ async def facility_facts(org_id: str, terms: list[str]) -> list[dict]:
     for f in rows:
         if topic and not _hit(f"{f.get('name')} {f.get('city')} {f.get('state')} {f.get('sector')}", topic):
             continue
-        parts = [_line("address", ", ".join(str(f[k]) for k in ("address", "city", "state", "country", "pincode") if f.get(k))), _line("sector", f.get("sector")), _line("sub-sector", f.get("sub_sector")),
-                 _line("products and services", f.get("products_services")), _line("machinery and equipment", f.get("machinery_equipment")), _line("process", str(f.get("process_description") or "").replace("\n", " ")[:400]),
-                 _line("responsible person", f.get("responsible_person")), _line("monitoring frequency", f.get("monitoring_frequency")), _line("reporting frequency", f.get("reporting_frequency")),
-                 _line("equity share (%)", f.get("equity_share_percentage")), _line("active", f.get("is_active"))]
-        facts.append(_fact(f"r:facility:{f['id']}", "SustainRepo facilities", f"Facility {f.get('name')}: " + "; ".join(p for p in parts if p) + ".", "/facilities", [f["id"]], {"fy": None, "section": "facilities"}))
+        facts.append(_fact(f"r:facility:{f['id']}", "SustainRepo facilities", f"Facility {f.get('name')}: " + "; ".join(flat(f, None, {"name"}, {"is_active": "active"}, 400)) + ".", "/facilities", [f["id"]], {"fy": None, "section": "facilities"}))
     return facts[:MAX_FACTS]
 
 
@@ -83,47 +72,39 @@ async def sink_facts(org_id: str, terms: list[str]) -> list[dict]:
     names = {f["id"]: f.get("name") for f in [x async for x in db.find("facilities", None, {"id": 1, "name": 1})]}
     async for s in db.find("sinks").sort("reporting_period", 1):
         files = [f.get("name") for f in s.get("evidence_files") or [] if isinstance(f, dict)]
-        facts.append(_fact(f"r:sink:{s['id']}", "SustainRepo sinks", f"Sink (emissions removed or reduced), {names.get(s.get('facility_id'), 'a facility')}, {s.get('reporting_period')} ({s.get('frequency_type')}): "
-                           f"{_n(float(s.get('total_emissions_reduced') or 0))} tCO2e reduced" + (f"; {s['description']}" if s.get("description") else "") + (f"; evidence: {', '.join(files)}" if files else "") + ".",
-                           "/sinks", [s["id"]], {"fy": None, "section": "sinks"}))
+        parts = flat(s, None, {"evidence_files", "monthly_data"}, {"total_emissions_reduced": "emissions reduced (tCO2e)"}, 400)
+        facts.append(_fact(f"r:sink:{s['id']}", "SustainRepo sinks", f"Sink (emissions removed or reduced), {names.get(s.get('facility_id'), 'a facility')}: " + "; ".join(parts)
+                           + (f"; evidence: {', '.join(files)}" if files else "") + ".", "/sinks", [s["id"]], {"fy": None, "section": "sinks"}))
     return facts[:MAX_FACTS]
 
 
 async def sbti_facts(org_id: str) -> list[dict]:
     facts = []
     async for t in OrgDB(org_id).find("sbti_targets").sort("created_at", 1):
-        text = (f"SBTi target '{t.get('target_name')}' ({str(t.get('term_type')).replace('_', ' ')}): {t.get('kpi_name')}, base year {t.get('base_year')} ({_n(t.get('base_year_value'))} {t.get('unit')}), "
-                f"target year {t.get('target_year')}, {t.get('target_type')} {t.get('goal_type')} target of {_n(t.get('target_value'))} {t.get('unit')}"
-                + (f", reduction {_n(t['reduction_percentage'])}%" if t.get("reduction_percentage") is not None else "") + f"; tracking {t.get('tracking_mode')}; status {t.get('status')}; created {_day(t.get('created_at'))}.")
-        facts.append(_fact(f"r:sbti:{t['id']}", "SustainRepo SBTi targets", text, "/sbti", [t["id"]], {"fy": None, "section": "sbti"}))
+        facts.append(_fact(f"r:sbti:{t['id']}", "SustainRepo SBTi targets", f"SBTi target '{t.get('target_name')}': " + "; ".join(flat(t, None, {"target_name"}, {"growth_rate": "growth rate (%)", "reduction_percentage": "reduction (%)"}, 400)) + ".",
+                           "/sbti", [t["id"]], {"fy": None, "section": "sbti"}))
     return facts or [_fact("r:sbti:none", "SustainRepo SBTi targets", "No SBTi target is set up in SustainRepo.", "/sbti", [], {"fy": None, "section": "sbti"})]
 
 
 async def progress_facts(org_id: str, fy: str | None) -> list[dict]:
-    """Completion of the BRSR and GRI questionnaires, from the same progress services as the reporting pages."""
+    """Completion of the BRSR and GRI questionnaires, from the Workflow tracker's own service, so the figures match the Workflow page."""
+    tracker = importlib.import_module("modules.esg_tracking.service").tracking_service
+    domain = importlib.import_module("modules.esg_tracking.models").TrackingDomain.ALL
     years = {(r["framework"].upper(), r["reporting_year"]) async for r in OrgDB(org_id).find("organization_esg_responses", None, {"framework": 1, "reporting_year": 1}) if r.get("reporting_year")}
-    user = {"organization_id": org_id, "id": "repo-pilot", "role": "admin"}
     facts = []
     for framework, year in sorted(years):
         if fy and year != fy:
             continue
         try:
-            if framework == "BRSR":
-                data = await importlib.import_module("modules.brsr_report.progress_service").brsr_progress(org_id, year)
-            elif framework == "GRI":
-                data = await importlib.import_module("modules.esg_questionnaire.router").get_gri_progress(reporting_period=year, material_only=True, current_user=user)
-            else:
-                continue
+            summary = next((s for s in await tracker.get_frameworks_summary(org_id, domain, year) if s.framework_id.lower() == framework.lower()), None)
+            sections = await tracker.get_framework_sections(org_id, domain, framework, year)
         except Exception:
             continue
-        sections = data.get("sections") or {}
-        total, answered = sum(s.get("total", 0) for s in sections.values()), sum(s.get("answered", 0) for s in sections.values())
-        per = "; ".join(f"{name} {s.get('answered')} of {s.get('total')} ({s.get('percent')}%)" for name, s in sections.items())
-        counts: dict[str, int] = defaultdict(int)
-        for s in sections.values():
-            for k, v in (s.get("counts") or {}).items():
-                counts[k] += v
+        if not summary:
+            continue
+        per = "; ".join(f"{s.section_name} {s.completed_disclosures} of {s.total_disclosures} ({s.completion_percentage:g}%)" for s in sections)
         facts.append(_fact(f"r:progress:{framework}:{year}", f"{framework} completion",
-                           f"{framework} reporting completion, {year}: {answered} of {total} questions completed or approved ({round(answered / total * 100) if total else 0}% overall, worked out by code from the progress service); by section: {per}; "
-                           f"by status: {', '.join(f'{k} {v}' for k, v in counts.items() if v)}.", "/esg-questionnaire", [], {"fy": year, "section": "progress"}))
+                           f"{framework} reporting completion in the Workflow tracker, {year}: {summary.completed_disclosures} of {summary.total_disclosures} disclosures complete ({summary.completion_percentage:g}%); "
+                           f"{summary.pending_disclosures} pending, {summary.assigned_disclosures} assigned, {summary.unassigned_disclosures} unassigned, {summary.overdue_count} overdue; by section: {per}.",
+                           "/esg-tracking", [], {"fy": year, "section": "progress"}))
     return facts
