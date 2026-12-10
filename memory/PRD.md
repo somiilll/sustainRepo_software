@@ -1342,3 +1342,10 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 - Evaluation: `scripts/pilot_eval_build.py` builds `tests/pilot_eval_set.json` (144 cases, 30% held out, expected figures from direct DB reads); `scripts/pilot_eval_run.py dev|holdout|all` scores it without using organisation credits. Unit tests: `tests/test_pilot_*.py`.
 - Not done: cross-organisation test data, mixed-unit conversion beyond litres/kg families, intensity/ratio/top-N tools, Deep mode still uses the larger model, word-list safety net kept (trace `net_added` measures it).
 - Added data sets (not yet tested): organisation profile (whitelisted fields only), facilities (count by code), base year (+history), sinks, SBTi targets, BRSR/GRI completion (from the app's progress services). Eval cases `profile-*` exist in `tests/pilot_eval_set.json` but have not been run.
+
+
+## Repo-Pilot data mode: quantity path (Dec 2026, built, NOT tested at the user's request)
+- New `backend/modules/pilot/engine/dq/` (periods, plan, run, speak, flow). Quantity questions (sum, average, difference, percent_change, share, rank, trend, breakdown) about ghg, energy, water, waste are planned by Haiku over name handles, checked by code, calculated by code from records, worded by Sonnet with placeholders only, and rendered with Indian digit groups. Digits typed by the AI are rejected and the answer falls back to code-written text.
+- Everything else (targets, approvals, profile, BRSR/GRI, history...) still uses the previous readers; any fault in the new path falls back to them.
+- Rules built: structured periods only (code makes the dates); code-vs-plan period cross-check; low-confidence unmatched entity asks; kinds (water flows, waste flows) never added; approved-only records with draft count; excluded-record reasons; coverage by months; one units table (peers/units.py).
+- Not built yet: follow-up questions (needs a session id from the UI), alias saving by user choice, clickable chips, intensity/ratio inputs, Correct/Wrong buttons, metrics, retention, time/cost limits, new evaluation cases (period phrases, Hinglish, second organisation).

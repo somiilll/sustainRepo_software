@@ -42,7 +42,10 @@ export function AnswerCard({ answer, active, onPick, onChoose }) {
         <div className="max-w-[80%] rounded-2xl rounded-br-md bg-brand px-4 py-2.5 text-[14.5px] text-white">{answer.question}</div>
       </div>
       <div className="card p-5">
-        <p className="text-[15px] leading-relaxed text-ink">
+        {answer.interpretation?.length > 0 && (<div className="mb-3 space-y-1" data-testid="answer-interpretation">
+          {answer.interpretation.map((line) => (<p key={line} className="rounded-lg bg-mint/60 px-3 py-1.5 text-[12.5px] font-medium text-ink-soft">{line}</p>))}
+        </div>)}
+        <p className="whitespace-pre-line text-[15px] leading-relaxed text-ink">
           <Cited text={answer.summary} sources={answer.sources} onPick={onPick} active={active}/>
         </p>
         {answer.choices?.length > 0 && (<div className="mt-3 flex flex-wrap gap-2" data-testid="answer-choices">

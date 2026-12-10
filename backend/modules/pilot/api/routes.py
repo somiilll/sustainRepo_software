@@ -20,6 +20,7 @@ from ..engine import appdata_more as more
 from ..engine import appdata_ops as ops
 from ..engine import appdata_org as org_mod
 from ..engine import calc, figures as figures_mod, names as names_mod, periods as periods_mod
+from ..engine.dq import flow as quantity_flow
 from ..engine.scoped import OrgDB
 from ..engine.search import Index
 from .access import can_see
@@ -312,6 +313,11 @@ async def ask(body: Ask, user: User = Depends(current_user)):
     await credits.require(user.org_id)
     if body.period:
         body.question = periods_mod.reword(body.question, body.period)
+    if body.include_app_data:      # quantity questions (totals, changes, shares, ranks) are answered by code from the records; anything else goes on to the other readers
+        quick = await quantity_flow.try_answer(body.question, body.mode, user, await _fiscal_start(user.org_id), _store_answer,
+                                               {"question": body.question, "title": body.question[:120], "doc_ids": body.doc_ids, "include_app_data": True, "include_peers": body.include_peers, "mode": body.mode, "passages_shown": []})
+        if quick:
+            return quick
     candidates, plan = await _candidates(user, body)
     ranked = Index(candidates).search(body.question, 60)
     shown = _ranked_then_rest(ranked, candidates)[:MAX_RECORD_FACTS] if body.include_app_data and candidates else pick_passages(ranked, settings.top_k)
