@@ -340,6 +340,7 @@ export function HierarchicalFields({ fields, values, onChange, testIdPrefix = 'm
       const next = { ...prev };
       if (cleared) delete next[key];
       else next[key] = num;
+      if (!cleared && byKey[key]?.has_unit && byKey[key]?.default_unit && !next[`${key}_unit`]) next[`${key}_unit`] = byKey[key].default_unit;
       propagate(next, key);
       deriveRatios(next);
       return next;

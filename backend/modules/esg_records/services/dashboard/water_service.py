@@ -35,11 +35,11 @@ class WaterMetricsService:
         #     recycling_pct = ((total_input - discharge) / total_input) * 100
         
         return {
-            "consumption": round(consumption, 2),
-            "withdrawal": round(withdrawal, 2),
-            "discharge": round(discharge, 2),
-            "totalinput": round(consumption + withdrawal, 2),
-            "recycled": round(recycled, 2),
+            "consumption": round(consumption, 6),
+            "withdrawal": round(withdrawal, 6),
+            "discharge": round(discharge, 6),
+            "totalinput": round(consumption + withdrawal, 6),
+            "recycled": round(recycled, 6),
         }
 
     async def _get_recycled_total(
@@ -78,7 +78,7 @@ class WaterMetricsService:
                 amount = float(value or 0)
             except (TypeError, ValueError):
                 continue
-            total_kl += to_kilolitres(amount, field_values.get("unit"))
+            total_kl += to_kilolitres(amount, field_values.get("total_quantity_of_water_recycled_unit") or field_values.get("quantity_unit") or field_values.get("unit"))
 
         return total_kl
     
@@ -120,7 +120,7 @@ class WaterMetricsService:
                 amount = float(fv.get("quantity") or 0)
             except (TypeError, ValueError):
                 continue
-            total_kl += to_kilolitres(amount, fv.get("unit"))
+            total_kl += to_kilolitres(amount, fv.get("quantity_unit") or fv.get("unit"))
         return total_kl
     
     def _build_date_filter(self, start_date: str, end_date: str) -> List[Dict]:

@@ -20,6 +20,7 @@ from .contracts import (
     UpdateRecordRequest, RecordListFilters
 )
 from .water_schema import apply_water_rules
+from .units import with_units
 from shared.unit_registry import get_conversion_metadata
 from .history_presenter import FieldHistoryPresenter
 from .version_utils import compare_versions, deletion_version_event, get_changed_field_paths, format_field_display_name
@@ -247,6 +248,7 @@ class ESGRecordsService:
         data.field_values = apply_water_rules(
             data.category, data.subcategory, data.field_values, is_draft=data.status == "draft"
         )
+        data.field_values = await with_units(self._categories, data.field_values, data.category_id, section, data.category, data.subcategory)
         
         if data.status == "draft" and not is_admin and data.reporting_period:
             _validate_reporting_period(data.reporting_period)
@@ -1241,6 +1243,7 @@ class ESGRecordsService:
                 )
             except ValueError as exc:
                 raise HTTPException(status_code=400, detail=str(exc))
+            data.field_values = await with_units(self._categories, data.field_values, current.get("category_id"), section, current.get("category"), current.get("subcategory"))
         
         if data.status == "draft" and current.get("status") != "draft":
             return await self._save_user_edit_draft(section, current, user_id, data)
