@@ -44,7 +44,7 @@ def _candidates(ctx: dict, word: str) -> tuple[list[dict], bool]:
     for _, v in scored:
         if v["name"] not in seen:
             seen.add(v["name"])
-            out.append({"value": v["name"], "label": f"{v['name']} ({v['category']})" if v["kind"] == "env" else v["name"]})
+            out.append({"value": v["name"], "label": f"{v['name']} ({v['category']})" if v["kind"] == "env" else v["name"], "kind": v["kind"], "category": v.get("category")})
     return out, bool(scored) and scored[0][0] >= 0.6
 
 
@@ -69,6 +69,16 @@ async def none_of_these(org_id: str, question: str) -> str | None:
     return "None of the items matched, so nothing was calculated. Items recorded: " + ", ".join(sorted(o["value"] for o in opts)) + "."
 
 
+def _relevant(question: str, opts: list[dict]) -> list[dict]:
+    """The items worth showing first: fuels for a question about using fuel, otherwise the items of the data kind the words name. The rest stay behind "Show all"."""
+    q = norm(question)
+    cat = next((c for c, rx in (("Water", r"water|litre|kl\b|withdraw|discharge"), ("Waste", r"waste|disposal|recycl"), ("Energy", r"energy|electric|heat|steam|renewable|kwh|mwh")) if re.search(rx, q)), None)
+    keep = [o for o in opts if (o["kind"] == "env" and o["category"] == cat)] if cat else [o for o in opts if o["kind"] == "fuel"]
+    keep = keep[:8] or opts[:8]
+    names = {o["value"] for o in keep}
+    return [*keep, *({**o, "more": True} for o in opts if o["value"] not in names)]
+
+
 async def build(org_id: str, missing: list[dict], question: str) -> dict:
     """{questions: [{key, label, options, default}], none: text | None}. A word that matches nothing gives `none` instead of a guess."""
     ctx, asked, out = await context(org_id), set(), []
@@ -87,7 +97,7 @@ async def build(org_id: str, missing: list[dict], question: str) -> dict:
             if not close:
                 names = ", ".join(sorted(o["value"] for o in opts))
                 return {"questions": [], "none": f"There is no \"{m.get('word') or 'such item'}\" in your SustainRepo data. Items recorded: {names}."}
-            out.append({"key": "source", "label": f"Which item is \"{m.get('word') or 'it'}\"?", "options": [*opts, NONE], "default": opts[0]["value"] if _is_exact(ctx, word, opts[0]["value"]) else ""})
+            out.append({"key": "source", "label": f"Which item is \"{m.get('word') or 'it'}\"?", "options": [*_relevant(question, opts), NONE], "default": opts[0]["value"] if _is_exact(ctx, word, opts[0]["value"]) else ""})
         elif field == "measure":
             opts = [{"value": "Emissions", "label": "Emissions (tCO2e)"}, {"value": "Quantity used", "label": "Quantity used (litres, kg, kWh or spend)"}]
             used = re.search(r"consum|\bused?\b|quantity|litre|\bkg\b|kwh|spend|spent", norm(question))

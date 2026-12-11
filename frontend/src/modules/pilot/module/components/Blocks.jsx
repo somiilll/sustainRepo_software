@@ -1,5 +1,5 @@
 /** Answer blocks: text, KPI tiles, table and charts. Every figure shown here was checked by the backend. */
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Hash } from "lucide-react";
 import { NameTick } from "./NameTick";
 import { Bar, BarChart, CartesianGrid, Cell, ComposedChart, Legend, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis, } from "recharts";
@@ -103,7 +103,7 @@ function AngledTick({ x, y, payload }) {
     return (<g transform={`translate(${x},${y})`}><title>{text}</title><text transform="rotate(-40)" textAnchor="end" dy={10} fontSize={11} fill="#64748b">{text.length > 16 ? `${text.slice(0, 15)}…` : text}</text></g>);
 }
 function Chart({ block, kind }) {
-    const cd = chartData(block);
+    const cd = useMemo(() => chartData(block), [block]);
     if (!cd)
         return <DataTable block={block}/>; // values that are not plain numbers are shown as printed
     const { data, series } = cd;
@@ -112,9 +112,9 @@ function Chart({ block, kind }) {
         const total = data.reduce((a, d) => a + d[key], 0);
         return (<div className="grid items-center gap-4 sm:grid-cols-[220px_1fr]">
         <div className="relative h-[200px]">
-          <ResponsiveContainer>
+          <ResponsiveContainer minWidth={0} initialDimension={{ width: 640, height: 260 }}>
             <PieChart>
-              <Pie data={data} dataKey={key} nameKey="name" innerRadius={62} outerRadius={92} paddingAngle={2} stroke="none">
+              <Pie isAnimationActive={false} data={data} dataKey={key} nameKey="name" innerRadius={62} outerRadius={92} paddingAngle={2} stroke="none">
                 {data.map((_, i) => <Cell key={i} fill={SERIES[i % SERIES.length]}/>)}
               </Pie>
               <Tooltip formatter={(v) => tick(v)}/>
@@ -137,7 +137,7 @@ function Chart({ block, kind }) {
     if (kind === "combo") {
         const [left, right] = series;
         return (<div className="h-[280px]">
-        <ResponsiveContainer>
+        <ResponsiveContainer minWidth={0} initialDimension={{ width: 640, height: 260 }}>
           <ComposedChart {...common} margin={{ top: 8, right: 8, left: 8, bottom: 0 }}>
             <CartesianGrid strokeDasharray="4 4" vertical={false} stroke="#e5e7eb"/>
             <XAxis dataKey="name" tick={data.length > 8 ? <AngledTick/> : <NameTick max={data.length > 6 ? 9 : 13} maxLines={3}/>} tickLine={false} axisLine={{ stroke: "#e5e7eb" }} interval={0} height={data.length > 8 ? 84 : 64}/>
@@ -145,20 +145,20 @@ function Chart({ block, kind }) {
             <YAxis yAxisId="right" orientation="right" tick={{ fontSize: 12, fill: SERIES[1] }} tickLine={false} axisLine={false} tickFormatter={tick} width={70}/>
             <Tooltip formatter={(v) => tick(v)} cursor={{ fill: "rgba(16,185,129,.06)" }}/>
             <Legend iconType="circle" wrapperStyle={{ fontSize: 12.5, paddingTop: 6 }}/>
-            <Bar yAxisId="left" dataKey={left} fill={SERIES[0]} radius={[5, 5, 0, 0]} maxBarSize={46}/>
-            <Line yAxisId="right" type="monotone" dataKey={right} stroke={SERIES[1]} strokeWidth={2.5} dot={{ r: 3 }} connectNulls={false}/>
+            <Bar isAnimationActive={false} yAxisId="left" dataKey={left} fill={SERIES[0]} radius={[5, 5, 0, 0]} maxBarSize={46}/>
+            <Line isAnimationActive={false} yAxisId="right" type="monotone" dataKey={right} stroke={SERIES[1]} strokeWidth={2.5} dot={{ r: 3 }} connectNulls={false}/>
           </ComposedChart>
         </ResponsiveContainer>
       </div>);
     }
     return (<div className="h-[260px]">
-      <ResponsiveContainer>
+      <ResponsiveContainer minWidth={0} initialDimension={{ width: 640, height: 260 }}>
         {kind === "line" ? (<LineChart {...common}>
             {axes}
-            {series.map((s, i) => <Line key={s} type="monotone" dataKey={s} stroke={SERIES[i % SERIES.length]} strokeWidth={2.5} dot={{ r: 3 }} connectNulls={false}/>)}
+            {series.map((s, i) => <Line isAnimationActive={false} key={s} type="monotone" dataKey={s} stroke={SERIES[i % SERIES.length]} strokeWidth={2.5} dot={{ r: 3 }} connectNulls={false}/>)}
           </LineChart>) : (<BarChart {...common} barCategoryGap="28%">
             {axes}
-            {series.map((s, i) => <Bar key={s} dataKey={s} fill={SERIES[i % SERIES.length]} stackId={block.stacked ? "a" : undefined} radius={block.stacked ? 0 : [5, 5, 0, 0]} maxBarSize={46}/>)}
+            {series.map((s, i) => <Bar isAnimationActive={false} key={s} dataKey={s} fill={SERIES[i % SERIES.length]} stackId={block.stacked ? "a" : undefined} radius={block.stacked ? 0 : [5, 5, 0, 0]} maxBarSize={46}/>)}
           </BarChart>)}
       </ResponsiveContainer>
     </div>);

@@ -9,6 +9,13 @@ let session = fresh();
 export function clearPilotSession() {
     session = fresh();
 }
+/** The half-typed question is kept without re-rendering the page on every key. */
+export function rememberQuestion(text) {
+    session.question = text;
+}
+export function savedQuestion() {
+    return session.question ?? "";
+}
 /** useState that also keeps the value in the session, so it survives leaving and returning to the page. */
 export function useSessionState(key) {
     const [value, setValue] = useState(session[key]);

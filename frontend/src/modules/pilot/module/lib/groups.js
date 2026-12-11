@@ -16,6 +16,8 @@ export function groupSources(sources) {
             title: record ? recordTitle(s.title) : `${s.doc_title ?? "Document"}, page ${s.page}`, label: record ? recordTitle(s.title) : "",
         };
         g.ns.push(i + 1);
+        g.ids = new Set([...(g.ids ?? []), ...(s.records ?? []).map((r) => r.id)]);
+        g.count = g.ids.size;
         if (RANK[s.status] > RANK[g.status])
             g.status = s.status;
         groups.set(key, g);

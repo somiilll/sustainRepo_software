@@ -1,6 +1,6 @@
 import { ModePicker } from "../components/ModePicker";
 import { getMode } from "../lib/mode";
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ArrowUp, Bot, Check, ChevronDown, Coins, Database, Files, Loader2, Lock, Upload } from "lucide-react";
@@ -8,7 +8,7 @@ import { api } from "../api";
 import { AnswerCard } from "../components/AnswerCard";
 import { SourcePanel } from "../components/SourcePanel";
 import { HistoryRail } from "../components/HistoryRail";
-import { useSessionState } from "../lib/session";
+import { rememberQuestion, savedQuestion, useSessionState } from "../lib/session";
 import { UploadModal, currentFy as getCurrentFy } from "../components/UploadModal";
 import { ErrorNote, PageHeader } from "../../ui";
 import { CreditsBadge } from "../components/CreditsBadge";
@@ -73,6 +73,11 @@ function DocPicker({ docs, scope, picked, onScope, onPicked }) {
         </div>)}
     </div>);
 }
+const Turn = memo(function Turn({ answer, active, h }) {
+    return (<div className="border-t border-line pt-10 first:border-t-0 first:pt-0" data-testid="chat-turn">
+      <AnswerCard answer={answer} active={active} onChoose={(period) => h.choose(answer, period)} onChip={(changes) => h.chip(answer, changes)} onForm={(details) => h.details(answer, details)} onPick={(n) => h.pick(answer.id, n)}/>
+    </div>);
+});
 export default function Ask() {
     const { answerId } = useParams();
     const nav = useNavigate();
@@ -81,7 +86,8 @@ export default function Ask() {
     const [thread, setThread] = useSessionState("thread");
     const [picked, setPicked] = useSessionState("picked");
     const [sessionId, setSessionId] = useSessionState("sessionId");
-    const [question, setQuestion] = useSessionState("question");
+    const box = useRef(null);      // the text box is uncontrolled: typing never re-renders the page and its charts
+    const [canSend, setCanSend] = useState(() => savedQuestion().trim().length >= 3);
     const [chosen, setChosen] = useSessionState("chosen"); // null until the person picks: then it follows what exists
     const [docIds, setDocIds] = useSessionState("docIds");
     const [appDataChoice, setAppDataChoice] = useSessionState("appData");
@@ -131,7 +137,10 @@ export default function Ask() {
         const text = q.trim();
         if (text.length < 3 || ask.isPending || noCredits || nothingToSearch)
             return;
-        setQuestion("");
+        if (box.current)
+            box.current.value = "";
+        rememberQuestion("");
+        setCanSend(false);
         ask.mutate({ q: text });
     };
     const chipEdit = (a, changes) => { if (!ask.isPending)
@@ -140,13 +149,16 @@ export default function Ask() {
         ask.mutate({ q: a.question, details }); };
     const choose = (a, period) => { if (!ask.isPending)
         ask.mutate({ q: a.question, period }); };
-    const submit = (e) => { e.preventDefault(); send(question); };
+    const submit = (e) => { e.preventDefault(); send(box.current?.value ?? ""); };
+    const latest = useRef({});
+    latest.current = { choose, chipEdit, sendDetails };
+    const handlers = useMemo(() => ({ choose: (a, p) => latest.current.choose(a, p), chip: (a, c) => latest.current.chipEdit(a, c), details: (a, d) => latest.current.sendDetails(a, d), pick: (id, n) => setPicked({ id, n }) }), []);
     const newId = () => globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
     const setNewSession = () => { const id = newId(); setSessionId(id); return id; };
-    const reset = () => { setSessionId(null); setThread([]); setPicked(null); setQuestion(""); ask.reset(); setUploading(false); if (answerId)
+    const reset = () => { setSessionId(null); setThread([]); setPicked(null); if (box.current)
+        box.current.value = ""; rememberQuestion(""); setCanSend(false); ask.reset(); setUploading(false); if (answerId)
         nav("/pilot"); };
     const [uploading, setUploading] = useState(false);
-    const activeId = thread.length ? thread[thread.length - 1].id : null;
     const pickedAnswer = picked ? thread.find((a) => a.id === picked.id) : undefined;
     return (<div className="flex h-full min-h-0">
       <HistoryRail activeId={sessionId ?? (thread[0]?.session_id ?? thread[0]?.id)} onNew={reset} onDeleted={(sid) => { if (thread.some((a) => (a.session_id ?? a.id) === sid))
@@ -172,8 +184,8 @@ export default function Ask() {
                 </div>
                 {docsEnabled && ownCount === 0 && <button type="button" onClick={() => setUploading(true)} className="btn-primary mt-5"><Files size={15}/> Upload a document</button>}
               </div>)}
-            {thread.map((a) => (<div key={a.id} className="border-t border-line pt-10 first:border-t-0 first:pt-0" data-testid="chat-turn"><AnswerCard answer={a} onChoose={(period) => choose(a, period)} onChip={(changes) => chipEdit(a, changes)} onForm={(details) => sendDetails(a, details)} autoOpen={a.id === activeId} active={picked?.id === a.id ? picked.n : null} onPick={(n) => setPicked({ id: a.id, n })}/></div>))}
-            {ask.isPending && (<div className="space-y-3">
+            {thread.map((a) => <Turn key={a.id} answer={a} active={picked?.id === a.id ? picked.n : null} h={handlers}/>)}
+            {ask.isPending && (<div className={`space-y-3 ${thread.length ? "border-t border-line pt-10" : ""}`} data-testid="pending-turn">
                 <div className="flex justify-end"><div className="max-w-[80%] rounded-2xl rounded-br-md bg-brand px-4 py-2.5 text-[14.5px] text-white">{ask.variables?.q ?? "Running with your changes"}</div></div>
                 <div className="card flex items-center gap-3 p-5 text-sm text-ink-soft"><Loader2 size={16} className="animate-spin text-brand"/> Searching, writing the answer and checking each source</div>
               </div>)}
@@ -185,9 +197,10 @@ export default function Ask() {
         <form onSubmit={submit} className="shrink-0 px-7 pb-5 pt-2">
           <div className="mx-auto max-w-[880px]">
             <div className="rounded-2xl border border-line bg-white shadow-card transition focus-within:border-brand focus-within:ring-2 focus-within:ring-mint">
-              <textarea value={question} onChange={(e) => setQuestion(e.target.value)} rows={2} maxLength={2000} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) {
+              <textarea ref={box} defaultValue={savedQuestion()} onChange={(e) => { rememberQuestion(e.target.value); const ok = e.target.value.trim().length >= 3; if (ok !== canSend)
+                setCanSend(ok); }} rows={2} maxLength={2000} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) {
         e.preventDefault();
-        send(question);
+        send(e.currentTarget.value);
     } }} placeholder="Ask a question about your documents or data" aria-label="Question" className="block max-h-40 w-full resize-none rounded-t-2xl bg-transparent px-4 pb-1 pt-3.5 text-[14.5px] outline-none placeholder:text-ink-soft"/>
               <div className="flex items-center gap-2 px-3 pb-2.5 pt-1">
                 <div className={appData || !docsEnabled ? "pointer-events-none opacity-45" : ""} aria-disabled={appData || !docsEnabled} title={!docsEnabled ? "Documents are not enabled for your organisation" : appData ? "SustainRepo data is on: documents are not searched" : undefined} data-testid="doc-picker-wrap"><DocPicker docs={ready} scope={scope} picked={docIds} onScope={(k) => { setChosen(k); setDocIds([]); }} onPicked={(ids) => { setChosen("custom"); setDocIds(ids); }}/></div>
@@ -196,7 +209,7 @@ export default function Ask() {
                 </button>
                 <span className="flex-1"/>
                 <ModePicker />
-                <button type="submit" disabled={question.trim().length < 3 || ask.isPending || nothingToSearch || noCredits} title="Ask" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand text-white transition hover:bg-brand-600 disabled:opacity-40">
+                <button type="submit" disabled={!canSend || ask.isPending || nothingToSearch || noCredits} title="Ask" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand text-white transition hover:bg-brand-600 disabled:opacity-40">
                   <ArrowUp size={17}/>
                 </button>
               </div>
