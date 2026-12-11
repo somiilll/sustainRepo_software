@@ -55,7 +55,7 @@ async def context(org_id: str) -> dict:
     for i, n in enumerate(sorted(fuels)[:60], 1):
         h[f"G{i}"] = {"kind": "fuel", "name": n}
     for i, n in enumerate(sorted(cats)[:40], 1):
-        h[f"C{i}"] = {"kind": "category", "name": n}
+        h[f"CAT{i}"] = {"kind": "category", "name": n}
     for i, (c, n) in enumerate(sorted(env), 1):
         h[f"E{i}"] = {"kind": "env", "name": n, "category": c}
     aliases = {a["alias"].lower(): a["canonical"] async for a in db.find("pilot_aliases")}
@@ -70,7 +70,7 @@ def system(ctx: dict, today: date, start: int, tz: str) -> str:
 Today is {today.isoformat()} (time zone {tz}). The reporting year starts in month {start} (4 = April, so FY 2025-26 has year 2025).
 Return status "plan" when the question asks for an amount, a total, an average, a change, a share, a ranking, a trend or a breakdown of: {'; '.join(f'{k} ({v})' for k, v in DATASETS.items())}.
 Return "out_of_scope" for everything else (targets, policies, approvals, organisation details, documents, reasons why).
-Return "clarify" with one short clarify_question when the question cannot be planned without a missing fact.
+Return "clarify" with one short clarify_question when the question cannot be planned without a missing fact. Write it with real names only, never the handles (F1, G1, CAT1, E1).
 queries: one to three. Compare two periods in ONE query with two periods, the earlier first.
 - measure (ghg only, otherwise emissions): emissions for emissions, CO2 or footprint; activity for consumption, quantity used, litres, kg, kWh, tonnes burnt, or money spent (scope 3 spend).
 - operation: sum, average (per month), difference and percent_change (exactly two periods, earlier first), share (the chosen entities as a share of the whole), rank (needs group_by), trend (monthly values), breakdown (needs group_by), intensity (per revenue or per employee).
@@ -98,7 +98,9 @@ def _exact(entity: dict, qn: str, aliases: dict) -> bool:
 def validate(raw: dict, ctx: dict, question: str, today: date, start: int) -> tuple[dict | None, list[str], dict | None]:
     """(plan, errors the planner can fix, a question for the user)."""
     if raw["status"] != "plan":
-        return None, [], ({"message": raw["clarify_question"], "choices": []} if raw["status"] == "clarify" else None)
+        names = {k: v["name"] for k, v in ctx["handles"].items()}
+        text = re.sub(r"\b(?:F|G|CAT|E)\d+\b", lambda m: names.get(m.group(0), m.group(0)), raw["clarify_question"])
+        return None, [], ({"message": text, "choices": []} if raw["status"] == "clarify" else None)
     queries, errors, ask, qn = [], [], None, norm(question)
     if not 1 <= len(raw["queries"]) <= 3:
         return None, ["Give one to three queries"], None

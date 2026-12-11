@@ -1356,3 +1356,9 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 - Not built: clickable chips, admin screen for aliases, yearly environment entries (excluded as "no month"), scheduled retention job, deletion of uploaded documents on org exit.
 - Clickable chips (Dec 2026, built, NOT tested): answers carry `chips` per query (facility, source, scope, period, operation, status; unit is fixed). Choosing an option calls `POST /api/pilot/ask/chip`, which edits the stored plan in code (`engine/dq/chips.py`), runs it again without the planner and saves a new answer. The status chip includes draft records on request. Plans are stored in `internal_data.plan`.
 - Quantity used (Dec 2026): ghg queries have `measure` = emissions | activity. Activity reads the quantity a record was calculated from (`dynamic_field_values`: qty, qty_energy, activity_value, spent_value, supplier-based spend), converts mass, volume and energy with the shared units table (plain L read as litres), keeps spend in its currency, and never adds different sources or dimensions. The planner chooses the measure; a Measure chip switches it. Data layer checked read-only on ORG1 (LPG, Scope 2, Scope 3 spend); the AI planner and wording were not run.
+
+## Update: Repo-Pilot Scope 3 factor reader + category handles
+- `appdata_ops.scope3_facts`: follows `scope3_ef_id` to `scope3_ef`, adds monthly standard exchange rates from `currency_conversion`, worked example matching saved result (Rice Farming Apr 2026 = 9.90684 tCO2e).
+- Planner category handles renamed C1.. -> CAT1.. (clashed with GHG Protocol numbers); clarify text maps handles back to names.
+- `engine/dq/s3cat.py`: a question naming a Scope 3 category with no records (e.g. C7) is answered by code, no AI call.
+- Verified at data layer only; not tested end-to-end via AI (user asked not to test).

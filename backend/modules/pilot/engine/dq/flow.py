@@ -14,6 +14,7 @@ from ..scoped import OrgDB
 from . import chips as dqchips
 from . import plan as dqplan
 from . import run as dqrun
+from . import s3cat
 from . import speak
 
 log = logging.getLogger(__name__)
@@ -36,6 +37,12 @@ async def try_answer(question: str, mode: str, user, fiscal_start: int, store, b
     tz = ((await OrgDB(org).find_one("organizations", None, {"timezone": 1})) or {}).get("timezone") or DEFAULT_TZ
     now, tz = clock(tz)
     periods_mod.set_start(fiscal_start)
+    gone = await s3cat.missing(org, question)
+    if gone:
+        row = await store(org, {**base, "found": False, "status": "not_found", "blocks": [], "sources": [], "summary_unverified_numbers": [], "summary": gone, "choices": [],
+                                "internal_data": {"path": "quantity", "outcome": "scope3_category_missing"}, "ai": None}, user.email)
+        await _metric(org, user.email, question, "scope3_category_missing", started, [], answer_id=row["id"])
+        return row
     try:
         made = await dqplan.make(question, org, now.date(), fiscal_start, tz, ai.call_json, last)
     except Exception as exc:      # the planner failed or was too slow: the other readers still try
