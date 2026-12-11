@@ -15,7 +15,7 @@ ORG_FIELD = {
     "approval_requests": _ORGANIZATION, "approval_history": _ORGANIZATION, "esg_assignments": _ORGANIZATION, "esg_assignment_assignees": _ORGANIZATION,
     "report_evidence": _ORGANIZATION, "users": _ORGANIZATION, "organizations": "id", "facilities": _ORGANIZATION, "base_year_emissions": _ORGANIZATION, "base_year_history_events": _ORGANIZATION, "sinks": _ORGANIZATION, "sbti_targets": _ORGANIZATION, "pilot_aliases": _ORG,
 }
-REFERENCE = {"gwp_config", "fuel_database", "ce_variables", "ce_formula_versions", "esg_question_configs"}
+REFERENCE = {"gwp_config", "fuel_database", "scope3_ef", "currency_conversion", "ce_variables", "ce_formula_versions", "esg_question_configs"}
 
 
 __all__ = ["OrgDB", "app_db", "ORG_FIELD", "REFERENCE"]

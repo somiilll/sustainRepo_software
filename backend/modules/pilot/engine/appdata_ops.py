@@ -193,4 +193,56 @@ async def calculation_facts(org_id: str, terms: list[str]) -> list[dict]:
             if _hit(f"{f.get('fuel_name')}", topic) and not any(k[1] == f["id"] for k in used):
                 facts.append(_fact(f"r:calc:fuel:{f['id']}", "SustainRepo fuel library", f"{f.get('fuel_name')} in the SustainRepo fuel library ({f.get('region')}, source {f.get('source')}, for {', '.join(f.get('categories') or [f.get('category') or 'any category'])}): {_fuel_props(f)}.",
                                    "/environment/ghg", [f["id"]], {"fy": None, "section": "calculation"}))
+    facts += await scope3_facts(org_id, topic)
     return facts[:MAX_FACTS]
+
+
+def _pick_rate(rows: list[dict], period: str) -> tuple[float, str] | None:
+    """The standard exchange rate saved for the period: the month first, then the financial year, then the calendar year."""
+    y, m = int(period[:4]), int(period[5:7])
+    fy = y if m >= 4 else y - 1
+    for kind, ok in (("monthly rate", lambda r: r.get("period_key") == period), ("financial-year rate", lambda r: r.get("applicability_type") == "financial_year" and r.get("financial_year_start") == fy),
+                     ("calendar-year rate", lambda r: r.get("applicability_type") == "calendar_year" and r.get("year_applicable") == y)):
+        row = next((r for r in rows if ok(r)), None)
+        if row:
+            return float(row["exchange_rate"]), f"{kind} {row.get('period_key')}, source {row.get('source')}"
+    return None
+
+
+async def scope3_facts(org_id: str, topic: list[str]) -> list[dict]:
+    """The factor behind each Scope 3 activity: the factor table row the record points to, the exchange rate for spend-based records, and one worked example from a real record."""
+    db, groups, facts = OrgDB(org_id), {}, []
+    async for r in db.find("emission_records", {"scope": "scope3", "is_deleted": {"$ne": True}, "reporting_period": {"$regex": r"^\d{4}-\d{2}"}}):
+        name = r.get("sub_category") or r.get("scope3_activity") or r.get("category")
+        if topic and not _hit(f"{name} {r.get('category')}", topic):
+            continue
+        groups.setdefault((r.get("scope3_ef_id"), name, r.get("category"), r.get("calculation_method_scope3")), []).append(r)
+    for (ef_id, name, cat, method), rows in list(groups.items())[:10]:
+        ef = await db.reference_one("scope3_ef", {"id": ef_id}) if ef_id else None
+        ex = rows[0]
+        dyn = ex.get("dynamic_field_values") or {}
+        snap = ex.get("formula_snapshot") or {}
+        text = f"Scope 3 calculation for {name} ({cat}) in SustainRepo: method {_label(str(method or 'not recorded'))}; formula '{snap.get('name')}' version {snap.get('version_number')}; used in {len(rows)} records. "
+        if ef:
+            text += f"Emission factor from the Scope 3 factor table: {_n(ef['emission_factor'])} {ef.get('unit')} (source {ef.get('source')}, year {ef.get('year_applicable')}, region {ef.get('region')}). "
+        else:
+            others = "; ".join(f"{_label(k)} {_n(v['value'])} {v.get('unit') or ''}".strip() for k, v in dyn.items() if isinstance(v, dict) and isinstance(v.get("value"), (int, float)) and not isinstance(v["value"], bool))
+            text += f"No factor-table entry is linked to these records; values entered on the first record: {others or 'none'}. "
+        spent = dyn.get("spent_value") or {}
+        if ef and method in ("spend_basis", "spend_based") and isinstance(spent.get("value"), (int, float)):
+            cur = spent.get("unit") or "INR"
+            table = [d async for d in db.reference("currency_conversion", {"source_currency": cur, "conversion_method": "standard", "is_active": True, "exchange_rate": {"$ne": None}})] if cur != "USD" else []
+            rates = {p: (_pick_rate(table, p) if table else (1.0, "USD needs no conversion")) for p in sorted({r["reporting_period"] for r in rows})}
+            known = [f"{p}: {_n(v[0])} {cur} per USD ({v[1]})" for p, v in rates.items() if v]
+            text += f"Standard exchange rates saved in Currency Conversion for these months: {'; '.join(known) or 'none found'}. "
+            rate = (rates.get(ex["reporting_period"]) or (None,))[0]
+            if rate and isinstance(ex.get("total_emissions"), (int, float)):
+                calc = spent["value"] * ef["emission_factor"] / (1000 * rate)
+                text += (f"Worked example, record of {ex['reporting_period']}: {spent['value']:,.2f} {cur} × {_n(ef['emission_factor'])} {ef.get('unit')} ÷ (1000 × {_n(rate)} {cur} per USD) = {_n(calc)} tCO2e; "
+                         f"the saved result is {_n(ex['total_emissions'])} tCO2e. ")
+        elif ef and isinstance(ex.get("total_emissions"), (int, float)):
+            act = dyn.get("activity_value") or {}
+            if isinstance(act.get("value"), (int, float)):
+                text += f"Worked example, record of {ex['reporting_period']}: activity {_n(act['value'])} {act.get('unit') or ''} with the factor above gives the saved result {_n(ex['total_emissions'])} tCO2e. "
+        facts.append(_fact(f"r:scope3ef:{name}:{ef_id}", "SustainRepo Scope 3 factors", text.strip(), "/environment/ghg/logs", [r["id"] for r in rows][:50], {"fy": None, "section": "calculation"}))
+    return facts
