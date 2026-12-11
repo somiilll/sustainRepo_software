@@ -71,7 +71,9 @@ async def fetch(org_id: str, q: dict, months: set | None, whole: bool = False) -
         async for r in db.find("emission_records", query):
             if r.get("approval_status") not in FINAL_EMISSION:
                 drafts += 1
-            elif _num(r.get("total_emissions")) is None:
+                if not q.get("include_drafts"):
+                    continue
+            if _num(r.get("total_emissions")) is None:
                 excluded["no emission value"] += 1
             else:
                 rows.append({"id": r["id"], "month": r["reporting_period"], "facility": facs.get(r.get("facility_id"), "Unknown facility"), "fid": r.get("facility_id"),
@@ -90,7 +92,8 @@ async def fetch(org_id: str, q: dict, months: set | None, whole: bool = False) -
             continue
         if r.get("status") not in FINAL_ENV:
             drafts += 1
-            continue
+            if not q.get("include_drafts"):
+                continue
         if month is None:
             excluded["no month"] += 1
             continue
@@ -169,7 +172,7 @@ def _line(q: dict) -> str:
     src = ", ".join(e["name"] for e in q["sources"]) or {"ghg": "All emission sources", "energy": "All energy", "water": "All water", "waste": "All waste"}[q["dataset"]]
     when = " and ".join(f"{p['label']} ({p['text']})" if p["months"] else p["label"] for p in q["periods"])
     scope = (", ".join(q["scopes"]) + " · ") if q["scopes"] else ""
-    return " · ".join([src, who, scope + when, OP_WORDS[q["operation"]] + (f" by {q['group_by']}" if q["group_by"] not in ("none", "month") else ""), CANON[q["dataset"]], "Approved records"])
+    return " · ".join([src, who, scope + when, OP_WORDS[q["operation"]] + (f" by {q['group_by']}" if q["group_by"] not in ("none", "month") else ""), CANON[q["dataset"]], "Approved and draft records" if q.get("include_drafts") else "Approved records"])
 
 
 async def run(org_id: str, q: dict, today: date) -> dict:
@@ -217,7 +220,7 @@ async def run(org_id: str, q: dict, today: date) -> dict:
     if cut:
         out["lines"].append(f"{cut} records excluded: " + ", ".join(f"{k} ({v})" for k, v in got["excluded"].items() if v) + ".")
     if got["drafts"]:
-        out["lines"].append(f"{got['drafts']} records not yet approved are not included.")
+        out["lines"].append(f"{got['drafts']} records not yet approved are {'included' if q.get('include_drafts') else 'not included'}.")
     return out
 
 
@@ -265,5 +268,5 @@ async def _intensity(org_id: str, q: dict, out: dict, got: dict, unit: str) -> d
     if cut:
         out["lines"].append(f"{cut} records excluded: " + ", ".join(f"{k} ({v})" for k, v in got["excluded"].items() if v) + ".")
     if got["drafts"]:
-        out["lines"].append(f"{got['drafts']} records not yet approved are not included.")
+        out["lines"].append(f"{got['drafts']} records not yet approved are {'included' if q.get('include_drafts') else 'not included'}.")
     return out

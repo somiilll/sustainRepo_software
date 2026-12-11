@@ -11,6 +11,7 @@ from ...ai import client as ai
 from ...core import credits, db
 from .. import periods as periods_mod
 from ..scoped import OrgDB
+from . import chips as dqchips
 from . import plan as dqplan
 from . import run as dqrun
 from . import speak
@@ -33,10 +34,7 @@ async def _metric(org: str, user: str, question: str, outcome: str, started: flo
 async def try_answer(question: str, mode: str, user, fiscal_start: int, store, base: dict, last: list | None = None) -> dict | None:
     org, started = user.org_id, time.monotonic()
     tz = ((await OrgDB(org).find_one("organizations", None, {"timezone": 1})) or {}).get("timezone") or DEFAULT_TZ
-    try:
-        now = datetime.now(ZoneInfo(tz))
-    except Exception:
-        tz, now = DEFAULT_TZ, datetime.now(ZoneInfo(DEFAULT_TZ))
+    now, tz = clock(tz)
     periods_mod.set_start(fiscal_start)
     try:
         made = await dqplan.make(question, org, now.date(), fiscal_start, tz, ai.call_json, last)
@@ -63,16 +61,34 @@ async def try_answer(question: str, mode: str, user, fiscal_start: int, store, b
         await _metric(org, user.email, question, "period_disagreement", started, made["usage"], retries=retries, answer_id=row["id"])
         return row
     try:
-        runs = [await dqrun.run(org, q, now.date()) for q in plan["queries"]]
-        result, usage = await asyncio.wait_for(speak.answer(question, runs, ai.call_json, mode, now), ANSWER_SECONDS)
+        result, usage = await compute(question, mode, org, plan["queries"], now, fiscal_start)
     except Exception:      # a fault in the new path must never leave the user without an answer: the other readers try
         log.exception("quantity path failed")
         await _metric(org, user.email, question, "path_failed", started, made["usage"], retries=retries)
         return None
-    unsure = [e["name"] for q in plan["queries"] for e in q["facilities"] + q["sources"] if e["confidence"] != "high" and not e["exact"]]
-    meta = {"path": "quantity", "outcome": "answered" if result["found"] else "no_data", "operations": [q["operation"] for q in plan["queries"]], "datasets": [q["dataset"] for q in plan["queries"]],
-            "interpretation": result["interpretation"], "unsure_entities": unsure, "raw_queries": made["raw"], "text_by_code": result.pop("text_by_code", False)}
+    return await save(question, user, store, base, plan["queries"], result, usage, made["usage"], retries, started, made["raw"])
+
+
+def clock(tz: str | None) -> tuple[datetime, str]:
+    try:
+        return datetime.now(ZoneInfo(tz or DEFAULT_TZ)), tz or DEFAULT_TZ
+    except Exception:
+        return datetime.now(ZoneInfo(DEFAULT_TZ)), DEFAULT_TZ
+
+
+async def compute(question: str, mode: str, org: str, queries: list[dict], now: datetime, fiscal_start: int) -> tuple[dict, list]:
+    """Records, figures and words for checked queries, and the chips for the answer."""
+    runs = [await dqrun.run(org, q, now.date()) for q in queries]
+    result, usage = await asyncio.wait_for(speak.answer(question, runs, ai.call_json, mode, now), ANSWER_SECONDS)
+    return {**result, "chips": await dqchips.build(org, queries, fiscal_start, now.date())}, usage
+
+
+async def save(question: str, user, store, base: dict, queries: list[dict], result: dict, usage: list, usage_before: list, retries: int, started: float, raw: list | None) -> dict:
+    org = user.org_id
+    unsure = [e["name"] for q in queries for e in q["facilities"] + q["sources"] if e["confidence"] != "high" and not e["exact"]]
+    meta = {"path": "quantity", "outcome": "answered" if result["found"] else "no_data", "operations": [q["operation"] for q in queries], "datasets": [q["dataset"] for q in queries],
+            "interpretation": result["interpretation"], "unsure_entities": unsure, "raw_queries": raw, "plan": queries, "text_by_code": result.pop("text_by_code", False)}
     row = await store(org, {**base, **result, "internal_data": meta, "ai": usage[-1] if usage else None}, user.email)
     event = await credits.record_ai(org, user.email, "repo_pilot.ask", usage[-1] if usage else None, question, row["id"])
-    await _metric(org, user.email, question, meta["outcome"], started, [*made["usage"], *usage], retries=retries, answer_id=row["id"], unsure=bool(unsure), text_by_code=meta["text_by_code"])
+    await _metric(org, user.email, question, meta["outcome"] if raw is not None else "chip_edit", started, [*usage_before, *usage], retries=retries, answer_id=row["id"], unsure=bool(unsure), text_by_code=meta["text_by_code"])
     return {**row, "credits": event["credits"] if event else 0}

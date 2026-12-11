@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import time
 import re
 import shutil
 
@@ -20,6 +21,7 @@ from ..engine import appdata_more as more
 from ..engine import appdata_ops as ops
 from ..engine import appdata_org as org_mod
 from ..engine import calc, figures as figures_mod, names as names_mod, periods as periods_mod
+from ..engine.dq import chips as quantity_chips
 from ..engine.dq import flow as quantity_flow
 from ..engine.dq import plan as quantity_plan
 from ..engine.scoped import OrgDB
@@ -377,6 +379,35 @@ async def ask(body: Ask, user: User = Depends(current_user)):
     row = await _store_answer(user.org_id, {**base, **result, "ai": usage}, user.email)
     event = await credits.record_ai(user.org_id, user.email, "repo_pilot.ask", usage, body.question, row["id"])
     return {**row, "credits": event["credits"] if event else 0}
+
+
+class ChipEdit(BaseModel):
+    answer_id: str = Field(max_length=40)
+    query_index: int = Field(default=0, ge=0, le=2)
+    key: str = Field(max_length=20)
+    value: str = Field(default="", max_length=120)
+
+
+@router.post("/ask/chip", dependencies=[Depends(require_access("repo_pilot"))])
+async def edit_chip(body: ChipEdit, user: User = Depends(current_user)):
+    """The user changed one chip of an answer. Code edits the plan and runs it again; the planner is not called."""
+    await assert_access(user.org_id, "repo_pilot.internal_data_ai")
+    await credits.require(user.org_id)
+    prev = await db.get_doc("answers", user.org_id, body.answer_id)
+    queries = ((prev or {}).get("internal_data") or {}).get("plan")
+    if not prev or not can_see(prev, user) or not queries or body.query_index >= len(queries):
+        raise HTTPException(404, "Answer not found")
+    start = await _fiscal_start(user.org_id)
+    tz = ((await OrgDB(user.org_id).find_one("organizations", None, {"timezone": 1})) or {}).get("timezone")
+    now, _ = quantity_flow.clock(tz)
+    try:
+        edited = await quantity_chips.apply(user.org_id, queries, body.query_index, body.key, body.value, start, now.date())
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+    started = time.monotonic()
+    result, usage = await quantity_flow.compute(prev["question"], prev.get("mode") or "standard", user.org_id, edited, now, start)
+    base = {"question": prev["question"], "title": prev["question"][:120], "doc_ids": None, "include_app_data": True, "include_peers": False, "mode": prev.get("mode") or "standard", "passages_shown": []}
+    return await quantity_flow.save(prev["question"], user, _store_answer, base, edited, result, usage, [], 0, started, None)
 
 
 # ---------- feedback, aliases, metrics ----------
