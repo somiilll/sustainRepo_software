@@ -11,6 +11,7 @@ from ...ai import client as ai
 from ...core import credits, db
 from .. import periods as periods_mod
 from ..scoped import OrgDB
+from . import biogenic
 from . import chips as dqchips
 from . import plan as dqplan
 from . import run as dqrun
@@ -42,6 +43,12 @@ async def try_answer(question: str, mode: str, user, fiscal_start: int, store, b
         row = await store(org, {**base, "found": False, "status": "not_found", "blocks": [], "sources": [], "summary_unverified_numbers": [], "summary": gone, "choices": [],
                                 "internal_data": {"path": "quantity", "outcome": "scope3_category_missing"}, "ai": None}, user.email)
         await _metric(org, user.email, question, "scope3_category_missing", started, [], answer_id=row["id"])
+        return row
+    bio = await biogenic.answer(org, question, now.date(), now)
+    if bio:
+        bio.pop("record_ids", None)
+        row = await store(org, {**base, **bio, "ai": None}, user.email)
+        await _metric(org, user.email, question, bio["internal_data"]["outcome"], started, [], answer_id=row["id"])
         return row
     try:
         made = await dqplan.make(question, org, now.date(), fiscal_start, tz, ai.call_json, last)
