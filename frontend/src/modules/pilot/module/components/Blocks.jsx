@@ -139,7 +139,7 @@ function Chart({ block, kind }) {
             {series.map((s, i) => <Line key={s} type="monotone" dataKey={s} stroke={SERIES[i % SERIES.length]} strokeWidth={2.5} dot={{ r: 3 }} connectNulls={false}/>)}
           </LineChart>) : (<BarChart {...common} barCategoryGap="28%">
             {axes}
-            {series.map((s, i) => <Bar key={s} dataKey={s} fill={SERIES[i % SERIES.length]} radius={[5, 5, 0, 0]} maxBarSize={46}/>)}
+            {series.map((s, i) => <Bar key={s} dataKey={s} fill={SERIES[i % SERIES.length]} stackId={block.stacked ? "a" : undefined} radius={block.stacked ? 0 : [5, 5, 0, 0]} maxBarSize={46}/>)}
           </BarChart>)}
       </ResponsiveContainer>
     </div>);

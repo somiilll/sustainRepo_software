@@ -1374,3 +1374,8 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 - E4: records list moved from the card into the existing side panel (`RecordsTable.jsx`, row click shows all fields); card keeps a "Records behind these figures (N)" button.
 - D2/D3: multi-series charts (one line per facility, or per year over months) with gaps for missing points; angled x labels above 8 points. Two-axis charts not built.
 - A8: `engine/dq/relative.py` counts next/previous/last/this month|quarter|half|year and "same period last year" from the last question's period or today, overrides the planner's period with a visible note; tests in `tests/test_pilot_relative_periods.py` (pass).
+
+## Update 2026-12-11 (3): round-2 retest fixes (not tested, user said don't test)
+- Details form: no guesses preselected (only exact name matches), "Choose one…" required, "None of these" option, all valid items listed; words that match nothing (Fac3, Scope 4, coal, petrol) answer "There is no X. <what exists>" by code; form can always be reopened (autoOpen only for the newest answer).
+- Plan: `group_by2` (two groupings in one query -> one stacked chart/pivot, "Others" beyond 6); named sources/facilities in the question must appear in the plan (else planner retry); "why did X drop" -> trend.
+- Answers: filters named in the text (scope, source, facility); sources list complete; monthly average states months divided by; day-level dates noted as monthly data; incomplete comparisons give no verdict (change items withheld, AI text with verdict words/draft/short-ton/kg claims rejected -> code text); trend gaps named as missing data.

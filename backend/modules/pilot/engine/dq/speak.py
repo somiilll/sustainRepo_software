@@ -6,7 +6,7 @@ import re
 from datetime import datetime
 
 from ...ai.client import AIUnavailable
-from .fmt import fmt
+from .fmt import fmt, pretty
 from .run import LINK
 
 PLACEHOLDER = re.compile(r"\{([a-z0-9_]+)\}")
@@ -50,7 +50,31 @@ def check(text: str, items: dict, spans: list[str]) -> list[str]:
     return bad + (["a number was typed outside a placeholder"] if re.search(r"\d", rest) else [])
 
 
+def claims(text: str, runs: list[dict]) -> list[str]:
+    """What the text says that the run did not do: draft records, other units, or a verdict on periods that cannot be compared."""
+    bad = []
+    if not any(r["query"].get("include_drafts") for r in runs) and re.search(r"\b(draft|unapproved|not yet approved)\b", text, re.I):
+        bad.append("draft records were not used")
+    if re.search(r"\bshort tons?\b|\bpounds?\b|\blbs?\b|\bUS tons?\b", text, re.I):
+        bad.append("a unit that was not calculated")
+    if "kgCO2e" in {i["unit"] for r in runs for i in r["items"]} and re.search(r"\bkg\b(?!\s*CO2e)", text):
+        bad.append("kg for kgCO2e")
+    if any(r.get("no_verdict") for r in runs) and re.search(r"\b(yes|lower|higher|fell|fall|dropped|decreased|increased|rose|reduced|down)\b", text, re.I):
+        bad.append("a verdict on periods that cannot be compared")
+    return bad
+
+
+def _pivot_block(r: dict, n: int) -> dict:
+    p, head = r["pivot"], {"month": "Month", "facility": "Facility", "source": "Source", "scope": "Scope", "category": "Category"}
+    nice = lambda g, k: pretty(k) if g == "month" else k
+    rows = [[nice(p["x"], a), *[fmt(p["grid"][a][b], "") if b in p["grid"][a] else "" for b in p["ys"]]] for a in p["xs"]]
+    return {"type": "bar" if len(rows) <= 24 else "table", "stacked": True, "title": f"{p['what']} by {p['x']} and {p['y']}", "text": r["interpretation"],
+            "columns": [head.get(p["x"], "Item"), *(f"{nice(p['y'], b)} ({p['unit']})" for b in p["ys"])], "rows": rows, "sources": [n], "unverified_numbers": []}
+
+
 def _chart(r: dict, n: int) -> dict | None:
+    if r.get("pivot"):
+        return _pivot_block(r, n)
     """A bar or line block for a ranking, breakdown or monthly trend of one kind of quantity. The chart view can be switched to a table."""
     q, series = r["query"], [i for i in r["items"] if i["entity"]]
     its = r["items"]
@@ -120,13 +144,13 @@ async def answer(question: str, runs: list[dict], call_json, mode: str, tz_now: 
         payload = [{"name": i["name"], "label": i["label"], "entity": i["entity"], "period": i["period"], "value": None if i["value"] is None else round(i["value"], 4), "unit": i["unit"], "unavailable": i["unavailable"]} for i in items.values()]
         raw, u = await call_json(SYSTEM, f"Question: {question}\nResults:\n{json.dumps(payload, ensure_ascii=False)}", SCHEMA, max_tokens=1200, mode=mode, feature="ask")
         usage.append(u)
-        if not check(raw["summary"], items, _spans(runs)):
+        if not check(raw["summary"], items, _spans(runs)) and not claims(raw["summary"], runs):
             summary = PLACEHOLDER.sub(lambda m: _text(items[m.group(1)]), raw["summary"])
     except AIUnavailable:      # the figures still go out, worded by code
         pass
     if summary is None:
         summary = _fallback(figures)
-        notes.append("The text was written by code because the AI text was not available or did not pass the number check.")
+        notes.append("The text was written by code because the AI text was not available or did not pass the number and claim checks.")
         base["text_by_code"] = True
     blocks[0]["text"] = ""
     summary = " ".join(x for x in (checked, cautions, summary) if x)

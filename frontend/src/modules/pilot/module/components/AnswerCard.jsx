@@ -21,7 +21,8 @@ export function answerNotes(a) {
 const KEEP = "__keep__";
 /** A question the system could not plan: a few questions with defaults, answered once, then joined to the original question. */
 function DetailsForm({ answer, onSubmit, onClose }) {
-    const [vals, setVals] = useState(() => Object.fromEntries((answer.form ?? []).map((f) => [f.key, f.default])));
+    const [vals, setVals] = useState(() => Object.fromEntries((answer.form ?? []).map((f) => [f.key, f.default ?? ""])));
+    const ready = answer.form.every((f) => vals[f.key]);
     return (<div className="fixed inset-0 z-40 flex items-center justify-center bg-black/30 p-4" data-testid="details-form">
       <div className="w-full max-w-md rounded-xl bg-white p-5 shadow-xl">
         <h3 className="text-[15px] font-semibold text-ink">A few details to answer this</h3>
@@ -29,12 +30,13 @@ function DetailsForm({ answer, onSubmit, onClose }) {
         <div className="mt-4 space-y-3">
           {answer.form.map((f) => (<label key={f.key} className="block text-[13px] text-ink">{f.label}
             <select value={vals[f.key]} onChange={(e) => setVals({ ...vals, [f.key]: e.target.value })} data-testid={`details-${f.key}`} className="mt-1 block w-full rounded-lg border border-line bg-white px-2.5 py-2 text-[13px]">
+              {!vals[f.key] && <option value="">Choose one…</option>}
               {f.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
             </select></label>))}
         </div>
         <div className="mt-5 flex justify-end gap-2">
           <button type="button" onClick={onClose} data-testid="details-cancel" className="rounded-lg px-3 py-1.5 text-[13px] text-ink-soft hover:bg-gray-100">Cancel</button>
-          <button type="button" onClick={() => onSubmit(answer.form.map((f) => ({ key: f.key, value: vals[f.key] })))} data-testid="details-submit" className="btn-primary">Answer</button>
+          <button type="button" disabled={!ready} onClick={() => onSubmit(answer.form.map((f) => ({ key: f.key, value: vals[f.key] })))} data-testid="details-submit" className="btn-primary disabled:opacity-40">Answer</button>
         </div>
       </div>
     </div>);
@@ -46,14 +48,14 @@ function RecordsButton({ sources, onPick }) {
         return null;
     return (<button type="button" onClick={() => onPick(first)} data-testid="answer-records" className="mt-3 text-[12.5px] text-ink-soft underline decoration-dotted hover:text-brand-700">Records behind these figures ({count})</button>);
 }
-export function AnswerCard({ answer, active, onPick, onChoose, onChip, onForm }) {
+export function AnswerCard({ answer, active, onPick, onChoose, onChip, onForm, autoOpen }) {
     const notes = answerNotes(answer);
     const groups = groupSources(answer.sources);
     const manyDocs = new Set(groups.filter((g) => g.kind === "page").map((g) => g.doc_id)).size > 1;
     const [busy, setBusy] = useState(false);
     const [openChip, setOpenChip] = useState(null);
     const [pending, setPending] = useState({});
-    const [formClosed, setFormClosed] = useState(false);
+    const [formClosed, setFormClosed] = useState(!autoOpen);
     const [verdict, setVerdict] = useState(answer.feedback?.verdict ?? null);
     const rate = (v) => { setVerdict(v); api.post(`/answers/${answer.id}/feedback`, { verdict: v }).catch(() => setVerdict(null)); };
     const [err, setErr] = useState(null);

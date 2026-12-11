@@ -40,7 +40,7 @@ async def try_answer(question: str, mode: str, user, fiscal_start: int, store, b
     tz = ((await OrgDB(org).find_one("organizations", None, {"timezone": 1})) or {}).get("timezone") or DEFAULT_TZ
     now, tz = clock(tz)
     periods_mod.set_start(fiscal_start)
-    gone = await s3cat.missing(org, question)
+    gone = await s3cat.missing(org, question) or await dqform.unknown_names(org, question) or await dqform.none_of_these(org, question)
     if gone:
         row = await store(org, {**base, "found": False, "status": "not_found", "blocks": [], "sources": [], "summary_unverified_numbers": [], "summary": gone, "choices": [],
                                 "internal_data": {"path": "quantity", "outcome": "scope3_category_missing"}, "ai": None}, user.email)
@@ -63,7 +63,13 @@ async def try_answer(question: str, mode: str, user, fiscal_start: int, store, b
     retries, plan = made.get("retries", 0), made.get("plan")
     if not plan:
         ask = made.get("clarify")
-        fields = await dqform.build(org, made.get("missing") or [], question) if ask and not ask["choices"] else []
+        built = await dqform.build(org, made.get("missing") or [], question) if ask and not ask["choices"] else {"questions": [], "none": None}
+        fields = built["questions"]
+        if built["none"]:
+            row = await store(org, {**base, "found": False, "status": "not_found", "blocks": [], "sources": [], "summary_unverified_numbers": [], "summary": built["none"], "choices": [],
+                                    "internal_data": {"path": "quantity", "outcome": "unknown_item"}, "ai": None}, user.email)
+            await _metric(org, user.email, question, "unknown_item", started, made["usage"], retries=retries, answer_id=row["id"])
+            return row
         if fields:
             row = await store(org, {**base, "found": False, "status": "needs_input", "blocks": [], "sources": [], "summary_unverified_numbers": [], "summary": "A few details will help me answer this.",
                                     "choices": [], "form": fields, "internal_data": {"path": "quantity", "outcome": "form"}, "ai": None}, user.email)
@@ -76,7 +82,10 @@ async def try_answer(question: str, mode: str, user, fiscal_start: int, store, b
                                 "internal_data": {"path": "quantity", "outcome": "clarify"}, "ai": None}, user.email)
         await _metric(org, user.email, question, "clarify", started, made["usage"], retries=retries, answer_id=row["id"])
         return row
+    days = re.search(r"\b\d{1,2}(?:st|nd|rd|th)?\s+(?:of\s+)?(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b|\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+\d{1,2}(?:st|nd|rd|th)?(?!\d)", question, re.I)
     fixes = dqplan.align_periods(question, plan, periods_mod.parse, fiscal_start, now.date(), last)
+    if days:
+        fixes.append("SustainRepo stores data by month, so whole months are used, not the exact days you named.")
     try:
         result, usage = await compute(question, mode, org, plan["queries"], now, fiscal_start, fixes)
     except Exception:      # a fault in the new path must never leave the user without an answer: the other readers try

@@ -218,22 +218,51 @@ def _calc(q: dict, op: str, by: dict, unit: str, what: str, sfx: str, whole_rows
     return items
 
 
+def _subject(q: dict, what: str) -> str:
+    """The quantity with every filter named, so the text never says 'total emissions' for 'Scope 1 at Fac2'."""
+    names = ", ".join(e["name"] for e in q["sources"]) if q["dataset"] == "ghg" and q.get("measure") != "activity" else ""
+    head = " ".join(x for x in (" and ".join(q["scopes"]), names, what) if x)
+    return head + (f" at {' and '.join(e['name'] for e in q['facilities'])}" if q["facilities"] else "")
+
+
+def _pivot(q: dict, rows: list[dict], unit: str, what: str) -> dict:
+    """Two groupings in one table: rows are the first grouping, columns the second (the biggest six, the rest as Others)."""
+    cells, tot = defaultdict(float), defaultdict(float)
+    for r in rows:
+        a, b = _key(q["group_by"], r), _key(q["group_by2"], r)
+        cells[(a, b)] += r["value"]
+        tot[b] += r["value"]
+    top = sorted(tot) if q["group_by2"] == "month" else sorted(tot, key=lambda k: -tot[k])
+    ys = top if q["group_by2"] == "month" else top[:6] + (["Others"] if len(top) > 6 else [])
+    grid: dict = defaultdict(lambda: defaultdict(float))
+    for (a, b), v in cells.items():
+        grid[a][b if b in ys else "Others"] += v
+    xs = sorted(grid) if q["group_by"] == "month" else sorted(grid, key=lambda k: -sum(grid[k].values()))
+    return {"x": q["group_by"], "y": q["group_by2"], "xs": xs, "ys": ys, "grid": {a: dict(g) for a, g in grid.items()}, "unit": unit, "what": what}
+
+
 def _line(q: dict) -> str:
     who = ", ".join(e["name"] for e in q["facilities"]) or "All facilities"
     src = ", ".join(e["name"] for e in q["sources"]) or {"ghg": "All emission sources", "energy": "All energy", "water": "All water", "waste": "All waste"}[q["dataset"]]
     when = " and ".join(f"{p['label']} ({p['text']})" if p["months"] else p["label"] for p in q["periods"])
     scope = (", ".join(q["scopes"]) + " · ") if q["scopes"] else ""
-    return " · ".join([src, who, scope + when, ("Quantity used · " if q.get("measure") == "activity" else "") + OP_WORDS[q["operation"]] + (f" by {q['group_by']}" if q["group_by"] not in ("none", "month") else ""), q.get("display_unit") or CANON[q["dataset"]], "Approved and draft records" if q.get("include_drafts") else "Approved records"])
+    return " · ".join([src, who, scope + when, ("Quantity used · " if q.get("measure") == "activity" else "") + OP_WORDS[q["operation"]] + (f" by {q['group_by']}" if q["group_by"] not in ("none", "month") else "") + (f" and {q['group_by2']}" if q.get("group_by2", "none") != "none" else ""), q.get("display_unit") or CANON[q["dataset"]], "Approved and draft records" if q.get("include_drafts") else "Approved records"])
+
+
+def _mult(frm: str, to: str) -> float | None:
+    """The number that turns a value in `frm` into `to`, from the units table."""
+    kind = checks.UNIT_KIND.get(frm)
+    a, b = (pu.unit_factor(kind, frm), pu.unit_factor(kind, to)) if kind and kind != "percent" else (None, None)
+    return a / b if a and b else None
 
 
 def _convert(items: list[dict], unit: str) -> None:
     """Items in the unit the user asked for, when the units table can convert them."""
     want = checks.unit_name(unit)
     for i in items:
-        kind = checks.UNIT_KIND.get(i["unit"])
-        a, b = (pu.unit_factor(kind, i["unit"]), pu.unit_factor(kind, want)) if kind and kind != "percent" else (None, None)
-        if a and b and i["value"] is not None:
-            i["value"], i["unit"] = i["value"] * a / b, want
+        m = _mult(i["unit"], want)
+        if m and i["value"] is not None:
+            i["value"], i["unit"] = i["value"] * m, want
 
 
 async def run(org_id: str, q: dict, today: date) -> dict:
@@ -275,10 +304,17 @@ async def run(org_id: str, q: dict, today: date) -> dict:
             srcs = sorted({r["source"] for r in kr if r.get("source")})
             if ds == "ghg" and q.get("measure") == "activity" and 0 < len(srcs) <= 2:
                 what = f"{' and '.join(srcs)} {what}"
+            what = _subject(q, what)
             out["items"] += _calc(q, q["operation"], by, kr[0].get("unit") or unit, what, "" if len(kinds) == 1 else f"_k{i + 1}", [r for r in whole["rows"] if r["kind"] == kind], base_text)
             if len(srcs) > 1:
-                out["lines"].append(f"The {what} includes: {', '.join(srcs[:8])}{' and ' + str(len(srcs) - 8) + ' more' if len(srcs) > 8 else ''}.")
-            out["lines"] += checks.outliers(kr, kr[0].get("unit") or unit)
+                out["lines"].append(f"Sources counted in the {what}: {', '.join(srcs[:-1])} and {srcs[-1]}.")
+            if q["operation"] == "average":
+                used = sorted({r["month"] for r in kr})
+                out["lines"].append(f"The monthly average divides the total by {len(used)} {'month' if len(used) == 1 else 'months'} with data ({', '.join(pretty(m) for m in used)}). Months without data are left out, not counted as zero.")
+            if q.get("group_by2", "none") != "none" and len(kinds) == 1:
+                out["pivot"] = _pivot(q, kr, unit if not kr[0].get("unit") else kr[0]["unit"], what)
+            m = _mult(kr[0].get("unit") or unit, checks.unit_name(q["unit"])) if q.get("unit") else None
+            out["lines"] += checks.outliers([{**r, "value": r["value"] * m} for r in kr] if m else kr, checks.unit_name(q["unit"]) if m else kr[0].get("unit") or unit)
         months = sorted({r["month"] for r in rows})
         names = [pretty(m) for m in months]
         span = ", ".join(names[:-1]) + " and " + names[-1] if len(names) > 1 and len(names) <= 6 else names[0] if len(names) == 1 else f"{names[0]} to {names[-1]} ({len(names)} months)"
@@ -290,6 +326,11 @@ async def run(org_id: str, q: dict, today: date) -> dict:
     if q.get("unit"):
         _convert(out["items"], q["unit"])
         _convert(out["records"], q["unit"])
+        p = out.get("pivot")
+        m = _mult(p["unit"], checks.unit_name(q["unit"])) if p else None
+        if m:
+            p["grid"] = {a: {b: v * m for b, v in g.items()} for a, g in p["grid"].items()}
+            p["unit"] = checks.unit_name(q["unit"])
         left = sorted({i["unit"] for i in out["items"] if i["unit"] not in ("%", "months", checks.unit_name(q["unit"]))})
         if left:
             out["lines"].append(f"Shown in {', '.join(left)}: {checks.unit_name(q['unit'])} cannot be converted for this quantity.")
@@ -298,8 +339,14 @@ async def run(org_id: str, q: dict, today: date) -> dict:
         q["display_unit"] = ", ".join(shown)
         out["interpretation"] = _line(q)
     out["lines"] += cover
-    if q["operation"] in ("difference", "percent_change"):
+    if q["operation"] in ("difference", "percent_change") and warns:
         out["warnings"] = warns
+        out["no_verdict"] = True
+        for i in out["items"]:
+            if i["name"].startswith(("diff", "pct")):
+                i["value"], i["unavailable"] = None, "the periods are not comparable, so no change is given"
+    if q["operation"] == "trend" or (q.get("group_by") == "month" and q["operation"] == "breakdown"):
+        out["warnings"] += checks.trend_gaps(rows, q, today)
     out["verdict"] = checks.verdict(q, out["items"]) if q.get("stated_value") is not None and out["items"] else (
         f"The figure you stated ({fmt(q['stated_value'], checks.unit_name(q.get('stated_unit') or ''))}) cannot be checked: no approved data was found for this question." if q.get("stated_value") is not None else "")
     withfac = {r["fid"] for r in rows if r["fid"]}

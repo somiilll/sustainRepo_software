@@ -165,7 +165,7 @@ export default function Ask() {
                 </div>
                 {docsEnabled && ownCount === 0 && <button type="button" onClick={() => setUploading(true)} className="btn-primary mt-5"><Files size={15}/> Upload a document</button>}
               </div>)}
-            {thread.map((a) => (<div key={a.id} className="border-t border-line pt-10 first:border-t-0 first:pt-0" data-testid="chat-turn"><AnswerCard answer={a} onChoose={(period) => choose(a, period)} onChip={(changes) => chipEdit(a, changes)} onForm={a.id === activeId ? (details) => sendDetails(a, details) : undefined} active={picked?.id === a.id ? picked.n : null} onPick={(n) => setPicked({ id: a.id, n })}/></div>))}
+            {thread.map((a) => (<div key={a.id} className="border-t border-line pt-10 first:border-t-0 first:pt-0" data-testid="chat-turn"><AnswerCard answer={a} onChoose={(period) => choose(a, period)} onChip={(changes) => chipEdit(a, changes)} onForm={(details) => sendDetails(a, details)} autoOpen={a.id === activeId} active={picked?.id === a.id ? picked.n : null} onPick={(n) => setPicked({ id: a.id, n })}/></div>))}
             {ask.isPending && (<div className="space-y-3">
                 <div className="flex justify-end"><div className="max-w-[80%] rounded-2xl rounded-br-md bg-brand px-4 py-2.5 text-[14.5px] text-white">{ask.variables?.q ?? "Running with your changes"}</div></div>
                 <div className="card flex items-center gap-3 p-5 text-sm text-ink-soft"><Loader2 size={16} className="animate-spin text-brand"/> Searching, writing the answer and checking each source</div>

@@ -110,3 +110,27 @@ async def gap(org_id: str, q: dict, got: dict, fetch) -> str:
         parts.append(f"nothing is approved for this facility or source in any period; other {q['dataset']} data exists for {pretty(wide[0])} to {pretty(wide[-1])}" if wide
                      else f"no approved {q['dataset']} data of this kind is saved for the organisation yet")
     return "; ".join(parts) + "."
+
+
+def trend_gaps(rows: list[dict], q: dict, today: date) -> list[str]:
+    """Months or facilities with no data, named as gaps: a lower total that comes from them is not a real reduction."""
+    cur = current(today)
+    expected = sorted(m for p in q["periods"] if p["months"] for m in p["months"] if m < cur)
+    if len(expected) < 2 or not rows:
+        return []
+    names = {r["fid"]: r["facility"] for r in rows if r.get("fid")}
+    per: dict = defaultdict(lambda: defaultdict(float))
+    for r in rows:
+        per[r["month"]][r.get("fid")] += r["value"]
+    first = min(per)
+    out, before = [], None
+    for m in (m for m in expected if m >= first):
+        total = sum(per[m].values()) if m in per else None
+        absent = [names[f] for f in names if m in per and f not in per[m]] if names else []
+        reason = f"{pretty(m)} has no data at all" if total is None else f"{pretty(m)} has no data from {', '.join(absent)}" if absent else ""
+        if reason and (before is None or total is None or total < before):
+            out.append(f"{reason}, so the lower figure for {pretty(m)} comes from missing data, not from a real reduction." if before is not None else f"{reason}.")
+        elif reason:
+            out.append(f"{reason}.")
+        before = total if total is not None else before
+    return out[:4]

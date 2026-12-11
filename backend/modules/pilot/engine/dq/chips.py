@@ -60,6 +60,9 @@ async def build(org_id: str, queries: list[dict], start: int, today: date) -> li
         if q["operation"] in SWITCH:
             groups = ["none", "facility", "source", "month", *(["scope", "category"] if ds == "ghg" else [])]
             chips.append(_chip("group", GROUP_LABEL[q["group_by"]] if q["group_by"] in GROUP_LABEL else "No grouping", [{"value": g, "label": GROUP_LABEL[g]} for g in groups]))
+        elif q["operation"] == "breakdown" and q.get("group_by2", "none") != "none":
+            chips.append(_chip("group", GROUP_LABEL[q["group_by"]], None))
+            chips.append(_chip("group2", f"then {GROUP_LABEL[q['group_by2']].lower()}", None))
         shown = q.get("display_unit") or CANON[ds]
         ukey = next((g for g, v in UNITS.items() if shown in v), None) if ds == "ghg" and q.get("measure") == "activity" else ds
         ok = [u for u in UNITS[ukey] if pu.unit_factor(KIND[ukey], u)] if ukey else []
@@ -96,7 +99,7 @@ async def apply(org_id: str, queries: list[dict], index: int, key: str, value: s
             raise ValueError(done["error"])
         q["periods"][int(key[6:])] = done
     elif key == "group" and q["operation"] in SWITCH and value in GROUP_LABEL and (value in ("none", "facility", "source", "month") or q["dataset"] == "ghg"):
-        q["group_by"] = value
+        q["group_by"], q["group_by2"] = value, "none"
         q["operation"] = ("average" if q["operation"] == "average" else "sum") if value == "none" else "trend" if value == "month" else "breakdown"
     elif key == "unit" and any(checks.unit_name(value) in group for group in UNITS.values()):
         q["unit"] = checks.unit_name(value)
