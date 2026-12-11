@@ -1409,3 +1409,4 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 - Pending question has the same separator/spacing as earlier turns.
 - "Which item is X?" shows as choice buttons in the chat (no pop-up): relevant items first (fuels, or the data kind the words name), "None of these", and "Show all N other items". One question answers on click.
 - Records: each row has "Open entry"; the separate "Records behind these figures" link is gone; the Data source tag shows the record count.
+- Question bubble: a question completed from the details form shows the words typed plus "Item: …" tags, both while searching and in the answer (`lib/question.js`); the saved text is unchanged.

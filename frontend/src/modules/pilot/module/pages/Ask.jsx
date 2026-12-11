@@ -8,6 +8,7 @@ import { api } from "../api";
 import { AnswerCard } from "../components/AnswerCard";
 import { SourcePanel } from "../components/SourcePanel";
 import { HistoryRail } from "../components/HistoryRail";
+import { QuestionBubble, detailTags } from "../lib/question";
 import { rememberQuestion, savedQuestion, useSessionState } from "../lib/session";
 import { UploadModal, currentFy as getCurrentFy } from "../components/UploadModal";
 import { ErrorNote, PageHeader } from "../../ui";
@@ -186,7 +187,7 @@ export default function Ask() {
               </div>)}
             {thread.map((a) => <Turn key={a.id} answer={a} active={picked?.id === a.id ? picked.n : null} h={handlers}/>)}
             {ask.isPending && (<div className={`space-y-3 ${thread.length ? "border-t border-line pt-10" : ""}`} data-testid="pending-turn">
-                <div className="flex justify-end"><div className="max-w-[80%] rounded-2xl rounded-br-md bg-brand px-4 py-2.5 text-[14.5px] text-white">{ask.variables?.q ?? "Running with your changes"}</div></div>
+                <QuestionBubble text={ask.variables?.q ?? "Running with your changes"} tags={detailTags(ask.variables?.details)}/>
                 <div className="card flex items-center gap-3 p-5 text-sm text-ink-soft"><Loader2 size={16} className="animate-spin text-brand"/> Searching, writing the answer and checking each source</div>
               </div>)}
             <ErrorNote error={ask.error ?? past.error}/>

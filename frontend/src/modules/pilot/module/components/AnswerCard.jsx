@@ -4,6 +4,7 @@ import { AlertTriangle, ChevronDown, Coins, Database, FileDown, FileText, Info, 
 import { downloadFile } from "../api";
 import { groupSources, shortDoc } from "../lib/groups";
 import { BlockView, Cited } from "./Blocks";
+import { QuestionBubble, splitQuestion } from "../lib/question";
 /** Status is shown only when a source is NOT confirmed; a confirmed source needs no label. */
 export const SOURCE_LABEL = {
     verified: { label: "Verified", cls: "bg-mint text-green-800", dot: null },
@@ -97,9 +98,7 @@ export function AnswerCard({ answer, active, onPick, onChoose, onChip, onForm })
     };
     const firstBlock = (b, i) => (answer.blocks.findIndex((x) => x.sources?.[0] === b.sources?.[0]) === i ? (b.sources?.[0] ?? 1) - 1 : null);
     return (<div className="space-y-3">
-      <div className="flex justify-end">
-        <div className="max-w-[80%] rounded-2xl rounded-br-md bg-brand px-4 py-2.5 text-[14.5px] text-white">{answer.question}</div>
-      </div>
+      <QuestionBubble {...splitQuestion(answer.question)}/>
       <div className="card p-5">
         {!many && answer.chips?.length > 0 && filters(0)}
         {!answer.chips?.length && answer.interpretation?.length > 0 && (<div className="mb-3 space-y-1" data-testid="answer-interpretation">
