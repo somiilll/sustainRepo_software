@@ -38,7 +38,8 @@ def _candidates(ctx: dict, word: str) -> list[dict]:
         scored.append((score, v))
     scored.sort(key=lambda t: -t[0])
     close = [t for t in scored if t[0] >= 0.5]
-    scored = close or scored[:3]
+    fuels = [t for t in scored if t[1]["kind"] == "fuel" and t not in close]
+    scored = (close + fuels) if len(close) < 2 else close
     seen, out = set(), []
     for _, v in scored:
         if v["name"] not in seen:

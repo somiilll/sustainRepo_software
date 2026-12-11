@@ -68,7 +68,9 @@ def _chart(r: dict, n: int) -> dict | None:
 
 
 def _fallback(runs: list[dict]) -> str:
-    return "\n".join(f"{i['label']}{' — ' + i['entity'] if i['entity'] else ''}{' (' + i['period'] + ')' if i['period'] else ''}: {_text(i)}." for r in runs for i in r["items"])
+    lines = [f"{i['label'][:1].upper()}{i['label'][1:]}{' — ' + i['entity'] if i['entity'] else ''}{' (' + i['period'] + ')' if i['period'] else ''}: "
+             f"{_text(i) + (' (' + i['unavailable'] + ')' if i['value'] is None and i['unavailable'] else '')}." for r in runs for i in r["items"]]
+    return "\n".join(lines)
 
 
 async def answer(question: str, runs: list[dict], call_json, mode: str, tz_now: datetime, extra: list[str] | None = None) -> tuple[dict, list[dict]]:
@@ -90,7 +92,7 @@ async def answer(question: str, runs: list[dict], call_json, mode: str, tz_now: 
     cautions = " ".join(w for r in runs for w in r.get("warnings", []))
     if not figures:
         why = " ".join(r["unavailable"] for r in runs if r["unavailable"]) or "SustainRepo has no approved records for this question."
-        return {**base, "found": False, "status": "not_found", "summary": f"{checked} {why}".strip(), "blocks": []}, []
+        return {**base, "sources": [], "found": False, "status": "not_found", "summary": f"{checked} {why}".strip(), "blocks": []}, []
     blocks, plain = [], []
     for n, r in enumerate(figures, 1):
         chart = _chart(r, n)

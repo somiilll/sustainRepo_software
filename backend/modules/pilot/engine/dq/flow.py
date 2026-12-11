@@ -65,7 +65,7 @@ async def try_answer(question: str, mode: str, user, fiscal_start: int, store, b
         ask = made.get("clarify")
         fields = await dqform.build(org, made.get("missing") or [], question) if ask and not ask["choices"] else []
         if fields:
-            row = await store(org, {**base, "found": False, "status": "needs_input", "blocks": [], "sources": [], "summary_unverified_numbers": [], "summary": ask["message"] or "A few details will help me answer.",
+            row = await store(org, {**base, "found": False, "status": "needs_input", "blocks": [], "sources": [], "summary_unverified_numbers": [], "summary": "A few details will help me answer this.",
                                     "choices": [], "form": fields, "internal_data": {"path": "quantity", "outcome": "form"}, "ai": None}, user.email)
             await _metric(org, user.email, question, "form", started, made["usage"], retries=retries, answer_id=row["id"])
             return row

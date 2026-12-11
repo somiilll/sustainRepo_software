@@ -111,6 +111,7 @@ export function AnswerCard({ answer, active, onPick, onChoose, onChip, onForm })
         {answer.choices?.length > 0 && (<div className="mt-3 flex flex-wrap gap-2" data-testid="answer-choices">
             {answer.choices.map((c) => (<button type="button" key={c.period} onClick={() => onChoose?.(c.period)} data-testid={`answer-choice-${c.period.replace(/\s+/g, "-")}`} className="rounded-full border border-line bg-white px-3.5 py-1.5 text-[13px] font-medium text-ink transition hover:border-brand hover:bg-mint">{c.label}</button>))}
           </div>)}
+        {onForm && answer.form?.length > 0 && formClosed && <button type="button" onClick={() => setFormClosed(false)} data-testid="details-reopen" className="mt-3 rounded-full border border-line px-3.5 py-1.5 text-[13px] font-medium text-ink hover:border-brand hover:bg-mint">Answer the questions</button>}
         {onForm && answer.form?.length > 0 && !formClosed && <DetailsForm answer={answer} onSubmit={(d) => { setFormClosed(true); onForm(d); }} onClose={() => setFormClosed(true)}/>}
         {answer.blocks.length > 0 && (<div className="mt-4 space-y-4">
             {answer.blocks.map((b, i) => <BlockView key={i} block={b} sources={answer.sources} onPick={onPick} active={active}/>)}

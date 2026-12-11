@@ -9,7 +9,7 @@ from ....kpi_engine.energy_adapter import record_energy
 from ...peers import units as pu
 from ..scoped import OrgDB
 from . import checks
-from .fmt import pretty
+from .fmt import fmt, pretty
 from .plan import ENV
 
 CANON = {"ghg": "tCO2e", "energy": "GJ", "water": "kL", "waste": "tonnes"}
@@ -250,6 +250,7 @@ async def run(org_id: str, q: dict, today: date) -> dict:
             whole, base_text = await fetch(org_id, wq, allm), ", ".join(e["name"] for e in q["share_of"])
             inside = {r["id"] for r in whole["rows"]}
             rows = [r for r in rows if r["id"] in inside]      # the selected part is counted only inside its base
+            cover, warns, future = checks.coverage(q, rows, today)
         else:
             whole, base_text = await fetch(org_id, q, allm, True), f"all {ds} data of every facility and source"
     out["record_ids"] = [r["id"] for r in rows]
@@ -280,6 +281,7 @@ async def run(org_id: str, q: dict, today: date) -> dict:
             out["lines"].append(f"Share base: {base_text}.")
     if q.get("unit"):
         _convert(out["items"], q["unit"])
+        _convert(out["records"], q["unit"])
         left = sorted({i["unit"] for i in out["items"] if i["unit"] not in ("%", "months", checks.unit_name(q["unit"]))})
         if left:
             out["lines"].append(f"Shown in {', '.join(left)}: {checks.unit_name(q['unit'])} cannot be converted for this quantity.")
@@ -291,7 +293,7 @@ async def run(org_id: str, q: dict, today: date) -> dict:
     if q["operation"] in ("difference", "percent_change"):
         out["warnings"] = warns
     out["verdict"] = checks.verdict(q, out["items"]) if q.get("stated_value") is not None and out["items"] else (
-        "The figure you stated cannot be checked: no approved data was found for this question." if q.get("stated_value") is not None else "")
+        f"The figure you stated ({fmt(q['stated_value'], checks.unit_name(q.get('stated_unit') or ''))}) cannot be checked: no approved data was found for this question." if q.get("stated_value") is not None else "")
     withfac = {r["fid"] for r in rows if r["fid"]}
     if withfac and not q["facilities"]:
         gone = sorted(n for i, n in got["facs"].items() if i not in withfac)

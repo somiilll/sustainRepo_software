@@ -416,7 +416,7 @@ async def edit_chip(body: ChipEdit, user: User = Depends(current_user)):
         raise HTTPException(400, str(exc))
     started = time.monotonic()
     result, usage = await quantity_flow.compute(prev["question"], prev.get("mode") or "standard", user.org_id, edited, now, start)
-    base = {"question": prev["question"], "title": prev["question"][:120], "doc_ids": None, "include_app_data": True, "include_peers": False, "mode": prev.get("mode") or "standard", "passages_shown": []}
+    base = {"question": prev["question"], "title": prev["question"][:100] + " (edited)", "doc_ids": None, "include_app_data": True, "include_peers": False, "mode": prev.get("mode") or "standard", "passages_shown": []}
     return await quantity_flow.save(prev["question"], user, _store_answer, base, edited, result, usage, [], 0, started, None)
 
 

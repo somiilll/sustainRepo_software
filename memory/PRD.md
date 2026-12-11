@@ -1362,3 +1362,9 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 - Planner category handles renamed C1.. -> CAT1.. (clashed with GHG Protocol numbers); clarify text maps handles back to names.
 - `engine/dq/s3cat.py`: a question naming a Scope 3 category with no records (e.g. C7) is answered by code, no AI call.
 - Verified at data layer only; not tested end-to-end via AI (user asked not to test).
+
+## Update 2026-12-11: Repo-Pilot issue list (A1-A11, B1-B2, C1-C4, E1/E3/E5, G1, H1) — tested, iteration_11 (16 backend + UI flows passed, minor items fixed)
+- Decisions: share base = what the words name, else widest base of same kind and stated; add only same-kind quantities (list sources), different kinds shown separately; editable chips = facility, period, source, scope, measure, grouping, unit, status; read-only = dataset, operation; peers only when question asks for comparison; no server clarification state, one details form (max 4 questions, code-built options/defaults, no AI between questions).
+- Backend `engine/dq/`: `checks.py` (coverage per period, future periods, outliers flagged not changed, stated-figure verdict, gap explanation), `form.py`, `fmt.py`; plan fields unit/stated_value/stated_unit/share_of; period words (plain FYs) override a different plan period with a visible note; sum/average + group -> breakdown; renewable/non-renewable energy split uses shared `kpi_engine.energy_adapter.record_energy` (same as dashboards: 78.8%).
+- Frontend: pending chips + Run search/Reset, read-only chip style, details pop-up, collapsed "Records behind these figures", peers welcome text.
+- Not done yet: record-level links (E2), evidence side panel (E4), richer charts (D2/D3), superadmin feedback review (G2), cost per route (G3), prompt-injection test org (H2), relative-period edge cases beyond "next quarter".
