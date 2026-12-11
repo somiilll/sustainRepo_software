@@ -76,7 +76,7 @@ async def try_answer(question: str, mode: str, user, fiscal_start: int, store, b
                                 "internal_data": {"path": "quantity", "outcome": "clarify"}, "ai": None}, user.email)
         await _metric(org, user.email, question, "clarify", started, made["usage"], retries=retries, answer_id=row["id"])
         return row
-    fixes = dqplan.align_periods(question, plan, periods_mod.parse, fiscal_start, now.date())
+    fixes = dqplan.align_periods(question, plan, periods_mod.parse, fiscal_start, now.date(), last)
     try:
         result, usage = await compute(question, mode, org, plan["queries"], now, fiscal_start, fixes)
     except Exception:      # a fault in the new path must never leave the user without an answer: the other readers try

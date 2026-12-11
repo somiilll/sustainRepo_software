@@ -11,6 +11,7 @@ from ..scoped import OrgDB
 from ...peers import units as pu
 from . import checks
 from . import periods as dqp
+from . import relative
 
 OPS = ["sum", "average", "difference", "percent_change", "share", "intensity", "rank", "trend", "breakdown"]
 DATASETS = {"ghg": "greenhouse gas emissions (tCO2e) from emission records", "energy": "energy consumed", "water": "water withdrawal, consumption, discharge and recycling", "waste": "waste generated, recovered and disposed"}
@@ -160,13 +161,22 @@ def validate(raw: dict, ctx: dict, question: str, today: date, start: int) -> tu
     return ({"queries": queries} if not errors and not ask else None), errors, ask
 
 
-def align_periods(question: str, plan: dict, parse, start: int, today: date) -> list[str]:
+def align_periods(question: str, plan: dict, parse, start: int, today: date, last: list | None = None) -> list[str]:
     """Periods the words of the question name clearly win over the AI's choice. Returns the notes to show whenever the period was changed or was a choice between readings."""
     if len(plan["queries"]) != 1:
         return []
     q = plan["queries"][0]
-    found, alt = parse(question)
     mine = q["periods"]
+    rel = relative.read(question, last, start, today)
+    if rel and len(mine) == 1 and mine[0]["months"] is not None:
+        period, note = rel
+        if period["months"] != mine[0]["months"]:
+            q["periods"] = [period]
+            note += f" The plan had chosen {mine[0]['label']}."
+        return [note]
+    if relative.UNIT.search(question) or relative.SAME.search(question):
+        return []
+    found, alt = parse(question)
     if alt and len(found) == 1 and len(mine) == 1 and mine[0]["label"] in alt:
         return [f"'{found[0]['label']}' can mean {alt[0]} or {alt[1]}. This answer uses {mine[0]['label']}; change the period chip to use the other."]
     if not found:

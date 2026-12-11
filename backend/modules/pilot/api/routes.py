@@ -20,7 +20,7 @@ from ..engine import appdata, ingest, proof
 from ..engine import appdata_more as more
 from ..engine import appdata_ops as ops
 from ..engine import appdata_org as org_mod
-from ..engine import calc, figures as figures_mod, names as names_mod, periods as periods_mod
+from ..engine import calc, fields as fields_mod, figures as figures_mod, names as names_mod, periods as periods_mod
 from ..engine.dq import chips as quantity_chips
 from ..engine.dq import form as quantity_form
 from ..engine.dq import flow as quantity_flow
@@ -478,6 +478,23 @@ async def metrics(user: User = Depends(require_role())):
 @router.get("/usage")
 async def usage_summary(user: User = Depends(current_user)):
     return await credits.summary(user.org_id)
+
+
+RECORD_COLLECTIONS = {"emission": "emission_records", "environment": "environment_records"}
+
+
+@router.get("/record", dependencies=[Depends(require_access("repo_pilot"))])
+async def one_record(col: str = Query(max_length=20), id: str = Query(max_length=60), user: User = Depends(current_user)):
+    """The stored fields of one record that an answer cites. Only records of the caller's organisation are readable."""
+    if col not in RECORD_COLLECTIONS:
+        raise HTTPException(400, "Unknown record type.")
+    rec = await OrgDB(user.org_id).find_one(RECORD_COLLECTIONS[col], {"id": id})
+    if not rec:
+        raise HTTPException(404, "Record not found.")
+    pairs = [p.split(": ", 1) for p in fields_mod.flat(rec, skip={"organization_id", "facility_id"}, limit=300)]
+    facility = await OrgDB(user.org_id).find_one("facilities", {"id": rec.get("facility_id")}, {"name": 1}) if rec.get("facility_id") else None
+    rows = ([{"label": "facility", "value": facility["name"]}] if facility else []) + [{"label": a, "value": b} for a, b in pairs if len(a) < 80][:45]
+    return {"id": id, "col": col, "fields": rows}
 
 
 @router.get("/answers", dependencies=[Depends(require_access("repo_pilot"))])

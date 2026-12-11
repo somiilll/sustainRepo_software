@@ -40,7 +40,7 @@ async def answer(org_id: str, question: str, now: datetime) -> dict | None:
             totals[scope] += float(e.get("tco2e") or 0)
         parts.append(f"{b.get('base_year')} ({str(b.get('base_year_type')).replace('_', ' ')}, {who}, status {b.get('status')}, version {b.get('version')})")
     src = [{"kind": "record", "passage_id": "dq:1", "status": "verified", "reason": "", "quote": "", "boxes": [], "support_boxes": [], "title": "SustainRepo base year",
-            "evidence": f"Base year record: {'; '.join(parts)}.", "link": "/base-year", "filters": {"fy": None}, "record_count": len(recs), "evidence_count": 0, "evidence_files": []}]
+            "evidence": f"Base year record: {'; '.join(parts)}.", "link": "/ghg/base-year", "filters": {"fy": None}, "record_count": len(recs), "evidence_count": 0, "evidence_files": []}]
     scopes_present = {str(e.get("scope") or "").lower() for b in recs for e in b.get("emissions_data") or []}
     if not rows:
         missing = ", ".join(s.replace("scope", "Scope ") for s in asked)

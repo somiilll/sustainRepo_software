@@ -68,10 +68,10 @@ function chartData(block) {
         return null;
     const data = block.rows.map((r) => {
         const row = { name: r[0] };
-        series.forEach((s, i) => { row[s] = parseNum(r[i + 1] ?? ""); });
+        series.forEach((s, i) => { row[s] = (r[i + 1] ?? "") === "" ? null : parseNum(r[i + 1]); });
         return row;
     });
-    return data.every((d) => series.every((s) => !Number.isNaN(d[s]))) ? { data, series } : null;
+    return data.every((d) => series.every((s) => d[s] === null || !Number.isNaN(d[s]))) && series.some((s) => data.some((d) => d[s] !== null)) ? { data, series } : null;
 }
 const VIEW_LABEL = { bar: "Bar", line: "Line", donut: "Donut", table: "Table" };
 const VIEW_ACCENT = { bar: "green", line: "blue", donut: "purple", table: "slate" };
@@ -84,7 +84,7 @@ export function viewsFor(block) {
     const views = ["bar"];
     if (cd.data.length >= 3)
         views.push("line");
-    const positive = cd.data.every((d) => d[cd.series[0]] > 0);
+    const positive = cd.data.every((d) => d[cd.series[0]] > 0 && d[cd.series[0]] !== null);
     if (cd.series.length === 1 && cd.data.length >= 2 && cd.data.length <= 8 && positive)
         views.push("donut");
     views.push("table");
@@ -94,6 +94,11 @@ export function viewsFor(block) {
     if (block.type === "table" && cd.data.length > 12)
         initial = "table"; // too many lines to read as a chart
     return { views, initial: views.includes(initial) ? initial : views[0] };
+}
+/** X labels for many points: turned so every label stays readable instead of being dropped. */
+function AngledTick({ x, y, payload }) {
+    const text = String(payload.value);
+    return (<g transform={`translate(${x},${y})`}><title>{text}</title><text transform="rotate(-40)" textAnchor="end" dy={10} fontSize={11} fill="#64748b">{text.length > 16 ? `${text.slice(0, 15)}…` : text}</text></g>);
 }
 function Chart({ block, kind }) {
     const cd = chartData(block);
@@ -122,7 +127,7 @@ function Chart({ block, kind }) {
     const common = { data, margin: { top: 8, right: 12, left: 8, bottom: 0 } };
     const axes = (<>
       <CartesianGrid strokeDasharray="4 4" vertical={false} stroke="#e5e7eb"/>
-      <XAxis dataKey="name" tick={<NameTick max={data.length > 6 ? 9 : data.length > 4 ? 13 : 18} maxLines={3}/>} tickLine={false} axisLine={{ stroke: "#e5e7eb" }} interval={0} height={64}/>
+      <XAxis dataKey="name" tick={data.length > 8 ? <AngledTick/> : <NameTick max={data.length > 6 ? 9 : data.length > 4 ? 13 : 18} maxLines={3}/>} tickLine={false} axisLine={{ stroke: "#e5e7eb" }} interval={0} height={data.length > 8 ? 84 : 64}/>
       <YAxis tick={{ fontSize: 12, fill: "#64748b" }} tickLine={false} axisLine={false} tickFormatter={tick} width={70}/>
       <Tooltip formatter={(v) => tick(v)} cursor={{ fill: "rgba(16,185,129,.06)" }}/>
       {series.length > 1 && <Legend iconType="circle" wrapperStyle={{ fontSize: 12.5, paddingTop: 6 }}/>}
@@ -131,7 +136,7 @@ function Chart({ block, kind }) {
       <ResponsiveContainer>
         {kind === "line" ? (<LineChart {...common}>
             {axes}
-            {series.map((s, i) => <Line key={s} type="monotone" dataKey={s} stroke={SERIES[i % SERIES.length]} strokeWidth={2.5} dot={{ r: 3 }}/>)}
+            {series.map((s, i) => <Line key={s} type="monotone" dataKey={s} stroke={SERIES[i % SERIES.length]} strokeWidth={2.5} dot={{ r: 3 }} connectNulls={false}/>)}
           </LineChart>) : (<BarChart {...common} barCategoryGap="28%">
             {axes}
             {series.map((s, i) => <Bar key={s} dataKey={s} fill={SERIES[i % SERIES.length]} radius={[5, 5, 0, 0]} maxBarSize={46}/>)}

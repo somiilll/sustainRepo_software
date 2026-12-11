@@ -35,7 +35,7 @@ def ghg_facts(records: list[dict]) -> list[dict]:
             "value": total, "unit": "tCO2e",
             "filters": {"fy": fy, "scope": scope, "facility": fac, "category": cat},
             "record_ids": [r["id"] for r in rows],
-            "link": "/environment/ghg/logs",
+            "link": "/ghg",
             "evidence_count": sum(1 for r in rows if r.get("evidence_url")),
             "evidence": [{"record_id": r["id"], "url": r["evidence_url"]} for r in rows if r.get("evidence_url")][:25],
         })

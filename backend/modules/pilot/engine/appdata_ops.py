@@ -57,7 +57,7 @@ async def target_facts(org_id: str, terms: list[str], fy: str | None, users: dic
                 diff = [f"{_label(k)} {_n(was.get(k))} to {_n(now.get(k))}" for k in ("target_value", "minimum_value", "maximum_value", "percentage_amount", "reporting_period", "status") if prev and was.get(k) != now.get(k)]
                 lines.append(f"version {cur.get('version')} on {_day(cur.get('created_at'))} by {cur.get('created_by_name')}" + (f": {'; '.join(diff)}" if diff else " (first entry)" if not prev else f" (changed: {', '.join(cur.get('changed_fields') or []) or 'no value'})"))
             text += " Version history: " + "; ".join(lines) + "."
-        facts.append(_fact(f"r:target:{t['id']}", "SustainRepo targets", note + text, "/targets", [t["id"]], {"fy": t.get("reporting_period"), "section": "targets"}))
+        facts.append(_fact(f"r:target:{t['id']}", "SustainRepo targets", note + text, "/targets/voluntary/environment", [t["id"]], {"fy": t.get("reporting_period"), "section": "targets"}))
     return facts[:MAX_FACTS]
 
 
@@ -78,7 +78,7 @@ async def approval_facts(org_id: str, terms: list[str], fy: str | None, users: d
                 f"submitted by {r.get('submitted_by_name')} on {_day(r.get('submitted_at'))}"
                 + (f"; resolved by {_name(users, r.get('resolved_by'))} on {_day(r.get('resolved_at'))}" + (f" ({r['resolution_comment']})" if r.get("resolution_comment") else "") if r.get("resolved_at") else "; awaiting " + (", ".join(_name(users, a) for a in r.get("current_approvers") or []) or "an approver"))
                 + ("; the approver modified the submitted values" if r.get("approver_modified") else "") + (". Steps: " + "; ".join(done) if done else "") + ".")
-        facts.append(_fact(f"r:approval:{r['id']}", "SustainRepo approvals", text, "/approvals", [r["id"]], {"fy": None, "section": "approvals"}))
+        facts.append(_fact(f"r:approval:{r['id']}", "SustainRepo approvals", text, "/workflow/approver-queue", [r["id"]], {"fy": None, "section": "approvals"}))
     return facts[:MAX_FACTS]
 
 
@@ -101,7 +101,7 @@ async def assignment_facts(org_id: str, terms: list[str], fy: str | None, users:
             hist = await OrgDB(org_id).child("esg_assignment_history", "assignment_id", "esg_assignments", a["id"], ("created_at", 1), 12)
             if hist:
                 text += " History: " + "; ".join(f"{_day(h.get('created_at'))} {h.get('action')} by {_name(users, h.get('changed_by_user_id'))}" + (f" ({_value_diff(h)})" if h.get("new_value") else "") for h in hist) + "."
-        facts.append(_fact(f"r:assign:{a['id']}", "SustainRepo assignments", text, "/assignments", [a["id"]], {"fy": a.get("reporting_period"), "section": "assignments"}))
+        facts.append(_fact(f"r:assign:{a['id']}", "SustainRepo assignments", text, "/workflow/my-task", [a["id"]], {"fy": a.get("reporting_period"), "section": "assignments"}))
     return facts[:MAX_FACTS]
 
 
@@ -130,13 +130,13 @@ async def evidence_facts(org_id: str, terms: list[str], fy: str | None, users: d
             continue
         facts.append(_fact(f"r:evid:report:{e['id']}", f"{str(e.get('framework')).upper()} evidence",
                            f"Evidence for the {str(e.get('framework')).upper()} answer '{label[:200]}', {e.get('reporting_period')}: {e.get('filename')} (uploaded {_day(e.get('uploaded_at'))} by {e.get('uploaded_by_name') or _name(users, e.get('uploaded_by'))}).",
-                           "/esg-questionnaire", [e["question_key"]], {"fy": e.get("reporting_period")}, [{"record_id": e["id"], "url": e.get("url") or ""}]))
+                           "/reporting/brsr", [e["question_key"]], {"fy": e.get("reporting_period")}, [{"record_id": e["id"], "url": e.get("url") or ""}]))
     async for g in OrgDB(org_id).find("emission_records", {"evidence_url": {"$nin": ["", None]}}, {"id": 1, "fuel_type": 1, "sub_category": 1, "category": 1, "reporting_period": 1, "evidence_url": 1}):
         name = g.get("fuel_type") or g.get("sub_category") or g.get("category")
         if (topic and not _hit(f"{name} {g.get('category')}", topic)) or (fy and not _fy_of_month(g.get("reporting_period"), fy)):
             continue
         facts.append(_fact(f"r:evid:ghg:{g['id']}", "SustainRepo GHG evidence", f"Evidence attached to the GHG log {name}, {g.get('reporting_period')}: {g['evidence_url']}.",
-                           "/environment/ghg/logs", [g["id"]], {"fy": None}, [{"record_id": g["id"], "url": g["evidence_url"]}]))
+                           "/ghg", [g["id"]], {"fy": None}, [{"record_id": g["id"], "url": g["evidence_url"]}]))
     return facts[:MAX_FACTS]
 
 
@@ -152,7 +152,7 @@ def _named(expression: str, names: dict) -> str:
 def _gwp_fact(g: dict) -> dict:
     vals = "; ".join(f"{_label(k[:-4]).upper()} {_n(v)}" for k, v in g.items() if k.endswith("_gwp") and isinstance(v, (int, float)))
     return _fact(f"r:calc:gwp:{g['id']}", "SustainRepo GWP values", f"Global warming potential (GWP) values used in SustainRepo calculations: {g.get('source_name')} {g.get('source_year')}, {g.get('time_horizon')}: {vals}.",
-                 "/environment/ghg", [g["id"]], {"fy": None, "section": "calculation"})
+                 "/ghg", [g["id"]], {"fy": None, "section": "calculation"})
 
 
 async def calculation_facts(org_id: str, terms: list[str]) -> list[dict]:
@@ -187,12 +187,12 @@ async def calculation_facts(org_id: str, terms: list[str]) -> list[dict]:
                 + (f": {steps}" if steps else "") + ". "
                 + (f"Fuel properties used ({fuel.get('region')}, source {fuel.get('source')}{', ' + str(fuel['year_applicable']) if fuel.get('year_applicable') else ''}): {_fuel_props(fuel)}. " if fuel else "")
                 + (f"Overrides on some records: {'; '.join(sorted(g['overrides']))}. " if g["overrides"] else "") + f"Used in {len(g['ids'])} records.")
-        facts.append(_fact(f"r:calc:{name}:{version_id}:{fuel_id}", "SustainRepo calculation", text, "/environment/ghg/logs", g["ids"][:50], {"fy": None, "section": "calculation"}))
+        facts.append(_fact(f"r:calc:{name}:{version_id}:{fuel_id}", "SustainRepo calculation", text, "/ghg", g["ids"][:50], {"fy": None, "section": "calculation"}))
     if topic:
         async for f in OrgDB(org_id).reference("fuel_database"):
             if _hit(f"{f.get('fuel_name')}", topic) and not any(k[1] == f["id"] for k in used):
                 facts.append(_fact(f"r:calc:fuel:{f['id']}", "SustainRepo fuel library", f"{f.get('fuel_name')} in the SustainRepo fuel library ({f.get('region')}, source {f.get('source')}, for {', '.join(f.get('categories') or [f.get('category') or 'any category'])}): {_fuel_props(f)}.",
-                                   "/environment/ghg", [f["id"]], {"fy": None, "section": "calculation"}))
+                                   "/ghg", [f["id"]], {"fy": None, "section": "calculation"}))
     facts += await scope3_facts(org_id, topic)
     return facts[:MAX_FACTS]
 
@@ -244,5 +244,5 @@ async def scope3_facts(org_id: str, topic: list[str]) -> list[dict]:
             act = dyn.get("activity_value") or {}
             if isinstance(act.get("value"), (int, float)):
                 text += f"Worked example, record of {ex['reporting_period']}: activity {_n(act['value'])} {act.get('unit') or ''} with the factor above gives the saved result {_n(ex['total_emissions'])} tCO2e. "
-        facts.append(_fact(f"r:scope3ef:{name}:{ef_id}", "SustainRepo Scope 3 factors", text.strip(), "/environment/ghg/logs", [r["id"] for r in rows][:50], {"fy": None, "section": "calculation"}))
+        facts.append(_fact(f"r:scope3ef:{name}:{ef_id}", "SustainRepo Scope 3 factors", text.strip(), "/ghg", [r["id"] for r in rows][:50], {"fy": None, "section": "calculation"}))
     return facts

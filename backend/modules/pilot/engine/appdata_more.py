@@ -117,7 +117,7 @@ def fuel_facts(rows: list[dict], terms: list[str], fy: str | None) -> list[dict]
         scopes = ", ".join(sorted({r["scope"] for r in rs}))
         facts.append(_fact(f"r:fuel:{year}|{name}|{unit}", "SustainRepo GHG logs",
                            f"{name} consumed in SustainRepo GHG logs, {year}: {_fmt(qty)} {unit} ({len(rs)} records, {scopes}), {_fmt(sum(r['tco2e'] for r in rs))} tCO2e.".replace("  ", " "),
-                           "/environment/ghg/logs", [r["id"] for r in rs], {"fy": year, "fuel": name, "unit": unit},
+                           "/ghg", [r["id"] for r in rs], {"fy": year, "fuel": name, "unit": unit},
                            [{"record_id": r["id"], "url": r["evidence_url"]} for r in rs if r.get("evidence_url")][:25]))
     combined: dict[tuple, list] = defaultdict(list)
     for (year, name, unit), rs in groups.items():
@@ -130,7 +130,7 @@ def fuel_facts(rows: list[dict], terms: list[str], fy: str | None) -> list[dict]
             recs = [r for _, _, rs in parts for r in rs]
             facts.append(_fact(f"r:fuel:{year}|{name}|all", "SustainRepo GHG logs",
                                f"{name} consumed in SustainRepo GHG logs, {year}, all units combined (converted to {base}, {' and '.join(u for u, _, _ in parts)}): {_fmt(total)} {base} ({len(recs)} records).",
-                               "/environment/ghg/logs", [r["id"] for r in recs], {"fy": year, "fuel": name, "unit": base}))
+                               "/ghg", [r["id"] for r in recs], {"fy": year, "fuel": name, "unit": base}))
     return facts[:MAX_FACTS]
 
 
@@ -199,7 +199,7 @@ async def response_facts(org_id: str, terms: list[str], fy: str | None, strict: 
             continue
         scored.append((in_question, _fact(f"r:resp:{r['question_key']}:{r.get('reporting_year')}", f"{r['framework']} response",
                                           f"{r['framework']} answer in SustainRepo, {r.get('reporting_year')} ({r.get('section')}), question: {label[:300]} Answer: {answer} (status {r.get('status')}).",
-                                          "/esg-questionnaire", [r["question_key"]], {"fy": r.get("reporting_year"), "framework": r["framework"]})))
+                                          "/reporting/brsr", [r["question_key"]], {"fy": r.get("reporting_year"), "framework": r["framework"]})))
     scored.sort(key=lambda x: -x[0])
     return [f for _, f in scored[:8 if strict else MAX_FACTS]]
 
@@ -236,7 +236,7 @@ async def history_facts(org_id: str, terms: list[str], fy: str | None, users: di
         lines = [f"{v.get('change_type')} on {str(v.get('created_at'))[:10]} by {v.get('actor_name') or 'a user'}: submitted {str(v.get('submitted_value'))[:120]}, final {str(v.get('final_value'))[:120]}"
                  + (f", rejected: {v['rejection_reason']}" if v.get("rejection_reason") else "") for v in vs]
         facts.append(_fact(f"r:hist:resp:{key}:{year}", f"{vs[0].get('framework')} answer history", f"Version history of the answer {_label(key)}, {year}: " + "; ".join(lines) + ".",
-                           "/esg-questionnaire", [key], {"fy": year, "framework": vs[0].get("framework")}))
+                           "/reporting/brsr", [key], {"fy": year, "framework": vs[0].get("framework")}))
     async for h in OrgDB(org_id).find("emission_history").sort("changed_at", -1).limit(300):
         ch = h.get("changes") or {}
         old, new = ch.get("old_values") or {}, ch.get("new_values") or {}
@@ -247,7 +247,7 @@ async def history_facts(org_id: str, terms: list[str], fy: str | None, users: di
         if diff:
             facts.append(_fact(f"r:hist:ghg:{h['id']}", "SustainRepo GHG log history",
                                f"GHG log edit, {name.strip()}, {str(new.get('reporting_period'))}, on {str(h.get('changed_at'))[:10]} by {users.get(h.get('changed_by'), 'a user')}: {'; '.join(diff)}.",
-                               "/environment/ghg/logs", [new.get("id") or old.get("id") or h["emission_id"]], {"fy": None, "section": "ghg"}))
+                               "/ghg", [new.get("id") or old.get("id") or h["emission_id"]], {"fy": None, "section": "ghg"}))
     return facts[:MAX_FACTS]
 
 

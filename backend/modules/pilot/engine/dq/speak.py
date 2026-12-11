@@ -60,11 +60,26 @@ def _chart(r: dict, n: int) -> dict | None:
     if q["operation"] == "share" and len(its) >= 3 and its[0]["value"] is not None and its[1]["value"]:
         return {"type": "donut", "title": f"Share of {its[0]['label'].split(',')[0]}", "text": r["interpretation"], "columns": ["Part", f"Amount ({its[0]['unit']})"],
                 "rows": [["Selected", fmt(its[0]["value"], "")], ["Rest of the base", fmt(max(its[1]["value"] - its[0]["value"], 0), "")]], "sources": [n], "unverified_numbers": []}
-    if q["operation"] not in ("trend", "breakdown", "rank") or len(series) < 2 or len({i["label"] for i in series}) != 1 or any(i["value"] is None for i in series):
+    if q["operation"] not in ("trend", "breakdown", "rank") or len(series) < 2 or any(i["value"] is None for i in series) or len({i["unit"] for i in series}) != 1:
         return None
     head = {"month": "Month", "facility": "Facility", "source": "Source", "scope": "Scope", "category": "Category"}.get(q["group_by"], "Item")
-    return {"type": "line" if q["operation"] == "trend" and len(series) >= 3 else "bar", "title": f"{series[0]['label']} by {head.lower()}", "text": f"{r['interpretation']}", "columns": [head, f"{series[0]['label']} ({series[0]['unit']})"],
-            "rows": [[i["entity"], fmt(i["value"], "")] for i in series], "sources": [n], "unverified_numbers": []}
+    labels, periods, trend = list(dict.fromkeys(i["label"] for i in series)), list(dict.fromkeys(i["period"] for i in series)), q["operation"] == "trend"
+    if len(labels) > 1:
+        names, pick = [lb.split(" — ")[-1] for lb in labels], lambda i: i["label"].split(" — ")[-1]       # one line per facility
+    elif len(periods) > 1:
+        names, pick = periods, lambda i: i["period"]                                                      # one line per period, e.g. several years
+    else:
+        names, pick = [labels[0]], lambda i: labels[0]
+    over_years = trend and len(labels) == 1 and len(periods) > 1
+    x = (lambda i: i["entity"].split(" ")[0][:3]) if over_years else (lambda i: i["entity"])
+    xs = list(dict.fromkeys(x(i) for i in series))
+    if len(names) > 6 or len(xs) > 24:
+        return None
+    cell = {(pick(i), x(i)): i["value"] for i in series}
+    unit = series[0]["unit"]
+    title = labels[0].split(" — ")[0]
+    return {"type": "line" if trend and len(xs) >= 3 else "bar", "title": f"{title} by {head.lower()}" + (" and facility" if len(labels) > 1 else " and period" if over_years else ""), "text": r["interpretation"],
+            "columns": [head, *(f"{nm} ({unit})" for nm in names)], "rows": [[xv, *[fmt(cell[(nm, xv)], "") if (nm, xv) in cell else "" for nm in names]] for xv in xs], "sources": [n], "unverified_numbers": []}
 
 
 def _fallback(runs: list[dict]) -> str:

@@ -19,7 +19,6 @@ export function answerNotes(a) {
     return [...(own ? [own] : []), ...(a.notes ?? [])];
 }
 const KEEP = "__keep__";
-const fmtMonth = (m) => /^\d{4}-\d{2}$/.test(m) ? new Date(`${m}-01T00:00:00`).toLocaleString("en-GB", { month: "short", year: "numeric" }) : m;
 /** A question the system could not plan: a few questions with defaults, answered once, then joined to the original question. */
 function DetailsForm({ answer, onSubmit, onClose }) {
     const [vals, setVals] = useState(() => Object.fromEntries((answer.form ?? []).map((f) => [f.key, f.default])));
@@ -40,18 +39,12 @@ function DetailsForm({ answer, onSubmit, onClose }) {
       </div>
     </div>);
 }
-function RecordsList({ sources }) {
-    const rows = sources.flatMap((s) => (s.records ?? []).map((r) => ({ ...r, link: s.link })));
-    if (!rows.length)
+function RecordsButton({ sources, onPick }) {
+    const first = sources.findIndex((s) => s.records?.length) + 1;
+    const count = sources.reduce((n, s) => n + (s.records?.length ?? 0), 0);
+    if (!first)
         return null;
-    return (<details className="mt-3 text-[12.5px]" data-testid="answer-records">
-      <summary className="cursor-pointer text-ink-soft">Records behind these figures ({rows.length})</summary>
-      <div className="mt-2 max-h-64 overflow-auto rounded-lg border border-line">
-        <table className="w-full text-left"><thead className="bg-mint/40 text-[11px] uppercase text-ink-soft"><tr><th className="px-2 py-1">Month</th><th className="px-2 py-1">Facility</th><th className="px-2 py-1">Source</th><th className="px-2 py-1 text-right">Value</th><th className="px-2 py-1"/></tr></thead>
-          <tbody>{rows.map((r) => (<tr key={r.id} className="border-t border-line"><td className="px-2 py-1">{fmtMonth(r.month)}</td><td className="px-2 py-1">{r.facility}</td><td className="px-2 py-1">{r.source}</td>
-            <td className="px-2 py-1 text-right">{Number(r.value).toLocaleString("en-IN", { maximumFractionDigits: 3 })} {r.unit}</td><td className="px-2 py-1"><a href={r.link} className="text-brand hover:underline">Open page</a></td></tr>))}</tbody></table>
-      </div>
-    </details>);
+    return (<button type="button" onClick={() => onPick(first)} data-testid="answer-records" className="mt-3 text-[12.5px] text-ink-soft underline decoration-dotted hover:text-brand-700">Records behind these figures ({count})</button>);
 }
 export function AnswerCard({ answer, active, onPick, onChoose, onChip, onForm }) {
     const notes = answerNotes(answer);
@@ -136,7 +129,7 @@ export function AnswerCard({ answer, active, onPick, onChoose, onChip, onForm })
                 </button>)}
             </span>
           </div>)}
-        <RecordsList sources={answer.sources}/>
+        <RecordsButton sources={answer.sources} onPick={onPick}/>
         {answer.found && (<div className="mt-3 flex items-center gap-2 text-[12px] text-ink-soft" data-testid="answer-feedback">
             <span>Was this answer right?</span>
             <button type="button" onClick={() => rate("correct")} data-testid="answer-correct" className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 ${verdict === "correct" ? "border-green-600 bg-mint text-green-800" : "border-line hover:bg-mint"}`}><Check size={12}/> Correct</button>

@@ -57,13 +57,13 @@ async def base_year_facts(org_id: str, history: bool) -> list[dict]:
         text = (f"Base year {b.get('base_year')} ({str(b.get('base_year_type')).replace('_', ' ')}, {b.get('scope_group')}), status {b.get('status')}, version {b.get('version')}: "
                 f"emissions by scope: {by_scope}; total {_n(sum(totals.values()))} tCO2e (added up by code); entries: {'; '.join(lines)}"
                 + (f"; justification: {b['justification']}" if b.get("justification") else "") + f"; last updated {_day(b.get('updated_at'))} by {b.get('updated_by_name') or 'a user'}.")
-        facts.append(_fact(f"r:baseyear:{b['id']}", "SustainRepo base year", text, "/base-year", [b["id"]], {"fy": None, "section": "base_year"}))
+        facts.append(_fact(f"r:baseyear:{b['id']}", "SustainRepo base year", text, "/ghg/base-year", [b["id"]], {"fy": None, "section": "base_year"}))
         if history:
             evs = sorted([e async for e in db.find("base_year_history_events", {"base_year_record_id": b["id"]})], key=lambda e: str(e.get("occurred_at")))
             if evs:
                 facts.append(_fact(f"r:baseyear:history:{b['id']}", "SustainRepo base year history", "Base year history: " + "; ".join(
                     f"version {e.get('version')} {e.get('event_type')} on {_day(e.get('occurred_at'))} by {(e.get('actor') or {}).get('name') or 'a user'}" + (f" ({e['reason']})" if e.get("reason") else "") for e in evs) + ".",
-                    "/base-year", [b["id"]], {"fy": None, "section": "base_year"}))
+                    "/ghg/base-year", [b["id"]], {"fy": None, "section": "base_year"}))
     return facts
 
 
@@ -82,8 +82,8 @@ async def sbti_facts(org_id: str) -> list[dict]:
     facts = []
     async for t in OrgDB(org_id).find("sbti_targets").sort("created_at", 1):
         facts.append(_fact(f"r:sbti:{t['id']}", "SustainRepo SBTi targets", f"SBTi target '{t.get('target_name')}': " + "; ".join(flat(t, None, {"target_name"}, {"growth_rate": "growth rate (%)", "reduction_percentage": "reduction (%)"}, 400)) + ".",
-                           "/sbti", [t["id"]], {"fy": None, "section": "sbti"}))
-    return facts or [_fact("r:sbti:none", "SustainRepo SBTi targets", "No SBTi target is set up in SustainRepo.", "/sbti", [], {"fy": None, "section": "sbti"})]
+                           "/targets/sbti", [t["id"]], {"fy": None, "section": "sbti"}))
+    return facts or [_fact("r:sbti:none", "SustainRepo SBTi targets", "No SBTi target is set up in SustainRepo.", "/targets/sbti", [], {"fy": None, "section": "sbti"})]
 
 
 async def progress_facts(org_id: str, fy: str | None) -> list[dict]:
@@ -106,5 +106,5 @@ async def progress_facts(org_id: str, fy: str | None) -> list[dict]:
         facts.append(_fact(f"r:progress:{framework}:{year}", f"{framework} completion",
                            f"{framework} reporting completion in the Workflow tracker, {year}: {summary.completed_disclosures} of {summary.total_disclosures} disclosures complete ({summary.completion_percentage:g}%); "
                            f"{summary.pending_disclosures} pending, {summary.assigned_disclosures} assigned, {summary.unassigned_disclosures} unassigned, {summary.overdue_count} overdue; by section: {per}.",
-                           "/esg-tracking", [], {"fy": year, "section": "progress"}))
+                           "/workflow/tracker", [], {"fy": year, "section": "progress"}))
     return facts

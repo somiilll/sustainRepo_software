@@ -20,7 +20,7 @@ SPLIT = ("Renewable energy", "Non-renewable energy")
 FLOWS = {"generated": "generated", "recovered": "recovered", "disposal": "disposed"}
 WASTE_FIELDS = {"generated": ("hazardous_waste_generated", "non_hazardous_waste_generated"), "recovered": ("hazardous_waste_recovered", "non_hazardous_waste_recovered"),
                 "disposed": ("hazardous_waste_disposed", "non_hazardous_waste_disposed")}
-LINK = {"ghg": "/environment/ghg/logs", "energy": "/environment", "water": "/environment", "waste": "/environment"}
+LINK = {"ghg": "/ghg", "energy": "/environment/energy", "water": "/environment/water", "waste": "/environment/waste"}
 OP_WORDS = {"sum": "Total", "average": "Monthly average", "difference": "Change", "percent_change": "Percentage change", "share": "Share", "intensity": "Intensity", "rank": "Ranking", "trend": "Monthly trend", "breakdown": "Breakdown"}
 
 
@@ -193,6 +193,13 @@ def _calc(q: dict, op: str, by: dict, unit: str, what: str, sfx: str, whole_rows
             items += [_item("part" + sfx, f"{what}, selected", part, unit, label), _item("whole" + sfx, f"{what}, share base ({base_text})", whole, unit, label),
                       _item("share" + sfx, f"Share of {what}", part / whole * 100 if whole and part <= whole * 1.000001 else None, "%", label,
                             why="" if whole and part <= whole * 1.000001 else "the total is zero" if not whole else "the selected part is larger than its base, so a share cannot be calculated")]
+        elif op == "trend" and group == "month" and len(q["facilities"]) >= 2:
+            for e in q["facilities"]:
+                sums = defaultdict(float)
+                for r in (x for x in rows if x["fid"] == e["id"]):
+                    sums[r["month"]] += r["value"]
+                items += [_item(f"m{i}_{e['id'][:6]}{sfx}", f"{what} — {e['name']}", v, unit, label, pretty(k)) for i, (k, v) in enumerate(sorted(sums.items()), 1)]
+            items.append(_item("total" + sfx, f"Total {what}", _total(rows), unit, label))
         elif op in ("rank", "breakdown", "trend") and group != "none":
             sums = defaultdict(float)
             for r in rows:
@@ -254,7 +261,8 @@ async def run(org_id: str, q: dict, today: date) -> dict:
         else:
             whole, base_text = await fetch(org_id, q, allm, True), f"all {ds} data of every facility and source"
     out["record_ids"] = [r["id"] for r in rows]
-    out["records"] = [{"id": r["id"], "month": r["month"], "facility": r.get("facility"), "source": r.get("source"), "value": r["value"], "unit": r.get("unit") or unit} for r in rows][:300]
+    out["records"] = [{"id": r["id"], "col": "emission" if ds == "ghg" else "environment", "month": r["month"], "facility": r.get("facility"), "source": r.get("source"), "value": r["value"], "unit": r.get("unit") or unit,
+                       "link": f"/ghg/scope{r['scope'][-1]}" if ds == "ghg" and str(r.get("scope") or "").startswith("Scope ") else LINK[ds]} for r in rows][:300]
     if not rows:
         out["no_data"] = True
         out["unavailable"] = future or (f"No approved records for {' and '.join(p['label'] for p in q['periods'])}: " + await checks.gap(org_id, q, got, fetch))
