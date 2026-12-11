@@ -14,6 +14,7 @@ from .. import periods as periods_mod
 from ..scoped import OrgDB
 from . import baseyear, biogenic
 from . import form as dqform
+from . import peers_answer
 from . import chips as dqchips
 from . import plan as dqplan
 from . import run as dqrun
@@ -46,7 +47,7 @@ async def try_answer(question: str, mode: str, user, fiscal_start: int, store, b
                                 "internal_data": {"path": "quantity", "outcome": "scope3_category_missing"}, "ai": None}, user.email)
         await _metric(org, user.email, question, "scope3_category_missing", started, [], answer_id=row["id"])
         return row
-    bio = await baseyear.answer(org, question, now) or await biogenic.answer(org, question, now.date(), now)
+    bio = await baseyear.answer(org, question, now) or await biogenic.answer(org, question, now.date(), now) or await peers_answer.answer(org, user.org_name, question, now.date(), now)
     if bio:
         bio.pop("record_ids", None)
         row = await store(org, {**base, **bio, "ai": None}, user.email)

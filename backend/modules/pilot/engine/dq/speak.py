@@ -72,6 +72,21 @@ def _pivot_block(r: dict, n: int) -> dict:
             "columns": [head.get(p["x"], "Item"), *(f"{nice(p['y'], b)} ({p['unit']})" for b in p["ys"])], "rows": rows, "sources": [n], "unverified_numbers": []}
 
 
+def _combo(figures: list[dict]) -> tuple[dict, set] | None:
+    """Emissions and the quantity used in one chart with two y-axes, when two queries differ only in the measure."""
+    charts = [(n, r, _chart(r, n)) for n, r in enumerate(figures, 1) if r["query"]["dataset"] == "ghg"]
+    for i, (n1, r1, c1) in enumerate(charts):
+        for n2, r2, c2 in charts[i + 1:]:
+            if (c1 and c2 and r1["query"].get("measure") != r2["query"].get("measure") and r1["query"]["group_by"] == r2["query"]["group_by"] and len(c1["columns"]) == 2 == len(c2["columns"])
+                    and c1["columns"][0] == c2["columns"][0] and c1["type"] in ("bar", "line") and c2["type"] in ("bar", "line")):
+                other = {row[0]: row[1] for row in c2["rows"]}
+                xs = [row[0] for row in c1["rows"]] + [row[0] for row in c2["rows"] if row[0] not in {x[0] for x in c1["rows"]}]
+                first = {row[0]: row[1] for row in c1["rows"]}
+                return ({"type": "combo", "title": f"{c1['title']} and {c2['title'].split(' by ')[0].lower()}", "text": r1["interpretation"], "columns": [c1["columns"][0], c1["columns"][1], c2["columns"][1]], "y2": [1],
+                         "rows": [[x, first.get(x, ""), other.get(x, "")] for x in xs], "sources": [n1, n2], "unverified_numbers": []}, {n1, n2})
+    return None
+
+
 def _chart(r: dict, n: int) -> dict | None:
     if r.get("pivot"):
         return _pivot_block(r, n)
@@ -132,8 +147,12 @@ async def answer(question: str, runs: list[dict], call_json, mode: str, tz_now: 
     if not figures:
         why = " ".join(r["unavailable"] for r in runs if r["unavailable"]) or "SustainRepo has no approved records for this question."
         return {**base, "sources": [], "found": False, "status": "not_found", "summary": f"{checked} {why}".strip(), "blocks": []}, []
-    blocks, plain = [], []
+    blocks, plain, joined = [], [], _combo(figures)
+    if joined:
+        blocks.append(joined[0])
     for n, r in enumerate(figures, 1):
+        if joined and n in joined[1]:
+            continue
         chart = _chart(r, n)
         blocks.append(chart) if chart else plain.append((n, r))
     if plain:

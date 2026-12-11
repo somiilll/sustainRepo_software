@@ -291,7 +291,7 @@ async def run(org_id: str, q: dict, today: date) -> dict:
             whole, base_text = await fetch(org_id, q, allm, True), f"all {ds} data of every facility and source"
     out["record_ids"] = [r["id"] for r in rows]
     out["records"] = [{"id": r["id"], "col": "emission" if ds == "ghg" else "environment", "month": r["month"], "facility": r.get("facility"), "source": r.get("source"), "value": r["value"], "unit": r.get("unit") or unit,
-                       "link": f"/ghg/scope{r['scope'][-1]}" if ds == "ghg" and str(r.get("scope") or "").startswith("Scope ") else LINK[ds]} for r in rows][:300]
+                       "link": (f"/ghg/scope{r['scope'][-1]}" if str(r.get("scope") or "").startswith("Scope ") else "/ghg") + f"?edit={r['id']}" if ds == "ghg" else f"{LINK[ds]}?record={r['id']}"} for r in rows][:300]
     if not rows:
         out["no_data"] = True
         out["unavailable"] = future or (f"No approved records for {' and '.join(p['label'] for p in q['periods'])}: " + await checks.gap(org_id, q, got, fetch))

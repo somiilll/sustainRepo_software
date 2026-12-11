@@ -15,6 +15,7 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { useOrganization } from '../contexts/OrganizationContext';
 import { formatDateTime as formatDateTimeUtil } from '../utils/dateTimeUtils';
 import axios from 'axios';
+import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { Card } from './ui/card';
 import WorkforceDataTable from './WorkforceDataTable';
@@ -923,6 +924,19 @@ export default function ESGRecordsDataEntry({
   };
 
   // Open edit modal
+  // Deep link from Repo-Pilot: ?record=<id> opens that entry once the list has loaded, then removes the parameter.
+  const [deepLinkParams, setDeepLinkParams] = useSearchParams();
+  useEffect(() => {
+    const id = deepLinkParams.get('record');
+    if (!id || loading) return;
+    const target = records.find((r) => r.id === id);
+    if (target) openEditModal(target, true);
+    else toast.info('This record is not in the current list. Change the reporting year or filters to see it.');
+    const next = new URLSearchParams(deepLinkParams);
+    next.delete('record');
+    setDeepLinkParams(next, { replace: true });
+  }, [loading, records, deepLinkParams]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const openEditModal = async (record, readOnly = false) => {
     setSelectedRecord(record);
     setIsReadOnlyRecord(readOnly);

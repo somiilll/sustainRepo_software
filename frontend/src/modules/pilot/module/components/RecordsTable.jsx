@@ -28,7 +28,7 @@ export function RecordsTable({ sources }) {
               {!detail[r.id] ? <Loader2 size={14} className="animate-spin text-ink-soft"/> : (<dl className="grid grid-cols-[minmax(0,11rem)_1fr] gap-x-3 gap-y-1">
                 {detail[r.id].map((f) => (<Fragment key={f.label}><dt className="text-ink-soft first-letter:uppercase">{f.label}</dt><dd className="break-words text-ink">{f.value}</dd></Fragment>))}
               </dl>)}
-              <a href={r.link} className="mt-2 inline-block text-brand-700 underline">Open the page where this record is kept</a>
+              <a href={r.link} className="mt-2 inline-block text-brand-700 underline">Open this entry in SustainRepo</a>
             </td></tr>)}
           </Fragment>))}</tbody></table>
       </div>

@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { Hash } from "lucide-react";
 import { NameTick } from "./NameTick";
-import { Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis, } from "recharts";
+import { Bar, BarChart, CartesianGrid, Cell, ComposedChart, Legend, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis, } from "recharts";
 import { ChartCard, KpiCard, LegendRow, Segmented } from "../../ui";
 const SERIES = ["#10b981", "#3b82f6", "#8b5cf6", "#f59e0b", "#334155", "#0d9488"];
 const KPI_ACCENTS = ["green", "blue", "purple", "amber"];
@@ -73,14 +73,16 @@ function chartData(block) {
     });
     return data.every((d) => series.every((s) => d[s] === null || !Number.isNaN(d[s]))) && series.some((s) => data.some((d) => d[s] !== null)) ? { data, series } : null;
 }
-const VIEW_LABEL = { bar: "Bar", line: "Line", donut: "Donut", table: "Table" };
-const VIEW_ACCENT = { bar: "green", line: "blue", donut: "purple", table: "slate" };
+const VIEW_LABEL = { combo: "Two axes", bar: "Bar", line: "Line", donut: "Donut", table: "Table" };
+const VIEW_ACCENT = { combo: "green", bar: "green", line: "blue", donut: "purple", table: "slate" };
 const PERIOD = /^(fy|cy|q[1-4]|h[12])?\s*'?\d{2,4}([-/]\d{2,4})?$|^(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)/i;
 /** Which views a block of figures can be shown in, and which one to open with. */
 export function viewsFor(block) {
     const cd = chartData(block);
     if (!cd || cd.data.length < 2 && cd.series.length < 2)
         return { views: ["table"], initial: "table" };
+    if (block.type === "combo" && cd.series.length === 2)
+        return { views: ["combo", "table"], initial: "combo" };
     const views = ["bar"];
     if (cd.data.length >= 3)
         views.push("line");
@@ -132,6 +134,23 @@ function Chart({ block, kind }) {
       <Tooltip formatter={(v) => tick(v)} cursor={{ fill: "rgba(16,185,129,.06)" }}/>
       {series.length > 1 && <Legend iconType="circle" wrapperStyle={{ fontSize: 12.5, paddingTop: 6 }}/>}
     </>);
+    if (kind === "combo") {
+        const [left, right] = series;
+        return (<div className="h-[280px]">
+        <ResponsiveContainer>
+          <ComposedChart {...common} margin={{ top: 8, right: 8, left: 8, bottom: 0 }}>
+            <CartesianGrid strokeDasharray="4 4" vertical={false} stroke="#e5e7eb"/>
+            <XAxis dataKey="name" tick={data.length > 8 ? <AngledTick/> : <NameTick max={data.length > 6 ? 9 : 13} maxLines={3}/>} tickLine={false} axisLine={{ stroke: "#e5e7eb" }} interval={0} height={data.length > 8 ? 84 : 64}/>
+            <YAxis yAxisId="left" tick={{ fontSize: 12, fill: SERIES[0] }} tickLine={false} axisLine={false} tickFormatter={tick} width={70}/>
+            <YAxis yAxisId="right" orientation="right" tick={{ fontSize: 12, fill: SERIES[1] }} tickLine={false} axisLine={false} tickFormatter={tick} width={70}/>
+            <Tooltip formatter={(v) => tick(v)} cursor={{ fill: "rgba(16,185,129,.06)" }}/>
+            <Legend iconType="circle" wrapperStyle={{ fontSize: 12.5, paddingTop: 6 }}/>
+            <Bar yAxisId="left" dataKey={left} fill={SERIES[0]} radius={[5, 5, 0, 0]} maxBarSize={46}/>
+            <Line yAxisId="right" type="monotone" dataKey={right} stroke={SERIES[1]} strokeWidth={2.5} dot={{ r: 3 }} connectNulls={false}/>
+          </ComposedChart>
+        </ResponsiveContainer>
+      </div>);
+    }
     return (<div className="h-[260px]">
       <ResponsiveContainer>
         {kind === "line" ? (<LineChart {...common}>
