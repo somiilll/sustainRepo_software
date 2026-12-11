@@ -167,7 +167,9 @@ async def answer(question: str, runs: list[dict], call_json, mode: str, tz_now: 
         blocks.append(chart) if chart else plain.append((n, r))
     if plain:
         rows = [[i["label"], i["entity"], i["period"], _text(i)] for _, r in plain for i in r["items"]]
-        blocks.append({"type": "table", "title": "Calculated figures", "text": "", "columns": ["Measure", "Entity", "Period", "Value"], "rows": rows, "sources": [n for n, _ in plain], "unverified_numbers": []})
+        cols = ["Measure", "Entity", "Period", "Value"]
+        keep = [c for c in range(len(cols)) if c in (0, 3) or any(r[c] for r in rows)]      # a column with nothing in it is left out
+        blocks.append({"type": "table", "title": "Calculated figures", "text": "", "columns": [cols[c] for c in keep], "rows": [[r[c] for c in keep] for r in rows], "sources": [n for n, _ in plain], "unverified_numbers": []})
     usage, summary = [], None
     try:
         payload = [{"name": i["name"], "label": i["label"], "entity": i["entity"], "period": i["period"], "value": None if i["value"] is None else round(i["value"], 4), "unit": i["unit"], "unavailable": i["unavailable"]} for i in items.values()]
