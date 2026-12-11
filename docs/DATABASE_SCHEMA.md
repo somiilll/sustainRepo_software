@@ -19,7 +19,7 @@ The text is in Simplified Technical English (ASD-STE100).
 - **Type**: the data type in MongoDB. A name with a dot, for example `address.city`, is a field inside an object.
 - **Present**: `always` means all sampled documents have the field. `some` means only a part of them have it.
 
-Collections: 190. Last made: 2026-12-10.
+Collections: 191. Last made: 2026-12-11.
 
 ## Collection list
 
@@ -163,7 +163,7 @@ Collections: 190. Last made: 2026-12-10.
 | [`peers_briefings`](#peers_briefings) | Stores the executive briefing that the system writes for a financial year of Peer Benchmarking AI: the headline, strengths, gaps, and actions. |
 | [`peers_companies`](#peers_companies) | Stores the peer companies for Peer Benchmarking AI. Each record is one peer for one financial year, with the KPI values that the system read from the peer's report and a review status for each value. Hazardous waste, when the report prints no hazardous total, is stored as the sum of the waste categories the AI classified as hazardous, with each category row, its page and its class kept inside the value. |
 | [`pending_records`](#pending_records) | Stores records that wait for a decision before the system saves them. |
-| [`pilot_aliases`](#pilot_aliases) | Stores the other names an organisation uses for its own record names (for example HSD for Diesel), kept only after a verified Repo-Pilot answer used them. Each row holds the organisation, the alias in lower case and the real name it stands for. |
+| [`pilot_aliases`](#pilot_aliases) | Stores the other names an organisation uses for its own record names (for example HSD for Diesel), kept only after a user confirms the alias by choosing it in Repo-Pilot. Each row holds the organisation, the alias in lower case, the real name it stands for, who confirmed it and when. |
 | [`pilot_answers`](#pilot_answers) | Stores the questions that users ask in Repo-Pilot AI, the answers, and the sources with proof for each answer. A deleted answer keeps a deletion mark. |
 | [`production_quantities`](#production_quantities) | Stores the production quantity of each facility and period. |
 | [`production_quantity_history`](#production_quantity_history) | Stores each change to a production quantity. |
@@ -208,6 +208,7 @@ Collections: 190. Last made: 2026-12-10.
 | [`vc_audit`](#vc_audit) | Stores the audit trail of the value chain module. |
 | [`vc_caps`](#vc_caps) | Stores the corrective action plans for suppliers. |
 | [`vc_factors`](#vc_factors) | Stores the emission factors of the value chain module. |
+| [`vc_files`](#vc_files) | Stores the details of each file a customer or supplier uploads in Value Chain (the supplier, the task, who uploaded it, the type and size). The file itself is kept in object storage. |
 | [`vc_items`](#vc_items) | Stores the items (parts) that customers buy from suppliers. |
 | [`vc_outbox`](#vc_outbox) | Stores the messages that the value chain module sends. |
 | [`vc_product_lines`](#vc_product_lines) | Stores the lines of the bill of materials of products. |
@@ -1776,6 +1777,7 @@ Stores the environment data records, for example energy, water and waste.
 | `facility_name` | string | some |
 | `field_values` | object, object (changing keys) | always |
 | `field_values.change_in_water_storage` | integer | some |
+| `field_values.change_in_water_storage_unit` | string | some |
 | `field_values.discharge_non_compliance_incidents` | integer | some |
 | `field_values.discharge_non_compliance_incidents_unit` | string | some |
 | `field_values.freshwater_withdrawal` | integer | some |
@@ -1813,6 +1815,7 @@ Stores the environment data records, for example energy, water and waste.
 | `field_values.source_records_count` | integer | some |
 | `field_values.test_value` | integer | some |
 | `field_values.total_quantity_of_water_recycled` | integer | some |
+| `field_values.total_quantity_of_water_recycled_unit` | string | some |
 | `field_values.water_discharged_with_no_treatment_done` | integer | some |
 | `field_values.water_discharged_with_no_treatment_done_unit` | string | some |
 | `field_values.water_withdrawal_in_water_stress_area` | integer | some |
@@ -3898,7 +3901,7 @@ No documents yet. The fields are not known.
 
 ### pilot_aliases
 
-Stores the other names an organisation uses for its own record names (for example HSD for Diesel), kept only after a verified Repo-Pilot answer used them. Each row holds the organisation, the alias in lower case and the real name it stands for.
+Stores the other names an organisation uses for its own record names (for example HSD for Diesel), kept only after a user confirms the alias by choosing it in Repo-Pilot. Each row holds the organisation, the alias in lower case, the real name it stands for, who confirmed it and when.
 
 | Field | Type | Present |
 | --- | --- | --- |
@@ -5040,6 +5043,12 @@ Stores the emission factors of the value chain module.
 | `version` | integer | always |
 | `year` | integer | always |
 
+### vc_files
+
+Stores the details of each file a customer or supplier uploads in Value Chain (the supplier, the task, who uploaded it, the type and size). The file itself is kept in object storage.
+
+No documents yet. The fields are not known.
+
 ### vc_items
 
 Stores the items (parts) that customers buy from suppliers.
@@ -5183,3 +5192,7 @@ Stores the suppliers of the value chain module.
 | `status` | string | always |
 | `supplier_org_id` | string | some |
 | `updated_at` | string | some |
+
+## Descriptions without a collection
+
+- `pilot_metrics`: remove this entry or create the collection.

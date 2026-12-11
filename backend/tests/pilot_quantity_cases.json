@@ -1,0 +1,17 @@
+{"org_id": "pilot-test-org-0001", "user": {"id": "pilot-test-user", "email": "pilot-test@example.com", "role": "admin"}, "cases": [
+ {"id": "q01", "q": "Total diesel emissions at Plant 1 in 2025", "status": "verified", "values": ["176"], "forbidden": ["1,278", "999999"]},
+ {"id": "q02", "q": "Diesel emissions at Plant 11 in CY 2025", "status": "verified", "values": ["1,278"], "forbidden": ["176 tCO2e"]},
+ {"id": "q03", "q": "Total diesel emissions in 2025", "status": "verified", "values": ["1,454"]},
+ {"id": "q04", "q": "Dieesl emisions at Plant 1 in 2025", "status": "verified", "values": ["176"]},
+ {"id": "q05", "q": "Water recycled in June 2025", "status": "verified", "values": ["0.782"], "forbidden": ["780"]},
+ {"id": "q06", "q": "Total water withdrawal in 2025", "status": "verified", "values": ["3,678"]},
+ {"id": "q07", "q": "Waste generated and waste disposed in 2025", "status": "verified", "values": ["60", "24"], "forbidden": ["84 tonnes"]},
+ {"id": "q08", "q": "Percentage change in Plant 11 diesel emissions from H1 to H2 2025", "status": "verified", "values": ["5.8%"]},
+ {"id": "q09", "q": "Share of Plant 11 in total diesel emissions in 2025", "status": "verified", "values": ["87.9%"]},
+ {"id": "q10", "q": "Rank the facilities by diesel emissions in 2025", "status": "verified", "values": ["1,278", "176"]},
+ {"id": "q11", "q": "Diesel emissions in 2027", "status": "not_found"},
+ {"id": "q12", "q": "Plant 1 diesel emissions in December 2025", "status": "not_found", "values": ["not yet approved"]},
+ {"id": "q13", "q": "Diesel emissions per employee in 2025", "status": "not_found"},
+ {"id": "q14", "q": "Who approved our targets?", "status": null},
+ {"id": "q15", "q": "2025 mein Plant 1 ka diesel emission kitna tha", "status": "verified", "values": ["176"]}
+]}

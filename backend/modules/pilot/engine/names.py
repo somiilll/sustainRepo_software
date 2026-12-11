@@ -126,3 +126,12 @@ async def remember(org_id: str, aliases: list[dict]) -> None:
         await app_db.pilot_aliases.update_one({"org_id": org_id, "alias": a["alias"]}, {"$set": {"canonical": a["canonical"]}, "$setOnInsert": {"org_id": org_id, "alias": a["alias"]}}, upsert=True)
     if aliases:
         _CACHE.pop(org_id, None)
+
+
+async def confirm(org_id: str, word: str, canonical: str, user: str) -> None:
+    """An alias the user confirmed by choosing it: kept for the organisation with who confirmed it and when."""
+    from datetime import datetime, timezone
+    from .scoped import app_db
+    alias = " ".join(word.strip().lower().split())
+    await app_db.pilot_aliases.update_one({"org_id": org_id, "alias": alias}, {"$set": {"canonical": canonical, "confirmed_by": user, "confirmed_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}, "$setOnInsert": {"org_id": org_id, "alias": alias}}, upsert=True)
+    _CACHE.pop(org_id, None)

@@ -50,7 +50,8 @@ def _env_value(dataset: str, r: dict) -> tuple[float | None, str | None, str]:
 async def fetch(org_id: str, q: dict, months: set | None, whole: bool = False) -> dict:
     """Records that match the plan: rows in the canonical unit, reasons for records left out, and the count of records not yet approved."""
     db, ds = OrgDB(org_id), q["dataset"]
-    facs = {f["id"]: f["name"] async for f in db.find("facilities", None, {"id": 1, "name": 1})}
+    frows = [f async for f in db.find("facilities", None, {"id": 1, "name": 1, "reporting_frequency": 1})]
+    facs, freq = {f["id"]: f["name"] for f in frows}, {f["id"]: f.get("reporting_frequency") for f in frows}
     want_fac = [] if whole else [e["id"] for e in q["facilities"]]
     names = [] if whole else [e["name"] for e in q["sources"]]
     rows, excluded, drafts = [], Counter(), 0
@@ -76,7 +77,7 @@ async def fetch(org_id: str, q: dict, months: set | None, whole: bool = False) -
                 rows.append({"id": r["id"], "month": r["reporting_period"], "facility": facs.get(r.get("facility_id"), "Unknown facility"), "fid": r.get("facility_id"),
                              "source": r.get("fuel_type") or r.get("sub_category") or r.get("category"), "category": r.get("category"),
                              "scope": f"Scope {r['scope'][-1]}" if str(r.get("scope", "")).startswith("scope") else str(r.get("scope")), "kind": "ghg", "value": float(r["total_emissions"])})
-        return {"rows": rows, "excluded": excluded, "drafts": drafts, "facs": facs}
+        return {"rows": rows, "excluded": excluded, "drafts": drafts, "facs": facs, "freq": freq}
     query = {"is_current": {"$ne": False}, "category": ENV[ds]}
     if names:
         query["subcategory"] = {"$in": names}
@@ -103,7 +104,7 @@ async def fetch(org_id: str, q: dict, months: set | None, whole: bool = False) -
         else:
             rows.append({"id": r["id"], "month": month, "facility": facs.get(r.get("facility_id"), "Organisation level"), "fid": r.get("facility_id"), "source": r.get("subcategory"),
                          "category": r.get("category"), "scope": None, "kind": kind, "value": value * f})
-    return {"rows": rows, "excluded": excluded, "drafts": drafts, "facs": facs}
+    return {"rows": rows, "excluded": excluded, "drafts": drafts, "facs": facs, "freq": freq}
 
 
 def fmt(value: float, unit: str) -> str:
@@ -175,11 +176,10 @@ async def run(org_id: str, q: dict, today: date) -> dict:
     """Records, figures, coverage and the counts of records left out, for one planned query."""
     ds, unit = q["dataset"], CANON[q["dataset"]]
     out = {"query": q, "interpretation": _line(q), "items": [], "lines": [], "record_ids": [], "no_data": False, "unavailable": ""}
-    if q["operation"] == "intensity":
-        out["unavailable"] = "Intensity needs the same-period, same-site turnover or employee count. That calculation is not available yet."
-        return out
     allm = None if any(p["months"] is None for p in q["periods"]) else {m for p in q["periods"] for m in p["months"]}
     got = await fetch(org_id, q, allm)
+    if q["operation"] == "intensity":
+        return await _intensity(org_id, q, out, got, unit)
     whole = await fetch(org_id, q, allm, True) if q["operation"] == "share" else {"rows": []}
     rows = got["rows"]
     out["record_ids"] = [r["id"] for r in rows]
@@ -204,6 +204,63 @@ async def run(org_id: str, q: dict, today: date) -> dict:
         gone = sorted(n for i, n in got["facs"].items() if i not in withfac)
         if gone:
             out["lines"].append("No data for: " + ", ".join(gone) + ".")
+    if any(r["scope"] == "Scope 2" for r in rows):
+        out["lines"].append("Scope 2 is shown as stored. SustainRepo does not record whether it is location-based or market-based.")
+    if allm is not None:
+        expected = sorted(m for m in allm if m <= f"{today.year:04d}-{today.month:02d}")
+        for fid in sorted(withfac):
+            if got["freq"].get(fid) == "monthly":
+                gone = [m for m in expected if m not in {r["month"] for r in rows if r["fid"] == fid}]
+                if gone:
+                    out["lines"].append(f"{got['facs'][fid]} reports monthly but has no entry for: {', '.join(gone[:4])}{' and more' if len(gone) > 4 else ''}.")
+    cut = sum(got["excluded"].values())
+    if cut:
+        out["lines"].append(f"{cut} records excluded: " + ", ".join(f"{k} ({v})" for k, v in got["excluded"].items() if v) + ".")
+    if got["drafts"]:
+        out["lines"].append(f"{got['drafts']} records not yet approved are not included.")
+    return out
+
+
+async def _denominator(org_id: str, per: str, label: str) -> tuple[float | None, str, str]:
+    """(value, unit, reason it is not available) for the same reporting year, held for the whole organisation."""
+    db = OrgDB(org_id)
+    if per == "turnover":
+        d = await db.find_one("organization_financials", {"reporting_year": label})
+        if not d or not d.get("turnover"):
+            return None, "", f"no turnover is saved for {label}"
+        if (d.get("currency") or "INR") != "INR":
+            return None, "", f"turnover is saved in {d.get('currency')}, not rupees"
+        try:
+            return float(d["turnover"]) / 1e7, "₹ crore", ""
+        except ValueError:
+            return None, "", "the saved turnover is not a number"
+    r = await db.find_one("social_records", {"category": "Employees/Worker", "subcategory": "Employee Diversity", "is_current": {"$ne": False}, "status": {"$in": sorted(FINAL_ENV)}, "reporting_period.financial_year": label})
+    v = _num(((r or {}).get("field_values") or {}).get("no_of_employees"))
+    return (v, "employees", "") if v else (None, "", f"no employee count is saved for {label}")
+
+
+async def _intensity(org_id: str, q: dict, out: dict, got: dict, unit: str) -> dict:
+    """Amount per turnover or per employee. Same reporting year, same boundary (whole organisation) and same record status on both sides, or no figure."""
+    p = q["periods"][0] if len(q["periods"]) == 1 else None
+    if not p or p["type"] != "fy" or not p["label"].startswith("FY "):
+        out["unavailable"] = "An intensity needs exactly one financial year, because turnover and employee counts are saved for a whole financial year."
+    elif q["facilities"]:
+        out["unavailable"] = "Turnover and employee counts are saved for the whole organisation, so an intensity for one facility cannot be calculated."
+    elif not got["rows"]:
+        out["no_data"] = True
+    else:
+        den, dunit, why = await _denominator(org_id, q["per"], p["label"])
+        if den is None or den == 0:
+            out["unavailable"] = f"The intensity cannot be calculated: {why or 'the saved figure is zero'}."
+        else:
+            for kind in sorted({r["kind"] for r in got["rows"]}):
+                total = _total([r for r in got["rows"] if r["kind"] == kind])
+                tag = f" ({kind})" if q["dataset"] in ("water", "waste") else ""
+                sfx = "" if tag == "" else "_" + "".join(c for c in kind.lower() if c.isalnum())
+                out["items"] += [_item("amount" + sfx, f"Amount{tag}", total, unit, p["label"]), _item("per" + sfx, f"{'Turnover' if q['per'] == 'turnover' else 'Employees'}", den, dunit, p["label"]),
+                                 _item("intensity" + sfx, f"Intensity{tag}", total / den, f"{unit} per {dunit.replace('₹ crore', '₹ crore turnover') if q['per'] == 'turnover' else 'employee'}", p["label"])]
+            out["lines"].append("Amount: all facilities. " + ("Turnover: whole organisation, as saved in Organization Details (INR)." if q["per"] == "turnover" else "Employees: whole organisation, from the saved Employee Diversity record.") + " Same reporting year.")
+    out["record_ids"] = [r["id"] for r in got["rows"]]
     cut = sum(got["excluded"].values())
     if cut:
         out["lines"].append(f"{cut} records excluded: " + ", ".join(f"{k} ({v})" for k, v in got["excluded"].items() if v) + ".")

@@ -107,7 +107,7 @@ export default function Ask() {
     }, [past.data]);
     const ask = useMutation({
         mutationFn: ({ q, period }) => api.post("/ask", {
-            question: q, period: period ?? null, include_app_data: appData, mode: getMode(),
+            question: q, period: period ?? null, previous_id: thread.length ? thread[thread.length - 1].id : null, include_app_data: appData, mode: getMode(),
             doc_ids: scope === "custom" ? docIds : scope === "peers" ? peerIds : null, include_peers: scope === "all",
         }),
         onSuccess: (a) => {

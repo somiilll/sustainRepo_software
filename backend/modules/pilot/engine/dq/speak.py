@@ -75,7 +75,7 @@ async def answer(question: str, runs: list[dict], call_json, mode: str, tz_now: 
     usage, summary = [], None
     try:
         payload = [{"name": i["name"], "label": i["label"], "entity": i["entity"], "period": i["period"], "value": None if i["value"] is None else round(i["value"], 4), "unit": i["unit"], "unavailable": i["unavailable"]} for i in items.values()]
-        raw, u = await call_json(SYSTEM, f"Question: {question}\nResults:\n{json.dumps(payload, ensure_ascii=False)}", SCHEMA, mode=mode, feature="ask")
+        raw, u = await call_json(SYSTEM, f"Question: {question}\nResults:\n{json.dumps(payload, ensure_ascii=False)}", SCHEMA, max_tokens=1200, mode=mode, feature="ask")
         usage.append(u)
         if not check(raw["summary"], items, _spans(runs)):
             summary = PLACEHOLDER.sub(lambda m: _text(items[m.group(1)]), raw["summary"])
@@ -84,5 +84,6 @@ async def answer(question: str, runs: list[dict], call_json, mode: str, tz_now: 
     if summary is None:
         summary = _fallback(figures)
         notes.append("The text was written by code because the AI text was not available or did not pass the number check.")
+        base["text_by_code"] = True
     blocks[0]["text"] = ""
     return {**base, "notes": notes, "found": True, "status": "verified", "summary": summary, "blocks": blocks}, usage

@@ -1,7 +1,7 @@
 /** One answered question: the summary, blocks, source tags, and a note at the foot only when one is needed. */
 import { useState } from "react";
-import { Coins, Database, FileDown, FileText, Info, Loader2 } from "lucide-react";
-import { downloadFile } from "../api";
+import { Check, Coins, Database, FileDown, FileText, Info, Loader2, X } from "lucide-react";
+import { api, downloadFile } from "../api";
 import { groupSources, shortDoc } from "../lib/groups";
 import { BlockView, Cited } from "./Blocks";
 /** Status is shown only when a source is NOT confirmed; a confirmed source needs no label. */
@@ -23,6 +23,8 @@ export function AnswerCard({ answer, active, onPick, onChoose }) {
     const groups = groupSources(answer.sources);
     const manyDocs = new Set(groups.filter((g) => g.kind === "page").map((g) => g.doc_id)).size > 1;
     const [busy, setBusy] = useState(false);
+    const [verdict, setVerdict] = useState(answer.feedback?.verdict ?? null);
+    const rate = (v) => { setVerdict(v); api.post(`/answers/${answer.id}/feedback`, { verdict: v }).catch(() => setVerdict(null)); };
     const [err, setErr] = useState(null);
     const pack = async () => {
         setBusy(true);
@@ -43,7 +45,7 @@ export function AnswerCard({ answer, active, onPick, onChoose }) {
       </div>
       <div className="card p-5">
         {answer.interpretation?.length > 0 && (<div className="mb-3 space-y-1" data-testid="answer-interpretation">
-          {answer.interpretation.map((line) => (<p key={line} className="rounded-lg bg-mint/60 px-3 py-1.5 text-[12.5px] font-medium text-ink-soft">{line}</p>))}
+          {answer.interpretation.map((line) => (<div key={line} className="flex flex-wrap gap-1.5">{line.split(" · ").map((part, i) => (<span key={i} className="rounded-full bg-mint/70 px-2.5 py-1 text-[12px] font-medium text-ink-soft">{part}</span>))}</div>))}
         </div>)}
         <p className="whitespace-pre-line text-[15px] leading-relaxed text-ink">
           <Cited text={answer.summary} sources={answer.sources} onPick={onPick} active={active}/>
@@ -73,6 +75,11 @@ export function AnswerCard({ answer, active, onPick, onChoose }) {
                   {busy ? <Loader2 size={12} className="animate-spin"/> : <FileDown size={12}/>} Evidence pack
                 </button>)}
             </span>
+          </div>)}
+        {answer.found && (<div className="mt-3 flex items-center gap-2 text-[12px] text-ink-soft" data-testid="answer-feedback">
+            <span>Was this answer right?</span>
+            <button type="button" onClick={() => rate("correct")} data-testid="answer-correct" className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 ${verdict === "correct" ? "border-green-600 bg-mint text-green-800" : "border-line hover:bg-mint"}`}><Check size={12}/> Correct</button>
+            <button type="button" onClick={() => rate("wrong")} data-testid="answer-wrong" className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 ${verdict === "wrong" ? "border-red-600 bg-red-50 text-red-700" : "border-line hover:bg-red-50"}`}><X size={12}/> Wrong</button>
           </div>)}
         {err && <div className="mt-2 text-[12px] text-red-600">Could not create the evidence pack: {err}</div>}
         {notes.length > 0 && (<div className="mt-3 flex items-start gap-2 text-[12.5px] leading-snug text-ink-soft">

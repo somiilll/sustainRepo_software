@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 
 from ..adapters.base import get_adapter
 from ..ai import client as ai
-from ..core import blobs, credits, db
+from ..core import blobs, credits, db, retention
 from ..core.auth import User, assert_access, current_user, require_access, require_role
 from ..core.config import settings
 from ..engine import answer as answer_mod
@@ -21,6 +21,7 @@ from ..engine import appdata_ops as ops
 from ..engine import appdata_org as org_mod
 from ..engine import calc, figures as figures_mod, names as names_mod, periods as periods_mod
 from ..engine.dq import flow as quantity_flow
+from ..engine.dq import plan as quantity_plan
 from ..engine.scoped import OrgDB
 from ..engine.search import Index
 from .access import can_see
@@ -104,8 +105,9 @@ class Ask(BaseModel):
     question: str = Field(min_length=3, max_length=2000)
     doc_ids: list[str] | None = None          # search exactly these documents (peer reports included if named)
     include_app_data: bool = True
-    period: str | None = Field(default=None, max_length=40)      # a period picked from a clarifying question, used instead of reading one from the words
+    period: str | None = Field(default=None, max_length=120)      # a period picked from a clarifying question, used instead of reading one from the words
     mode: str = Field(default="standard", pattern="^(standard|deep)$")   # reasoning depth: Standard or Deep
+    previous_id: str | None = Field(default=None, max_length=40)      # the answer just before this one in the same chat, so "and for Fac2?" keeps the last plan
     include_peers: bool = False               # with no doc_ids: also search peer reports, not only the organisation's own
 
 
@@ -311,11 +313,23 @@ def pick_passages(ranked: list[tuple[dict, float]], top_k: int) -> list[dict]:
 async def ask(body: Ask, user: User = Depends(current_user)):
     await assert_access(user.org_id, "repo_pilot.internal_data_ai" if body.include_app_data else "repo_pilot.data_retrieval")
     await credits.require(user.org_id)
-    if body.period:
+    retention.purge_daily()
+    if (body.period or "").startswith("alias:"):      # the user confirmed that a word in the question is another name for one of their real names
+        word, _, canonical = body.period[6:].partition("=")
+        known = {v["name"] for v in (await quantity_plan.context(user.org_id))["handles"].values()}
+        if not word.strip() or canonical not in known:
+            raise HTTPException(400, "That name is not in your data")
+        await names_mod.confirm(user.org_id, word, canonical, user.email)
+        body.period = None
+    elif body.period:
         body.question = periods_mod.reword(body.question, body.period)
+    last = None
+    if body.previous_id:
+        prev = await db.get_doc("answers", user.org_id, body.previous_id)
+        last = ((prev or {}).get("internal_data") or {}).get("raw_queries") if prev and can_see(prev, user) else None
     if body.include_app_data:      # quantity questions (totals, changes, shares, ranks) are answered by code from the records; anything else goes on to the other readers
         quick = await quantity_flow.try_answer(body.question, body.mode, user, await _fiscal_start(user.org_id), _store_answer,
-                                               {"question": body.question, "title": body.question[:120], "doc_ids": body.doc_ids, "include_app_data": True, "include_peers": body.include_peers, "mode": body.mode, "passages_shown": []})
+                                               {"question": body.question, "title": body.question[:120], "doc_ids": body.doc_ids, "include_app_data": True, "include_peers": body.include_peers, "mode": body.mode, "passages_shown": []}, last)
         if quick:
             return quick
     candidates, plan = await _candidates(user, body)
@@ -357,14 +371,65 @@ async def ask(body: Ask, user: User = Depends(current_user)):
     raw, typed, bad = figures_mod.render(raw, values)
     result = await asyncio.to_thread(answer_mod.check_answer, raw, shown, words)
     result["partial"] = bool(cut)
-    if result["status"] == "verified" and plan.get("alias_candidates"):
-        await names_mod.remember(user.org_id, plan["alias_candidates"])
     if (typed or bad) and result["found"]:
         result["status"] = "check"
         result["notes"] = [*result["notes"], "Some figures were typed by the AI instead of copied by the system: " + ", ".join(typed or bad) + "."]
     row = await _store_answer(user.org_id, {**base, **result, "ai": usage}, user.email)
     event = await credits.record_ai(user.org_id, user.email, "repo_pilot.ask", usage, body.question, row["id"])
     return {**row, "credits": event["credits"] if event else 0}
+
+
+# ---------- feedback, aliases, metrics ----------
+
+class Feedback(BaseModel):
+    verdict: str = Field(pattern="^(correct|wrong)$")
+    comment: str | None = Field(default=None, max_length=1000)
+
+
+@router.post("/answers/{answer_id}/feedback", dependencies=[Depends(require_access("repo_pilot"))])
+async def give_feedback(answer_id: str, body: Feedback, user: User = Depends(current_user)):
+    """The user marks an answer Correct or Wrong. Wrong answers are collected for the evaluation set."""
+    row = await db.get_doc("answers", user.org_id, answer_id)
+    if not can_see(row, user):
+        raise HTTPException(404, "Answer not found")
+    await db.update_doc("answers", user.org_id, answer_id, {"feedback": {"verdict": body.verdict, "comment": body.comment, "by": user.email, "at": db.now()}}, user.email)
+    return {"verdict": body.verdict}
+
+
+@router.get("/feedback/wrong", dependencies=[Depends(require_access("repo_pilot"))])
+async def wrong_answers(user: User = Depends(require_role())):
+    """Questions marked Wrong, with the plan that was used, for adding to the evaluation set."""
+    rows = await db.list_docs("answers", user.org_id, {"feedback.verdict": "wrong"})
+    return [{"id": r["id"], "question": r["question"], "comment": r["feedback"].get("comment"), "by": r["feedback"].get("by"), "plan": (r.get("internal_data") or {}).get("raw_queries"), "summary": r.get("summary")} for r in rows]
+
+
+@router.get("/aliases", dependencies=[Depends(require_access("repo_pilot"))])
+async def list_aliases(user: User = Depends(require_role())):
+    return [a async for a in OrgDB(user.org_id).find("pilot_aliases")]
+
+
+@router.delete("/aliases/{alias}", dependencies=[Depends(require_access("repo_pilot"))])
+async def remove_alias(alias: str, user: User = Depends(require_role())):
+    """Undo a saved alias."""
+    gone = await db.col("aliases").delete_one({"org_id": user.org_id, "alias": alias.strip().lower()})
+    names_mod._CACHE.pop(user.org_id, None)
+    if not gone.deleted_count:
+        raise HTTPException(404, "Alias not found")
+    return {"deleted": True}
+
+
+@router.get("/metrics", dependencies=[Depends(require_access("repo_pilot"))])
+async def metrics(user: User = Depends(require_role())):
+    """Rates for the questions of this organisation: clarify, disagreement, retry, out-of-scope, Wrong, and average time and tokens."""
+    rows = await db.list_docs("metrics", user.org_id)
+    n = len(rows) or 1
+    rate = lambda f: round(sum(1 for r in rows if f(r)) / n, 3)
+    answers = await db.list_docs("answers", user.org_id, {"feedback": {"$exists": True}})
+    return {"questions": len(rows), "clarify_rate": rate(lambda r: r["outcome"] == "clarify"), "disagreement_rate": rate(lambda r: r["outcome"] == "period_disagreement"),
+            "retry_rate": rate(lambda r: r.get("retries")), "out_of_scope_rate": rate(lambda r: r["outcome"] == "out_of_scope"), "path_failed_rate": rate(lambda r: r["outcome"] in ("path_failed", "planner_failed")),
+            "text_by_code_rate": rate(lambda r: r.get("text_by_code")), "answered_while_unsure_rate": rate(lambda r: r.get("unsure")),
+            "wrong_rate": round(sum(1 for a in answers if a["feedback"]["verdict"] == "wrong") / (len(answers) or 1), 3), "feedback_count": len(answers),
+            "avg_seconds": round(sum(r["elapsed_ms"] for r in rows) / n / 1000, 1), "avg_tokens": round(sum(r.get("input_tokens", 0) + r.get("output_tokens", 0) for r in rows) / n)}
 
 
 # ---------- credits ----------
