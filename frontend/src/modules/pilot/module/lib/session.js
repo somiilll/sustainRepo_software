@@ -4,7 +4,7 @@
  * and "New question" clears it. The host calls clearPilotSession() on sign-out.
  */
 import { useCallback, useState } from "react";
-const fresh = () => ({ thread: [], picked: null, question: "", chosen: null, docIds: [], appData: true });
+const fresh = () => ({ thread: [], picked: null, question: "", chosen: null, docIds: [], appData: true, sessionId: null });
 let session = fresh();
 export function clearPilotSession() {
     session = fresh();

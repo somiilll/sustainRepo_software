@@ -111,6 +111,7 @@ class Ask(BaseModel):
     period: str | None = Field(default=None, max_length=120)      # a period picked from a clarifying question, used instead of reading one from the words
     mode: str = Field(default="standard", pattern="^(standard|deep)$")   # reasoning depth: Standard or Deep
     previous_id: str | None = Field(default=None, max_length=40)      # the answer just before this one in the same chat, so "and for Fac2?" keeps the last plan
+    session_id: str | None = Field(default=None, max_length=60)      # the chat this question belongs to; History groups by it
     details: list[dict] | None = Field(default=None, max_length=4)      # the answers of the details form: [{key, value}], joined to the question once
     include_peers: bool = False               # with no doc_ids: also search peer reports, not only the organisation's own
 
@@ -315,6 +316,15 @@ def pick_passages(ranked: list[tuple[dict, float]], top_k: int) -> list[dict]:
 
 @router.post("/ask", dependencies=[Depends(require_access("repo_pilot"))])
 async def ask(body: Ask, user: User = Depends(current_user)):
+    """One question of a chat session: the answer is saved with the session it belongs to."""
+    row = await _ask_inner(body, user)
+    if body.session_id and isinstance(row, dict) and row.get("id") and not row.get("session_id"):
+        await db.update_doc("answers", user.org_id, row["id"], {"session_id": body.session_id}, user.email)
+        row = {**row, "session_id": body.session_id}
+    return row
+
+
+async def _ask_inner(body: Ask, user: User):
     await assert_access(user.org_id, "repo_pilot.internal_data_ai" if body.include_app_data else "repo_pilot.data_retrieval")
     await credits.require(user.org_id)
     retention.purge_daily()
@@ -417,7 +427,11 @@ async def edit_chip(body: ChipEdit, user: User = Depends(current_user)):
     started = time.monotonic()
     result, usage = await quantity_flow.compute(prev["question"], prev.get("mode") or "standard", user.org_id, edited, now, start)
     base = {"question": prev["question"], "title": prev["question"][:100] + " (edited)", "doc_ids": None, "include_app_data": True, "include_peers": False, "mode": prev.get("mode") or "standard", "passages_shown": []}
-    return await quantity_flow.save(prev["question"], user, _store_answer, base, edited, result, usage, [], 0, started, None)
+    row = await quantity_flow.save(prev["question"], user, _store_answer, base, edited, result, usage, [], 0, started, None)
+    if isinstance(row, dict) and row.get("id") and prev.get("session_id"):
+        await db.update_doc("answers", user.org_id, row["id"], {"session_id": prev["session_id"]}, user.email)
+        row = {**row, "session_id": prev["session_id"]}
+    return row
 
 
 # ---------- feedback, aliases, metrics ----------
@@ -511,17 +525,93 @@ async def list_answers(deleted: bool = False, user: User = Depends(current_user)
              "title": r.get("title") or r["question"][:120], "pinned": bool(r.get("pinned"))} for r in rows]
 
 
+class Edit(BaseModel):
+    title: str | None = Field(default=None, min_length=1, max_length=120)
+    pinned: bool | None = None
+
+
+def _sid(r: dict) -> str:
+    return r.get("session_id") or r["id"]
+
+
+async def _session_rows(user: User, sid: str, deleted: bool = False) -> list[dict]:
+    rows = await db.list_docs("answers", user.org_id, sort="created_at")
+    return [r for r in rows if _sid(r) == sid and (user.role == "admin" or r.get("created_by") == user.email) and bool(r.get("deleted_at")) == deleted]
+
+
+@router.get("/sessions", dependencies=[Depends(require_access("repo_pilot"))])
+async def list_sessions(deleted: bool = False, user: User = Depends(current_user)):
+    """History as chat sessions, each holding its questions. Administrators see the whole organisation; everyone else sees their own."""
+    if deleted and user.role != "admin":
+        raise HTTPException(403, "Only administrators can see deleted chats")
+    rows = [r for r in await db.list_docs("answers", user.org_id, sort="created_at")
+            if (user.role == "admin" or r.get("created_by") == user.email) and bool(r.get("deleted_at")) == deleted]
+    grouped: dict = {}
+    for r in rows:
+        grouped.setdefault(_sid(r), []).append(r)
+    out = []
+    for sid, items in grouped.items():
+        first, last = items[0], items[-1]
+        out.append({"id": sid, "title": first.get("title") or first["question"][:120], "pinned": any(i.get("pinned") for i in items), "created_by": first["created_by"], "created_at": first["created_at"],
+                    "updated_at": last["created_at"], "deleted_at": last.get("deleted_at"), "deleted_by": last.get("deleted_by"), "last_answer_id": last["id"],
+                    "questions": [{"id": i["id"], "question": i["question"], "status": i.get("status"), "found": i.get("found"), "created_at": i["created_at"]} for i in items]})
+    return sorted(out, key=lambda s: s["updated_at"], reverse=True)
+
+
+@router.get("/sessions/{sid}", dependencies=[Depends(require_access("repo_pilot"))])
+async def get_session(sid: str, user: User = Depends(current_user)):
+    """Every question of one chat, in the order asked."""
+    rows = await _session_rows(user, sid)
+    if not rows:
+        raise HTTPException(404, "Chat not found")
+    return {"id": sid, "answers": [{**r, "title": r.get("title") or r["question"][:120]} for r in rows]}
+
+
+@router.patch("/sessions/{sid}", dependencies=[Depends(require_access("repo_pilot"))])
+async def edit_session(sid: str, body: Edit, user: User = Depends(current_user)):
+    """Rename a chat (the name is kept on its first question) and/or pin it to the top of History."""
+    rows = await _session_rows(user, sid)
+    if not rows:
+        raise HTTPException(404, "Chat not found")
+    if body.title is None and body.pinned is None:
+        raise HTTPException(422, "Nothing to change")
+    title = " ".join((body.title or "").split())
+    if body.title is not None and not title:
+        raise HTTPException(400, "The name cannot be empty")
+    for n, r in enumerate(rows):
+        change = {**({"title": title} if body.title is not None and n == 0 else {}), **({"pinned": body.pinned} if body.pinned is not None else {})}
+        if change:
+            await db.update_doc("answers", user.org_id, r["id"], change, user.email)
+    return {"id": sid}
+
+
+@router.delete("/sessions/{sid}", dependencies=[Depends(require_access("repo_pilot"))])
+async def delete_session(sid: str, user: User = Depends(current_user)):
+    """Remove a chat from History. Its questions are kept for the administrators (audit) and can be restored by them."""
+    rows = await _session_rows(user, sid)
+    if not rows:
+        raise HTTPException(404, "Chat not found")
+    for r in rows:
+        await db.update_doc("answers", user.org_id, r["id"], {"deleted_at": db.now(), "deleted_by": user.email, "pinned": False}, user.email)
+    return {"deleted": True}
+
+
+@router.post("/sessions/{sid}/restore", dependencies=[Depends(require_access("repo_pilot"))])
+async def restore_session(sid: str, user: User = Depends(require_role())):
+    rows = await _session_rows(user, sid, deleted=True)
+    if not rows:
+        raise HTTPException(404, "Deleted chat not found")
+    for r in rows:
+        await db.update_doc("answers", user.org_id, r["id"], {"deleted_at": None, "deleted_by": None}, user.email)
+    return {"restored": True}
+
+
 @router.get("/answers/{answer_id}", dependencies=[Depends(require_access("repo_pilot"))])
 async def get_answer(answer_id: str, user: User = Depends(current_user)):
     row = await db.get_doc("answers", user.org_id, answer_id)
     if not can_see(row, user):
         raise HTTPException(404, "Answer not found")
     return {**row, "title": row.get("title") or row["question"][:120]}
-
-
-class Edit(BaseModel):
-    title: str | None = Field(default=None, min_length=1, max_length=120)
-    pinned: bool | None = None
 
 
 @router.patch("/answers/{answer_id}", dependencies=[Depends(require_access("repo_pilot"))])

@@ -1384,3 +1384,9 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 - Two-axis: planner emits two queries (emissions + activity, same filters/grouping); `speak._combo` merges them into one `combo` block (`y2`); `Blocks.jsx` draws bars (left axis) + line (right axis).
 - Deep links: record `link` is `/ghg/scopeN?edit=<id>` (existing Emissions page deep link) or `/environment/<energy|water|waste>?record=<id>` (new effect in `ESGRecordsDataEntry.js` opens the entry read-only; toast if not in the current list).
 - Peers: `engine/dq/peers_answer.py` answers "compare with peers/benchmark" by code from saved peer reports (`peers_companies`) + own KPIs via `peers/compare.build`; needs `peer_benchmarking` entitlement; says why when nothing is comparable (ORG1: no own data for the peers' FY 2025-2026).
+
+## Update 2026-12-11: Repo-Pilot chat sessions, peer year coverage, peer bar chart (NOT tested, per user)
+- History sidebar now lists chat sessions, each holding its questions. `answers.session_id` is set by `/api/pilot/ask` (client keeps one id per chat; "New chat" starts another; chip re-runs join the source answer's session). Older answers without it are one-question chats.
+- New routes: `GET /api/pilot/sessions[?deleted=true]`, `GET|PATCH|DELETE /api/pilot/sessions/{sid}`, `POST /api/pilot/sessions/{sid}/restore`. Opening a chat reloads all its questions. Rename/pin/delete apply to the whole chat; evidence pack is per question.
+- Peer comparisons (`dq/peers_answer.py`): a "Years covered" table (your figures vs peer reports per FY, with "Can compare"); the year defaults to the latest one both sides cover; "which years do you cover" questions answer with the table only; a bar chart of the KPI named in the question (else first comparable KPI) comes before the full table.
+- Current data: own figures exist for FY 2026-27, peer reports for FY 2025-26, so no year overlaps yet and comparisons correctly say so.

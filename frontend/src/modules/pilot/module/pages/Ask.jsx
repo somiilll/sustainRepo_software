@@ -80,6 +80,7 @@ export default function Ask() {
     // These survive moving to another section and coming back (see lib/session.ts)
     const [thread, setThread] = useSessionState("thread");
     const [picked, setPicked] = useSessionState("picked");
+    const [sessionId, setSessionId] = useSessionState("sessionId");
     const [question, setQuestion] = useSessionState("question");
     const [chosen, setChosen] = useSessionState("chosen"); // null until the person picks: then it follows what exists
     const [docIds, setDocIds] = useSessionState("docIds");
@@ -99,22 +100,26 @@ export default function Ask() {
     const peerIds = ready.filter((d) => d.peers?.length).map((d) => d.id);
     // Opening a past answer from History shows it as the thread.
     const past = useQuery({ queryKey: ["answer", answerId], queryFn: () => api.get(`/answers/${answerId}`), enabled: !!answerId });
+    // The chat the opened answer belongs to: all its questions come back, and new ones join it.
+    const chatId = past.data ? (past.data.session_id ?? past.data.id) : null;
+    const chat = useQuery({ queryKey: ["session", chatId], queryFn: () => api.get(`/sessions/${chatId}`), enabled: !!chatId });
     useEffect(() => {
-        if (past.data) {
-            setThread([past.data]);
+        if (chat.data) {
+            setThread(chat.data.answers);
+            setSessionId(chat.data.id);
             setPicked(null);
         }
-    }, [past.data]);
+    }, [chat.data]);
     const ask = useMutation({
         mutationFn: ({ q, period, chip, details }) => chip ? api.post("/ask/chip", chip) : api.post("/ask", {
-            question: q, period: period ?? null, details: details ?? null, previous_id: thread.length ? thread[thread.length - 1].id : null, include_app_data: appData, mode: getMode(),
+            session_id: sessionId ?? setNewSession(), question: q, period: period ?? null, details: details ?? null, previous_id: thread.length ? thread[thread.length - 1].id : null, include_app_data: appData, mode: getMode(),
             doc_ids: scope === "custom" ? docIds : scope === "peers" ? peerIds : null, include_peers: scope === "all" || /\b(peers?|compar\w*|benchmark\w*|competitors?)\b/i.test(q ?? ""),
         }),
         onSuccess: (a) => {
             setThread((t) => [...t, a]);
             setPicked(a.sources.length ? { id: a.id, n: 1 } : null);
             qc.invalidateQueries({ queryKey: ["usage"] });
-            qc.invalidateQueries({ queryKey: ["answers"] });
+            qc.invalidateQueries({ queryKey: ["sessions"] });
         },
     });
     useEffect(() => { end.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [thread.length, ask.isPending]);
@@ -136,13 +141,15 @@ export default function Ask() {
     const choose = (a, period) => { if (!ask.isPending)
         ask.mutate({ q: a.question, period }); };
     const submit = (e) => { e.preventDefault(); send(question); };
-    const reset = () => { setThread([]); setPicked(null); setQuestion(""); ask.reset(); setUploading(false); if (answerId)
+    const newId = () => globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
+    const setNewSession = () => { const id = newId(); setSessionId(id); return id; };
+    const reset = () => { setSessionId(null); setThread([]); setPicked(null); setQuestion(""); ask.reset(); setUploading(false); if (answerId)
         nav("/pilot"); };
     const [uploading, setUploading] = useState(false);
     const activeId = thread.length ? thread[thread.length - 1].id : null;
     const pickedAnswer = picked ? thread.find((a) => a.id === picked.id) : undefined;
     return (<div className="flex h-full min-h-0">
-      <HistoryRail activeId={activeId} onNew={reset} onDeleted={(id) => { if (thread.some((a) => a.id === id))
+      <HistoryRail activeId={sessionId ?? (thread[0]?.session_id ?? thread[0]?.id)} onNew={reset} onDeleted={(sid) => { if (thread.some((a) => (a.session_id ?? a.id) === sid))
         reset(); }}/>
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <PageHeader icon={<Bot size={22}/>} title="Repo-Pilot" subtitle="Answers from your documents and SustainRepo data, each with proof." actions={<>
