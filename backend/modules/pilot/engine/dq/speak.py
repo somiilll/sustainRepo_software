@@ -49,6 +49,16 @@ def check(text: str, items: dict, spans: list[str]) -> list[str]:
     return bad + (["a number was typed outside a placeholder"] if re.search(r"\d", rest) else [])
 
 
+def _chart(r: dict, n: int) -> dict | None:
+    """A bar or line block for a ranking, breakdown or monthly trend of one kind of quantity. The chart view can be switched to a table."""
+    q, series = r["query"], [i for i in r["items"] if i["entity"]]
+    if q["operation"] not in ("trend", "breakdown", "rank") or len(series) < 2 or len({i["label"] for i in series}) != 1 or any(i["value"] is None for i in series):
+        return None
+    head = {"month": "Month", "facility": "Facility", "source": "Source", "scope": "Scope", "category": "Category"}.get(q["group_by"], "Item")
+    return {"type": "line" if q["operation"] == "trend" and len(series) >= 3 else "bar", "title": f"{series[0]['label']} by {head.lower()}", "text": f"{r['interpretation']}", "columns": [head, f"{series[0]['label']} ({series[0]['unit']})"],
+            "rows": [[i["entity"], fmt(i["value"], "")] for i in series], "sources": [n], "unverified_numbers": []}
+
+
 def _fallback(runs: list[dict]) -> str:
     return "\n".join(f"{i['label']}{' — ' + i['entity'] if i['entity'] else ''}{' (' + i['period'] + ')' if i['period'] else ''}: {_text(i)}." for r in runs for i in r["items"])
 
@@ -71,8 +81,13 @@ async def answer(question: str, runs: list[dict], call_json, mode: str, tz_now: 
     if not figures:
         why = " ".join(r["unavailable"] for r in runs if r["unavailable"]) or "SustainRepo has no approved records for this question."
         return {**base, "found": False, "status": "not_found", "summary": why, "blocks": []}, []
-    rows = [[i["label"], i["entity"], i["period"], _text(i)] for r in figures for i in r["items"]]
-    blocks = [{"type": "table", "title": "Calculated figures", "text": "", "columns": ["Measure", "Entity", "Period", "Value"], "rows": rows, "sources": list(range(1, len(sources) + 1)), "unverified_numbers": []}]
+    blocks, plain = [], []
+    for n, r in enumerate(figures, 1):
+        chart = _chart(r, n)
+        blocks.append(chart) if chart else plain.append((n, r))
+    if plain:
+        rows = [[i["label"], i["entity"], i["period"], _text(i)] for _, r in plain for i in r["items"]]
+        blocks.append({"type": "table", "title": "Calculated figures", "text": "", "columns": ["Measure", "Entity", "Period", "Value"], "rows": rows, "sources": [n for n, _ in plain], "unverified_numbers": []})
     usage, summary = [], None
     try:
         payload = [{"name": i["name"], "label": i["label"], "entity": i["entity"], "period": i["period"], "value": None if i["value"] is None else round(i["value"], 4), "unit": i["unit"], "unavailable": i["unavailable"]} for i in items.values()]

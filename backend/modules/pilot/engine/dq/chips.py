@@ -42,7 +42,7 @@ async def build(org_id: str, queries: list[dict], start: int, today: date) -> li
             chips.append({"key": f"period{i}", "label": f"{p['label']} ({p['text']})" if p["months"] else p["label"], "options": [*opts, {"value": "all", "label": "All periods"}]})
         chips.append({"key": "operation", "label": OP_WORDS[q["operation"]] + (f" by {q['group_by']}" if q["group_by"] not in ("none", "month") else ""),
                       "options": [{"value": o, "label": OP_WORDS[o] + (" by facility" if o == "breakdown" else "")} for o in SWITCH] if q["operation"] in SWITCH else None})
-        chips.append({"key": "unit", "label": CANON[q["dataset"]], "options": None})
+        chips.append({"key": "unit", "label": q.get("display_unit") or CANON[q["dataset"]], "options": None})
         chips.append({"key": "status", "label": "Approved and draft records" if q.get("include_drafts") else "Approved records",
                       "options": [{"value": "approved", "label": "Approved records"}, {"value": "drafts", "label": "Approved and draft records"}]})
         out.append(chips)

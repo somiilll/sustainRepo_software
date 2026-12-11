@@ -1,6 +1,8 @@
 """Finds the records for a checked plan, converts their units, and calculates every figure in code."""
 from __future__ import annotations
 
+import calendar
+import re
 from collections import Counter, defaultdict
 from datetime import date
 
@@ -9,6 +11,7 @@ from ..scoped import OrgDB
 from .plan import ENV
 
 CANON = {"ghg": "tCO2e", "energy": "GJ", "water": "kL", "waste": "tonnes"}
+SMALL = {"water": ("Litres", 10), "waste": ("kg", 1)}      # (smaller unit, below this many canonical units)
 UNIT_KIND = {"energy": "energy", "water": "water", "waste": "mass"}
 FINAL_EMISSION = {None, "not_required", "approved"}
 FINAL_ENV = {"completed", "approved"}
@@ -157,7 +160,7 @@ def _calc(q: dict, op: str, by: dict, unit: str, what: str, sfx: str, whole_rows
             if op == "rank":
                 order = order[: q["top_n"] or 5]
             pre = {"rank": "r", "trend": "m"}.get(op, "g")
-            items += [_item(f"{pre}{i}{sfx}", what, v, unit, label, k) for i, (k, v) in enumerate(order, 1)]
+            items += [_item(f"{pre}{i}{sfx}", what, v, unit, label, pretty(k)) for i, (k, v) in enumerate(order, 1)]
             items.append(_item("total" + sfx, f"Total {what}", _total(rows), unit, label))
         elif op == "average":
             n = len({r["month"] for r in rows})
@@ -167,17 +170,23 @@ def _calc(q: dict, op: str, by: dict, unit: str, what: str, sfx: str, whole_rows
     return items
 
 
+def pretty(key: str) -> str:
+    """2026-05 as May 2026; any other key as it is."""
+    return f"{calendar.month_name[int(key[5:])]} {key[:4]}" if re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", key or "") else key
+
+
 def _line(q: dict) -> str:
     who = ", ".join(e["name"] for e in q["facilities"]) or "All facilities"
     src = ", ".join(e["name"] for e in q["sources"]) or {"ghg": "All emission sources", "energy": "All energy", "water": "All water", "waste": "All waste"}[q["dataset"]]
     when = " and ".join(f"{p['label']} ({p['text']})" if p["months"] else p["label"] for p in q["periods"])
     scope = (", ".join(q["scopes"]) + " · ") if q["scopes"] else ""
-    return " · ".join([src, who, scope + when, OP_WORDS[q["operation"]] + (f" by {q['group_by']}" if q["group_by"] not in ("none", "month") else ""), CANON[q["dataset"]], "Approved and draft records" if q.get("include_drafts") else "Approved records"])
+    return " · ".join([src, who, scope + when, OP_WORDS[q["operation"]] + (f" by {q['group_by']}" if q["group_by"] not in ("none", "month") else ""), q.get("display_unit") or CANON[q["dataset"]], "Approved and draft records" if q.get("include_drafts") else "Approved records"])
 
 
 async def run(org_id: str, q: dict, today: date) -> dict:
     """Records, figures, coverage and the counts of records left out, for one planned query."""
     ds, unit = q["dataset"], CANON[q["dataset"]]
+    q["display_unit"] = unit
     out = {"query": q, "interpretation": _line(q), "items": [], "lines": [], "record_ids": [], "no_data": False, "unavailable": ""}
     allm = None if any(p["months"] is None for p in q["periods"]) else {m for p in q["periods"] for m in p["months"]}
     got = await fetch(org_id, q, allm)
@@ -193,10 +202,23 @@ async def run(org_id: str, q: dict, today: date) -> dict:
         for i, kind in enumerate(kinds):
             kr = [r for r in rows if r["kind"] == kind]
             by = {p["label"]: [r for r in kr if p["months"] is None or r["month"] in p["months"]] for p in q["periods"]}
-            what = f"{ds} ({kind})" if ds in ("water", "waste") else {"ghg": "emissions", "energy": "energy"}[ds]
+            what = f"{ds} {kind.lower()}" if ds in ("water", "waste") else {"ghg": "emissions", "energy": "energy"}[ds]
             out["items"] += _calc(q, q["operation"], by, unit, what, "" if len(kinds) == 1 else f"_k{i + 1}", [r for r in whole["rows"] if r["kind"] == kind])
+        months = sorted({r["month"] for r in rows})
+        names = [pretty(m) for m in months]
+        span = ", ".join(names[:-1]) + " and " + names[-1] if len(names) > 1 and len(names) <= 6 else names[0] if len(names) == 1 else f"{names[0]} to {names[-1]} ({len(names)} months)"
+        out["lines"].insert(0, f"Based on {len(rows)} {'record' if len(rows) == 1 else 'records'} for {span}.")
         if len(kinds) > 1:
             out["lines"].append("These are different kinds of quantity, so they are shown separately and never added together: " + ", ".join(kinds) + ".")
+    small, limit = SMALL.get(ds, (None, 0))
+    if small and out["items"]:      # small figures read better in litres or kilograms
+        vals = [abs(i["value"]) for i in out["items"] if i["unit"] == unit and i["value"]]
+        if vals and max(vals) < limit:
+            for i in out["items"]:
+                if i["unit"] == unit and i["value"] is not None:
+                    i["value"], i["unit"] = i["value"] * 1000, small
+            q["display_unit"] = small
+            out["interpretation"] = _line(q)
     if allm is not None:
         expected = sorted(m for m in allm if m <= f"{today.year:04d}-{today.month:02d}")
         have = {r["month"] for r in rows}
