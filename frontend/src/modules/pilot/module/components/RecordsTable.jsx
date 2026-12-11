@@ -4,7 +4,7 @@ import { ChevronRight, Loader2 } from "lucide-react";
 import { api } from "../api";
 const fmtMonth = (m) => /^\d{4}-\d{2}$/.test(m) ? new Date(`${m}-01T00:00:00`).toLocaleString("en-GB", { month: "short", year: "numeric" }) : m;
 export function RecordsTable({ sources }) {
-    const rows = sources.flatMap((s) => s.records ?? []);
+    const rows = [...new Map(sources.flatMap((s) => s.records ?? []).map((r) => [r.id, r])).values()];
     const [open, setOpen] = useState(null);
     const [detail, setDetail] = useState({});
     if (!rows.length)

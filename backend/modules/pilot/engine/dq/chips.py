@@ -29,11 +29,11 @@ GROUP_LABEL = {"none": "No grouping", "facility": "By facility", "source": "By s
 KEEP = "__keep__"
 
 
-def _chip(key: str, label: str, options: list[dict] | None, hint: str = "") -> dict:
+def _chip(key: str, label: str, options: list[dict] | None, hint: str = "", default: bool = False) -> dict:
     """options None means read-only. The current choice is always in the list under the same label as the chip."""
     if options is not None and all(o["label"] != label for o in options):
         options = [{"value": KEEP, "label": label}, *options]
-    return {"key": key, "label": label, "options": options, "hint": hint}
+    return {"key": key, "label": label, "options": options, "hint": hint, "default": default}
 
 
 async def build(org_id: str, queries: list[dict], start: int, today: date) -> list[list[dict]]:
@@ -43,15 +43,15 @@ async def build(org_id: str, queries: list[dict], start: int, today: date) -> li
     out = []
     for q in queries:
         ds = q["dataset"]
-        chips = [_chip("dataset", {"ghg": "Emissions", "energy": "Energy", "water": "Water", "waste": "Waste"}[ds], None)]
+        chips = [] if ds == "ghg" else [_chip("dataset", {"energy": "Energy", "water": "Water", "waste": "Waste"}[ds], None)]
         if facs:
-            chips.append(_chip("facility", ", ".join(e["name"] for e in q["facilities"]) or "All facilities", [{"value": "", "label": "All facilities"}, *({"value": f["id"], "label": f["name"]} for f in facs)]))
+            chips.append(_chip("facility", ", ".join(e["name"] for e in q["facilities"]) or "All facilities", [{"value": "", "label": "All facilities"}, *({"value": f["id"], "label": f["name"]} for f in facs)], default=not q["facilities"]))
         srcs = _src(ctx, ds)
         if srcs:
             every = "All sources" if ds == "ghg" else f"All {ds}"
-            chips.append(_chip("source", ", ".join(e["name"] for e in q["sources"]) or every, [{"value": "", "label": every}, *({"value": s["name"], "label": s["name"]} for s in srcs)]))
+            chips.append(_chip("source", ", ".join(e["name"] for e in q["sources"]) or every, [{"value": "", "label": every}, *({"value": s["name"], "label": s["name"]} for s in srcs)], default=not q["sources"]))
         if ds == "ghg":
-            chips.append(_chip("scope", ", ".join(q["scopes"]) or "All scopes", [{"value": "", "label": "All scopes"}, *({"value": s, "label": s} for s in ("Scope 1", "Scope 2", "Scope 3"))]))
+            chips.append(_chip("scope", ", ".join(q["scopes"]) or "All scopes", [{"value": "", "label": "All scopes"}, *({"value": s, "label": s} for s in ("Scope 1", "Scope 2", "Scope 3"))], default=not q["scopes"]))
             chips.append(_chip("measure", "Quantity used" if q.get("measure") == "activity" else "Emissions", [{"value": "emissions", "label": "Emissions"}, {"value": "activity", "label": "Quantity used"}]))
         for i, p in enumerate(q["periods"]):
             opts = [{"value": f"fy:{y}", "label": dqp.resolve({"type": "fy", "year": y}, today, start)["label"]} for y in _years(today, start)]
@@ -59,15 +59,15 @@ async def build(org_id: str, queries: list[dict], start: int, today: date) -> li
         chips.append(_chip("operation", OP_WORDS[q["operation"]], None))
         if q["operation"] in SWITCH:
             groups = ["none", "facility", "source", "month", *(["scope", "category"] if ds == "ghg" else [])]
-            chips.append(_chip("group", GROUP_LABEL[q["group_by"]] if q["group_by"] in GROUP_LABEL else "No grouping", [{"value": g, "label": GROUP_LABEL[g]} for g in groups]))
+            chips.append(_chip("group", GROUP_LABEL[q["group_by"]] if q["group_by"] in GROUP_LABEL else "No grouping", [{"value": g, "label": GROUP_LABEL[g]} for g in groups], default=q["group_by"] == "none"))
         elif q["operation"] == "breakdown" and q.get("group_by2", "none") != "none":
             chips.append(_chip("group", GROUP_LABEL[q["group_by"]], None))
             chips.append(_chip("group2", f"then {GROUP_LABEL[q['group_by2']].lower()}", None))
         shown = q.get("display_unit") or CANON[ds]
         ukey = next((g for g, v in UNITS.items() if shown in v), None) if ds == "ghg" and q.get("measure") == "activity" else ds
         ok = [u for u in UNITS[ukey] if pu.unit_factor(KIND[ukey], u)] if ukey else []
-        chips.append(_chip("unit", shown, [{"value": u, "label": u} for u in ok] if ok else None))
-        chips.append(_chip("status", "Approved and draft records" if q.get("include_drafts") else "Approved records", [{"value": "approved", "label": "Approved records"}, {"value": "drafts", "label": "Approved and draft records"}]))
+        chips.append(_chip("unit", shown, [{"value": u, "label": u} for u in ok] if ok else None, default=shown == CANON[ds] and not q.get("unit")))
+        chips.append(_chip("status", "Approved and draft records" if q.get("include_drafts") else "Approved records", [{"value": "approved", "label": "Approved records"}, {"value": "drafts", "label": "Approved and draft records"}], default=not q.get("include_drafts")))
         out.append(chips)
     return out
 

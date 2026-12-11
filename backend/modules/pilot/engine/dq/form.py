@@ -45,7 +45,7 @@ def _candidates(ctx: dict, word: str) -> tuple[list[dict], bool]:
         if v["name"] not in seen:
             seen.add(v["name"])
             out.append({"value": v["name"], "label": f"{v['name']} ({v['category']})" if v["kind"] == "env" else v["name"]})
-    return out, bool(scored) and scored[0][0] >= 0.5
+    return out, bool(scored) and scored[0][0] >= 0.6
 
 
 async def unknown_names(org_id: str, question: str) -> str | None:

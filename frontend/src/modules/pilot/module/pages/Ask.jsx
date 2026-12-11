@@ -117,7 +117,7 @@ export default function Ask() {
         }),
         onSuccess: (a) => {
             setThread((t) => [...t, a]);
-            setPicked(a.sources.length ? { id: a.id, n: 1 } : null);
+            setPicked(null);
             qc.invalidateQueries({ queryKey: ["usage"] });
             qc.invalidateQueries({ queryKey: ["sessions"] });
         },
@@ -158,7 +158,7 @@ export default function Ask() {
           </>}/>
 
         <div className="min-h-0 flex-1 overflow-y-auto px-7 py-6">
-          <div className="mx-auto flex min-h-full max-w-[880px] flex-col space-y-10">
+          <div className="mx-auto flex min-h-full max-w-[880px] flex-col space-y-10 [&>*]:shrink-0">
             {thread.length === 0 && !ask.isPending && (<div className="card my-auto p-7">
                 <h2 className="text-[17px] font-semibold text-ink">Ask about your reports and data</h2>
                 <p className="mt-1 text-sm text-ink-soft">

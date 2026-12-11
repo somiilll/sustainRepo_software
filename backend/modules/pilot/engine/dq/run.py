@@ -345,8 +345,9 @@ async def run(org_id: str, q: dict, today: date) -> dict:
         for i in out["items"]:
             if i["name"].startswith(("diff", "pct")):
                 i["value"], i["unavailable"] = None, "the periods are not comparable, so no change is given"
+    out["gap_notes"] = checks.trend_gaps(rows, q, today)
     if q["operation"] == "trend" or (q.get("group_by") == "month" and q["operation"] == "breakdown"):
-        out["warnings"] += checks.trend_gaps(rows, q, today)
+        out["warnings"] += out["gap_notes"]
     out["verdict"] = checks.verdict(q, out["items"]) if q.get("stated_value") is not None and out["items"] else (
         f"The figure you stated ({fmt(q['stated_value'], checks.unit_name(q.get('stated_unit') or ''))}) cannot be checked: no approved data was found for this question." if q.get("stated_value") is not None else "")
     withfac = {r["fid"] for r in rows if r["fid"]}

@@ -1390,3 +1390,14 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 - New routes: `GET /api/pilot/sessions[?deleted=true]`, `GET|PATCH|DELETE /api/pilot/sessions/{sid}`, `POST /api/pilot/sessions/{sid}/restore`. Opening a chat reloads all its questions. Rename/pin/delete apply to the whole chat; evidence pack is per question.
 - Peer comparisons (`dq/peers_answer.py`): a "Years covered" table (your figures vs peer reports per FY, with "Can compare"); the year defaults to the latest one both sides cover; "which years do you cover" questions answer with the table only; a bar chart of the KPI named in the question (else first comparable KPI) comes before the full table.
 - Current data: own figures exist for FY 2026-27, peer reports for FY 2025-26, so no year overlaps yet and comparisons correctly say so.
+
+## Update 2026-12-11: Repo-Pilot round-2 findings, remaining items (NOT tested, per user)
+- Unknown words: a non-exact, non-typo match (e.g. petrol, coal) no longer maps to a source; it opens the details form (all valid items + "None of these", nothing preselected) or says it does not exist and lists what does. Unknown facility names list the facilities.
+- Details pop-up is drawn on document.body (portal), so no card can clip it.
+- Two groupings from two planner queries are merged into one query with group_by2 (one pivot/stacked chart).
+- "Why" questions: missing-entry gaps are named (code) and the text says SustainRepo does not record reasons.
+- Chips: one compact filter line (only non-default values) + "Edit filters"; one labelled line per result when several; dataset/measure "Emissions" duplicate removed; changed-but-not-run chips mark the answer out of date.
+- Citations: record citations over the same records are one tag; each tag opens only its own records, each record once; sources panel no longer opens by itself; notes ("How this was worked out") collapsed by default.
+- Correct/Wrong feedback removed (UI, endpoints, metrics, schema text).
+- Layout: thread children no longer shrink (stops overlap while searching).
+- Total energy 139,021 -> 184,021 GJ: not a double count; a manual "Heating Within Organization" record of 45 TJ (45,000 GJ, FY 2026-27, entered 25 Nov) was added.

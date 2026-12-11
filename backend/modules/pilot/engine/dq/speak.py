@@ -9,6 +9,7 @@ from ...ai.client import AIUnavailable
 from .fmt import fmt, pretty
 from .run import LINK
 
+WHY = re.compile(r"\b(?:why|reason|cause|explain)\b", re.I)
 PLACEHOLDER = re.compile(r"\{([a-z0-9_]+)\}")
 SYSTEM = """You write the answer to a question about quantities in SustainRepo. Code has already found the records and done every calculation.
 You receive results. Each has a name, a label, an entity, a period and a value.
@@ -143,7 +144,10 @@ async def answer(question: str, runs: list[dict], call_json, mode: str, tz_now: 
     base = {"interpretation": interp, "notes": notes, "sources": sources, "summary_unverified_numbers": [], "note": ""}
     figures = [r for r in runs if r["items"]]
     checked = " ".join(r["verdict"] for r in runs if r.get("verdict"))
-    cautions = " ".join(w for r in runs for w in r.get("warnings", []))
+    cautions = " ".join(dict.fromkeys(w for r in runs for w in [*r.get("warnings", []), *(r.get("gap_notes", []) if WHY.search(question) else [])]))
+    if WHY.search(question):
+        gaps = [g for r in runs for g in r.get("gap_notes", [])]
+        cautions = (cautions + " " if cautions else "") + ("SustainRepo does not record the reasons for a change; the data above shows where it comes from missing entries." if gaps else "SustainRepo does not record why a figure changed, and no missing entries explain it.")
     if not figures:
         why = " ".join(r["unavailable"] for r in runs if r["unavailable"]) or "SustainRepo has no approved records for this question."
         return {**base, "sources": [], "found": False, "status": "not_found", "summary": f"{checked} {why}".strip(), "blocks": []}, []

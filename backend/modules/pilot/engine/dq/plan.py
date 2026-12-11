@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import difflib
 import calendar
 import json
 import re
@@ -115,6 +116,30 @@ def _exact(entity: dict, qn: str, aliases: dict) -> bool:
     return any(norm(c) == n and re.search(rf"(?<![a-z0-9]){re.escape(norm(a))}(?![a-z0-9])", qn) for a, c in aliases.items())
 
 
+def _close(word: str, name: str) -> bool:
+    """The word is the name, a typo of it, or part of it: the only cases where a non-exact match is not a guess."""
+    w, n = norm(word), norm(name)
+    fill = {"total", "the", "of", "use", "used", "consumption", "all", "my", "our"}
+    toks = [t for t in w.split() if t not in fill]
+    parts = n.split()
+    return bool(w) and (w == n or w in n or n in w or difflib.SequenceMatcher(None, w, n).ratio() >= 0.8
+                        or (bool(toks) and all(any(t in p or p in t for p in parts if len(p) >= 3) for t in toks)))
+
+
+def _merge_groups(queries: list[dict]) -> list[dict]:
+    """Two queries that differ only in how they are grouped are one question with two groupings ("facility-wise and month-wise")."""
+    out: list[dict] = []
+    for q in queries:
+        for o in out:
+            same = all(q[k] == o[k] for k in q if k not in ("group_by", "group_by2", "operation"))
+            if same and "none" not in (o["group_by"], q["group_by"]) and o["group_by"] != q["group_by"] and "none" == (o.get("group_by2") or "none") == (q.get("group_by2") or "none"):
+                o["group_by2"], o["operation"] = q["group_by"], "breakdown"
+                break
+        else:
+            out.append(dict(q))
+    return out
+
+
 def validate(raw: dict, ctx: dict, question: str, today: date, start: int) -> tuple[dict | None, list[str], dict | None]:
     """(plan, errors the planner can fix, a question for the user)."""
     if raw["status"] != "plan":
@@ -124,13 +149,20 @@ def validate(raw: dict, ctx: dict, question: str, today: date, start: int) -> tu
     queries, errors, ask, qn = [], [], None, norm(question)
     if not 1 <= len(raw["queries"]) <= 3:
         return None, ["Give one to three queries"], None
-    for q in raw["queries"]:
+    for q in _merge_groups(raw["queries"]):
         out = {"dataset": q["dataset"], "operation": q["operation"], "scopes": q["scopes"] if q["dataset"] == "ghg" else [], "group_by": q["group_by"], "group_by2": q.get("group_by2") or "none", "top_n": max(0, min(q["top_n"], 20)), "per": q["per"], "measure": q["measure"] if q["dataset"] == "ghg" else "emissions", "facilities": [], "sources": [], "share_of": [], "unit": "", "stated_value": q.get("stated_value"), "stated_unit": (q.get("stated_unit") or "").strip()}
         for key, kinds in (("facilities", {"facility"}), ("sources", {"fuel", "category"} if q["dataset"] == "ghg" else {"env"}), ("share_of", {"facility", "fuel", "category"} if q["dataset"] == "ghg" else {"facility", "env"})):
             for e in q.get(key, []):
                 real = ctx["handles"].get(e["handle"])
                 if not real or real["kind"] not in kinds or (real["kind"] == "env" and real["category"] != ENV.get(q["dataset"])):
                     errors.append(f"{e['handle']} is not a valid {key[:-1]} for {q['dataset']}")
+                elif (e.get("word") or "").strip() and not _exact(real, qn, ctx["aliases"]) and not _close(e["word"], real["name"]):
+                    word = e["word"].strip()
+                    if real["kind"] == "facility":
+                        facs = sorted(v["name"] for v in ctx["handles"].values() if v["kind"] == "facility")
+                        ask = ask or {"message": f'There is no facility "{word}". Facilities: {", ".join(facs)}.', "choices": []}
+                    else:
+                        ask = ask or {"message": f'"{word}" is not an item in your data.', "choices": [], "missing": [{"field": "source", "word": word}]}
                 elif e["confidence"] == "low" and not _exact(real, qn, ctx["aliases"]):
                     word = (e.get("word") or "").strip()
                     ask = ask or ({"message": f"Is \"{word}\" the same as {real['name']}? If you confirm, SustainRepo remembers this for your organisation.", "choices": [{"label": f"Yes, {real['name']}", "period": f"alias:{word}={real['name']}"}]}
@@ -241,5 +273,5 @@ async def make(question: str, org_id: str, today: date, start: int, tz: str, cal
         if plan:
             return {"plan": plan, "ctx": ctx, "usage": usage, "raw": raw["queries"], "retries": attempt}
         if ask or raw["status"] != "plan":
-            return {"clarify": ask, "missing": raw.get("missing") or [], "out_of_scope": raw["status"] == "out_of_scope", "usage": usage, "retries": attempt}
+            return {"clarify": ask, "missing": raw.get("missing") or (ask or {}).get("missing") or [], "out_of_scope": raw["status"] == "out_of_scope", "usage": usage, "retries": attempt}
     return {"clarify": {"message": "I could not match that question to your data. Please name the facility, fuel and period you mean.", "choices": []}, "usage": usage, "retries": 1}

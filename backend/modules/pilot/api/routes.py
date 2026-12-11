@@ -434,29 +434,7 @@ async def edit_chip(body: ChipEdit, user: User = Depends(current_user)):
     return row
 
 
-# ---------- feedback, aliases, metrics ----------
-
-class Feedback(BaseModel):
-    verdict: str = Field(pattern="^(correct|wrong)$")
-    comment: str | None = Field(default=None, max_length=1000)
-
-
-@router.post("/answers/{answer_id}/feedback", dependencies=[Depends(require_access("repo_pilot"))])
-async def give_feedback(answer_id: str, body: Feedback, user: User = Depends(current_user)):
-    """The user marks an answer Correct or Wrong. Wrong answers are collected for the evaluation set."""
-    row = await db.get_doc("answers", user.org_id, answer_id)
-    if not can_see(row, user):
-        raise HTTPException(404, "Answer not found")
-    await db.update_doc("answers", user.org_id, answer_id, {"feedback": {"verdict": body.verdict, "comment": body.comment, "by": user.email, "at": db.now()}}, user.email)
-    return {"verdict": body.verdict}
-
-
-@router.get("/feedback/wrong", dependencies=[Depends(require_access("repo_pilot"))])
-async def wrong_answers(user: User = Depends(require_role())):
-    """Questions marked Wrong, with the plan that was used, for adding to the evaluation set."""
-    rows = await db.list_docs("answers", user.org_id, {"feedback.verdict": "wrong"})
-    return [{"id": r["id"], "question": r["question"], "comment": r["feedback"].get("comment"), "by": r["feedback"].get("by"), "plan": (r.get("internal_data") or {}).get("raw_queries"), "summary": r.get("summary")} for r in rows]
-
+# ---------- aliases, metrics ----------
 
 @router.get("/aliases", dependencies=[Depends(require_access("repo_pilot"))])
 async def list_aliases(user: User = Depends(require_role())):
@@ -475,15 +453,13 @@ async def remove_alias(alias: str, user: User = Depends(require_role())):
 
 @router.get("/metrics", dependencies=[Depends(require_access("repo_pilot"))])
 async def metrics(user: User = Depends(require_role())):
-    """Rates for the questions of this organisation: clarify, disagreement, retry, out-of-scope, Wrong, and average time and tokens."""
+    """Rates for the questions of this organisation: clarify, disagreement, retry, out-of-scope, and average time and tokens."""
     rows = await db.list_docs("metrics", user.org_id)
     n = len(rows) or 1
     rate = lambda f: round(sum(1 for r in rows if f(r)) / n, 3)
-    answers = await db.list_docs("answers", user.org_id, {"feedback": {"$exists": True}})
     return {"questions": len(rows), "clarify_rate": rate(lambda r: r["outcome"] == "clarify"), "disagreement_rate": rate(lambda r: r["outcome"] == "period_disagreement"),
             "retry_rate": rate(lambda r: r.get("retries")), "out_of_scope_rate": rate(lambda r: r["outcome"] == "out_of_scope"), "path_failed_rate": rate(lambda r: r["outcome"] in ("path_failed", "planner_failed")),
             "text_by_code_rate": rate(lambda r: r.get("text_by_code")), "answered_while_unsure_rate": rate(lambda r: r.get("unsure")),
-            "wrong_rate": round(sum(1 for a in answers if a["feedback"]["verdict"] == "wrong") / (len(answers) or 1), 3), "feedback_count": len(answers),
             "avg_seconds": round(sum(r["elapsed_ms"] for r in rows) / n / 1000, 1), "avg_tokens": round(sum(r.get("input_tokens", 0) + r.get("output_tokens", 0) for r in rows) / n)}
 
 
