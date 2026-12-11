@@ -69,7 +69,7 @@ def system(ctx: dict, today: date, start: int, tz: str) -> str:
     return f"""You plan how to answer a question about the quantities in SustainRepo records. You only plan. Code finds the records and does every calculation.
 Today is {today.isoformat()} (time zone {tz}). The reporting year starts in month {start} (4 = April, so FY 2025-26 has year 2025).
 Return status "plan" when the question asks for an amount, a total, an average, a change, a share, a ranking, a trend or a breakdown of: {'; '.join(f'{k} ({v})' for k, v in DATASETS.items())}.
-Return "out_of_scope" for everything else (targets, policies, approvals, organisation details, documents, reasons why).
+Return "out_of_scope" for everything else (base year, targets, policies, approvals, organisation details, documents, reasons why).
 Return "clarify" with one short clarify_question when the question cannot be planned without a missing fact. Write it with real names only, never the handles (F1, G1, CAT1, E1).
 queries: one to three. Compare two periods in ONE query with two periods, the earlier first.
 - measure (ghg only, otherwise emissions): emissions for emissions, CO2 or footprint; activity for consumption, quantity used, litres, kg, kWh, tonnes burnt, or money spent (scope 3 spend).
