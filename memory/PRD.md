@@ -1411,3 +1411,4 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 - Records: each row has "Open entry"; the separate "Records behind these figures" link is gone; the Data source tag shows the record count.
 - Question bubble: a question completed from the details form shows the words typed plus "Item: …" tags, both while searching and in the answer (`lib/question.js`); the saved text is unchanged.
 - Repo-Pilot environment record links open editable (read-only only for locked / GHG-synced records); the window is titled by the record's category and the GHG notice shows only for GHG-synced records.
+- Unknown item words: the planner returns up to five candidate handles per unmatched word; code keeps only real items, shows them first (rest behind Show all, plus None of these), nothing preselected; no candidates and no close match gives 'there is no X' with the item list. No remember-my-choice. At most four questions per form.

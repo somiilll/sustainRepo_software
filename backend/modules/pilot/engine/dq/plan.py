@@ -27,7 +27,7 @@ _PERIOD = {"type": "object", "additionalProperties": False, "required": ["type",
                           "half": {"type": ["integer", "null"]}, "from": {"type": ["string", "null"]}, "to": {"type": ["string", "null"]}}}
 _ENTITY = {"type": "object", "additionalProperties": False, "required": ["handle", "confidence", "word"],
            "properties": {"handle": {"type": "string"}, "word": {"type": "string"}, "confidence": {"type": "string", "enum": ["high", "medium", "low"]}}}
-_MISSING = {"type": "object", "additionalProperties": False, "required": ["field", "word"], "properties": {"field": {"type": "string", "enum": ["dataset", "source", "measure"]}, "word": {"type": "string"}}}
+_MISSING = {"type": "object", "additionalProperties": False, "required": ["field", "word", "candidates"], "properties": {"field": {"type": "string", "enum": ["dataset", "source", "measure"]}, "word": {"type": "string"}, "candidates": {"type": "array", "items": {"type": "string"}}}}
 SCHEMA = {"type": "object", "additionalProperties": False, "required": ["status", "clarify_question", "missing", "queries"],
           "properties": {"status": {"type": "string", "enum": ["plan", "clarify", "out_of_scope"]}, "clarify_question": {"type": "string"}, "missing": {"type": "array", "items": _MISSING},
                          "queries": {"type": "array", "items": {"type": "object", "additionalProperties": False,
@@ -83,7 +83,7 @@ About the organisation: {ctx.get("about") or "not recorded"}. It has {sum(1 for 
 Today is {today.isoformat()} (time zone {tz}). The reporting year starts in month {start} (4 = April, so FY 2025-26 has year 2025).
 Return status "plan" when the question asks for an amount, a total, an average, a change, a share, a ranking, a trend or a breakdown of: {'; '.join(f'{k} ({v})' for k, v in DATASETS.items())}.
 Return "out_of_scope" for everything else (base year, targets, policies, approvals, organisation details, documents, reasons why).
-Return "clarify" only when a sensible default would make the answer meaningless: the topic is unclear (missing: dataset), a named item matches nothing clear (missing: source, with the word used), or "consumption" versus "emissions" is truly unclear (missing: measure). Never ask about the period or facility: leave them empty. List EVERY missing fact at once in the missing list (a word that may be the name of an item is a source, in addition to a missing dataset). Put one short clarify_question. Use real names only, never the handles (F1, G1, CAT1, E1).
+Return "clarify" only when a sensible default would make the answer meaningless: the topic is unclear (missing: dataset), a named item matches nothing clear (missing: source, with the word used and in candidates up to five handles of items it could plausibly mean, most likely first, or none when nothing plausible exists), or "consumption" versus "emissions" is truly unclear (missing: measure). Never ask about the period or facility: leave them empty. List the missing facts at once in the missing list, at most four, only those without which the answer would be meaningless (a word that may be the name of an item is a source, in addition to a missing dataset). Put one short clarify_question. Use real names only, never the handles (F1, G1, CAT1, E1).
 queries: one to three. Compare two periods in ONE query with two periods, the earlier first.
 - measure (ghg only, otherwise emissions): emissions for emissions, CO2 or footprint; activity for consumption, quantity used, litres, kg, kWh, tonnes burnt, or money spent (scope 3 spend).
 - operation: sum, average (per month), difference and percent_change (exactly two periods, earlier first), share (the chosen entities as a share of the whole), rank (needs group_by), trend (monthly values), breakdown (needs group_by), intensity (per revenue or per employee).
@@ -162,7 +162,7 @@ def validate(raw: dict, ctx: dict, question: str, today: date, start: int) -> tu
                         facs = sorted(v["name"] for v in ctx["handles"].values() if v["kind"] == "facility")
                         ask = ask or {"message": f'There is no facility "{word}". Facilities: {", ".join(facs)}.', "choices": []}
                     else:
-                        ask = ask or {"message": f'"{word}" is not an item in your data.', "choices": [], "missing": [{"field": "source", "word": word}]}
+                        ask = ask or {"message": f'"{word}" is not an item in your data.', "choices": [], "missing": [{"field": "source", "word": word, "candidates": [e["handle"]]}]}
                 elif e["confidence"] == "low" and not _exact(real, qn, ctx["aliases"]):
                     word = (e.get("word") or "").strip()
                     ask = ask or ({"message": f"Is \"{word}\" the same as {real['name']}? If you confirm, SustainRepo remembers this for your organisation.", "choices": [{"label": f"Yes, {real['name']}", "period": f"alias:{word}={real['name']}"}]}
@@ -261,6 +261,15 @@ def align_periods(question: str, plan: dict, parse, start: int, today: date, las
     return [f"Period taken from your words: {', '.join(p['label'] for p in q['periods'])}. The plan had chosen {', '.join(p['label'] for p in mine)}.", *notes]
 
 
+def _missing(raw: dict, ask: dict | None) -> list[dict]:
+    """The planner's missing facts, plus any word the validator found to match nothing (with the planner's own guess as a candidate)."""
+    out = list(raw.get("missing") or [])
+    for m in (ask or {}).get("missing") or []:
+        if not any(norm(x.get("word") or "") == norm(m["word"]) and x.get("field") == "source" for x in out):
+            out.append(m)
+    return out
+
+
 async def make(question: str, org_id: str, today: date, start: int, tz: str, call_json, last: list | None = None, final: bool = False) -> dict:
     """{plan | clarify | out_of_scope, usage, raw}; one retry with a stronger model when the plan is rejected. `last` is the previous plan of the same chat."""
     ctx, usage, errors = await context(org_id), [], []
@@ -273,5 +282,5 @@ async def make(question: str, org_id: str, today: date, start: int, tz: str, cal
         if plan:
             return {"plan": plan, "ctx": ctx, "usage": usage, "raw": raw["queries"], "retries": attempt}
         if ask or raw["status"] != "plan":
-            return {"clarify": ask, "missing": raw.get("missing") or (ask or {}).get("missing") or [], "out_of_scope": raw["status"] == "out_of_scope", "usage": usage, "retries": attempt}
+            return {"clarify": ask, "missing": _missing(raw, ask), "out_of_scope": raw["status"] == "out_of_scope", "usage": usage, "retries": attempt}
     return {"clarify": {"message": "I could not match that question to your data. Please name the facility, fuel and period you mean.", "choices": []}, "usage": usage, "retries": 1}

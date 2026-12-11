@@ -79,6 +79,18 @@ def _relevant(question: str, opts: list[dict]) -> list[dict]:
     return [*keep, *({**o, "more": True} for o in opts if o["value"] not in names)]
 
 
+def _picked(ctx: dict, opts: list[dict], handles: list[str]) -> list[dict]:
+    """The planner's suggested items, in its order: only real items of this organisation, at most five."""
+    by_name = {o["value"]: o for o in opts}
+    out: list[dict] = []
+    for h in handles:
+        v = ctx["handles"].get(h)
+        o = by_name.get(v["name"]) if v and v["kind"] in ("fuel", "category", "env") else None
+        if o and o not in out:
+            out.append(o)
+    return out[:5]
+
+
 async def build(org_id: str, missing: list[dict], question: str) -> dict:
     """{questions: [{key, label, options, default}], none: text | None}. A word that matches nothing gives `none` instead of a guess."""
     ctx, asked, out = await context(org_id), set(), []
@@ -94,10 +106,15 @@ async def build(org_id: str, missing: list[dict], question: str) -> dict:
         elif field == "source":
             word = m.get("word") or question
             opts, close = _candidates(ctx, word)
-            if not close:
+            picks = _picked(ctx, opts, m.get("candidates") or [])
+            if picks:
+                opts = [*picks, *({**o, "more": True} for o in opts if o["value"] not in {p["value"] for p in picks})]
+            elif close:
+                opts = _relevant(question, opts)
+            if not picks and not close:
                 names = ", ".join(sorted(o["value"] for o in opts))
                 return {"questions": [], "none": f"There is no \"{m.get('word') or 'such item'}\" in your SustainRepo data. Items recorded: {names}."}
-            out.append({"key": "source", "label": f"Which item is \"{m.get('word') or 'it'}\"?", "options": [*_relevant(question, opts), NONE], "default": opts[0]["value"] if _is_exact(ctx, word, opts[0]["value"]) else ""})
+            out.append({"key": "source", "label": f"Which item is \"{m.get('word') or 'it'}\"?", "options": [*opts, NONE], "default": opts[0]["value"] if _is_exact(ctx, word, opts[0]["value"]) else ""})
         elif field == "measure":
             opts = [{"value": "Emissions", "label": "Emissions (tCO2e)"}, {"value": "Quantity used", "label": "Quantity used (litres, kg, kWh or spend)"}]
             used = re.search(r"consum|\bused?\b|quantity|litre|\bkg\b|kwh|spend|spent", norm(question))
