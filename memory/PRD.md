@@ -1401,3 +1401,4 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 - Correct/Wrong feedback removed (UI, endpoints, metrics, schema text).
 - Layout: thread children no longer shrink (stops overlap while searching).
 - Total energy 139,021 -> 184,021 GJ: not a double count; a manual "Heating Within Organization" record of 45 TJ (45,000 GJ, FY 2026-27, entered 25 Nov) was added.
+- Round-2 remainder (untested, per user): period readings, the average's month count and the "data is monthly" note now appear in the answer text, not only the collapsed notes; claim check also rejects scopes the run did not use and "only approved" when drafts were included; pivot tables keep the top 10 rows and group the rest as Others.

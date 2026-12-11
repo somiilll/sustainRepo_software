@@ -238,6 +238,10 @@ def _pivot(q: dict, rows: list[dict], unit: str, what: str) -> dict:
     for (a, b), v in cells.items():
         grid[a][b if b in ys else "Others"] += v
     xs = sorted(grid) if q["group_by"] == "month" else sorted(grid, key=lambda k: -sum(grid[k].values()))
+    if q["group_by"] != "month" and len(xs) > 10:
+        rest = xs[10:]
+        grid["Others"] = {b: sum(grid[a].get(b, 0) for a in rest) for b in ys}
+        xs = [*xs[:10], "Others"]
     return {"x": q["group_by"], "y": q["group_by2"], "xs": xs, "ys": ys, "grid": {a: dict(g) for a, g in grid.items()}, "unit": unit, "what": what}
 
 
@@ -310,7 +314,7 @@ async def run(org_id: str, q: dict, today: date) -> dict:
                 out["lines"].append(f"Sources counted in the {what}: {', '.join(srcs[:-1])} and {srcs[-1]}.")
             if q["operation"] == "average":
                 used = sorted({r["month"] for r in kr})
-                out["lines"].append(f"The monthly average divides the total by {len(used)} {'month' if len(used) == 1 else 'months'} with data ({', '.join(pretty(m) for m in used)}). Months without data are left out, not counted as zero.")
+                out.setdefault("say", []).append(f"The monthly average divides the total by {len(used)} {'month' if len(used) == 1 else 'months'} with data ({', '.join(pretty(m) for m in used)}). Months without data are left out, not counted as zero.")
             if q.get("group_by2", "none") != "none" and len(kinds) == 1:
                 out["pivot"] = _pivot(q, kr, unit if not kr[0].get("unit") else kr[0]["unit"], what)
             m = _mult(kr[0].get("unit") or unit, checks.unit_name(q["unit"])) if q.get("unit") else None

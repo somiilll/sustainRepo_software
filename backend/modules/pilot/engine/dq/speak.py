@@ -60,6 +60,11 @@ def claims(text: str, runs: list[dict]) -> list[str]:
         bad.append("a unit that was not calculated")
     if "kgCO2e" in {i["unit"] for r in runs for i in r["items"]} and re.search(r"\bkg\b(?!\s*CO2e)", text):
         bad.append("kg for kgCO2e")
+    used = {s.lower() for r in runs for s in r["query"]["scopes"]}
+    if any(m.group(0).lower() not in used for m in re.finditer(r"\bscope [123]\b", text, re.I)) and not any(re.search(r"\bscope [123]\b", str(i["entity"]) + str(i["label"]), re.I) for r in runs for i in r["items"]):
+        bad.append("a scope that was not used")
+    if any(r["query"].get("include_drafts") for r in runs) and re.search(r"\b(only|just) approved\b", text, re.I):
+        bad.append("draft records were used")
     if any(r.get("no_verdict") for r in runs) and re.search(r"\b(yes|lower|higher|fell|fall|dropped|decreased|increased|rose|reduced|down)\b", text, re.I):
         bad.append("a verdict on periods that cannot be compared")
     return bad
@@ -137,7 +142,8 @@ async def answer(question: str, runs: list[dict], call_json, mode: str, tz_now: 
     items = {i["name"]: i for r in runs for i in r["items"]}
     lines = [l for r in runs for l in r["lines"]]
     interp = [r["interpretation"] for r in runs]
-    notes = [*(extra or []), *lines, f"Data as of {tz_now.strftime('%d %b %Y, %H:%M')}."]
+    say = [*(extra or []), *(s for r in runs for s in r.get("say", []))]      # period readings and how an average was made are part of the answer, not a footnote
+    notes = [*lines, f"Data as of {tz_now.strftime('%d %b %Y, %H:%M')}."]
     sources = [{"kind": "record", "passage_id": f"dq:{n + 1}", "status": "verified", "reason": "", "quote": "", "boxes": [], "support_boxes": [], "title": f"SustainRepo {r['query']['dataset']} data",
                 "evidence": f"{r['interpretation']}. {len(r['record_ids'])} records matched.", "link": LINK[r["query"]["dataset"]], "filters": {"fy": None}, "record_count": len(r["record_ids"]),
                 "evidence_count": 0, "evidence_files": [], "records": r.get("records", [])} for n, r in enumerate(runs)]
@@ -176,5 +182,5 @@ async def answer(question: str, runs: list[dict], call_json, mode: str, tz_now: 
         notes.append("The text was written by code because the AI text was not available or did not pass the number and claim checks.")
         base["text_by_code"] = True
     blocks[0]["text"] = ""
-    summary = " ".join(x for x in (checked, cautions, summary) if x)
+    summary = " ".join(x for x in (checked, cautions, summary, *dict.fromkeys(say)) if x)
     return {**base, "notes": notes, "found": True, "status": "verified", "summary": summary, "blocks": blocks}, usage
