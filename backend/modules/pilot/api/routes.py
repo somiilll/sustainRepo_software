@@ -511,7 +511,7 @@ def _sid(r: dict) -> str:
 
 
 async def _session_rows(user: User, sid: str, deleted: bool = False) -> list[dict]:
-    rows = await db.list_docs("answers", user.org_id, sort="created_at")
+    rows = sorted(await db.list_docs("answers", user.org_id, sort="created_at"), key=lambda r: r["created_at"])      # list_docs is newest first; a chat reads oldest first
     return [r for r in rows if _sid(r) == sid and (user.role == "admin" or r.get("created_by") == user.email) and bool(r.get("deleted_at")) == deleted]
 
 
@@ -520,7 +520,7 @@ async def list_sessions(deleted: bool = False, user: User = Depends(current_user
     """History as chat sessions, each holding its questions. Administrators see the whole organisation; everyone else sees their own."""
     if deleted and user.role != "admin":
         raise HTTPException(403, "Only administrators can see deleted chats")
-    rows = [r for r in await db.list_docs("answers", user.org_id, sort="created_at")
+    rows = [r for r in sorted(await db.list_docs("answers", user.org_id, sort="created_at"), key=lambda r: r["created_at"])
             if (user.role == "admin" or r.get("created_by") == user.email) and bool(r.get("deleted_at")) == deleted]
     grouped: dict = {}
     for r in rows:
