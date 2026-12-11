@@ -6,7 +6,8 @@ import re
 from datetime import datetime
 
 from ...ai.client import AIUnavailable
-from .run import LINK, fmt
+from .fmt import fmt
+from .run import LINK
 
 PLACEHOLDER = re.compile(r"\{([a-z0-9_]+)\}")
 SYSTEM = """You write the answer to a question about quantities in SustainRepo. Code has already found the records and done every calculation.
@@ -52,6 +53,13 @@ def check(text: str, items: dict, spans: list[str]) -> list[str]:
 def _chart(r: dict, n: int) -> dict | None:
     """A bar or line block for a ranking, breakdown or monthly trend of one kind of quantity. The chart view can be switched to a table."""
     q, series = r["query"], [i for i in r["items"] if i["entity"]]
+    its = r["items"]
+    if q["operation"] in ("difference", "percent_change") and len(its) >= 2 and its[0]["value"] is not None and its[1]["value"] is not None:
+        return {"type": "bar", "title": f"{its[0]['label'].split(',')[0]} by period", "text": r["interpretation"], "columns": ["Period", f"{its[0]['label'].split(',')[0]} ({its[0]['unit']})"],
+                "rows": [[its[0]["period"], fmt(its[0]["value"], "")], [its[1]["period"], fmt(its[1]["value"], "")]], "sources": [n], "unverified_numbers": []}
+    if q["operation"] == "share" and len(its) >= 3 and its[0]["value"] is not None and its[1]["value"]:
+        return {"type": "donut", "title": f"Share of {its[0]['label'].split(',')[0]}", "text": r["interpretation"], "columns": ["Part", f"Amount ({its[0]['unit']})"],
+                "rows": [["Selected", fmt(its[0]["value"], "")], ["Rest of the base", fmt(max(its[1]["value"] - its[0]["value"], 0), "")]], "sources": [n], "unverified_numbers": []}
     if q["operation"] not in ("trend", "breakdown", "rank") or len(series) < 2 or len({i["label"] for i in series}) != 1 or any(i["value"] is None for i in series):
         return None
     head = {"month": "Month", "facility": "Facility", "source": "Source", "scope": "Scope", "category": "Category"}.get(q["group_by"], "Item")
@@ -63,7 +71,7 @@ def _fallback(runs: list[dict]) -> str:
     return "\n".join(f"{i['label']}{' — ' + i['entity'] if i['entity'] else ''}{' (' + i['period'] + ')' if i['period'] else ''}: {_text(i)}." for r in runs for i in r["items"])
 
 
-async def answer(question: str, runs: list[dict], call_json, mode: str, tz_now: datetime) -> tuple[dict, list[dict]]:
+async def answer(question: str, runs: list[dict], call_json, mode: str, tz_now: datetime, extra: list[str] | None = None) -> tuple[dict, list[dict]]:
     """The answer for the checked queries, and the AI usage."""
     for n, r in enumerate(runs):
         if n:
@@ -72,15 +80,17 @@ async def answer(question: str, runs: list[dict], call_json, mode: str, tz_now: 
     items = {i["name"]: i for r in runs for i in r["items"]}
     lines = [l for r in runs for l in r["lines"]]
     interp = [r["interpretation"] for r in runs]
-    notes = [*lines, f"Data as of {tz_now.strftime('%d %b %Y, %H:%M')}."]
+    notes = [*(extra or []), *lines, f"Data as of {tz_now.strftime('%d %b %Y, %H:%M')}."]
     sources = [{"kind": "record", "passage_id": f"dq:{n + 1}", "status": "verified", "reason": "", "quote": "", "boxes": [], "support_boxes": [], "title": f"SustainRepo {r['query']['dataset']} data",
                 "evidence": f"{r['interpretation']}. {len(r['record_ids'])} records matched.", "link": LINK[r["query"]["dataset"]], "filters": {"fy": None}, "record_count": len(r["record_ids"]),
-                "evidence_count": 0, "evidence_files": []} for n, r in enumerate(runs)]
+                "evidence_count": 0, "evidence_files": [], "records": r.get("records", [])} for n, r in enumerate(runs)]
     base = {"interpretation": interp, "notes": notes, "sources": sources, "summary_unverified_numbers": [], "note": ""}
     figures = [r for r in runs if r["items"]]
+    checked = " ".join(r["verdict"] for r in runs if r.get("verdict"))
+    cautions = " ".join(w for r in runs for w in r.get("warnings", []))
     if not figures:
         why = " ".join(r["unavailable"] for r in runs if r["unavailable"]) or "SustainRepo has no approved records for this question."
-        return {**base, "found": False, "status": "not_found", "summary": why, "blocks": []}, []
+        return {**base, "found": False, "status": "not_found", "summary": f"{checked} {why}".strip(), "blocks": []}, []
     blocks, plain = [], []
     for n, r in enumerate(figures, 1):
         chart = _chart(r, n)
@@ -102,4 +112,5 @@ async def answer(question: str, runs: list[dict], call_json, mode: str, tz_now: 
         notes.append("The text was written by code because the AI text was not available or did not pass the number check.")
         base["text_by_code"] = True
     blocks[0]["text"] = ""
+    summary = " ".join(x for x in (checked, cautions, summary) if x)
     return {**base, "notes": notes, "found": True, "status": "verified", "summary": summary, "blocks": blocks}, usage

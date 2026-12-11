@@ -1,6 +1,6 @@
 /** One answered question: the summary, blocks, source tags, and a note at the foot only when one is needed. */
 import { useState } from "react";
-import { Check, ChevronDown, Coins, Database, FileDown, FileText, Info, Loader2, X } from "lucide-react";
+import { Check, ChevronDown, Coins, Database, FileDown, FileText, Info, Loader2, Lock, X } from "lucide-react";
 import { api, downloadFile } from "../api";
 import { groupSources, shortDoc } from "../lib/groups";
 import { BlockView, Cited } from "./Blocks";
@@ -18,12 +18,49 @@ export function answerNotes(a) {
     const own = (a.note ?? "").trim();
     return [...(own ? [own] : []), ...(a.notes ?? [])];
 }
-export function AnswerCard({ answer, active, onPick, onChoose, onChip }) {
+const KEEP = "__keep__";
+const fmtMonth = (m) => /^\d{4}-\d{2}$/.test(m) ? new Date(`${m}-01T00:00:00`).toLocaleString("en-GB", { month: "short", year: "numeric" }) : m;
+/** A question the system could not plan: a few questions with defaults, answered once, then joined to the original question. */
+function DetailsForm({ answer, onSubmit, onClose }) {
+    const [vals, setVals] = useState(() => Object.fromEntries((answer.form ?? []).map((f) => [f.key, f.default])));
+    return (<div className="fixed inset-0 z-40 flex items-center justify-center bg-black/30 p-4" data-testid="details-form">
+      <div className="w-full max-w-md rounded-xl bg-white p-5 shadow-xl">
+        <h3 className="text-[15px] font-semibold text-ink">A few details to answer this</h3>
+        <p className="mt-1 text-[12.5px] text-ink-soft">{answer.summary}</p>
+        <div className="mt-4 space-y-3">
+          {answer.form.map((f) => (<label key={f.key} className="block text-[13px] text-ink">{f.label}
+            <select value={vals[f.key]} onChange={(e) => setVals({ ...vals, [f.key]: e.target.value })} data-testid={`details-${f.key}`} className="mt-1 block w-full rounded-lg border border-line bg-white px-2.5 py-2 text-[13px]">
+              {f.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+            </select></label>))}
+        </div>
+        <div className="mt-5 flex justify-end gap-2">
+          <button type="button" onClick={onClose} data-testid="details-cancel" className="rounded-lg px-3 py-1.5 text-[13px] text-ink-soft hover:bg-gray-100">Cancel</button>
+          <button type="button" onClick={() => onSubmit(answer.form.map((f) => ({ key: f.key, value: vals[f.key] })))} data-testid="details-submit" className="btn-primary">Answer</button>
+        </div>
+      </div>
+    </div>);
+}
+function RecordsList({ sources }) {
+    const rows = sources.flatMap((s) => (s.records ?? []).map((r) => ({ ...r, link: s.link })));
+    if (!rows.length)
+        return null;
+    return (<details className="mt-3 text-[12.5px]" data-testid="answer-records">
+      <summary className="cursor-pointer text-ink-soft">Records behind these figures ({rows.length})</summary>
+      <div className="mt-2 max-h-64 overflow-auto rounded-lg border border-line">
+        <table className="w-full text-left"><thead className="bg-mint/40 text-[11px] uppercase text-ink-soft"><tr><th className="px-2 py-1">Month</th><th className="px-2 py-1">Facility</th><th className="px-2 py-1">Source</th><th className="px-2 py-1 text-right">Value</th><th className="px-2 py-1"/></tr></thead>
+          <tbody>{rows.map((r) => (<tr key={r.id} className="border-t border-line"><td className="px-2 py-1">{fmtMonth(r.month)}</td><td className="px-2 py-1">{r.facility}</td><td className="px-2 py-1">{r.source}</td>
+            <td className="px-2 py-1 text-right">{Number(r.value).toLocaleString("en-IN", { maximumFractionDigits: 3 })} {r.unit}</td><td className="px-2 py-1"><a href={r.link} className="text-brand hover:underline">Open page</a></td></tr>))}</tbody></table>
+      </div>
+    </details>);
+}
+export function AnswerCard({ answer, active, onPick, onChoose, onChip, onForm }) {
     const notes = answerNotes(answer);
     const groups = groupSources(answer.sources);
     const manyDocs = new Set(groups.filter((g) => g.kind === "page").map((g) => g.doc_id)).size > 1;
     const [busy, setBusy] = useState(false);
     const [openChip, setOpenChip] = useState(null);
+    const [pending, setPending] = useState({});
+    const [formClosed, setFormClosed] = useState(false);
     const [verdict, setVerdict] = useState(answer.feedback?.verdict ?? null);
     const rate = (v) => { setVerdict(v); api.post(`/answers/${answer.id}/feedback`, { verdict: v }).catch(() => setVerdict(null)); };
     const [err, setErr] = useState(null);
@@ -46,17 +83,25 @@ export function AnswerCard({ answer, active, onPick, onChoose, onChip }) {
       </div>
       <div className="card p-5">
         {answer.chips?.length > 0 ? (<div className="mb-3 space-y-1.5" data-testid="answer-chips">
-          {answer.chips.map((chips, qi) => (<div key={qi} className="flex flex-wrap gap-1.5">{chips.map((c) => {
+          {answer.chips.map((chips, qi) => (<div key={qi} className="flex flex-wrap items-center gap-1.5">{chips.map((c) => {
               const id = `${qi}:${c.key}`;
+              const sel = pending[id];
               return (<div key={id} className="relative">
-                {c.options ? (<button type="button" onClick={() => setOpenChip(openChip === id ? null : id)} data-testid={`chip-${c.key}`} className="inline-flex items-center gap-1 rounded-full bg-mint/70 px-2.5 py-1 text-[12px] font-medium text-ink-soft transition hover:bg-mint">{c.label}<ChevronDown size={11}/></button>)
-                  : (<span className="inline-flex rounded-full bg-mint/40 px-2.5 py-1 text-[12px] font-medium text-ink-soft">{c.label}</span>)}
+                {c.options ? (<button type="button" onClick={() => setOpenChip(openChip === id ? null : id)} title={c.hint || "Change this"} data-testid={`chip-${c.key}`} className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[12px] font-medium text-ink-soft transition hover:bg-mint ${sel ? "bg-white ring-2 ring-brand" : "bg-mint/70"}`}>{sel ? sel.label : c.label}<ChevronDown size={11}/></button>)
+                  : (<span title="Fixed for this question" data-testid={`chip-fixed-${c.key}`} className="inline-flex items-center gap-1 rounded-full border border-dashed border-line px-2.5 py-1 text-[12px] text-ink-soft/80"><Lock size={10}/>{c.label}</span>)}
                 {openChip === id && (<><button type="button" aria-label="Close" className="fixed inset-0 z-10 cursor-default" onClick={() => setOpenChip(null)}/>
                   <div className="absolute left-0 top-full z-20 mt-1 max-h-64 min-w-[11rem] overflow-auto rounded-lg border border-line bg-white py-1 shadow-lg">
-                    {c.options.map((o) => (<button key={o.value || "all"} type="button" data-testid={`chip-option-${c.key}`} onClick={() => { setOpenChip(null); onChip?.(qi, c.key, o.value); }} className="block w-full px-3 py-1.5 text-left text-[12.5px] text-ink hover:bg-mint">{o.label}</button>))}
+                    {c.options.map((o) => (<button key={o.value || "all"} type="button" data-testid={`chip-option-${c.key}`} onClick={() => { setOpenChip(null); setPending((p) => { const n = { ...p }; if (o.value === KEEP || o.label === c.label)
+                        delete n[id];
+                    else
+                        n[id] = { qi, key: c.key, value: o.value, label: o.label }; return n; }); }} className="block w-full px-3 py-1.5 text-left text-[12.5px] text-ink hover:bg-mint">{o.label}</button>))}
                   </div></>)}
               </div>);
           })}</div>))}
+          {Object.keys(pending).length > 0 && (<div className="flex items-center gap-2 pt-1" data-testid="chips-pending">
+            <button type="button" data-testid="chips-run" onClick={() => { onChip?.(Object.values(pending).map((p) => ({ query_index: p.qi, key: p.key, value: p.value }))); setPending({}); }} className="btn-primary !py-1 !text-[12px]">Run search</button>
+            <button type="button" data-testid="chips-reset" onClick={() => setPending({})} className="text-[12px] text-ink-soft hover:underline">Reset</button>
+          </div>)}
         </div>) : answer.interpretation?.length > 0 && (<div className="mb-3 space-y-1" data-testid="answer-interpretation">
           {answer.interpretation.map((line) => (<div key={line} className="flex flex-wrap gap-1.5">{line.split(" · ").map((part, i) => (<span key={i} className="rounded-full bg-mint/70 px-2.5 py-1 text-[12px] font-medium text-ink-soft">{part}</span>))}</div>))}
         </div>)}
@@ -66,6 +111,7 @@ export function AnswerCard({ answer, active, onPick, onChoose, onChip }) {
         {answer.choices?.length > 0 && (<div className="mt-3 flex flex-wrap gap-2" data-testid="answer-choices">
             {answer.choices.map((c) => (<button type="button" key={c.period} onClick={() => onChoose?.(c.period)} data-testid={`answer-choice-${c.period.replace(/\s+/g, "-")}`} className="rounded-full border border-line bg-white px-3.5 py-1.5 text-[13px] font-medium text-ink transition hover:border-brand hover:bg-mint">{c.label}</button>))}
           </div>)}
+        {onForm && answer.form?.length > 0 && !formClosed && <DetailsForm answer={answer} onSubmit={(d) => { setFormClosed(true); onForm(d); }} onClose={() => setFormClosed(true)}/>}
         {answer.blocks.length > 0 && (<div className="mt-4 space-y-4">
             {answer.blocks.map((b, i) => <BlockView key={i} block={b} sources={answer.sources} onPick={onPick} active={active}/>)}
           </div>)}
@@ -89,6 +135,7 @@ export function AnswerCard({ answer, active, onPick, onChoose, onChip }) {
                 </button>)}
             </span>
           </div>)}
+        <RecordsList sources={answer.sources}/>
         {answer.found && (<div className="mt-3 flex items-center gap-2 text-[12px] text-ink-soft" data-testid="answer-feedback">
             <span>Was this answer right?</span>
             <button type="button" onClick={() => rate("correct")} data-testid="answer-correct" className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 ${verdict === "correct" ? "border-green-600 bg-mint text-green-800" : "border-line hover:bg-mint"}`}><Check size={12}/> Correct</button>

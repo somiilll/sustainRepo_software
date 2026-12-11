@@ -95,7 +95,7 @@ export default function Ask() {
     const ready = (docs.data ?? []).filter((d) => d.status === "ready");
     const ownCount = ready.filter((d) => !d.peers?.length).length;
     const peerCount = ready.length - ownCount;
-    const scope = chosen ?? (ownCount === 0 && peerCount > 0 ? "all" : "own"); // with no documents of your own, search what there is
+    const scope = chosen ?? "own"; // peer reports are searched only when the question asks for a comparison or the user picks them
     const peerIds = ready.filter((d) => d.peers?.length).map((d) => d.id);
     // Opening a past answer from History shows it as the thread.
     const past = useQuery({ queryKey: ["answer", answerId], queryFn: () => api.get(`/answers/${answerId}`), enabled: !!answerId });
@@ -106,9 +106,9 @@ export default function Ask() {
         }
     }, [past.data]);
     const ask = useMutation({
-        mutationFn: ({ q, period, chip }) => chip ? api.post("/ask/chip", chip) : api.post("/ask", {
-            question: q, period: period ?? null, previous_id: thread.length ? thread[thread.length - 1].id : null, include_app_data: appData, mode: getMode(),
-            doc_ids: scope === "custom" ? docIds : scope === "peers" ? peerIds : null, include_peers: scope === "all",
+        mutationFn: ({ q, period, chip, details }) => chip ? api.post("/ask/chip", chip) : api.post("/ask", {
+            question: q, period: period ?? null, details: details ?? null, previous_id: thread.length ? thread[thread.length - 1].id : null, include_app_data: appData, mode: getMode(),
+            doc_ids: scope === "custom" ? docIds : scope === "peers" ? peerIds : null, include_peers: scope === "all" || /\b(peers?|compar\w*|benchmark\w*|competitors?)\b/i.test(q ?? ""),
         }),
         onSuccess: (a) => {
             setThread((t) => [...t, a]);
@@ -129,8 +129,10 @@ export default function Ask() {
         setQuestion("");
         ask.mutate({ q: text });
     };
-    const chipEdit = (a, query_index, key, value) => { if (!ask.isPending)
-        ask.mutate({ chip: { answer_id: a.id, query_index, key, value } }); };
+    const chipEdit = (a, changes) => { if (!ask.isPending)
+        ask.mutate({ chip: { answer_id: a.id, changes } }); };
+    const sendDetails = (a, details) => { if (!ask.isPending)
+        ask.mutate({ q: a.question, details }); };
     const choose = (a, period) => { if (!ask.isPending)
         ask.mutate({ q: a.question, period }); };
     const submit = (e) => { e.preventDefault(); send(question); };
@@ -156,14 +158,14 @@ export default function Ask() {
                   {searchable > 0
                 ? `${searchable} document${searchable === 1 ? "" : "s"} ready to search. Every answer links to the page it came from.`
                 : "No documents are ready for this choice. Upload a report, or pick another set under the document button below. Questions about SustainRepo data work already."}
-                  {ownCount === 0 && peerCount > 0 && chosen === null && searchable > 0 && " You have no documents of your own yet, so peer reports are included."}
+                  {peerCount > 0 && " Peer reports are searched only when your question asks for a comparison."}
                 </p>
                 <div className="mt-4 grid gap-2 sm:grid-cols-2">
                   {STARTERS.map((s) => (<button key={s} onClick={() => send(s)} className="rounded-lg border border-line px-3.5 py-3 text-left text-[13.5px] text-ink transition hover:border-brand hover:bg-brand-50">{s}</button>))}
                 </div>
                 {docsEnabled && ownCount === 0 && <button type="button" onClick={() => setUploading(true)} className="btn-primary mt-5"><Files size={15}/> Upload a document</button>}
               </div>)}
-            {thread.map((a) => (<div key={a.id} className="border-t border-line pt-10 first:border-t-0 first:pt-0" data-testid="chat-turn"><AnswerCard answer={a} onChoose={(period) => choose(a, period)} onChip={(qi, key, value) => chipEdit(a, qi, key, value)} active={picked?.id === a.id ? picked.n : null} onPick={(n) => setPicked({ id: a.id, n })}/></div>))}
+            {thread.map((a) => (<div key={a.id} className="border-t border-line pt-10 first:border-t-0 first:pt-0" data-testid="chat-turn"><AnswerCard answer={a} onChoose={(period) => choose(a, period)} onChip={(changes) => chipEdit(a, changes)} onForm={a.id === activeId ? (details) => sendDetails(a, details) : undefined} active={picked?.id === a.id ? picked.n : null} onPick={(n) => setPicked({ id: a.id, n })}/></div>))}
             {ask.isPending && (<div className="space-y-3">
                 <div className="flex justify-end"><div className="max-w-[80%] rounded-2xl rounded-br-md bg-brand px-4 py-2.5 text-[14.5px] text-white">{ask.variables?.q}</div></div>
                 <div className="card flex items-center gap-3 p-5 text-sm text-ink-soft"><Loader2 size={16} className="animate-spin text-brand"/> Searching, writing the answer and checking each source</div>

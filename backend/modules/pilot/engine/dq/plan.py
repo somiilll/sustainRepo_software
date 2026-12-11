@@ -2,11 +2,14 @@
 from __future__ import annotations
 
 import asyncio
+import calendar
 import json
 import re
 from datetime import date
 
 from ..scoped import OrgDB
+from ...peers import units as pu
+from . import checks
 from . import periods as dqp
 
 OPS = ["sum", "average", "difference", "percent_change", "share", "intensity", "rank", "trend", "breakdown"]
@@ -22,14 +25,16 @@ _PERIOD = {"type": "object", "additionalProperties": False, "required": ["type",
                           "half": {"type": ["integer", "null"]}, "from": {"type": ["string", "null"]}, "to": {"type": ["string", "null"]}}}
 _ENTITY = {"type": "object", "additionalProperties": False, "required": ["handle", "confidence", "word"],
            "properties": {"handle": {"type": "string"}, "word": {"type": "string"}, "confidence": {"type": "string", "enum": ["high", "medium", "low"]}}}
-SCHEMA = {"type": "object", "additionalProperties": False, "required": ["status", "clarify_question", "queries"],
-          "properties": {"status": {"type": "string", "enum": ["plan", "clarify", "out_of_scope"]}, "clarify_question": {"type": "string"},
+_MISSING = {"type": "object", "additionalProperties": False, "required": ["field", "word"], "properties": {"field": {"type": "string", "enum": ["dataset", "source", "measure"]}, "word": {"type": "string"}}}
+SCHEMA = {"type": "object", "additionalProperties": False, "required": ["status", "clarify_question", "missing", "queries"],
+          "properties": {"status": {"type": "string", "enum": ["plan", "clarify", "out_of_scope"]}, "clarify_question": {"type": "string"}, "missing": {"type": "array", "items": _MISSING},
                          "queries": {"type": "array", "items": {"type": "object", "additionalProperties": False,
-                                     "required": ["dataset", "operation", "measure", "facilities", "sources", "scopes", "periods", "group_by", "top_n", "per"],
+                                     "required": ["dataset", "operation", "measure", "facilities", "sources", "scopes", "periods", "group_by", "top_n", "per", "unit", "stated_value", "stated_unit", "share_of"],
                                      "properties": {"dataset": {"type": "string", "enum": list(DATASETS)}, "measure": {"type": "string", "enum": ["emissions", "activity"]}, "operation": {"type": "string", "enum": OPS},
                                                     "facilities": {"type": "array", "items": _ENTITY}, "sources": {"type": "array", "items": _ENTITY},
                                                     "scopes": {"type": "array", "items": {"type": "string", "enum": SCOPES}}, "periods": {"type": "array", "items": _PERIOD},
-                                                    "group_by": {"type": "string", "enum": GROUPS}, "top_n": {"type": "integer"}, "per": {"type": "string", "enum": ["none", "turnover", "employees"]}}}}}}
+                                                    "group_by": {"type": "string", "enum": GROUPS}, "top_n": {"type": "integer"}, "per": {"type": "string", "enum": ["none", "turnover", "employees"]},
+                                                    "unit": {"type": "string"}, "stated_value": {"type": ["number", "null"]}, "stated_unit": {"type": "string"}, "share_of": {"type": "array", "items": _ENTITY}}}}}}
 
 
 def norm(text: str) -> str:
@@ -58,8 +63,13 @@ async def context(org_id: str) -> dict:
         h[f"CAT{i}"] = {"kind": "category", "name": n}
     for i, (c, n) in enumerate(sorted(env), 1):
         h[f"E{i}"] = {"kind": "env", "name": n, "category": c}
+    if env:
+        for n in ("Renewable energy", "Non-renewable energy"):
+            h[f"E{len(h) + 1}"] = {"kind": "env", "name": n, "category": "Energy"}
+    org = await db.find_one("organizations", None, {"name": 1, "country": 1, "reporting_frequency": 1, "org_boundaries_approach": 1}) or {}
+    about = "; ".join(f"{k.replace('_', ' ')}: {org[k]}" for k in ("country", "reporting_frequency", "org_boundaries_approach") if org.get(k))
     aliases = {a["alias"].lower(): a["canonical"] async for a in db.find("pilot_aliases")}
-    return {"handles": h, "aliases": aliases}
+    return {"handles": h, "aliases": aliases, "about": about}
 
 
 def system(ctx: dict, today: date, start: int, tz: str) -> str:
@@ -67,16 +77,22 @@ def system(ctx: dict, today: date, start: int, tz: str) -> str:
                       for k, v in ctx["handles"].items())
     known = "; ".join(f"{a} = {c}" for a, c in ctx["aliases"].items()) or "none"
     return f"""You plan how to answer a question about the quantities in SustainRepo records. You only plan. Code finds the records and does every calculation.
+About the organisation: {ctx.get("about") or "not recorded"}. It has {sum(1 for v in ctx["handles"].values() if v["kind"] == "facility")} facilities.
 Today is {today.isoformat()} (time zone {tz}). The reporting year starts in month {start} (4 = April, so FY 2025-26 has year 2025).
 Return status "plan" when the question asks for an amount, a total, an average, a change, a share, a ranking, a trend or a breakdown of: {'; '.join(f'{k} ({v})' for k, v in DATASETS.items())}.
 Return "out_of_scope" for everything else (base year, targets, policies, approvals, organisation details, documents, reasons why).
-Return "clarify" with one short clarify_question when the question cannot be planned without a missing fact. Write it with real names only, never the handles (F1, G1, CAT1, E1).
+Return "clarify" only when a sensible default would make the answer meaningless: the topic is unclear (missing: dataset), a named item matches nothing clear (missing: source, with the word used), or "consumption" versus "emissions" is truly unclear (missing: measure). Never ask about the period or facility: leave them empty. List EVERY missing fact at once in the missing list (a word that may be the name of an item is a source, in addition to a missing dataset). Put one short clarify_question. Use real names only, never the handles (F1, G1, CAT1, E1).
 queries: one to three. Compare two periods in ONE query with two periods, the earlier first.
 - measure (ghg only, otherwise emissions): emissions for emissions, CO2 or footprint; activity for consumption, quantity used, litres, kg, kWh, tonnes burnt, or money spent (scope 3 spend).
 - operation: sum, average (per month), difference and percent_change (exactly two periods, earlier first), share (the chosen entities as a share of the whole), rank (needs group_by), trend (monthly values), breakdown (needs group_by), intensity (per revenue or per employee).
 - facilities, sources: use ONLY the handles listed below. A source is a fuel or category for ghg, and an environment item for energy, water and waste. Empty list means all.
   Give each handle the words of the question that name it (word), and a confidence: high when the name is plainly in the question, medium for a likely informal name or typo, low when you are guessing.
 - scopes: for ghg only. Empty means all.
+- unit: only when the question asks for a unit (litres, kL, MWh, kg, tonnes, kgCO2e). Otherwise an empty string.
+- stated_value and stated_unit: when the question states a figure to confirm ("confirm X was 4,12,000 kL"), the number as a plain number (412000) and its unit; otherwise null and an empty string. Plan the same query as for the question without the figure.
+- share_of: for share only. The handles that the words name as the whole ("share of total electricity"). Empty when the words name no whole; code then uses the widest whole of the same kind and says so.
+- Relative words ("next quarter", "the previous year", "same period") follow the periods of the last plan when one is given, otherwise today. A period that has not started is still planned; code reports it as a future period.
+- Renewable energy and Non-renewable energy are energy sources: a renewable share is share of Renewable energy.
 - periods: type fy (year = first year of the reporting year), cy, quarter (year, quarter 1-4), half (year, half 1-2), month (from = YYYY-MM), month_range (from, to), ytd, or all when the question names no period. Put null in fields that do not apply.
 - per: for intensity only: turnover (per rupee crore of turnover) or employees (per employee). Otherwise none.
 - group_by: none unless the question asks for a split. top_n: how many for rank, otherwise 0.
@@ -105,9 +121,9 @@ def validate(raw: dict, ctx: dict, question: str, today: date, start: int) -> tu
     if not 1 <= len(raw["queries"]) <= 3:
         return None, ["Give one to three queries"], None
     for q in raw["queries"]:
-        out = {"dataset": q["dataset"], "operation": q["operation"], "scopes": q["scopes"] if q["dataset"] == "ghg" else [], "group_by": q["group_by"], "top_n": max(0, min(q["top_n"], 20)), "per": q["per"], "measure": q["measure"] if q["dataset"] == "ghg" else "emissions", "facilities": [], "sources": []}
-        for key, kinds in (("facilities", {"facility"}), ("sources", {"fuel", "category"} if q["dataset"] == "ghg" else {"env"})):
-            for e in q[key]:
+        out = {"dataset": q["dataset"], "operation": q["operation"], "scopes": q["scopes"] if q["dataset"] == "ghg" else [], "group_by": q["group_by"], "top_n": max(0, min(q["top_n"], 20)), "per": q["per"], "measure": q["measure"] if q["dataset"] == "ghg" else "emissions", "facilities": [], "sources": [], "share_of": [], "unit": "", "stated_value": q.get("stated_value"), "stated_unit": (q.get("stated_unit") or "").strip()}
+        for key, kinds in (("facilities", {"facility"}), ("sources", {"fuel", "category"} if q["dataset"] == "ghg" else {"env"}), ("share_of", {"facility", "fuel", "category"} if q["dataset"] == "ghg" else {"facility", "env"})):
+            for e in q.get(key, []):
                 real = ctx["handles"].get(e["handle"])
                 if not real or real["kind"] not in kinds or (real["kind"] == "env" and real["category"] != ENV.get(q["dataset"])):
                     errors.append(f"{e['handle']} is not a valid {key[:-1]} for {q['dataset']}")
@@ -126,6 +142,12 @@ def validate(raw: dict, ctx: dict, question: str, today: date, start: int) -> tu
             errors.append("intensity needs per: turnover or employees")
         if q["operation"] == "trend":
             out["group_by"] = "month"
+        if q["operation"] in ("sum", "average") and out["group_by"] not in ("none", "month"):
+            out["operation"] = "breakdown"
+        kind = {"ghg": "ghg", "energy": "energy", "water": "water", "waste": "mass"}[q["dataset"]]
+        if (q.get("unit") or "").strip():
+            asked = checks.unit_name(q["unit"])
+            out["unit"] = asked if (q["dataset"] == "ghg" and q["measure"] == "activity") or pu.unit_factor(kind, asked) else ""
         out["periods"] = []
         for p in q["periods"] or [{"type": "all", "year": None, "quarter": None, "half": None, "from": None, "to": None}]:
             r = dqp.resolve(p, today, start)
@@ -133,41 +155,57 @@ def validate(raw: dict, ctx: dict, question: str, today: date, start: int) -> tu
                 errors.append(r["error"])
             else:
                 out["periods"].append(r)
-        queries.append(out)
+        if out not in queries:
+            queries.append(out)
     return ({"queries": queries} if not errors and not ask else None), errors, ask
 
 
-def cross_check(question: str, plan: dict, parse, start: int, today: date) -> list[dict] | None:
-    """Choices when the words of the question name one period and the plan chose another. None when they agree or the words name nothing clear."""
-    if len(plan["queries"]) != 1 or len(plan["queries"][0]["periods"]) != 1 or re.search(r"\b(between|from|till|until|through|to)\b|[–-]\s*(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)", question.lower()):
-        return None
+def align_periods(question: str, plan: dict, parse, start: int, today: date) -> list[str]:
+    """Periods the words of the question name clearly win over the AI's choice. Returns the notes to show whenever the period was changed or was a choice between readings."""
+    if len(plan["queries"]) != 1:
+        return []
+    q = plan["queries"][0]
     found, alt = parse(question)
-    if len(found) != 1 or alt:
-        return None
-    f, mine = found[0], plan["queries"][0]["periods"][0]
-    if f["kind"] == "fy":
-        y = int(re.search(r"(\d{4})", f["label"]).group(1))
-        theirs = dqp.resolve({"type": "fy", "year": y}, today, start)
-    elif f.get("start") and f.get("end"):
-        theirs = dqp.resolve({"type": "month_range", "from": f["start"], "to": f["end"]}, today, start)
-    else:
-        return None
-    if theirs.get("error") or mine["months"] is None or set(theirs["months"]) == set(mine["months"]):
-        return None
-    return [{"label": mine["label"], "period": mine["label"]}, {"label": f["label"], "period": f["label"]}]
+    mine = q["periods"]
+    if alt and len(found) == 1 and len(mine) == 1 and mine[0]["label"] in alt:
+        return [f"'{found[0]['label']}' can mean {alt[0]} or {alt[1]}. This answer uses {mine[0]['label']}; change the period chip to use the other."]
+    if not found:
+        return []
+    want = []
+    for f in found:
+        if f["kind"] == "fy":
+            r = dqp.resolve({"type": "fy", "year": int(re.search(r"(\d{4})", f["label"]).group(1))}, today, start)
+        elif f.get("start") and f.get("end"):
+            r = dqp.resolve({"type": "month_range", "from": f["start"], "to": f["end"]}, today, start)
+        else:
+            return []
+        if r.get("error"):
+            return []
+        want.append(r)
+    notes = []
+    if found[0]["kind"] == "quarter" and not re.search(r"\b(?:fy|cy)\b|financial|calendar", question, re.I) and len(want) == 1:
+        notes.append(f"'{re.search(r'q[1-4]', question, re.I).group(0).upper() if re.search(r'q[1-4]', question, re.I) else 'The quarter'}' was read as {found[0]['label']} because your reporting year starts in {calendar.month_name[start]}.")
+    if any(f["kind"] != "fy" for f in found) or re.search(r"\b(?:h[12]|half|quarters?|q[1-4]|between|from|till|until|through|to|first|second)\b|\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b", question, re.I):
+        return notes      # only plain financial years are read by code; anything else stays with the planner
+    if len(want) != len(mine) or any(p["months"] is None for p in mine):
+        return notes
+    if sorted(tuple(p["months"]) for p in want) == sorted(tuple(p["months"]) for p in mine):
+        return notes
+    q["periods"] = sorted(want, key=lambda p: p["months"][0]) if q["operation"] in ("difference", "percent_change") else want
+    return [f"Period taken from your words: {', '.join(p['label'] for p in q['periods'])}. The plan had chosen {', '.join(p['label'] for p in mine)}.", *notes]
 
 
-async def make(question: str, org_id: str, today: date, start: int, tz: str, call_json, last: list | None = None) -> dict:
+async def make(question: str, org_id: str, today: date, start: int, tz: str, call_json, last: list | None = None, final: bool = False) -> dict:
     """{plan | clarify | out_of_scope, usage, raw}; one retry with a stronger model when the plan is rejected. `last` is the previous plan of the same chat."""
     ctx, usage, errors = await context(org_id), [], []
     sys_prompt = system(ctx, today, start, tz)
     for attempt in range(2):
-        content = f"Question: {question}" + (f"\nLast plan: {json.dumps(last)}" if last else "") + (f"\nYour last plan was rejected: {'; '.join(errors)}. Fix it." if errors else "")
+        content = f"Question: {question}" + (f"\nLast plan: {json.dumps(last)}" if last else "") + ("\nThe user already answered a details form. Do not return clarify: plan with the best choice." if final else "") + (f"\nYour last plan was rejected: {'; '.join(errors)}. Fix it." if errors else "")
         raw, u = await asyncio.wait_for(call_json(sys_prompt, content, SCHEMA, max_tokens=2500, mode="standard", feature="extract" if attempt == 0 else "ask"), PLAN_SECONDS)
         usage.append(u)
         plan, errors, ask = validate(raw, ctx, question, today, start)
         if plan:
             return {"plan": plan, "ctx": ctx, "usage": usage, "raw": raw["queries"], "retries": attempt}
         if ask or raw["status"] != "plan":
-            return {"clarify": ask, "out_of_scope": raw["status"] == "out_of_scope", "usage": usage, "retries": attempt}
+            return {"clarify": ask, "missing": raw.get("missing") or [], "out_of_scope": raw["status"] == "out_of_scope", "usage": usage, "retries": attempt}
     return {"clarify": {"message": "I could not match that question to your data. Please name the facility, fuel and period you mean.", "choices": []}, "usage": usage, "retries": 1}

@@ -19,7 +19,7 @@ The text is in Simplified Technical English (ASD-STE100).
 - **Type**: the data type in MongoDB. A name with a dot, for example `address.city`, is a field inside an object.
 - **Present**: `always` means all sampled documents have the field. `some` means only a part of them have it.
 
-Collections: 191. Last made: 2026-12-11.
+Collections: 192. Last made: 2026-12-11.
 
 ## Collection list
 
@@ -164,7 +164,8 @@ Collections: 191. Last made: 2026-12-11.
 | [`peers_companies`](#peers_companies) | Stores the peer companies for Peer Benchmarking AI. Each record is one peer for one financial year, with the KPI values that the system read from the peer's report and a review status for each value. Hazardous waste, when the report prints no hazardous total, is stored as the sum of the waste categories the AI classified as hazardous, with each category row, its page and its class kept inside the value. |
 | [`pending_records`](#pending_records) | Stores records that wait for a decision before the system saves them. |
 | [`pilot_aliases`](#pilot_aliases) | Stores the other names an organisation uses for its own record names (for example HSD for Diesel), kept only after a user confirms the alias by choosing it in Repo-Pilot. Each row holds the organisation, the alias in lower case, the real name it stands for, who confirmed it and when. |
-| [`pilot_answers`](#pilot_answers) | Stores the questions that users ask in Repo-Pilot AI, the answers, and the sources with proof for each answer. A deleted answer keeps a deletion mark. |
+| [`pilot_answers`](#pilot_answers) | Stores the questions that users ask in Repo-Pilot AI, the answers, and the sources with proof for each answer. A deleted answer keeps a deletion mark. Data-mode answers also hold: interpretation lines, chips (the editable parts of the plan), form (details questions when the status is needs_input), feedback (Correct or Wrong with an optional comment, who gave it and when) and internal_data (the path used, the outcome and the checked plan that a chip change runs again). Sources of data-mode answers list the records behind each figure. |
+| [`pilot_metrics`](#pilot_metrics) | Stores one row for each question asked in Repo-Pilot data mode: the outcome (answered, no data, clarify, period disagreement, out of scope, failed), retries, time, tokens, and whether an unsure name was used. Used for the clarify, disagreement, retry, out-of-scope and Wrong rates. Rows older than the retention period are deleted. |
 | [`production_quantities`](#production_quantities) | Stores the production quantity of each facility and period. |
 | [`production_quantity_history`](#production_quantity_history) | Stores each change to a production quantity. |
 | [`question_audit_log`](#question_audit_log) | Stores the audit trail of GRI and BRSR answers, drafts and submissions. |
@@ -3911,7 +3912,7 @@ Stores the other names an organisation uses for its own record names (for exampl
 
 ### pilot_answers
 
-Stores the questions that users ask in Repo-Pilot AI, the answers, and the sources with proof for each answer. A deleted answer keeps a deletion mark.
+Stores the questions that users ask in Repo-Pilot AI, the answers, and the sources with proof for each answer. A deleted answer keeps a deletion mark. Data-mode answers also hold: interpretation lines, chips (the editable parts of the plan), form (details questions when the status is needs_input), feedback (Correct or Wrong with an optional comment, who gave it and when) and internal_data (the path used, the outcome and the checked plan that a chip change runs again). Sources of data-mode answers list the records behind each figure.
 
 | Field | Type | Present |
 | --- | --- | --- |
@@ -3957,6 +3958,26 @@ Stores the questions that users ask in Repo-Pilot AI, the answers, and the sourc
 | `summary_unverified_numbers` | list | always |
 | `title` | string | always |
 | `updated_at` | string | always |
+
+### pilot_metrics
+
+Stores one row for each question asked in Repo-Pilot data mode: the outcome (answered, no data, clarify, period disagreement, out of scope, failed), retries, time, tokens, and whether an unsure name was used. Used for the clarify, disagreement, retry, out-of-scope and Wrong rates. Rows older than the retention period are deleted.
+
+| Field | Type | Present |
+| --- | --- | --- |
+| `id` | string | always |
+| `answer_id` | string | some |
+| `created_at` | string | always |
+| `created_by` | string | always |
+| `elapsed_ms` | integer | always |
+| `input_tokens` | integer | always |
+| `org_id` | string | always |
+| `outcome` | string | always |
+| `output_tokens` | integer | always |
+| `question` | string | always |
+| `retries` | integer | some |
+| `text_by_code` | boolean | some |
+| `unsure` | boolean | some |
 
 ### production_quantities
 
@@ -5192,7 +5213,3 @@ Stores the suppliers of the value chain module.
 | `status` | string | always |
 | `supplier_org_id` | string | some |
 | `updated_at` | string | some |
-
-## Descriptions without a collection
-
-- `pilot_metrics`: remove this entry or create the collection.

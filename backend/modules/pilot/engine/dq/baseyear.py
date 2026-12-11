@@ -6,7 +6,7 @@ from collections import defaultdict
 from datetime import datetime
 
 from ..scoped import OrgDB
-from .run import fmt
+from .fmt import fmt
 
 ASKED = re.compile(r"base[\s-]?year|baseline[\s-]?year", re.I)
 AMOUNT = re.compile(r"emission|ghg|co2|footprint|total|how much|what (?:is|was|were)|value|figure", re.I)

@@ -22,6 +22,7 @@ from ..engine import appdata_ops as ops
 from ..engine import appdata_org as org_mod
 from ..engine import calc, figures as figures_mod, names as names_mod, periods as periods_mod
 from ..engine.dq import chips as quantity_chips
+from ..engine.dq import form as quantity_form
 from ..engine.dq import flow as quantity_flow
 from ..engine.dq import plan as quantity_plan
 from ..engine.scoped import OrgDB
@@ -110,6 +111,7 @@ class Ask(BaseModel):
     period: str | None = Field(default=None, max_length=120)      # a period picked from a clarifying question, used instead of reading one from the words
     mode: str = Field(default="standard", pattern="^(standard|deep)$")   # reasoning depth: Standard or Deep
     previous_id: str | None = Field(default=None, max_length=40)      # the answer just before this one in the same chat, so "and for Fac2?" keeps the last plan
+    details: list[dict] | None = Field(default=None, max_length=4)      # the answers of the details form: [{key, value}], joined to the question once
     include_peers: bool = False               # with no doc_ids: also search peer reports, not only the organisation's own
 
 
@@ -325,6 +327,8 @@ async def ask(body: Ask, user: User = Depends(current_user)):
         body.period = None
     elif body.period:
         body.question = periods_mod.reword(body.question, body.period)
+    if body.details:
+        body.question = quantity_form.join(body.question, body.details)[:2000]
     last = None
     if body.previous_id:
         prev = await db.get_doc("answers", user.org_id, body.previous_id)
@@ -381,27 +385,33 @@ async def ask(body: Ask, user: User = Depends(current_user)):
     return {**row, "credits": event["credits"] if event else 0}
 
 
-class ChipEdit(BaseModel):
-    answer_id: str = Field(max_length=40)
+class ChipChange(BaseModel):
     query_index: int = Field(default=0, ge=0, le=2)
     key: str = Field(max_length=20)
     value: str = Field(default="", max_length=120)
 
 
+class ChipEdit(BaseModel):
+    answer_id: str = Field(max_length=40)
+    changes: list[ChipChange] = Field(min_length=1, max_length=12)      # every chip the user changed; the question runs once with all of them
+
+
 @router.post("/ask/chip", dependencies=[Depends(require_access("repo_pilot"))])
 async def edit_chip(body: ChipEdit, user: User = Depends(current_user)):
-    """The user changed one chip of an answer. Code edits the plan and runs it again; the planner is not called."""
+    """The user changed one or more chips of an answer and pressed Run. Code edits the plan and runs it once; the planner is not called."""
     await assert_access(user.org_id, "repo_pilot.internal_data_ai")
     await credits.require(user.org_id)
     prev = await db.get_doc("answers", user.org_id, body.answer_id)
     queries = ((prev or {}).get("internal_data") or {}).get("plan")
-    if not prev or not can_see(prev, user) or not queries or body.query_index >= len(queries):
+    if not prev or not can_see(prev, user) or not queries or any(c.query_index >= len(queries) for c in body.changes):
         raise HTTPException(404, "Answer not found")
     start = await _fiscal_start(user.org_id)
     tz = ((await OrgDB(user.org_id).find_one("organizations", None, {"timezone": 1})) or {}).get("timezone")
     now, _ = quantity_flow.clock(tz)
     try:
-        edited = await quantity_chips.apply(user.org_id, queries, body.query_index, body.key, body.value, start, now.date())
+        edited = queries
+        for c in body.changes:
+            edited = await quantity_chips.apply(user.org_id, edited, c.query_index, c.key, c.value, start, now.date())
     except ValueError as exc:
         raise HTTPException(400, str(exc))
     started = time.monotonic()

@@ -197,7 +197,7 @@ def notes_for(sources: list[dict], summary_bad: list[str], blocks: list[dict]) -
         notes.append("Some sources are scanned pages, read by the document reader only and not cross-checked against the page text.")
     bad = sorted({n for n in summary_bad} | {n for b in blocks for n in b["unverified_numbers"]})
     if bad:
-        notes.append(f"Could not be matched to a source: {', '.join(bad)}.")
+        notes.append(f"These figures in the answer could not be traced to a source, so do not rely on them: {', '.join(bad)}.")
     return notes
 
 

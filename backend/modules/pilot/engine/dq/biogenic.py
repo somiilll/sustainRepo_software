@@ -7,7 +7,8 @@ from datetime import datetime
 
 from .. import periods as periods_mod
 from ..scoped import OrgDB
-from .run import FINAL_EMISSION, LINK, fmt
+from .fmt import fmt
+from .run import FINAL_EMISSION, LINK
 
 ASKED = re.compile(r"(?<![a-z])bio-?(?:genic|fuels?|mass|gas|diesels?|gasoline|petrol|ethanol|methane)(?![a-z])", re.I)
 FUEL = re.compile(r"bio|municipal wastes? \(biomass", re.I)

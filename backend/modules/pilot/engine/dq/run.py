@@ -1,19 +1,22 @@
 """Finds the records for a checked plan, converts their units, and calculates every figure in code."""
 from __future__ import annotations
 
-import calendar
 import re
 from collections import Counter, defaultdict
 from datetime import date
 
+from ....kpi_engine.energy_adapter import record_energy
 from ...peers import units as pu
 from ..scoped import OrgDB
+from . import checks
+from .fmt import pretty
 from .plan import ENV
 
 CANON = {"ghg": "tCO2e", "energy": "GJ", "water": "kL", "waste": "tonnes"}
 UNIT_KIND = {"energy": "energy", "water": "water", "waste": "mass"}
 FINAL_EMISSION = {None, "not_required", "approved"}
 FINAL_ENV = {"completed", "approved"}
+SPLIT = ("Renewable energy", "Non-renewable energy")
 FLOWS = {"generated": "generated", "recovered": "recovered", "disposal": "disposed"}
 WASTE_FIELDS = {"generated": ("hazardous_waste_generated", "non_hazardous_waste_generated"), "recovered": ("hazardous_waste_recovered", "non_hazardous_waste_recovered"),
                 "disposed": ("hazardous_waste_disposed", "non_hazardous_waste_disposed")}
@@ -53,7 +56,6 @@ ACTIVITY_KEY = re.compile(r"^(qty|activity_value|spent_value|spend|distance)", r
 NOT_ACTIVITY = re.compile(r"(density|^cv|emission_factor|^ef_|gwp)", re.I)
 DIMENSIONS = (("mass", "mass", "tonnes", "by weight"), ("volume", "water", "kL", "by volume"), ("energy", "energy", "MWh", "as energy"))
 LITRE = {"l": "litres", "ltr": "litres", "ltrs": "litres"}
-SMALL_BY_UNIT = {"kL": ("Litres", 10), "tonnes": ("kg", 1)}      # figures all below the limit read better in the smaller unit
 
 
 def factor(kind: str, unit: str):
@@ -67,16 +69,15 @@ def _activity_row(r: dict, base: dict) -> tuple[dict | None, str]:
     if not field:
         return None, "no activity quantity"
     value, unit = float(field[1]["value"]), (field[1].get("unit") or "").strip()
-    src = base["source"]
     if not unit:
         return None, "no unit stored"
     code = re.search(r"(?:^|_)(inr|usd|eur|gbp|aed|jpy|cny)$", unit.lower())
     if code or unit.lower() in ("₹", "rs", "rupees"):
         cur = code.group(1).upper() if code else "INR"
-        return {**base, "kind": f"{src} spend ({cur})", "what": f"spend on {src}", "unit": cur, "value": value}, ""
+        return {**base, "kind": f"spend ({cur})", "what": f"spend ({cur})", "unit": cur, "value": value}, ""
     for dim, pk, canon, words in DIMENSIONS:
         if (f := factor(pk, unit)) is not None:
-            return {**base, "kind": f"{src} {words}", "what": f"quantity of {src} {words}", "unit": canon, "value": value * f / (factor("energy", "MWh") if dim == "energy" else 1)}, ""
+            return {**base, "kind": f"quantity {words}", "what": f"quantity {words}", "unit": canon, "value": value * f / (factor("energy", "MWh") if dim == "energy" else 1)}, ""
     return None, f"unit not recognised ({unit})"
 
 
@@ -87,6 +88,9 @@ async def fetch(org_id: str, q: dict, months: set | None, whole: bool = False) -
     facs, freq = {f["id"]: f["name"] for f in frows}, {f["id"]: f.get("reporting_frequency") for f in frows}
     want_fac = [] if whole else [e["id"] for e in q["facilities"]]
     names = [] if whole else [e["name"] for e in q["sources"]]
+    split = ds == "energy" and any(e["name"] in SPLIT for e in q["sources"])      # renewable and non-renewable energy, split the way the dashboards split it
+    virtual = {n for n in names if n in SPLIT}
+    names = [n for n in names if n not in SPLIT]
     rows, excluded, drafts = [], Counter(), 0
     if ds == "ghg":
         query: dict = {"is_deleted": {"$ne": True}}
@@ -133,6 +137,16 @@ async def fetch(org_id: str, q: dict, months: set | None, whole: bool = False) -
         if month is None:
             excluded["no month"] += 1
             continue
+        if split:
+            en = record_energy(r)
+            if not en or not en["total"]:
+                excluded["not energy used within the organisation"] += 1
+                continue
+            for label, v in (("Renewable energy", en["renewable"]), ("Non-renewable energy", en["total"] - en["renewable"])):
+                if whole or label in virtual:
+                    rows.append({"id": r["id"], "month": month, "facility": facs.get(r.get("facility_id"), "Organisation level"), "fid": r.get("facility_id"), "source": label,
+                                 "category": r.get("category"), "scope": None, "kind": "energy", "value": v})
+            continue
         value, unit, kind = _env_value(ds, r)
         if value is None:
             excluded["no value"] += 1
@@ -144,19 +158,6 @@ async def fetch(org_id: str, q: dict, months: set | None, whole: bool = False) -
             rows.append({"id": r["id"], "month": month, "facility": facs.get(r.get("facility_id"), "Organisation level"), "fid": r.get("facility_id"), "source": r.get("subcategory"),
                          "category": r.get("category"), "scope": None, "kind": kind, "value": value * f})
     return {"rows": rows, "excluded": excluded, "drafts": drafts, "facs": facs, "freq": freq}
-
-
-def fmt(value: float, unit: str) -> str:
-    """Indian digit groups (1,23,456), fixed rounding for each unit, no exponent."""
-    digits = 1 if unit == "%" else 0 if unit in ("months", "records") else 4 if 0 < abs(value) < 1 else 2
-    s = f"{abs(value):.{digits}f}"
-    whole, _, frac = s.partition(".")
-    if len(whole) > 3:
-        head, tail = whole[:-3], whole[-3:]
-        head = ",".join([head[max(i - 2, 0):i] for i in range(len(head), 0, -2)][::-1])
-        whole = f"{head},{tail}"
-    frac = frac.rstrip("0")
-    return f"{'-' if value < 0 and (whole.strip('0,') or frac) else ''}{whole}{'.' + frac if frac else ''}{'' if unit in ('', '%') else ' '}{unit}".replace(" %", "%")
 
 
 def _item(name: str, label: str, value, unit: str, period: str = "", entity: str = "", why: str = "") -> dict:
@@ -171,10 +172,16 @@ def _key(group: str, r: dict) -> str:
     return {"facility": r["facility"], "source": r["source"], "scope": r["scope"], "category": r["category"], "month": r["month"]}.get(group) or "Not stated"
 
 
-def _calc(q: dict, op: str, by: dict, unit: str, what: str, sfx: str, whole_rows: list[dict]) -> list[dict]:
+def _calc(q: dict, op: str, by: dict, unit: str, what: str, sfx: str, whole_rows: list[dict], base_text: str = "") -> list[dict]:
     """The figures for one kind of quantity. `by` has the rows of each period label."""
     items, labels = [], list(by)
     if op in ("difference", "percent_change") and len(labels) == 2:
+        if not by[labels[0]] or not by[labels[1]]:
+            empty = [l for l in labels if not by[l]]
+            why = f"there is no approved data for {' or '.join(empty)}"
+            return [_item("a" + sfx, f"{what}, earlier period", _total(by[labels[0]]) if by[labels[0]] else None, unit, labels[0], why="" if by[labels[0]] else why),
+                    _item("b" + sfx, f"{what}, later period", _total(by[labels[1]]) if by[labels[1]] else None, unit, labels[1], why="" if by[labels[1]] else why),
+                    _item("diff" + sfx, f"Change in {what}", None, unit, f"{labels[0]} to {labels[1]}", why=why), _item("pct" + sfx, f"Percentage change in {what}", None, "%", f"{labels[0]} to {labels[1]}", why=why)]
         a, b = _total(by[labels[0]]), _total(by[labels[1]])
         items = [_item("a" + sfx, f"{what}, earlier period", a, unit, labels[0]), _item("b" + sfx, f"{what}, later period", b, unit, labels[1]), _item("diff" + sfx, f"Change in {what}", b - a, unit, f"{labels[0]} to {labels[1]}")]
         items.append(_item("pct" + sfx, f"Percentage change in {what}", (b - a) / a * 100 if a else None, "%", f"{labels[0]} to {labels[1]}", why="" if a else "the earlier period total is zero"))
@@ -183,8 +190,9 @@ def _calc(q: dict, op: str, by: dict, unit: str, what: str, sfx: str, whole_rows
         group = q["group_by"]
         if op == "share":
             part, whole = _total(rows), _total(whole_rows)
-            items += [_item("part" + sfx, f"{what}, selected", part, unit, label), _item("whole" + sfx, f"{what}, all", whole, unit, label),
-                      _item("share" + sfx, f"Share of {what}", part / whole * 100 if whole else None, "%", label, why="" if whole else "the total is zero")]
+            items += [_item("part" + sfx, f"{what}, selected", part, unit, label), _item("whole" + sfx, f"{what}, share base ({base_text})", whole, unit, label),
+                      _item("share" + sfx, f"Share of {what}", part / whole * 100 if whole and part <= whole * 1.000001 else None, "%", label,
+                            why="" if whole and part <= whole * 1.000001 else "the total is zero" if not whole else "the selected part is larger than its base, so a share cannot be calculated")]
         elif op in ("rank", "breakdown", "trend") and group != "none":
             sums = defaultdict(float)
             for r in rows:
@@ -203,11 +211,6 @@ def _calc(q: dict, op: str, by: dict, unit: str, what: str, sfx: str, whole_rows
     return items
 
 
-def pretty(key: str) -> str:
-    """2026-05 as May 2026; any other key as it is."""
-    return f"{calendar.month_name[int(key[5:])]} {key[:4]}" if re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", key or "") else key
-
-
 def _line(q: dict) -> str:
     who = ", ".join(e["name"] for e in q["facilities"]) or "All facilities"
     src = ", ".join(e["name"] for e in q["sources"]) or {"ghg": "All emission sources", "energy": "All energy", "water": "All water", "waste": "All waste"}[q["dataset"]]
@@ -216,11 +219,21 @@ def _line(q: dict) -> str:
     return " · ".join([src, who, scope + when, ("Quantity used · " if q.get("measure") == "activity" else "") + OP_WORDS[q["operation"]] + (f" by {q['group_by']}" if q["group_by"] not in ("none", "month") else ""), q.get("display_unit") or CANON[q["dataset"]], "Approved and draft records" if q.get("include_drafts") else "Approved records"])
 
 
+def _convert(items: list[dict], unit: str) -> None:
+    """Items in the unit the user asked for, when the units table can convert them."""
+    want = checks.unit_name(unit)
+    for i in items:
+        kind = checks.UNIT_KIND.get(i["unit"])
+        a, b = (pu.unit_factor(kind, i["unit"]), pu.unit_factor(kind, want)) if kind and kind != "percent" else (None, None)
+        if a and b and i["value"] is not None:
+            i["value"], i["unit"] = i["value"] * a / b, want
+
+
 async def run(org_id: str, q: dict, today: date) -> dict:
     """Records, figures, coverage and the counts of records left out, for one planned query."""
     ds, unit = q["dataset"], CANON[q["dataset"]]
     q["display_unit"] = unit
-    out = {"query": q, "interpretation": _line(q), "items": [], "lines": [], "record_ids": [], "no_data": False, "unavailable": ""}
+    out = {"query": q, "interpretation": _line(q), "items": [], "lines": [], "warnings": [], "verdict": "", "record_ids": [], "records": [], "no_data": False, "unavailable": ""}
     allm = None if any(p["months"] is None for p in q["periods"]) else {m for p in q["periods"] for m in p["months"]}
     got = await fetch(org_id, q, allm)
     if q["operation"] == "intensity" and q.get("measure") == "activity":
@@ -228,39 +241,57 @@ async def run(org_id: str, q: dict, today: date) -> dict:
         return out
     if q["operation"] == "intensity":
         return await _intensity(org_id, q, out, got, unit)
-    whole = await fetch(org_id, q, allm, True) if q["operation"] == "share" else {"rows": []}
     rows = got["rows"]
+    cover, warns, future = checks.coverage(q, rows, today)
+    whole, base_text = {"rows": []}, ""
+    if q["operation"] == "share":
+        if q.get("share_of"):
+            wq = {**q, "facilities": [e for e in q["share_of"] if e["kind"] == "facility"], "sources": [e for e in q["share_of"] if e["kind"] != "facility"], "scopes": []}
+            whole, base_text = await fetch(org_id, wq, allm), ", ".join(e["name"] for e in q["share_of"])
+            inside = {r["id"] for r in whole["rows"]}
+            rows = [r for r in rows if r["id"] in inside]      # the selected part is counted only inside its base
+        else:
+            whole, base_text = await fetch(org_id, q, allm, True), f"all {ds} data of every facility and source"
     out["record_ids"] = [r["id"] for r in rows]
+    out["records"] = [{"id": r["id"], "month": r["month"], "facility": r.get("facility"), "source": r.get("source"), "value": r["value"], "unit": r.get("unit") or unit} for r in rows][:300]
     if not rows:
         out["no_data"] = True
+        out["unavailable"] = future or (f"No approved records for {' and '.join(p['label'] for p in q['periods'])}: " + await checks.gap(org_id, q, got, fetch))
     else:
         kinds = sorted({r["kind"] for r in rows})
         for i, kind in enumerate(kinds):
             kr = [r for r in rows if r["kind"] == kind]
             by = {p["label"]: [r for r in kr if p["months"] is None or r["month"] in p["months"]] for p in q["periods"]}
             what = kr[0].get("what") or (f"{ds} {kind.lower()}" if ds in ("water", "waste") else {"ghg": "emissions", "energy": "energy"}[ds])
-            out["items"] += _calc(q, q["operation"], by, kr[0].get("unit") or unit, what, "" if len(kinds) == 1 else f"_k{i + 1}", [r for r in whole["rows"] if r["kind"] == kind])
+            srcs = sorted({r["source"] for r in kr if r.get("source")})
+            if ds == "ghg" and q.get("measure") == "activity" and 0 < len(srcs) <= 2:
+                what = f"{' and '.join(srcs)} {what}"
+            out["items"] += _calc(q, q["operation"], by, kr[0].get("unit") or unit, what, "" if len(kinds) == 1 else f"_k{i + 1}", [r for r in whole["rows"] if r["kind"] == kind], base_text)
+            if len(srcs) > 1:
+                out["lines"].append(f"The {what} includes: {', '.join(srcs[:8])}{' and ' + str(len(srcs) - 8) + ' more' if len(srcs) > 8 else ''}.")
+            out["lines"] += checks.outliers(kr, kr[0].get("unit") or unit)
         months = sorted({r["month"] for r in rows})
         names = [pretty(m) for m in months]
         span = ", ".join(names[:-1]) + " and " + names[-1] if len(names) > 1 and len(names) <= 6 else names[0] if len(names) == 1 else f"{names[0]} to {names[-1]} ({len(names)} months)"
         out["lines"].insert(0, f"Based on {len(rows)} {'record' if len(rows) == 1 else 'records'} for {span}.")
         if len(kinds) > 1:
-            out["lines"].append("These are different kinds of quantity, so they are shown separately and never added together: " + ", ".join(kinds) + ".")
-    for big, (small, limit) in SMALL_BY_UNIT.items():
-        vals = [abs(i["value"]) for i in out["items"] if i["unit"] == big and i["value"]]
-        if vals and max(vals) < limit:
-            for i in out["items"]:
-                if i["unit"] == big and i["value"] is not None:
-                    i["value"], i["unit"] = i["value"] * 1000, small
+            out["lines"].append("These are different kinds of quantity and cannot be converted into one unit, so they are shown separately: " + ", ".join(kinds) + ".")
+        if base_text:
+            out["lines"].append(f"Share base: {base_text}.")
+    if q.get("unit"):
+        _convert(out["items"], q["unit"])
+        left = sorted({i["unit"] for i in out["items"] if i["unit"] not in ("%", "months", checks.unit_name(q["unit"]))})
+        if left:
+            out["lines"].append(f"Shown in {', '.join(left)}: {checks.unit_name(q['unit'])} cannot be converted for this quantity.")
     shown = sorted({i["unit"] for i in out["items"] if i["unit"] not in ("%", "months")})
     if shown:
         q["display_unit"] = ", ".join(shown)
         out["interpretation"] = _line(q)
-    if allm is not None:
-        expected = sorted(m for m in allm if m <= f"{today.year:04d}-{today.month:02d}")
-        have = {r["month"] for r in rows}
-        if expected:
-            out["lines"].append(f"Data covers {len(have & set(expected))} of {len(expected)} months in the period.")
+    out["lines"] += cover
+    if q["operation"] in ("difference", "percent_change"):
+        out["warnings"] = warns
+    out["verdict"] = checks.verdict(q, out["items"]) if q.get("stated_value") is not None and out["items"] else (
+        "The figure you stated cannot be checked: no approved data was found for this question." if q.get("stated_value") is not None else "")
     withfac = {r["fid"] for r in rows if r["fid"]}
     if withfac and not q["facilities"]:
         gone = sorted(n for i, n in got["facs"].items() if i not in withfac)
@@ -269,12 +300,12 @@ async def run(org_id: str, q: dict, today: date) -> dict:
     if any(r["scope"] == "Scope 2" for r in rows):
         out["lines"].append("Scope 2 is shown as stored. SustainRepo does not record whether it is location-based or market-based.")
     if allm is not None:
-        expected = sorted(m for m in allm if m <= f"{today.year:04d}-{today.month:02d}")
+        expected = sorted(m for m in allm if m < checks.current(today))
         for fid in sorted(withfac):
             if got["freq"].get(fid) == "monthly":
                 gone = [m for m in expected if m not in {r["month"] for r in rows if r["fid"] == fid}]
                 if gone:
-                    out["lines"].append(f"{got['facs'][fid]} reports monthly but has no entry for: {', '.join(gone[:4])}{' and more' if len(gone) > 4 else ''}.")
+                    out["lines"].append(f"{got['facs'][fid]} reports monthly but has no entry for: {', '.join(pretty(m) for m in gone[:4])}{' and more' if len(gone) > 4 else ''}.")
     cut = sum(got["excluded"].values())
     if cut:
         out["lines"].append(f"{cut} records excluded: " + ", ".join(f"{k} ({v})" for k, v in got["excluded"].items() if v) + ".")

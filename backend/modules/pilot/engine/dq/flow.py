@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 import time
 from datetime import datetime
 from zoneinfo import ZoneInfo
@@ -12,6 +13,7 @@ from ...core import credits, db
 from .. import periods as periods_mod
 from ..scoped import OrgDB
 from . import baseyear, biogenic
+from . import form as dqform
 from . import chips as dqchips
 from . import plan as dqplan
 from . import run as dqrun
@@ -51,7 +53,7 @@ async def try_answer(question: str, mode: str, user, fiscal_start: int, store, b
         await _metric(org, user.email, question, bio["internal_data"]["outcome"], started, [], answer_id=row["id"])
         return row
     try:
-        made = await dqplan.make(question, org, now.date(), fiscal_start, tz, ai.call_json, last)
+        made = await dqplan.make(question, org, now.date(), fiscal_start, tz, ai.call_json, last, bool(re.search(r"\((?:Data|Item|Measure): ", question)))
     except Exception as exc:      # the planner failed or was too slow: the other readers still try
         log.warning("quantity planner failed: %s", exc)
         await _metric(org, user.email, question, "planner_failed", started, [])
@@ -61,6 +63,12 @@ async def try_answer(question: str, mode: str, user, fiscal_start: int, store, b
     retries, plan = made.get("retries", 0), made.get("plan")
     if not plan:
         ask = made.get("clarify")
+        fields = await dqform.build(org, made.get("missing") or [], question) if ask and not ask["choices"] else []
+        if fields:
+            row = await store(org, {**base, "found": False, "status": "needs_input", "blocks": [], "sources": [], "summary_unverified_numbers": [], "summary": ask["message"] or "A few details will help me answer.",
+                                    "choices": [], "form": fields, "internal_data": {"path": "quantity", "outcome": "form"}, "ai": None}, user.email)
+            await _metric(org, user.email, question, "form", started, made["usage"], retries=retries, answer_id=row["id"])
+            return row
         if not ask:
             await _metric(org, user.email, question, "out_of_scope", started, made["usage"], retries=retries)
             return None
@@ -68,14 +76,9 @@ async def try_answer(question: str, mode: str, user, fiscal_start: int, store, b
                                 "internal_data": {"path": "quantity", "outcome": "clarify"}, "ai": None}, user.email)
         await _metric(org, user.email, question, "clarify", started, made["usage"], retries=retries, answer_id=row["id"])
         return row
-    choices = dqplan.cross_check(question, plan, periods_mod.parse, fiscal_start, now.date())
-    if choices:
-        row = await store(org, {**base, "found": False, "status": "needs_choice", "blocks": [], "sources": [], "summary_unverified_numbers": [], "summary": f"Do you mean {choices[0]['label']} or {choices[1]['label']}?",
-                                "choices": choices, "internal_data": {"path": "quantity", "outcome": "period_disagreement"}, "ai": None}, user.email)
-        await _metric(org, user.email, question, "period_disagreement", started, made["usage"], retries=retries, answer_id=row["id"])
-        return row
+    fixes = dqplan.align_periods(question, plan, periods_mod.parse, fiscal_start, now.date())
     try:
-        result, usage = await compute(question, mode, org, plan["queries"], now, fiscal_start)
+        result, usage = await compute(question, mode, org, plan["queries"], now, fiscal_start, fixes)
     except Exception:      # a fault in the new path must never leave the user without an answer: the other readers try
         log.exception("quantity path failed")
         await _metric(org, user.email, question, "path_failed", started, made["usage"], retries=retries)
@@ -90,10 +93,10 @@ def clock(tz: str | None) -> tuple[datetime, str]:
         return datetime.now(ZoneInfo(DEFAULT_TZ)), DEFAULT_TZ
 
 
-async def compute(question: str, mode: str, org: str, queries: list[dict], now: datetime, fiscal_start: int) -> tuple[dict, list]:
+async def compute(question: str, mode: str, org: str, queries: list[dict], now: datetime, fiscal_start: int, extra: list[str] | None = None) -> tuple[dict, list]:
     """Records, figures and words for checked queries, and the chips for the answer."""
     runs = [await dqrun.run(org, q, now.date()) for q in queries]
-    result, usage = await asyncio.wait_for(speak.answer(question, runs, ai.call_json, mode, now), ANSWER_SECONDS)
+    result, usage = await asyncio.wait_for(speak.answer(question, runs, ai.call_json, mode, now, extra), ANSWER_SECONDS)
     return {**result, "chips": await dqchips.build(org, queries, fiscal_start, now.date())}, usage
 
 
