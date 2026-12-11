@@ -11,7 +11,6 @@ from ..scoped import OrgDB
 from .plan import ENV
 
 CANON = {"ghg": "tCO2e", "energy": "GJ", "water": "kL", "waste": "tonnes"}
-SMALL = {"water": ("Litres", 10), "waste": ("kg", 1)}      # (smaller unit, below this many canonical units)
 UNIT_KIND = {"energy": "energy", "water": "water", "waste": "mass"}
 FINAL_EMISSION = {None, "not_required", "approved"}
 FINAL_ENV = {"completed", "approved"}
@@ -50,6 +49,37 @@ def _env_value(dataset: str, r: dict) -> tuple[float | None, str | None, str]:
     return (sum(v for v, _ in parts), units.pop(), flow) if parts and len(units) == 1 else (None, None, flow)
 
 
+ACTIVITY_KEY = re.compile(r"^(qty|activity_value|spent_value|spend|distance)", re.I)
+NOT_ACTIVITY = re.compile(r"(density|^cv|emission_factor|^ef_|gwp)", re.I)
+DIMENSIONS = (("mass", "mass", "tonnes", "by weight"), ("volume", "water", "kL", "by volume"), ("energy", "energy", "MWh", "as energy"))
+LITRE = {"l": "litres", "ltr": "litres", "ltrs": "litres"}
+SMALL_BY_UNIT = {"kL": ("Litres", 10), "tonnes": ("kg", 1)}      # figures all below the limit read better in the smaller unit
+
+
+def factor(kind: str, unit: str):
+    """Factor to the canonical unit of the shared units table. Plain L is read as litres."""
+    return pu.unit_factor(kind, LITRE.get(unit.strip().lower(), unit))
+
+
+def _activity_row(r: dict, base: dict) -> tuple[dict | None, str]:
+    """The quantity a record was calculated from (litres, kg, kWh, rupees spent...) in a canonical unit. Different dimensions of one source are never added."""
+    field = next(((k, v) for k, v in (r.get("dynamic_field_values") or {}).items() if ACTIVITY_KEY.match(k) and not NOT_ACTIVITY.search(k) and isinstance(v, dict) and _num(v.get("value")) is not None), None)
+    if not field:
+        return None, "no activity quantity"
+    value, unit = float(field[1]["value"]), (field[1].get("unit") or "").strip()
+    src = base["source"]
+    if not unit:
+        return None, "no unit stored"
+    code = re.search(r"(?:^|_)(inr|usd|eur|gbp|aed|jpy|cny)$", unit.lower())
+    if code or unit.lower() in ("₹", "rs", "rupees"):
+        cur = code.group(1).upper() if code else "INR"
+        return {**base, "kind": f"{src} spend ({cur})", "what": f"spend on {src}", "unit": cur, "value": value}, ""
+    for dim, pk, canon, words in DIMENSIONS:
+        if (f := factor(pk, unit)) is not None:
+            return {**base, "kind": f"{src} {words}", "what": f"quantity of {src} {words}", "unit": canon, "value": value * f / (factor("energy", "MWh") if dim == "energy" else 1)}, ""
+    return None, f"unit not recognised ({unit})"
+
+
 async def fetch(org_id: str, q: dict, months: set | None, whole: bool = False) -> dict:
     """Records that match the plan: rows in the canonical unit, reasons for records left out, and the count of records not yet approved."""
     db, ds = OrgDB(org_id), q["dataset"]
@@ -76,12 +106,15 @@ async def fetch(org_id: str, q: dict, months: set | None, whole: bool = False) -
                 drafts += 1
                 if not q.get("include_drafts"):
                     continue
-            if _num(r.get("total_emissions")) is None:
+            base = {"id": r["id"], "month": r["reporting_period"], "facility": facs.get(r.get("facility_id"), "Unknown facility"), "fid": r.get("facility_id"), "source": r.get("fuel_type") or r.get("sub_category") or r.get("category"),
+                    "category": r.get("category"), "scope": f"Scope {r['scope'][-1]}" if str(r.get("scope", "")).startswith("scope") else str(r.get("scope"))}
+            if q.get("measure") == "activity":
+                row, why = _activity_row(r, base)
+                rows.append(row) if row else excluded.update([why])
+            elif _num(r.get("total_emissions")) is None:
                 excluded["no emission value"] += 1
             else:
-                rows.append({"id": r["id"], "month": r["reporting_period"], "facility": facs.get(r.get("facility_id"), "Unknown facility"), "fid": r.get("facility_id"),
-                             "source": r.get("fuel_type") or r.get("sub_category") or r.get("category"), "category": r.get("category"),
-                             "scope": f"Scope {r['scope'][-1]}" if str(r.get("scope", "")).startswith("scope") else str(r.get("scope")), "kind": "ghg", "value": float(r["total_emissions"])})
+                rows.append({**base, "kind": "ghg", "value": float(r["total_emissions"])})
         return {"rows": rows, "excluded": excluded, "drafts": drafts, "facs": facs, "freq": freq}
     query = {"is_current": {"$ne": False}, "category": ENV[ds]}
     if names:
@@ -105,7 +138,7 @@ async def fetch(org_id: str, q: dict, months: set | None, whole: bool = False) -
             excluded["no value"] += 1
         elif not unit:
             excluded["no unit stored"] += 1
-        elif (f := pu.unit_factor(UNIT_KIND[ds], unit)) is None:
+        elif (f := factor(UNIT_KIND[ds], unit)) is None:
             excluded[f"unit not recognised ({unit})"] += 1
         else:
             rows.append({"id": r["id"], "month": month, "facility": facs.get(r.get("facility_id"), "Organisation level"), "fid": r.get("facility_id"), "source": r.get("subcategory"),
@@ -180,7 +213,7 @@ def _line(q: dict) -> str:
     src = ", ".join(e["name"] for e in q["sources"]) or {"ghg": "All emission sources", "energy": "All energy", "water": "All water", "waste": "All waste"}[q["dataset"]]
     when = " and ".join(f"{p['label']} ({p['text']})" if p["months"] else p["label"] for p in q["periods"])
     scope = (", ".join(q["scopes"]) + " · ") if q["scopes"] else ""
-    return " · ".join([src, who, scope + when, OP_WORDS[q["operation"]] + (f" by {q['group_by']}" if q["group_by"] not in ("none", "month") else ""), q.get("display_unit") or CANON[q["dataset"]], "Approved and draft records" if q.get("include_drafts") else "Approved records"])
+    return " · ".join([src, who, scope + when, ("Quantity used · " if q.get("measure") == "activity" else "") + OP_WORDS[q["operation"]] + (f" by {q['group_by']}" if q["group_by"] not in ("none", "month") else ""), q.get("display_unit") or CANON[q["dataset"]], "Approved and draft records" if q.get("include_drafts") else "Approved records"])
 
 
 async def run(org_id: str, q: dict, today: date) -> dict:
@@ -190,6 +223,9 @@ async def run(org_id: str, q: dict, today: date) -> dict:
     out = {"query": q, "interpretation": _line(q), "items": [], "lines": [], "record_ids": [], "no_data": False, "unavailable": ""}
     allm = None if any(p["months"] is None for p in q["periods"]) else {m for p in q["periods"] for m in p["months"]}
     got = await fetch(org_id, q, allm)
+    if q["operation"] == "intensity" and q.get("measure") == "activity":
+        out["unavailable"] = "An intensity is calculated for emissions only, not for a quantity."
+        return out
     if q["operation"] == "intensity":
         return await _intensity(org_id, q, out, got, unit)
     whole = await fetch(org_id, q, allm, True) if q["operation"] == "share" else {"rows": []}
@@ -202,23 +238,24 @@ async def run(org_id: str, q: dict, today: date) -> dict:
         for i, kind in enumerate(kinds):
             kr = [r for r in rows if r["kind"] == kind]
             by = {p["label"]: [r for r in kr if p["months"] is None or r["month"] in p["months"]] for p in q["periods"]}
-            what = f"{ds} {kind.lower()}" if ds in ("water", "waste") else {"ghg": "emissions", "energy": "energy"}[ds]
-            out["items"] += _calc(q, q["operation"], by, unit, what, "" if len(kinds) == 1 else f"_k{i + 1}", [r for r in whole["rows"] if r["kind"] == kind])
+            what = kr[0].get("what") or (f"{ds} {kind.lower()}" if ds in ("water", "waste") else {"ghg": "emissions", "energy": "energy"}[ds])
+            out["items"] += _calc(q, q["operation"], by, kr[0].get("unit") or unit, what, "" if len(kinds) == 1 else f"_k{i + 1}", [r for r in whole["rows"] if r["kind"] == kind])
         months = sorted({r["month"] for r in rows})
         names = [pretty(m) for m in months]
         span = ", ".join(names[:-1]) + " and " + names[-1] if len(names) > 1 and len(names) <= 6 else names[0] if len(names) == 1 else f"{names[0]} to {names[-1]} ({len(names)} months)"
         out["lines"].insert(0, f"Based on {len(rows)} {'record' if len(rows) == 1 else 'records'} for {span}.")
         if len(kinds) > 1:
             out["lines"].append("These are different kinds of quantity, so they are shown separately and never added together: " + ", ".join(kinds) + ".")
-    small, limit = SMALL.get(ds, (None, 0))
-    if small and out["items"]:      # small figures read better in litres or kilograms
-        vals = [abs(i["value"]) for i in out["items"] if i["unit"] == unit and i["value"]]
+    for big, (small, limit) in SMALL_BY_UNIT.items():
+        vals = [abs(i["value"]) for i in out["items"] if i["unit"] == big and i["value"]]
         if vals and max(vals) < limit:
             for i in out["items"]:
-                if i["unit"] == unit and i["value"] is not None:
+                if i["unit"] == big and i["value"] is not None:
                     i["value"], i["unit"] = i["value"] * 1000, small
-            q["display_unit"] = small
-            out["interpretation"] = _line(q)
+    shown = sorted({i["unit"] for i in out["items"] if i["unit"] not in ("%", "months")})
+    if shown:
+        q["display_unit"] = ", ".join(shown)
+        out["interpretation"] = _line(q)
     if allm is not None:
         expected = sorted(m for m in allm if m <= f"{today.year:04d}-{today.month:02d}")
         have = {r["month"] for r in rows}

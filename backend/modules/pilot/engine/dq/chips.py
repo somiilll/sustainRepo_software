@@ -37,6 +37,8 @@ async def build(org_id: str, queries: list[dict], start: int, today: date) -> li
                           "options": [{"value": "", "label": "All sources" if q["dataset"] == "ghg" else f"All {q['dataset']}"}, *({"value": s["name"], "label": s["name"]} for s in srcs)]})
         if q["dataset"] == "ghg":
             chips.append({"key": "scope", "label": ", ".join(q["scopes"]) or "All scopes", "options": [{"value": "", "label": "All scopes"}, *({"value": s, "label": s} for s in ("Scope 1", "Scope 2", "Scope 3"))]})
+        if q["dataset"] == "ghg":
+            chips.append({"key": "measure", "label": "Quantity used" if q.get("measure") == "activity" else "Emissions", "options": [{"value": "emissions", "label": "Emissions"}, {"value": "activity", "label": "Quantity used (litres, kg, kWh, spend)"}]})
         for i, p in enumerate(q["periods"]):
             opts = [{"value": f"fy:{y}", "label": dqp.resolve({"type": "fy", "year": y}, today, start)["label"]} for y in _years(today, start)]
             chips.append({"key": f"period{i}", "label": f"{p['label']} ({p['text']})" if p["months"] else p["label"], "options": [*opts, {"value": "all", "label": "All periods"}]})
@@ -76,6 +78,8 @@ async def apply(org_id: str, queries: list[dict], index: int, key: str, value: s
     elif key == "operation" and value in SWITCH and q["operation"] in SWITCH:
         q["operation"] = value
         q["group_by"] = {"sum": "none", "average": "none", "trend": "month", "breakdown": q["group_by"] if q["group_by"] not in ("none", "month") else "facility"}[value]
+    elif key == "measure" and value in ("emissions", "activity") and q["dataset"] == "ghg":
+        q["measure"] = value
     elif key == "status" and value in ("approved", "drafts"):
         q["include_drafts"] = value == "drafts"
     else:

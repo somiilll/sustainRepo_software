@@ -25,8 +25,8 @@ _ENTITY = {"type": "object", "additionalProperties": False, "required": ["handle
 SCHEMA = {"type": "object", "additionalProperties": False, "required": ["status", "clarify_question", "queries"],
           "properties": {"status": {"type": "string", "enum": ["plan", "clarify", "out_of_scope"]}, "clarify_question": {"type": "string"},
                          "queries": {"type": "array", "items": {"type": "object", "additionalProperties": False,
-                                     "required": ["dataset", "operation", "facilities", "sources", "scopes", "periods", "group_by", "top_n", "per"],
-                                     "properties": {"dataset": {"type": "string", "enum": list(DATASETS)}, "operation": {"type": "string", "enum": OPS},
+                                     "required": ["dataset", "operation", "measure", "facilities", "sources", "scopes", "periods", "group_by", "top_n", "per"],
+                                     "properties": {"dataset": {"type": "string", "enum": list(DATASETS)}, "measure": {"type": "string", "enum": ["emissions", "activity"]}, "operation": {"type": "string", "enum": OPS},
                                                     "facilities": {"type": "array", "items": _ENTITY}, "sources": {"type": "array", "items": _ENTITY},
                                                     "scopes": {"type": "array", "items": {"type": "string", "enum": SCOPES}}, "periods": {"type": "array", "items": _PERIOD},
                                                     "group_by": {"type": "string", "enum": GROUPS}, "top_n": {"type": "integer"}, "per": {"type": "string", "enum": ["none", "turnover", "employees"]}}}}}}
@@ -72,6 +72,7 @@ Return status "plan" when the question asks for an amount, a total, an average, 
 Return "out_of_scope" for everything else (targets, policies, approvals, organisation details, documents, reasons why).
 Return "clarify" with one short clarify_question when the question cannot be planned without a missing fact.
 queries: one to three. Compare two periods in ONE query with two periods, the earlier first.
+- measure (ghg only, otherwise emissions): emissions for emissions, CO2 or footprint; activity for consumption, quantity used, litres, kg, kWh, tonnes burnt, or money spent (scope 3 spend).
 - operation: sum, average (per month), difference and percent_change (exactly two periods, earlier first), share (the chosen entities as a share of the whole), rank (needs group_by), trend (monthly values), breakdown (needs group_by), intensity (per revenue or per employee).
 - facilities, sources: use ONLY the handles listed below. A source is a fuel or category for ghg, and an environment item for energy, water and waste. Empty list means all.
   Give each handle the words of the question that name it (word), and a confidence: high when the name is plainly in the question, medium for a likely informal name or typo, low when you are guessing.
@@ -102,7 +103,7 @@ def validate(raw: dict, ctx: dict, question: str, today: date, start: int) -> tu
     if not 1 <= len(raw["queries"]) <= 3:
         return None, ["Give one to three queries"], None
     for q in raw["queries"]:
-        out = {"dataset": q["dataset"], "operation": q["operation"], "scopes": q["scopes"] if q["dataset"] == "ghg" else [], "group_by": q["group_by"], "top_n": max(0, min(q["top_n"], 20)), "per": q["per"], "facilities": [], "sources": []}
+        out = {"dataset": q["dataset"], "operation": q["operation"], "scopes": q["scopes"] if q["dataset"] == "ghg" else [], "group_by": q["group_by"], "top_n": max(0, min(q["top_n"], 20)), "per": q["per"], "measure": q["measure"] if q["dataset"] == "ghg" else "emissions", "facilities": [], "sources": []}
         for key, kinds in (("facilities", {"facility"}), ("sources", {"fuel", "category"} if q["dataset"] == "ghg" else {"env"})):
             for e in q[key]:
                 real = ctx["handles"].get(e["handle"])
