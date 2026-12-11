@@ -930,7 +930,7 @@ export default function ESGRecordsDataEntry({
     const id = deepLinkParams.get('record');
     if (!id || loading) return;
     const target = records.find((r) => r.id === id);
-    if (target) openEditModal(target, true);
+    if (target) openEditModal(target, !!target.is_locked || ['ghg_import', 'ghg_derived'].includes(target.source_type));
     else toast.info('This record is not in the current list. Change the reporting year or filters to see it.');
     const next = new URLSearchParams(deepLinkParams);
     next.delete('record');
@@ -2113,14 +2113,14 @@ export default function ESGRecordsDataEntry({
               <div>
                 <DialogTitle className="flex items-center gap-2">
                   {isReadOnlyRecord ? <Lock className="w-5 h-5 text-emerald-600" /> : <Edit2 className="w-5 h-5 text-emerald-600" />}
-                  {isReadOnlyRecord ? 'Energy Record Details' : 'Edit Metric'}
+                  {isReadOnlyRecord ? `${selectedRecord?.category ?? 'Metric'} Record Details` : 'Edit Metric'}
                 </DialogTitle>
                 <DialogDescription>
                   {selectedRecord?.category}
                   {selectedRecord?.subcategory && ` → ${selectedRecord.subcategory}`}
                 </DialogDescription>
               </div>
-              {isReadOnlyRecord && (
+              {isReadOnlyRecord && ['ghg_import', 'ghg_derived'].includes(selectedRecord?.source_type) && (
                 <span className="text-xs text-emerald-700 sm:text-right" data-testid="ghg-derived-energy-read-only-notice">
                   Synced from GHG Module. Update the GHG source record to change these values.
                 </span>
