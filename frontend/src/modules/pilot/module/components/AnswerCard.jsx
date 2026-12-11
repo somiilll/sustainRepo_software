@@ -24,6 +24,7 @@ const KEEP = "__keep__";
 function InlineDetails({ answer, onSubmit }) {
     const [vals, setVals] = useState(() => Object.fromEntries((answer.form ?? []).map((f) => [f.key, f.default ?? ""])));
     const [more, setMore] = useState({});
+    const [typed, setTyped] = useState({});
     const single = answer.form.length === 1;
     const pick = (f, v) => (single ? onSubmit([{ key: f.key, value: v }]) : setVals({ ...vals, [f.key]: v }));
     return (<div className="mt-4 space-y-4" data-testid="details-form">
@@ -35,6 +36,11 @@ function InlineDetails({ answer, onSubmit }) {
             {f.options.filter((o) => !o.more || more[f.key]).map((o) => (<button type="button" key={o.value} onClick={() => pick(f, o.value)} data-testid={`details-option-${f.key}`} className={`rounded-full border px-3.5 py-1.5 text-[13px] font-medium transition ${vals[f.key] === o.value ? "border-brand bg-brand-50 text-brand" : "border-line bg-white text-ink hover:border-brand hover:bg-mint"}`}>{o.label}</button>))}
             {hidden > 0 && !more[f.key] && (<button type="button" onClick={() => setMore({ ...more, [f.key]: true })} data-testid={`details-more-${f.key}`} className="rounded-full px-3 py-1.5 text-[12.5px] text-ink-soft underline decoration-dotted hover:text-ink">Show all {hidden} other items</button>)}
           </div>
+          {f.key === "source" && (<form className="mt-2 flex max-w-sm gap-2" onSubmit={(e) => { e.preventDefault(); if (typed[f.key]?.trim())
+                pick(f, typed[f.key].trim()); }}>
+              <input value={typed[f.key] ?? ""} onChange={(e) => setTyped({ ...typed, [f.key]: e.target.value })} maxLength={60} placeholder="Or type the item name" data-testid={`details-text-${f.key}`} className="min-w-0 flex-1 rounded-full border border-line bg-white px-3.5 py-1.5 text-[13px] outline-none focus:border-brand"/>
+              <button type="submit" disabled={!typed[f.key]?.trim()} data-testid={`details-text-submit-${f.key}`} className="rounded-full border border-line px-3.5 py-1.5 text-[13px] font-medium text-ink hover:border-brand hover:bg-mint disabled:opacity-40">Use this</button>
+            </form>)}
         </div>);
         })}
       {!single && (<button type="button" disabled={!answer.form.every((f) => vals[f.key])} onClick={() => onSubmit(answer.form.map((f) => ({ key: f.key, value: vals[f.key] })))} data-testid="details-submit" className="btn-primary disabled:opacity-40">Answer</button>)}

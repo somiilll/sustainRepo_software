@@ -118,5 +118,5 @@ def _is_exact(ctx: dict, word: str, name: str) -> bool:
 
 def join(question: str, details: list[dict]) -> str:
     """The original question and the answers, as one question for the planner."""
-    parts = [f"{PHRASE[d['key']]}: {d['value']}" for d in details if d.get("key") in PHRASE and str(d.get("value") or "").strip()]
+    parts = [f"{PHRASE[d['key']]}: {re.sub(r'[;()]', ' ', str(d['value']))[:60].strip()}" for d in details if d.get("key") in PHRASE and str(d.get("value") or "").strip()]
     return f"{question} ({'; '.join(parts)})" if parts else question
