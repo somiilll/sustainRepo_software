@@ -263,9 +263,12 @@ def align_periods(question: str, plan: dict, parse, start: int, today: date, las
 
 def _missing(raw: dict, ask: dict | None) -> list[dict]:
     """The planner's missing facts, plus any word the validator found to match nothing (with the planner's own guess as a candidate)."""
-    out = list(raw.get("missing") or [])
+    out = [dict(m) for m in raw.get("missing") or []]
     for m in (ask or {}).get("missing") or []:
-        if not any(norm(x.get("word") or "") == norm(m["word"]) and x.get("field") == "source" for x in out):
+        same = next((x for x in out if norm(x.get("word") or "") == norm(m["word"]) and x.get("field") == "source"), None)
+        if same:
+            same["candidates"] = [*(same.get("candidates") or []), *(c for c in m["candidates"] if c not in (same.get("candidates") or []))]
+        else:
             out.append(m)
     return out
 

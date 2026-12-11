@@ -41,10 +41,10 @@ def _candidates(ctx: dict, word: str) -> tuple[list[dict], bool]:
         scored.append((max(difflib.SequenceMatcher(None, w, n).ratio(), 0.9 if w and (w in n or n in w) else 0, 0.95 if alias else 0), v))
     scored.sort(key=lambda t: -t[0])
     seen, out = set(), []
-    for _, v in scored:
+    for sc, v in scored:
         if v["name"] not in seen:
             seen.add(v["name"])
-            out.append({"value": v["name"], "label": f"{v['name']} ({v['category']})" if v["kind"] == "env" else v["name"], "kind": v["kind"], "category": v.get("category")})
+            out.append({"value": v["name"], "label": f"{v['name']} ({v['category']})" if v["kind"] == "env" else v["name"], "kind": v["kind"], "category": v.get("category"), "score": sc})
     return out, bool(scored) and scored[0][0] >= 0.6
 
 
@@ -69,23 +69,14 @@ async def none_of_these(org_id: str, question: str) -> str | None:
     return "None of the items matched, so nothing was calculated. Items recorded: " + ", ".join(sorted(o["value"] for o in opts)) + "."
 
 
-def _relevant(question: str, opts: list[dict]) -> list[dict]:
-    """The items worth showing first: fuels for a question about using fuel, otherwise the items of the data kind the words name. The rest stay behind "Show all"."""
-    q = norm(question)
-    cat = next((c for c, rx in (("Water", r"water|litre|kl\b|withdraw|discharge"), ("Waste", r"waste|disposal|recycl"), ("Energy", r"energy|electric|heat|steam|renewable|kwh|mwh")) if re.search(rx, q)), None)
-    keep = [o for o in opts if (o["kind"] == "env" and o["category"] == cat)] if cat else [o for o in opts if o["kind"] == "fuel"]
-    keep = keep[:8] or opts[:8]
-    names = {o["value"] for o in keep}
-    return [*keep, *({**o, "more": True} for o in opts if o["value"] not in names)]
-
-
 def _picked(ctx: dict, opts: list[dict], handles: list[str]) -> list[dict]:
     """The planner's suggested items, in its order: only real items of this organisation, at most five."""
-    by_name = {o["value"]: o for o in opts}
+    by_name = {o["value"].lower(): o for o in opts}
     out: list[dict] = []
     for h in handles:
         v = ctx["handles"].get(h)
-        o = by_name.get(v["name"]) if v and v["kind"] in ("fuel", "category", "env") else None
+        name = v["name"] if v and v["kind"] in ("fuel", "category", "env") else (h or "").strip()      # a handle, or the item's own name
+        o = by_name.get(name.lower())
         if o and o not in out:
             out.append(o)
     return out[:5]
@@ -106,12 +97,10 @@ async def build(org_id: str, missing: list[dict], question: str) -> dict:
         elif field == "source":
             word = m.get("word") or question
             opts, close = _candidates(ctx, word)
-            picks = _picked(ctx, opts, m.get("candidates") or [])
+            picks = _picked(ctx, opts, m.get("candidates") or []) or ([o for o in opts if o["score"] >= 0.6][:5] if close else [])
             if picks:
                 opts = [*picks, *({**o, "more": True} for o in opts if o["value"] not in {p["value"] for p in picks})]
-            elif close:
-                opts = _relevant(question, opts)
-            if not picks and not close:
+            if not picks:
                 names = ", ".join(sorted(o["value"] for o in opts))
                 return {"questions": [], "none": f"There is no \"{m.get('word') or 'such item'}\" in your SustainRepo data. Items recorded: {names}."}
             out.append({"key": "source", "label": f"Which item is \"{m.get('word') or 'it'}\"?", "options": [*opts, NONE], "default": opts[0]["value"] if _is_exact(ctx, word, opts[0]["value"]) else ""})
