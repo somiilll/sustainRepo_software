@@ -150,7 +150,7 @@ export default function Sidebar({ mobileOpen, onMobileClose }) {
   const location = useLocation();
   const navigate = useNavigate();
   const { user, token, logout } = useAuth();
-  const { hasAccess } = useModuleAccess();
+  const { hasAccess, loading: accessLoading } = useModuleAccess();
   const [logoUrl, setLogoUrl] = useState(LOGO_FALLBACK);
   const [resolvedConfig, setResolvedConfig] = useState(null);
   const [supplierModules, setSupplierModules] = useState(null);
@@ -329,7 +329,7 @@ export default function Sidebar({ mobileOpen, onMobileClose }) {
       </div>
 
       <nav className="flex-1 space-y-0.5 overflow-y-auto px-2 py-3" data-testid="sidebar-nav">
-        {activeConfig.map(item => (
+        {activeConfig.filter(item => item.key !== 'cbam' || accessLoading || hasAccess('cbam')).map(item => (
           <MenuItem key={item.key} item={item} depth={0} expanded={expanded} onToggle={toggleMenu} location={location} hasAccess={hasAccess} userRole={user.role} userType={user.user_type} orgType={user.org_type} inheritedMuted={false} inheritedLocked={false} supplierModules={supplierModules} />
         ))}
       </nav>
