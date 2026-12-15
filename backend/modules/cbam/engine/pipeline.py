@@ -6,7 +6,7 @@ from . import calc
 from .carbon_price import carbon_price_eur_per_t
 from .factors import Factors
 from .guards import CbamError, bm_scale_warnings
-from .lookups import lookup_benchmark, lookup_dv, sector_of
+from .lookups import marked, lookup_benchmark, lookup_dv, sector_of
 from .periods import quarter_of, resolve_reporting_year
 
 
@@ -16,8 +16,13 @@ def _d(v) -> date | None:
     return v if isinstance(v, date) else date.fromisoformat(str(v)[:10])
 
 
-def indirect_in_scope(sector: str | None) -> bool:
-    return sector in ("Cement", "Fertilisers")
+BM_LAST_YEAR = 2030
+BM_AFTER_2030 = "The benchmark values in Regulation 2025/2620 apply to production years up to 2030. The (2) value is used here for a later year. Check for new values."
+SINTERED_ORE = "260112"      # iron and steel, but not in Annex II: its indirect emissions count (Guidance 5d, section 2.2.1)
+
+
+def indirect_in_scope(sector: str | None, cn=None) -> bool:
+    return sector in ("Cement", "Fertilisers") or (cn is not None and digits(cn).startswith(SINTERED_ORE))
 
 
 # ---------------------------------------------------------------- importer: one import line
@@ -34,8 +39,10 @@ def compute_import_line(line: dict, ref: ReferenceData, f: Factors) -> dict:
         q = quarter_of(imp)
         mass = float(line["net_mass"])
         factor, cscf = f.factor(year), f.cscf_for(year)
-        out.update(sector=sector, reporting_year=year, quarter=q, indirect_in_scope=indirect_in_scope(sector))
+        out.update(sector=sector, reporting_year=year, quarter=q, indirect_in_scope=indirect_in_scope(sector, cn))
         out["steps"].append(calc.Step("Reporting year", f"import {imp.isoformat()}, basis {basis}", year).as_dict())
+        if year > BM_LAST_YEAR:
+            out["warnings"].append(BM_AFTER_2030)
 
         if basis == "default":
             if sector == "Electricity":
@@ -44,22 +51,27 @@ def compute_import_line(line: dict, ref: ReferenceData, f: Factors) -> dict:
                     raise CbamError("Electricity default needs the Annex III emission factor (tCO2e/MWh)")
                 dv_total, route, src = float(ef), "", "Annex III of 2025/2621 (entered)"
                 dv_dir, dv_ind, mu = dv_total, 0.0, 0.0
+                m_dir, m_ind, m_tot = dv_total, 0.0, dv_total
             else:
                 hit = lookup_dv(ref, line.get("country_of_origin"), cn)
                 route, src = line.get("route") or hit.route, f"{hit.country_table} / {hit.code}"
                 dv_dir = hit.direct if hit.direct is not None else hit.total
                 dv_ind = hit.indirect or 0.0
                 # Annex II goods count direct emissions only, even where the table also lists indirect.
-                dv_total = hit.total if indirect_in_scope(sector) else dv_dir
+                dv_total = hit.total if indirect_in_scope(sector, cn) else dv_dir
                 mu = f.markup_for(year, sector)
-            see = dv_total * (1 + mu)
-            see_dir = min(dv_dir * (1 + mu), see)
+                m_dir, m_ind, m_tot = marked(hit, year, sector, mu)
+            if sector == "Electricity":
+                see = see_dir = dv_total
+            else:
+                see = m_tot if indirect_in_scope(sector, cn) else m_dir      # the published column with mark-up (three decimals)
+                see_dir = min(m_dir, see)
             see_indir_counted = see - see_dir  # published totals are rounded; the remainder is the indirect part
-            see_indir_info = 0.0 if indirect_in_scope(sector) else dv_ind * (1 + mu)
+            see_indir_info = 0.0 if indirect_in_scope(sector, cn) else m_ind
             out["steps"] += [
                 calc.Step("Default value (total)", src, dv_total, "tCO2e/t").as_dict(),
                 calc.Step("Mark-up", f"{year}, {sector}", mu).as_dict(),
-                calc.Step("SEE (default)", f"{dv_total} x (1 + {mu})", see, "tCO2e/t").as_dict(),
+                calc.Step("SEE (default)", f"{dv_total} x (1 + {mu}), rounded to 3 decimals", see, "tCO2e/t").as_dict(),
             ]
             if sector == "Electricity":
                 sefa, bm, bm_ind = 0.0, None, ""
@@ -73,13 +85,13 @@ def compute_import_line(line: dict, ref: ReferenceData, f: Factors) -> dict:
         else:
             see_dir = float(line.get("see_direct") or 0)
             see_indir = float(line.get("see_indirect") or 0)
-            see = see_dir + (see_indir if indirect_in_scope(sector) else 0.0)
-            see_indir_counted = see_indir if indirect_in_scope(sector) else 0.0
-            see_indir_info = 0.0 if indirect_in_scope(sector) else see_indir
+            see = see_dir + (see_indir if indirect_in_scope(sector, cn) else 0.0)
+            see_indir_counted = see_indir if indirect_in_scope(sector, cn) else 0.0
+            see_indir_info = 0.0 if indirect_in_scope(sector, cn) else see_indir
             dv_dir = dv_ind = None
             sefa = 0.0 if sector == "Electricity" else float(line.get("sefa") or 0)
             out["steps"] += [
-                calc.Step("SEE (verified actual)", f"{see_dir} + {'%s' % see_indir if indirect_in_scope(sector) else '0 (indirect out of scope)'}",
+                calc.Step("SEE (verified actual)", f"{see_dir} + {'%s' % see_indir if indirect_in_scope(sector, cn) else '0 (indirect out of scope)'}",
                           see, "tCO2e/t").as_dict(),
                 calc.Step("SEFA (from operator report)", "Column A + precursors, per verified report", sefa, "tCO2e/t").as_dict(),
             ]
@@ -143,18 +155,34 @@ def _precursor_inputs(precs: list[dict], year: int, ref: ReferenceData, f: Facto
         else:
             hit = lookup_dv(ref, p.get("country") or None, cn, precursor=True)
             mu = f.markup_for(year, psector)
+            m_dir, m_ind, m_tot = marked(hit, year, psector, mu)
             if hit.direct is not None:
-                see_dir, see_indir = hit.direct * (1 + mu), (hit.indirect or 0) * (1 + mu)
+                see_dir, see_indir = m_dir, m_ind
             else:
-                see_dir, see_indir = hit.total * (1 + mu), 0.0
+                see_dir, see_indir = m_tot, 0.0
             bm, _ = lookup_benchmark(ref, cn, "B", p.get("route") or hit.route or None, year)
             sefa = calc.sefa_default(bm, f.factor(year), f.cscf_for(year)).value
             row.update(default_source=f"{hit.country_table} / {hit.code}", markup=mu, bm_b=bm)
         row.update(see_direct_used=see_dir, see_indirect_used=see_indir, sefa_used=sefa)
         rows.append(row)
         inputs.append(calc.PrecursorInput(p.get("name", cn), float(p.get("mass_t") or 0), see_dir, see_indir,
-                                          psector in ANNEX_II_SECTORS, sefa))
+                                          psector in ANNEX_II_SECTORS and not digits(cn).startswith(SINTERED_ORE), sefa))
+    _weighted_averages(rows)
     return inputs, rows, warnings
+
+
+def _weighted_averages(rows: list[dict]) -> None:
+    """Several sources of one precursor: show the mass-weighted average (Article 4). The totals do not change, because each row is already mass x value."""
+    groups: dict = {}
+    for r in rows:
+        groups.setdefault((r.get("process_id"), digits(r.get("cn_code", ""))), []).append(r)
+    for g in groups.values():
+        mass = sum(float(r.get("mass_t") or 0) for r in g)
+        if len(g) < 2 or not mass:
+            continue
+        w = lambda k: sum(float(r.get("mass_t") or 0) * r[k] for r in g) / mass      # noqa: E731
+        for r in g:
+            r["weighted_average"] = {"sources": len(g), "mass_t": mass, "see_direct": w("see_direct_used"), "see_indirect": w("see_indirect_used"), "sefa": w("sefa_used")}
 
 
 def electricity_mwh(proc: dict) -> float:
@@ -185,7 +213,7 @@ def compute_installation(inst: dict, ref: ReferenceData, f: Factors) -> dict:
             indir = calc.attributed_indirect(el_mwh, float(proc.get("ef_el") or 0))
             precs = [p for p in inst.get("precursors", []) if p.get("process_id") == proc["id"]]
             p_inputs, p_rows, _ = _precursor_inputs(precs, year, ref, f)
-            see = calc.specific_embedded_emissions(att.value, indir, al, indirect_in_scope(sector), p_inputs)
+            see = calc.specific_embedded_emissions(att.value, indir, al, indirect_in_scope(sector, cn), p_inputs)
             bm_a, bm_ind = lookup_benchmark(ref, cn, "A", proc.get("route") or None, year)
             try:
                 bm_b, _ = lookup_benchmark(ref, cn, "B", proc.get("route") or None, year)
@@ -196,7 +224,7 @@ def compute_installation(inst: dict, ref: ReferenceData, f: Factors) -> dict:
             net = max(0.0, see.value - sefa.value)
             pr.update(
                 sector=sector, activity_level_t=al, stream_emissions=dir_em, attr_direct=att.value,
-                attr_indirect_monitored=indir, indirect_in_scope=indirect_in_scope(sector), el_mwh=el_mwh,
+                attr_indirect_monitored=indir, indirect_in_scope=indirect_in_scope(sector, cn), el_mwh=el_mwh,
                 el_method=proc.get("el_method") or "submetering",
                 see_direct=see.see_dir, see_indirect=see.see_indir, see=see.value,
                 bm_a=bm_a, bm_indicator=bm_ind, bm_b=bm_b, sefa=sefa.value, net_per_t=net,
@@ -206,6 +234,8 @@ def compute_installation(inst: dict, ref: ReferenceData, f: Factors) -> dict:
                 streams=[{"id": s["id"], "name": s.get("name"), "emissions": _stream_emissions(s)} for s in streams],
             )
             pr["warnings"] += att.warnings + see.warnings + bm_scale_warnings(bm_a, bm_b)
+            if year > BM_LAST_YEAR:
+                pr["warnings"].append(BM_AFTER_2030)
         except (CbamError, KeyError, ValueError, ZeroDivisionError) as e:
             pr["error"] = str(e)
         results.append(pr)

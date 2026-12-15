@@ -1413,3 +1413,9 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 - Repo-Pilot environment record links open editable (read-only only for locked / GHG-synced records); the window is titled by the record's category and the GHG notice shows only for GHG-synced records.
 - Unknown item words: the planner returns up to five candidate handles per unmatched word; code keeps only real items, shows them first (rest behind Show all, plus None of these), nothing preselected; no candidates and no close match gives 'there is no X' with the item list. No remember-my-choice. At most four questions per form.
 - Item choices: planner suggestions accept handles or item names and are merged with the planner's own guess; with no suggestion only items that closely match the word are shown first (no broad fuel list); otherwise 'there is no X' with the item list.
+
+## Update 2026-12-15: CBAM fixes (partly tested)
+- Sintered ore (CN 2601 12 00): indirect emissions now count (default, actual, installation, precursor paths), decided by CN not sector.
+- Default values with mark-up are stored at load (`DVRow.mk`, 2026/2027/2028) and rounded half-up to 3 decimals; 97.6 % of published columns match exactly, the rest differ by 0.001 (Regulation rounds from unrounded bases).
+- Benchmark picker: route letter and year band matched separately ((F)(1) etc., 70 alloy CN codes); highest-value rule for alloy grades when route is unknown; warning for years after 2030.
+- Precursor weighted average shown per precursor group (`weighted_average`), totals unchanged. Verification report checks, CSCF values, certificate prices, hydrogen, Table 3-1 fields: not changed.

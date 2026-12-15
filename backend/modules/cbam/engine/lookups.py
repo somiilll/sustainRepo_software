@@ -1,4 +1,5 @@
 """Default value and benchmark selection (Guidance 4, Figure 2-4)."""
+import re
 from dataclasses import dataclass
 
 from ..reference.countries import iso_of
@@ -19,6 +20,19 @@ class DVHit:
     indirect: float | None
     total: float
     route: str
+    mk: dict | None = None  # stored published columns with mark-up, by year band
+
+
+def marked(hit: "DVHit", year: int, sector: str, mu: float) -> tuple[float, float, float]:
+    """(direct, indirect, total) with mark-up. Uses the stored published column when the mark-up is the Regulation's; otherwise rounds the same way."""
+    from ..reference.loader import REG_MARKUP, REG_MARKUP_FERTILISERS, marked_up
+    band = min(max(year, 2026), 2028)
+    reg = REG_MARKUP_FERTILISERS if sector == "Fertilisers" else REG_MARKUP[band]
+    if hit.mk and abs(mu - reg) < 1e-12 and band in hit.mk:
+        d, i, t = hit.mk[band]
+    else:
+        d, i, t = marked_up(hit.direct, mu), marked_up(hit.indirect, mu), marked_up(hit.total, mu)
+    return (d if d is not None else t), (i or 0.0), t
 
 
 def _match(rows, cn: str):
@@ -65,22 +79,33 @@ def lookup_dv(ref: ReferenceData, country: str | None, cn, precursor: bool = Fal
     for t in tables:
         hit = _match(ref.dv[t], cn)
         if hit and hit.total is not None:
-            return DVHit(t, hit.code, hit.description, hit.sector, hit.direct, hit.indirect, hit.total, hit.route)
+            return DVHit(t, hit.code, hit.description, hit.sector, hit.direct, hit.indirect, hit.total, hit.route, hit.mk)
     raise CbamError(f"No default value found for CN {cn} ({country or 'unknown origin'})")
+
+
+ALLOY_GRADES = ("(F)", "(G)", "(H)", "(J)")
+
+
+def _parts(indicator: str) -> tuple[str, str]:
+    """An indicator is a route letter, a year band, or both, for example (F)(1)."""
+    letter = re.match(r"\(([A-L])\)", indicator)
+    band = re.search(r"\((1|2)\)$", indicator)
+    return (letter.group(0) if letter else ""), (band.group(0) if band else "")
 
 
 def _pick(options: list[BMOption], route: str | None, year: int) -> BMOption:
     if not options:
         raise CbamError("No benchmark value in this column")
-    if len(options) == 1:
-        return options[0]
     band = "(1)" if year <= 2027 else "(2)"
-    for o in options:
-        if route and o.indicator == route:
-            return o
-    for o in options:
-        if o.indicator == band:
-            return o
+    live = [o for o in options if _parts(o.indicator)[1] in ("", band)]      # the other year band does not apply
+    if route:
+        hit = [o for o in live if _parts(o.indicator)[0] == route or o.indicator == route]
+        if hit:
+            return hit[0]
+    if len(live) == 1:
+        return live[0]
+    if live and all(_parts(o.indicator)[0] in ALLOY_GRADES for o in live):      # section 5.1: several alloy grades -> the highest value
+        return max(live, key=lambda o: o.value)
     raise CbamError(f"Benchmark needs a production route; options: {[o.indicator for o in options]}, given {route!r}")
 
 
