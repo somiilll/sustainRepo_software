@@ -29,16 +29,19 @@ class Result:
     warnings: list[str] = field(default_factory=list)
 
 
+CARBON_TO_CO2 = 3.664      # t CO2 per t carbon (Guidance 5d, Table 4-1, footnote 17)
+
+
 # ---------------------------------------------------------------- installation side
 def source_stream_emissions(kind: str, quantity: float, ncv: float | None = None, ef: float | None = None,
                             of: float | None = 1.0, carbon_content: float | None = None) -> float:
-    """combustion: AD x NCV x EF x OF; process: AD x EF; mass_balance: AD x C x 44/12 (signed AD)."""
+    """combustion: AD x NCV x EF x OF; process: AD x EF; mass_balance: AD x C x 3.664 (signed AD)."""
     if kind == "combustion":
         return quantity * (ncv or 0) * (ef or 0) * (of if of is not None else 1.0)
     if kind == "process":
         return quantity * (ef or 0)
     if kind == "mass_balance":
-        return quantity * (carbon_content or 0) * 44.0 / 12.0
+        return quantity * (carbon_content or 0) * CARBON_TO_CO2
     raise CbamError(f"Unknown source stream kind {kind}")
 
 

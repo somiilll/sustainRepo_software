@@ -11,7 +11,7 @@ CBAM_FACTOR = {2025: 1.0, 2026: 0.975, 2027: 0.95, 2028: 0.90, 2029: 0.775, 2030
 class Factors:
     cbam_factor: dict[int, float] = field(default_factory=lambda: dict(CBAM_FACTOR))
     # Preliminary 1.0 (Guidance 4 Table 2-1); replace with Implementing Decision (EU) 2026/1862 values.
-    cscf: dict[int, float] = field(default_factory=lambda: {y: 1.0 for y in range(2026, 2035)})
+    cscf: dict[int, float] = field(default_factory=lambda: {y: 1.0 for y in range(2026, 2031)})      # official CSCF is 1 for 2026-2030
     markup: dict[int, float] = field(default_factory=lambda: {2026: 0.10, 2027: 0.20, 2028: 0.30})
     markup_fertilisers: float = 0.01
     # (year, quarter) -> EUR per certificate; 2026 quarterly, from 2027 weekly (enter period average).

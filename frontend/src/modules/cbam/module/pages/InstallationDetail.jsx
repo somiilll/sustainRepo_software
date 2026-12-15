@@ -8,8 +8,14 @@ import { api, fmt } from "../api";
 import { ProcessFlow, ShipmentsTab, VerificationTab } from "../components/InstallationExtras";
 import { Badge, ChartCard, ErrorNote, Field, FormSection, KpiCard, Loading, Modal, Segmented, Trace, statusTone, useToast } from "../../ui";
 
-const TABS = ["Processes", "Process flow", "Source streams", "Heat & waste gas", "Electricity", "Precursors", "Results", "Verification", "Shipments", "Report"] ;
+const TABS = ["Processes", "Process flow", "Source streams", "Heat & waste gas", "Electricity", "Steel data", "Precursors", "Results", "Verification", "Shipments", "Report"] ;
 
+const STEEL_LABELS = {
+  reducing_agent: "Main reducing agent", mn_pct: "Mass % manganese (Mn)", cr_pct: "Mass % chromium (Cr)", ni_pct: "Mass % nickel (Ni)",
+  other_alloys_pct: "Mass % other alloy elements (total)", carbon_pct: "Mass % carbon", scrap_t_per_t: "Scrap used (t per t of product)",
+  preconsumer_scrap_pct: "Pre-consumer scrap (% of the scrap)",
+};
+const REDUCING_AGENTS = ["Coke / coal", "Natural gas", "Hydrogen", "Charcoal / biomass", "Electricity (electric arc furnace)", "Other"];
 const MONTHS = ["2026-01", "2026-02", "2026-03", "2026-04", "2026-05", "2026-06", "2026-07", "2026-08", "2026-09", "2026-10", "2026-11", "2026-12"];
 const uid = () => Math.random().toString(16).slice(2, 14);
 const num = (v) => (v === "" ? null : Number(v));
@@ -127,6 +133,32 @@ export default function InstallationDetail() {
           </FormSection>
         ))}
 
+        {tab === "Steel data" && doc.processes.map((p) => {
+          const t = res?.processes.find((r) => r.process_id === p.id)?.table_3_1;
+          const setVal = (k, v) => updProc(p.id, { table_3_1: { ...(p.table_3_1 ?? {}), [k]: v } });
+          return (
+            <FormSection key={p.id} title={`Steel data (Table 3-1) · ${p.name}`} subtitle="Extra parameters that you report to the importer (Guidance 5d, Table 3-1). They do not change the embedded emissions.">
+              {!t ? <p className="text-sm text-ink-soft" data-testid={`steel-data-none-${p.id}`}>No extra steel data is needed for this CN code. If you changed the CN code, save first.</p> : (
+                <div data-testid={`steel-data-${p.id}`}>
+                  <p className="mb-3 text-xs text-ink-soft">Category: <b>{t.category}</b>{t.missing.length > 0 && <span className="ml-2 text-amber-600">{t.missing.length} missing</span>}</p>
+                  <div className="grid grid-cols-3 gap-4">
+                    {t.fields.map((k) => (
+                      <Field key={k} label={STEEL_LABELS[k]} hint={k === "reducing_agent" && ["Crude steel", "Iron or steel products"].includes(t.category) ? "Report it if known" : undefined}>
+                        {k === "reducing_agent" ? (
+                          <select className="input" data-testid={`steel-${k}-${p.id}`} value={p.table_3_1?.[k] ?? ""} onChange={(e) => setVal(k, e.target.value)}>
+                            <option value="">Not set</option>{REDUCING_AGENTS.map((a) => <option key={a}>{a}</option>)}</select>
+                        ) : (
+                          <input type="number" step="any" min={0} className="input" data-testid={`steel-${k}-${p.id}`} value={p.table_3_1?.[k] ?? ""} onChange={(e) => setVal(k, e.target.value === "" ? "" : Number(e.target.value))} />
+                        )}
+                      </Field>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </FormSection>
+          );
+        })}
+
         {tab === "Precursors" && doc.processes.map((p) => (
           <FormSection key={p.id} title={`Precursors · ${p.name}`} subtitle="Mass CONSUMED (incl. crop-ends, scale, scrap). Verified supplier data, or EU defaults (Annex I by country / Annex IV if unknown) + mark-up."
             right={<button className="btn-outline rounded-full" onClick={() => upd({ precursors: [...doc.precursors, { id: uid(), process_id: p.id, name: "", cn_code: "", mass_t: 0, basis: "default", country: "", year: doc.reporting_year }] })}><Plus size={15} />Add precursor</button>}>
@@ -139,7 +171,8 @@ export default function InstallationDetail() {
                   const v = x.basis === "verified";
                   return (
                     <tr key={x.id}>
-                      <td className="td"><input className="input" value={x.name} onChange={(e) => u({ name: e.target.value })} /></td>
+                      <td className="td"><input className="input" value={x.name} onChange={(e) => u({ name: e.target.value })} />
+                        <label className="mt-1 flex items-center gap-1.5 text-xs text-ink-soft" title="Scrap is not a CBAM good. It has zero embedded emissions. Put its carbon in the mass balance."><input type="checkbox" data-testid={`precursor-scrap-${x.id}`} checked={!!x.is_scrap} onChange={(e) => u({ is_scrap: e.target.checked })} /> Scrap (zero emissions)</label></td>
                       <td className="td"><input className="input w-28" value={x.cn_code} onChange={(e) => u({ cn_code: e.target.value })} /></td>
                       <td className="td"><input className="input w-28" placeholder="unknown" value={x.country ?? ""} onChange={(e) => u({ country: e.target.value })} /></td>
                       <td className="td"><input type="number" className="input w-28" value={x.mass_t} onChange={(e) => u({ mass_t: Number(e.target.value) })} /></td>

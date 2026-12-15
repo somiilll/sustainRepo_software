@@ -17,7 +17,43 @@ def _d(v) -> date | None:
 
 
 BM_LAST_YEAR = 2030
-BM_AFTER_2030 = "The benchmark values in Regulation 2025/2620 apply to production years up to 2030. The (2) value is used here for a later year. Check for new values."
+BM_AFTER_2030 = "The benchmark values (Regulation 2025/2620) and the CSCF of 1 apply to production years up to 2030. They are used here for a later year. Check for new values."
+
+# Table 3-1 of Guidance 5d: extra parameters the operator reports to the importer, by aggregated goods category.
+ALLOYS = ("mn_pct", "cr_pct", "ni_pct", "other_alloys_pct")
+SCRAP = ("scrap_t_per_t", "preconsumer_scrap_pct")
+TABLE_3_1 = {
+    "Pig iron": ("reducing_agent", *ALLOYS),
+    "Ferro-manganese": ("mn_pct", "carbon_pct"),
+    "Ferro-chromium": ("cr_pct", "carbon_pct"),
+    "Ferro-nickel": ("ni_pct", "carbon_pct"),
+    "DRI": ("reducing_agent", *ALLOYS),
+    "Crude steel": ("reducing_agent", *ALLOYS, *SCRAP),
+    "Iron or steel products": ("reducing_agent", *ALLOYS, *SCRAP),
+}
+OPTIONAL_3_1 = ("reducing_agent",)      # for steel goods the guidance says "if known"
+
+
+def steel_category(cn: str) -> str | None:
+    c = digits(cn)
+    if c.startswith(SINTERED_ORE) or c[:2] not in ("72", "73"):
+        return None
+    for prefix, name in (("7201", "Pig iron"), ("720211", "Ferro-manganese"), ("720219", "Ferro-manganese"), ("720241", "Ferro-chromium"),
+                         ("720249", "Ferro-chromium"), ("720260", "Ferro-nickel"), ("7203", "DRI"), ("7206", "Crude steel"),
+                         ("7207", "Crude steel"), ("721810", "Crude steel"), ("722410", "Crude steel")):
+        if c.startswith(prefix):
+            return name
+    return None if c.startswith("7202") or c.startswith("7204") else "Iron or steel products"
+
+
+def table_3_1(proc: dict, cn: str) -> dict | None:
+    cat = steel_category(cn)
+    if not cat:
+        return None
+    fields = TABLE_3_1[cat]
+    data = proc.get("table_3_1") or {}
+    return {"category": cat, "fields": list(fields), "values": data,
+            "missing": [k for k in fields if data.get(k) in (None, "") and not (k in OPTIONAL_3_1 and cat in ("Crude steel", "Iron or steel products"))]}
 SINTERED_ORE = "260112"      # iron and steel, but not in Annex II: its indirect emissions count (Guidance 5d, section 2.2.1)
 
 
@@ -147,7 +183,10 @@ def _precursor_inputs(precs: list[dict], year: int, ref: ReferenceData, f: Facto
         cn = digits(p.get("cn_code", ""))
         psector = p.get("sector") or sector_of(ref, cn) or ""
         row = {**p, "sector": psector}
-        if p.get("origin_eu"):  # EU / Annex III origin -> counts as zero (still reported)
+        if p.get("is_scrap") or cn.startswith("7204"):  # scrap is not a CBAM good: zero embedded emissions (Guidance 5d, footnote 10); its carbon stays in the mass balance
+            see_dir = see_indir = sefa = 0.0
+            row["note"] = "Scrap: zero embedded emissions. Carbon in scrap belongs in the mass balance."
+        elif p.get("origin_eu"):  # EU / Annex III origin -> counts as zero (still reported)
             see_dir = see_indir = sefa = 0.0
             row["note"] = "EU / exempt origin: SEE and SEFA count as zero"
         elif p.get("basis") == "verified":
@@ -234,6 +273,11 @@ def compute_installation(inst: dict, ref: ReferenceData, f: Factors) -> dict:
                 streams=[{"id": s["id"], "name": s.get("name"), "emissions": _stream_emissions(s)} for s in streams],
             )
             pr["warnings"] += att.warnings + see.warnings + bm_scale_warnings(bm_a, bm_b)
+            t31 = table_3_1(proc, cn)
+            if t31:
+                pr["table_3_1"] = t31
+                if t31["missing"]:
+                    pr["warnings"].append(f"Table 3-1 data missing for {t31['category']}: {', '.join(t31['missing'])}. Report it to the importer.")
             if year > BM_LAST_YEAR:
                 pr["warnings"].append(BM_AFTER_2030)
         except (CbamError, KeyError, ValueError, ZeroDivisionError) as e:
