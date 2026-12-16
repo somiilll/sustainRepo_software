@@ -177,16 +177,18 @@ def _stream_emissions(s: dict) -> float:
     return total
 
 
+STREAM_PARAMETERS = {"combustion": {"ncv": "NCV", "ef": "EF"}, "process": {"ef": "EF"}, "mass_balance": {"carbon_content": "carbon content"}}
+
+
 def _factor_warnings(streams: list[dict]) -> list[str]:
+    """A stream with a quantity but a missing parameter counts as 0 emissions; say so."""
     out = []
     for s in streams:
         if not any(m.get("qty") not in (None, "", 0) for m in s.get("months", [])):
             continue
-        kind = s.get("kind", "combustion")
-        gaps = [n for n, ok in (("NCV", kind != "combustion" or s.get("ncv")), ("EF", kind == "mass_balance" or s.get("ef")),
-                                ("carbon content", kind != "mass_balance" or s.get("carbon_content"))) if not ok]
-        if gaps:
-            out.append(f"Stream '{s.get('name')}' has quantity but no {' and '.join(gaps)}. Its emissions count as 0. Enter the value or choose a fuel to look up the factor.")
+        missing = [label for key, label in STREAM_PARAMETERS.get(s.get("kind", "combustion"), {}).items() if not s.get(key)]
+        if missing:
+            out.append(f"Stream '{s.get('name')}' has quantity but no {' and '.join(missing)}. Its emissions count as 0. Enter the value or choose a fuel to look up the factor.")
     return out
 
 

@@ -37,28 +37,6 @@ IMPORT_LINES = [
      "net_mass": 500, "basis": "default", "supplier_id": "sup-8", "installation_name": "Sete Lagoas blast furnace", "customs_ref": "26BE0010", "status": "Default"},
 ]
 
-INSTALLATION = {
-    "name": "Facility A – Rolling mill", "facility_id": "fac-a", "country": "India", "reporting_year": 2026,
-    "verification_status": "Draft", "verifier": "", "carbon_price_paid": 0,
-    "processes": [{"id": "p-plate", "name": "Hot-rolled plate", "cn_code": "7208 51 20", "route": "", "activity_level_t": 100000,
-                   "heat_imp_tj": 150, "ef_heat_imp": 62, "heat_exp_tj": 0, "ef_heat_exp": 62, "wg_imp_tj": 0, "wg_exp_tj": 0,
-                   "el_prod_em": 0, "el_mwh": 9000, "ef_el": 0.529, "el_source": "grid", "el_method": "submetering", "other_direct_em": 308.6484}],  # process emissions (scale/lime) so DirEm* = 12,000 t
-    "source_streams": [
-        {"id": "s-ng", "process_id": "p-plate", "name": "Natural gas – reheating furnace", "kind": "combustion", "unit": "Nm3",
-         "ncv": 0.0000356, "ef": 56.1, "of": 1.0, "source": "manual",
-         "months": [{"month": m, "qty": q} for m, q in zip(
-             ["2026-01", "2026-02", "2026-03", "2026-04", "2026-05", "2026-06", "2026-07", "2026-08", "2026-09", "2026-10", "2026-11", "2026-12"],
-             [360000, 340000, 365000, 350000, 362000, 345000, 330000, 352000, 358000, 361000, 349000, 338000])]},
-        {"id": "s-fo", "process_id": "p-plate", "name": "Furnace oil – soaking pits", "kind": "combustion", "unit": "t",
-         "ncv": 0.0404, "ef": 77.4, "of": 1.0, "source": "manual", "months": [{"month": "annual", "qty": 1050}]},
-    ],
-    "precursors": [
-        {"id": "pr-x", "process_id": "p-plate", "name": "Slab – Supplier X (verified)", "cn_code": "7207 12 10", "supplier": "Bharat Steel Rolling",
-         "country": "India", "year": 2026, "mass_t": 104000, "basis": "verified", "see_direct": 1.95, "see_indirect": 0.0, "sefa": 1.30,
-         "evidence": "demo_slab_verification.pdf"},
-    ],
-}
-
 
 async def ensure_seeded(org_id: str) -> None:
     """Load the demo data once per organisation (marker survives deleting all demo rows)."""

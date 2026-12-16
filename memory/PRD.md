@@ -1435,3 +1435,8 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 - Reporting year is hidden and defaults to 2026 (user will set it elsewhere later).
 - All earlier CBAM installations, shipments and verifications were deleted at the user's request. Demo installation removed from `seed.py`. `import-ghg` route removed.
 - NOT tested in the browser (user asked not to test). Backend path was checked once with a script.
+
+## Code standards (user directive, Dec 2026)
+- Write clean, modular, maintainable code: small single-purpose functions and components, no dead code, constants in one place, unit tests for pure logic.
+- CBAM model code is split: `engine/model.py` (inputs/outputs -> calculation fields), `engine/ef_resolver.py` (factor lookup), `engine/pipeline.py` (calculation). Frontend: `components/` split into Products, Processes (+ `ProcessIoFields`, `processIo.js`), Flow (`ProcessFlowCanvas`, `FlowPalette`, `flowGraph.js`, `useNodeDrag.js`), `CnSelect`, `InstallationForm`.
+- Unit tests: `backend/tests/test_cbam_model.py` (14 pass). `test_cbam_module.py`: 2 old failures remain (`test_me_is_admin`, `test_viewer_read_only`).

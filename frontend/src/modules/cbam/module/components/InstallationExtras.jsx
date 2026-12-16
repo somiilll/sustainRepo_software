@@ -1,4 +1,4 @@
-/** Installation tabs added in round 2: process-flow diagram, verification / assurance, per-shipment ledger. */
+/** Installation tabs: verification / assurance and the per-shipment ledger. */
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Download, Link2, Mail, Plus, Save, Trash2, XCircle } from "lucide-react";
@@ -6,81 +6,6 @@ import { api, fmt } from "../api";
 
 import { Badge, ErrorNote, Field, FormSection, Loading, statusTone } from "../../ui";
 
-// ---------------------------------------------------------------- process flow
-
-const COL = { stream: "#d97706", precursor: "#7c3aed", el: "#0f9f8f", heat: "#ea580c", product: "#14532d", out: "#64748b" };
-
-export function ProcessFlow({ inst }) {
-  const W = 960, ROW = 52, NODE_H = 40, X = { in: 16, proc: 380, out: 744 }, NW = 200;
-  let y = 30;
-  const bands = inst.processes.map((p) => {
-    const ins = [
-      ...inst.source_streams.filter((s) => s.process_id === p.id).map((s) => ({ label: s.name, sub: `${s.kind} · ${s.unit}`, color: COL.stream })),
-      ...inst.precursors.filter((x) => x.process_id === p.id).map((x) => ({ label: x.name || x.cn_code, sub: `precursor ${x.cn_code} · ${fmt.n(x.mass_t, 0)} t`, color: COL.precursor })),
-      ...((p.el_mwh || p.el_total_mwh) ? [{ label: "Electricity", sub: `${p.el_method === "allocation" ? "allocated" : "sub-metered"} · EF ${p.ef_el ?? "–"}`, color: COL.el }] : []),
-      ...(p.heat_imp_tj ? [{ label: "Heat imported", sub: `${p.heat_imp_tj} TJ`, color: COL.heat }] : []),
-      ...(p.wg_imp_tj ? [{ label: "Waste gas imported", sub: `${p.wg_imp_tj} TJ`, color: COL.heat }] : []),
-    ];
-    const outs = [
-      { label: `${p.cn_code} – ${p.name}`, sub: `${fmt.n(p.activity_level_t, 0)} t activity level`, color: COL.product },
-      ...(p.heat_exp_tj ? [{ label: "Heat exported", sub: `${p.heat_exp_tj} TJ (deducted)`, color: COL.out }] : []),
-      ...(p.wg_exp_tj ? [{ label: "Waste gas exported", sub: `${p.wg_exp_tj} TJ (deducted)`, color: COL.out }] : []),
-    ];
-    const n = Math.max(ins.length, outs.length, 1);
-    const band = { p, ins, outs, top: y, h: n * ROW };
-    y += n * ROW + 28;
-    return band;
-  });
-  const H = y;
-  const box = (x, yy, n, k) => (
-    <g key={k}>
-      <rect x={x} y={yy} width={NW} height={NODE_H} rx={8} fill="#fff" stroke={n.color} strokeWidth={1.5} />
-      <rect x={x} y={yy} width={5} height={NODE_H} rx={2} fill={n.color} />
-      <text x={x + 14} y={yy + 17} fontSize={12} fontWeight={600} fill="#1f2937">{n.label.length > 28 ? n.label.slice(0, 27) + "…" : n.label}</text>
-      <text x={x + 14} y={yy + 31} fontSize={10.5} fill="#64748b">{n.sub.length > 34 ? n.sub.slice(0, 33) + "…" : n.sub}</text>
-    </g>
-  );
-  const arrow = (x1, y1, x2, y2, color, k) => {
-    const mx = (x1 + x2) / 2;
-    return <path key={k} d={`M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2 - 6},${y2}`} fill="none" stroke={color} strokeWidth={1.6} markerEnd="url(#arr)" opacity={0.8} />;
-  };
-  return (
-    <FormSection title="Process flow & boundaries" subtitle="Generated from the data on the other tabs – use it to check that every input and output is inside the right boundary.">
-      <div className="overflow-x-auto">
-        <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full min-w-[760px]" role="img" aria-label="Installation process flow">
-          <defs><marker id="arr" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#64748b" /></marker></defs>
-          {[["Inputs", X.in], ["Production process (boundary)", X.proc], ["Outputs", X.out]].map(([t, x]) => (
-            <text key={t } x={(x ) + 2} y={10} fontSize={11} fontWeight={600} fill="#64748b">{t}</text>
-          ))}
-          {bands.map((b) => {
-            const pc = b.top + b.h / 2;
-            return (
-              <g key={b.p.id}>
-                <rect x={X.proc - 24} y={b.top - 6} width={NW + 48} height={b.h + 4} rx={12} fill="#f0fdf4" stroke="#14532d" strokeDasharray="6 4" />
-                {box(X.proc, pc - NODE_H / 2 - 2, { label: b.p.name, sub: `CN ${b.p.cn_code}${b.p.route ? " · route " + b.p.route : ""}`, color: COL.product }, "p")}
-                {b.ins.map((n, i) => {
-                  const yy = b.top + i * ROW + (b.h - b.ins.length * ROW) / 2 + 4;
-                  return <g key={"i" + i}>{box(X.in, yy, n, "ib" + i)}{arrow(X.in + NW, yy + NODE_H / 2, X.proc - 24, pc - 2, n.color, "ia" + i)}</g>;
-                })}
-                {b.outs.map((n, i) => {
-                  const yy = b.top + i * ROW + (b.h - b.outs.length * ROW) / 2 + 4;
-                  return <g key={"o" + i}>{box(X.out, yy, n, "ob" + i)}{arrow(X.proc + NW + 24, pc - 2, X.out, yy + NODE_H / 2, n.color, "oa" + i)}</g>;
-                })}
-              </g>
-            );
-          })}
-        </svg>
-      </div>
-      <div className="mt-3 flex flex-wrap gap-4 text-xs text-ink-soft">
-        {[["Fuels / materials", COL.stream], ["Precursors", COL.precursor], ["Electricity", COL.el], ["Heat / waste gas", COL.heat], ["Product", COL.product]].map(([l, c]) => (
-          <span key={l} className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: c }} />{l}</span>
-        ))}
-      </div>
-    </FormSection>
-  );
-}
-
-// ---------------------------------------------------------------- verification
 export function VerificationTab({ instId, onChanged, toast }) {
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ["verification", instId], queryFn: () => api.get(`/installations/${instId}/verification`) });

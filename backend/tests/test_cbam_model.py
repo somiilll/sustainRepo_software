@@ -1,0 +1,106 @@
+"""Unit tests for the CBAM product/process model and the factor lookup helpers. No database or network needed."""
+import pytest
+
+from modules.cbam.engine import ef_resolver, model
+from modules.cbam.engine.factors import Factors
+from modules.cbam.engine.pipeline import _process_order, compute_installation, steel_category
+from modules.cbam.reference.loader import load_reference
+
+PRODUCTS = [
+    {"id": "scrap", "name": "Scrap", "cn_code": "", "type": "raw", "source": "supplier"},
+    {"id": "fecr", "name": "FeCr", "cn_code": "72024110", "type": "intermediate", "source": "supplier"},
+    {"id": "slab", "name": "Slab", "cn_code": "72189110", "type": "intermediate", "source": "internal"},
+    {"id": "coil", "name": "Coil", "cn_code": "72189980", "type": "final", "source": "internal"},
+]
+EAF = {"id": "eaf", "name": "EAF", "inputs": [
+    {"id": "i1", "type": "fuel", "fuel": "Natural Gas", "quantity": 1000, "unit": "m3"},
+    {"id": "i2", "type": "electricity", "source": "grid", "quantity": 50},
+    {"id": "i3", "type": "raw_material", "product_id": "scrap", "quantity": 120, "carbon_content": 0.004},
+    {"id": "i4", "type": "intermediate_product", "product_id": "fecr", "quantity": 20}],
+    "outputs": [{"id": "o1", "type": "intermediate_product", "product_id": "slab", "quantity": 100}]}
+ROLL = {"id": "roll", "name": "Rolling", "inputs": [
+    {"id": "j1", "type": "intermediate_product", "product_id": "slab", "quantity": 100},
+    {"id": "j2", "type": "heat", "quantity": 2, "ef": 60}],
+    "outputs": [{"id": "p1", "type": "final_product", "product_id": "coil", "quantity": 95},
+                {"id": "p2", "type": "heat", "quantity": 1, "ef": 50}]}
+
+
+def inst(*procs):
+    return {"country": "India", "reporting_year": 2026, "products": PRODUCTS, "processes": [dict(p) for p in procs]}
+
+
+def test_derive_goods_streams_and_precursors():
+    d = model.derive(inst(EAF, ROLL), {"India": 0.7})
+    eaf, roll = d["processes"]
+    assert (eaf["cn_code"], eaf["activity_level_t"]) == ("72189110", 100.0)
+    assert (roll["cn_code"], roll["activity_level_t"]) == ("72189980", 95.0)
+    assert {s["id"]: s["kind"] for s in d["source_streams"]} == {"i1": "combustion", "i3": "mass_balance"}
+    assert (eaf["el_mwh"], eaf["ef_el"]) == (50.0, 0.7)
+    by_id = {p["id"]: p for p in d["precursors"]}
+    assert "internal_from" not in by_id["i4"]
+    assert by_id["j1"]["internal_from"] == "eaf"
+    assert (roll["heat_imp_tj"], roll["ef_heat_imp"], roll["heat_exp_tj"], roll["ef_heat_exp"]) == (2.0, 60.0, 1.0, 50.0)
+
+
+def test_derive_warns_when_internal_product_has_no_producer():
+    d = model.derive(inst(ROLL), {})
+    assert not d["precursors"][0].get("internal_from")
+    assert any("no other process makes it" in w for w in d["processes"][0]["model_warnings"])
+
+
+def test_derive_leaves_legacy_processes_alone():
+    legacy = {"id": "p", "name": "Old", "cn_code": "7208 51 20", "activity_level_t": 5}
+    assert model.derive({"products": [], "processes": [legacy]})["processes"] == [legacy]
+
+
+def test_assign_ids_fills_missing_ids_only():
+    body = {"products": [{"name": "A"}], "processes": [{"id": "keep", "inputs": [{}], "outputs": [{"id": "o"}]}]}
+    model.assign_ids(body, lambda: "new")
+    assert body["products"][0]["id"] == "new"
+    assert body["processes"][0]["id"] == "keep" and body["processes"][0]["inputs"][0]["id"] == "new" and body["processes"][0]["outputs"][0]["id"] == "o"
+
+
+def test_internal_precursor_uses_upstream_process_result():
+    i = inst(ROLL, EAF)
+    i.update(model.derive(i, {"India": 0.7}))
+    assert [p["id"] for p in _process_order(i)] == ["eaf", "roll"]
+    res = {r["process_id"]: r for r in compute_installation(i, load_reference(), Factors())["processes"]}
+    assert not res["eaf"]["error"] and not res["roll"]["error"], (res["eaf"]["error"], res["roll"]["error"])
+    slab = next(p for p in res["roll"]["precursors"] if p["id"] == "j1")
+    assert slab["see_direct_used"] == pytest.approx(res["eaf"]["see_direct"])
+    assert slab["sefa_used"] == pytest.approx(res["eaf"]["sefa"])
+
+
+def test_process_loop_does_not_hang():
+    a = {"id": "a", "name": "A", "inputs": [{"id": "x", "type": "intermediate_product", "product_id": "slab", "quantity": 1}],
+         "outputs": [{"id": "y", "type": "intermediate_product", "product_id": "fecr", "quantity": 1}]}
+    b = {"id": "b", "name": "B", "inputs": [{"id": "z", "type": "intermediate_product", "product_id": "fecr", "quantity": 1}],
+         "outputs": [{"id": "w", "type": "intermediate_product", "product_id": "slab", "quantity": 1}]}
+    i = inst(a, b)
+    i.update(model.derive(i, {}))
+    assert {p["id"] for p in _process_order(i)} == {"a", "b"}
+
+
+@pytest.mark.parametrize("cn", ["72181000", "72189110", "72189980", "72241090", "72249090", "72061000"])
+def test_semi_finished_steel_is_crude_steel(cn):
+    assert steel_category(cn) == "Crude steel"
+
+
+def test_custom_factor_converts_denominator_unit():
+    doc = {"sub_category": "Fuel X", "factor": 2.5, "unit": "kg CO2e/L", "source": "Own lab"}
+    hit, _ = ef_resolver.custom_factor(doc, "m3")
+    assert hit["ef"] == pytest.approx(2.5) and hit["kind"] == "process" and hit["tier"] == "custom"
+    hit, why = ef_resolver.custom_factor(doc, "t")
+    assert hit is None and "same unit" in why
+
+
+def test_library_factor_units():
+    diesel = {"fuel_name": "Diesel", "calorific_value": 4.3e-05, "calorific_value_unit": "TJ/kg", "emission_factor_co2": 74100.0, "density": 0.9, "source": "IPCC 2006"}
+    t, _ = ef_resolver.library_factor(diesel, "t")
+    assert t["ncv"] == pytest.approx(0.043) and t["ef"] == pytest.approx(74.1)
+    litre, _ = ef_resolver.library_factor(diesel, "l")
+    assert litre["ncv"] == pytest.approx(0.043 * 0.9 / 1000)
+    mj, _ = ef_resolver.library_factor({**diesel, "calorific_value": 43.0, "calorific_value_unit": "MJ/kg"}, "t")
+    assert mj["ncv"] == pytest.approx(0.043)
+    none, why = ef_resolver.library_factor({**diesel, "density": None}, "kl")
+    assert none is None and "density" in why

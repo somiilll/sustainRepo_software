@@ -2,8 +2,6 @@
 import csv
 import io
 import json
-import re
-import secrets
 from datetime import date
 
 import openpyxl
@@ -13,7 +11,6 @@ from fastapi.responses import Response
 from ..adapters.base import get_adapter
 from ..core import db
 from ..core.auth import User, current_user, require_role
-from ..core.config import settings
 from ..engine.factors import Factors
 from ..engine import ef_resolver, model
 from ..engine.guards import CbamError
@@ -310,11 +307,7 @@ async def ef_resolve(fuel: str, unit: str, country: str | None = None, user: Use
 @router.put("/installations/{inst_id}")
 async def update_installation(inst_id: str, body: dict, user: User = Depends(require_role("operator"))):
     cur = _404(await db.get_doc("installations", user.org_id, inst_id))
-    for coll in ("processes", "products"):
-        for item in body.get(coll, []) or []:
-            item.setdefault("id", db.new_id())
-            for row in (*item.get("inputs", []), *item.get("outputs", [])):
-                row.setdefault("id", db.new_id())
+    model.assign_ids(body, db.new_id)
     if body.get("facility_id") and body["facility_id"] != cur.get("facility_id"):
         fac = await get_adapter().get_facility(user.org_id, body["facility_id"])
         if not fac:

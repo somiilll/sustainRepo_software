@@ -1,8 +1,8 @@
 import { Package, Plus, Trash2 } from "lucide-react";
 import { Empty, Field, FormSection } from "../../ui";
+import { uid } from "../ids";
 import { CnSelect } from "./CnSelect";
 
-export const uid = () => Math.random().toString(16).slice(2, 14);
 export const PRODUCT_TYPES = { raw: "Raw product", intermediate: "Intermediate product", final: "Final product" };
 export const PRODUCT_SOURCES = { internal: "Came from within installation", supplier: "Came from supplier", other_installation: "Came from different installation" };
 
