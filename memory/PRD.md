@@ -1420,3 +1420,10 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 - Benchmark picker: route letter and year band matched separately ((F)(1) etc., 70 alloy CN codes); highest-value rule for alloy grades when route is unknown; warning for years after 2030.
 - Precursor weighted average shown per precursor group (`weighted_average`), totals unchanged. Verification report checks, CSCF values, certificate prices, hydrogen, Table 3-1 fields: not changed.
 - CBAM: CSCF defaults are 1.0 for 2026-2030 only (official); later years give a warning. Mass-balance carbon factor is 3.664 (`calc.CARBON_TO_CO2`). New "Steel data" tab stores Table 3-1 parameters per process (`process.table_3_1`; missing ones raise a warning, no effect on emissions). Precursors marked "Scrap" (or CN 7204) count as zero embedded emissions. Hydrogen and certificate prices unchanged (waiting for the Regulation text / official prices).
+
+## CBAM update (Dec 2026)
+- Emission-factor lookup for source streams: user value, then org custom factor, then IPCC/DEFRA library (`engine/ef_resolver.py`, `/api/cbam/ef/resolve`, `/api/cbam/ef/fuels`, auto-fill on installation save). Stream UI: `components/FactorLookup.jsx`.
+- Streams with quantity but no factor now give a warning. Factor source shows in results and the MMD report.
+- Table 3-1: crude steel now covers all CN 7218 and 7224 codes.
+- Precursor weighted average now shown in the Results tab.
+- Not run in the browser. CBAM backend tests: 24 pass, 2 old failures (`test_me_is_admin`, `test_viewer_read_only`).
