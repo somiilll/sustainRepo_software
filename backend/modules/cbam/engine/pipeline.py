@@ -190,13 +190,19 @@ def _factor_warnings(streams: list[dict]) -> list[str]:
     return out
 
 
-def _precursor_inputs(precs: list[dict], year: int, ref: ReferenceData, f: Factors) -> tuple[list, list, list]:
+def _precursor_inputs(precs: list[dict], year: int, ref: ReferenceData, f: Factors, done: dict | None = None) -> tuple[list, list, list]:
     inputs, rows, warnings = [], [], []
     for p in precs:
         cn = digits(p.get("cn_code", ""))
         psector = p.get("sector") or sector_of(ref, cn) or ""
         row = {**p, "sector": psector}
-        if p.get("is_scrap") or cn.startswith("7204"):  # scrap is not a CBAM good: zero embedded emissions (Guidance 5d, footnote 10); its carbon stays in the mass balance
+        if p.get("internal_from"):  # made by another process of this installation: use that process's own SEE and SEFA
+            up = (done or {}).get(p["internal_from"])
+            if not up or up.get("error"):
+                raise CbamError(f"The process that makes '{p.get('name')}' has an error or is part of a loop. Fix it first.")
+            see_dir, see_indir, sefa = up["see_direct"], up["see_indirect"], up["sefa"]
+            row["note"] = "Made in this installation: SEE and SEFA of the upstream process"
+        elif p.get("is_scrap") or cn.startswith("7204"):  # scrap is not a CBAM good: zero embedded emissions (Guidance 5d, footnote 10); its carbon stays in the mass balance
             see_dir = see_indir = sefa = 0.0
             row["note"] = "Scrap: zero embedded emissions. Carbon in scrap belongs in the mass balance."
         elif p.get("origin_eu"):  # EU / Annex III origin -> counts as zero (still reported)
@@ -247,16 +253,38 @@ def electricity_mwh(proc: dict) -> float:
     return float(proc.get("el_mwh") or 0)
 
 
+def _process_order(inst: dict) -> list[dict]:
+    """Upstream processes first, so a precursor made in the installation has its result before the process that uses it."""
+    procs = {p["id"]: p for p in inst.get("processes", [])}
+    deps = {pid: {x["internal_from"] for x in inst.get("precursors", []) if x.get("process_id") == pid and x.get("internal_from") in procs} for pid in procs}
+    order, seen = [], set()
+
+    def visit(pid, path):
+        if pid in seen or pid in path:
+            return
+        for d in deps[pid]:
+            visit(d, path | {pid})
+        seen.add(pid)
+        order.append(procs[pid])
+
+    for pid in procs:
+        visit(pid, set())
+    return order
+
+
 def compute_installation(inst: dict, ref: ReferenceData, f: Factors) -> dict:
     year = int(inst.get("reporting_year", 2026))
-    results = []
-    for proc in inst.get("processes", []):
+    results, done = [], {}
+    for proc in _process_order(inst):
         pr: dict = {"process_id": proc["id"], "name": proc.get("name"), "cn_code": proc.get("cn_code"),
                     "warnings": [], "error": None}
         try:
+            if not proc.get("cn_code"):
+                raise CbamError("Add an output product with a CN code and a quantity to this process.")
             cn = digits(proc["cn_code"])
             sector = proc.get("sector") or sector_of(ref, cn)
             al = float(proc.get("activity_level_t") or 0)
+            pr["warnings"] += list(proc.get("model_warnings") or [])
             streams = [s for s in inst.get("source_streams", []) if s.get("process_id") == proc["id"]]
             dir_em = sum(_stream_emissions(s) for s in streams) + float(proc.get("other_direct_em") or 0)
             pr["warnings"] += _factor_warnings(streams)
@@ -264,8 +292,10 @@ def compute_installation(inst: dict, ref: ReferenceData, f: Factors) -> dict:
                                          ("heat_imp_tj", "ef_heat_imp", "heat_exp_tj", "ef_heat_exp", "wg_imp_tj", "wg_exp_tj", "el_prod_em")))
             el_mwh = electricity_mwh(proc)
             indir = calc.attributed_indirect(el_mwh, float(proc.get("ef_el") or 0))
+            if el_mwh and not float(proc.get("ef_el") or 0) and indirect_in_scope(sector, cn):
+                pr["warnings"].append("Electricity has no emission factor. Indirect emissions count for this good. Enter the factor on the electricity input or set the grid factor in Reference.")
             precs = [p for p in inst.get("precursors", []) if p.get("process_id") == proc["id"]]
-            p_inputs, p_rows, _ = _precursor_inputs(precs, year, ref, f)
+            p_inputs, p_rows, _ = _precursor_inputs(precs, year, ref, f, done)
             see = calc.specific_embedded_emissions(att.value, indir, al, indirect_in_scope(sector, cn), p_inputs)
             bm_a, bm_ind = lookup_benchmark(ref, cn, "A", proc.get("route") or None, year)
             try:
@@ -297,4 +327,6 @@ def compute_installation(inst: dict, ref: ReferenceData, f: Factors) -> dict:
         except (CbamError, KeyError, ValueError, ZeroDivisionError) as e:
             pr["error"] = str(e)
         results.append(pr)
-    return {"reporting_year": year, "processes": results}
+        done[proc["id"]] = pr
+    by_id = {r["process_id"]: r for r in results}
+    return {"reporting_year": year, "processes": [by_id[p["id"]] for p in inst.get("processes", [])]}

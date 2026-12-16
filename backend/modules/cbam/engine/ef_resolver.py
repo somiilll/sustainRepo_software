@@ -104,12 +104,16 @@ async def resolve(org_id: str, fuel: str, unit: str, country: str | None = None)
     return out
 
 
-async def list_fuels(org_id: str, q: str = "", limit: int = 30) -> list[str]:
+async def list_fuels(org_id: str, q: str = "", limit: int = 30, stationary: bool = False) -> list[str]:
     rx = {"$regex": re.escape(q.strip()), "$options": "i"} if q.strip() else {"$exists": True}
-    cust = await host_db.emission_factors.distinct("sub_category", {"is_custom": True, "organization_id": org_id, "sub_category": rx})
-    lib = await host_db.fuel_database.distinct("fuel_name", {"fuel_name": rx, "calorific_value": {"$ne": None}, "emission_factor_co2": {"$ne": None}})
-    names = sorted({n.strip() for n in [*cust, *lib] if n and "\n" not in n and len(n) < 60}, key=str.lower)
-    return names[:limit]
+    cq = {"is_custom": True, "organization_id": org_id, "sub_category": rx}
+    lq = {"fuel_name": rx, "calorific_value": {"$ne": None}, "emission_factor_co2": {"$ne": None}}
+    if stationary:
+        cq["category"] = "Stationary Combustion"
+        lq["$or"] = [{"category": "Stationary Combustion"}, {"categories": "Stationary Combustion"}]
+    names = {n.strip() for n in [*await host_db.emission_factors.distinct("sub_category", cq), *await host_db.fuel_database.distinct("fuel_name", lq)]
+             if n and "\n" not in n and len(n) < 60}
+    return sorted(names, key=str.lower)[:limit]
 
 
 def _blank(v) -> bool:

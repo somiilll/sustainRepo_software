@@ -75,7 +75,6 @@ async def seed(org_id: str, force: bool = False) -> None:
         return
     for l in IMPORT_LINES:
         await db.insert_doc("import_lines", ORG, l, USER)
-    await db.insert_doc("installations", ORG, INSTALLATION, USER)
     req = await db.insert_doc("supplier_requests", ORG, {
         "supplier_id": "sup-2", "supplier_name": "Huaxia Aluminium Co.", "supplier_email": "export@huaxia.example", "country": "China",
         "import_line_ids": [], "cn_codes": ["7601 10 90"], "reporting_year": 2026, "due_date": "2027-05-31",
@@ -85,16 +84,6 @@ async def seed(org_id: str, force: bool = False) -> None:
     alu = next(l for l in lines if l["cn_code"] == "7601 10 90")
     await db.update_doc("supplier_requests", ORG, req["id"], {"import_line_ids": [alu["id"]]}, USER)
     await db.col("tokens").insert_one({"token": f"demo-huaxia-{sfx}", "org_id": ORG, "request_id": req["id"]})
-    inst = next(i for i in await db.list_docs("installations", ORG))
-    for ref, d, buyer, q in (("INV-26-0412", "2026-04-12", "Rhein Stahlhandel GmbH", 1200), ("INV-26-0530", "2026-05-30", "Rhein Stahlhandel GmbH", 900),
-                             ("INV-26-0815", "2026-08-15", "Acciai Padani S.p.A.", 650), ("INV-26-1103", "2026-11-03", "Rhein Stahlhandel GmbH", 1100)):
-        await db.insert_doc("shipments", ORG, {"installation_id": inst["id"], "ref": ref, "date": d, "buyer": buyer,
-                                               "process_id": "p-plate", "quantity_t": q, "note": ""}, USER)
-    await db.col("verifications").insert_one({
-        "org_id": ORG, "installation_id": inst["id"], "verifier_body": "Nordic Verification Services AB", "accreditation_no": "SWEDAC 1234",
-        "accreditation_expiry": "2029-03-31", "lead_auditor": "A. Lindqvist", "lead_auditor_consecutive": 1,
-        "independent_reviewer": "M. Rossi", "site_visit": {"type": "physical", "date": "2027-02-10"}, "first_year": True,
-        "report_language": "English", "status": "Planned", "updated_at": db.now()})
     for sup, cn, status, reminded in (("sup-1", "7208 51 20", "Sent", 1), ("sup-3", "3102 10 19", "Submitted", 0), ("sup-5", "7214 20 00", "Needs completion", 2)):
         line = next(l for l in lines if l["cn_code"] == cn)
         sp = next(x for x in SUPPLIERS["org1"] if x["id"] == sup)

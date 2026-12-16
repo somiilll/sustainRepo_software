@@ -15,7 +15,7 @@ from ..core import db
 from ..core.auth import User, current_user, require_role
 from ..core.config import settings
 from ..engine.factors import Factors
-from ..engine import ef_resolver
+from ..engine import ef_resolver, model
 from ..engine.guards import CbamError
 from ..engine.lookups import lookup_benchmark, lookup_dv, sector_of
 from ..engine.pipeline import compute_import_line, compute_installation
@@ -277,10 +277,11 @@ async def list_installations(user: User = Depends(current_user)):
 @router.post("/installations")
 async def create_installation(body: dict, user: User = Depends(require_role("operator"))):
     fac = await get_adapter().get_facility(user.org_id, body.get("facility_id", ""))
-    data = {"name": body.get("name") or (fac or {}).get("name", "Installation"), "facility_id": body.get("facility_id"),
-            "country": body.get("country") or (fac or {}).get("country", ""), "reporting_year": int(body.get("reporting_year", 2026)),
-            "verification_status": "Not started", "verifier": "", "carbon_price_paid": 0,
-            "processes": body.get("processes", []), "source_streams": [], "precursors": []}
+    if not fac:
+        raise HTTPException(422, "Select a facility")
+    data = {"name": fac["name"], "facility_id": fac["id"], "country": fac.get("country", ""), "reporting_year": 2026,
+            "cn_codes": [digits(c) for c in body.get("cn_codes", [])], "verification_status": "Not started", "verifier": "", "carbon_price_paid": 0,
+            "products": [], "processes": [], "flow": {"positions": {}, "edges": []}, "source_streams": [], "precursors": []}
     return await db.insert_doc("installations", user.org_id, data, user.email)
 
 
@@ -291,8 +292,13 @@ async def get_installation(inst_id: str, user: User = Depends(current_user)):
 
 
 @router.get("/ef/fuels")
-async def ef_fuels(q: str = "", user: User = Depends(current_user)):
-    return await ef_resolver.list_fuels(user.org_id, q)
+async def ef_fuels(q: str = "", stationary: bool = False, limit: int = 30, user: User = Depends(current_user)):
+    return await ef_resolver.list_fuels(user.org_id, q, min(limit, 500), stationary)
+
+
+@router.get("/reference/cn-codes")
+async def cn_codes(user: User = Depends(current_user)):
+    return [{"code": c, "description": r.description, "sector": r.sector} for c, r in sorted(load_reference().bm.items())]
 
 
 @router.get("/ef/resolve")
@@ -303,11 +309,23 @@ async def ef_resolve(fuel: str, unit: str, country: str | None = None, user: Use
 
 @router.put("/installations/{inst_id}")
 async def update_installation(inst_id: str, body: dict, user: User = Depends(require_role("operator"))):
-    for coll in ("processes", "source_streams", "precursors"):
+    cur = _404(await db.get_doc("installations", user.org_id, inst_id))
+    for coll in ("processes", "products"):
         for item in body.get(coll, []) or []:
             item.setdefault("id", db.new_id())
-    await ef_resolver.fill_streams(user.org_id, body.get("country"), body.get("source_streams"))
-    inst = _404(await db.update_doc("installations", user.org_id, inst_id, body, user.email))
+            for row in (*item.get("inputs", []), *item.get("outputs", [])):
+                row.setdefault("id", db.new_id())
+    if body.get("facility_id") and body["facility_id"] != cur.get("facility_id"):
+        fac = await get_adapter().get_facility(user.org_id, body["facility_id"])
+        if not fac:
+            raise HTTPException(422, "Unknown facility")
+        body.update(name=fac["name"], country=fac.get("country", ""))
+    if "cn_codes" in body:
+        body["cn_codes"] = [digits(c) for c in body["cn_codes"]]
+    merged = {**cur, **body}
+    derived = model.derive(merged, await get_grid_ef(user.org_id))
+    await ef_resolver.fill_streams(user.org_id, merged.get("country"), derived["source_streams"])
+    inst = _404(await db.update_doc("installations", user.org_id, inst_id, {**body, **derived}, user.email))
     return {**inst, "results": compute_installation(inst, load_reference(), await get_factors(user.org_id))}
 
 
@@ -315,23 +333,6 @@ async def update_installation(inst_id: str, body: dict, user: User = Depends(req
 async def delete_installation(inst_id: str, user: User = Depends(require_role("operator"))):
     _404(await db.delete_doc("installations", user.org_id, inst_id, user.email) or None)
     return {"ok": True}
-
-
-@router.post("/installations/{inst_id}/import-ghg")
-async def import_ghg(inst_id: str, body: dict, user: User = Depends(require_role("operator"))):
-    """Copy selected SustainRepo GHG log records (combustion) into source streams of a process."""
-    inst = _404(await db.get_doc("installations", user.org_id, inst_id))
-    recs = await get_adapter().list_emission_records(user.org_id, inst.get("facility_id", ""))
-    chosen = [r for r in recs if r["id"] in set(body.get("record_ids", []))]
-    streams = inst.get("source_streams", [])
-    for r in chosen:
-        streams.append({"id": db.new_id(), "process_id": body["process_id"], "name": f"{r['sub_category']} (GHG log {r['id']})",
-                        "kind": "combustion" if r.get("ncv_tj_per_unit") else "process", "unit": r["unit"],
-                        "ncv": r.get("ncv_tj_per_unit"), "ef": r.get("ef_t_per_tj") or (r["tco2e"] / r["quantity"] if r["quantity"] else 0),
-                        "of": r.get("of") or 1.0, "source": "sustainrepo-ghg", "source_record": r["id"],
-                        "months": [{"month": "annual", "qty": r["quantity"]}]})
-    inst = await db.update_doc("installations", user.org_id, inst_id, {"source_streams": streams}, user.email)
-    return {"imported": len(chosen), "installation": inst}
 
 
 @router.get("/installations/{inst_id}/report.{fmt}")

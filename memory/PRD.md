@@ -1427,3 +1427,11 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 - Table 3-1: crude steel now covers all CN 7218 and 7224 codes.
 - Precursor weighted average now shown in the Results tab.
 - Not run in the browser. CBAM backend tests: 24 pass, 2 old failures (`test_me_is_admin`, `test_viewer_read_only`).
+
+## CBAM installation redesign (Dec 2026)
+- Add Installation: facility + searchable multi-select CN codes only (no name, year, process name). "Edit details" button on the installation page.
+- New tabs: Products (name, CN code, type, data source), Processes (inputs/outputs by type), Process flow (free canvas, drag processes, draw arrows). Old Source streams / Heat / Electricity / Precursors tabs removed.
+- Calculation is driven by `engine/model.py` (`derive`): fuel inputs -> source streams (factor chain), electricity/heat -> process fields, product inputs -> precursors. Products made inside the installation use the upstream process SEE/SEFA (`_process_order` in `pipeline.py`). Supplier / other-installation products use the default value (no data asked) with a warning.
+- Reporting year is hidden and defaults to 2026 (user will set it elsewhere later).
+- All earlier CBAM installations, shipments and verifications were deleted at the user's request. Demo installation removed from `seed.py`. `import-ghg` route removed.
+- NOT tested in the browser (user asked not to test). Backend path was checked once with a script.
