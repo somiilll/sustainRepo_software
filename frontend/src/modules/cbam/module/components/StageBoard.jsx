@@ -19,7 +19,7 @@ function DropZone({ id, onDropProcess, className, children, testid }) {
 function Chip({ proc, products, onRemove }) {
   return (
     <div draggable onDragStart={(e) => e.dataTransfer.setData(MIME, proc.id)} data-testid={`stage-chip-${proc.id}`}
-      className="flex cursor-grab items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-2.5 shadow-sm">
+      className="flex min-w-[220px] flex-1 cursor-grab items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-2.5 shadow-sm">
       <div className="min-w-0"><p className="truncate text-sm font-medium text-slate-800">{proc.name}</p><p className="truncate text-xs text-slate-500">{outputSummary(proc, products)}</p></div>
       <button className="text-slate-400 hover:text-red-500" aria-label="Remove from stage" onClick={onRemove} data-testid={`stage-chip-remove-${proc.id}`}><X size={14} /></button>
     </div>
@@ -53,7 +53,7 @@ export function StageBoard({ flow, processes, products, setFlow, newId, onPrevie
       <div className="space-y-2">
         {stages.map((s, i) => (
           <div key={s.id}>
-            {i > 0 && <div className="flex justify-center py-1 text-slate-300"><ArrowDown size={16} /></div>}
+            {i > 0 && <div className="flex justify-center py-1.5 text-slate-900"><ArrowDown size={24} strokeWidth={2.5} /></div>}
             <Stage stage={s} index={i} byId={byId} products={products} onDropProcess={drop}
               onRename={(name) => setFlow(renameStage(flow, s.id, name))} onDelete={() => setFlow(removeStage(flow, s.id))} onRemove={(pid) => setFlow(unplace(flow, pid))} />
           </div>
