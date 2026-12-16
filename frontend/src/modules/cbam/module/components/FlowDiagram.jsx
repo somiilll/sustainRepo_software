@@ -8,7 +8,7 @@ function Defs() {
   return (
     <defs>
       {Object.entries(COLORS).map(([k, c]) => (
-        <marker key={k} id={`dg-${k}`} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill={c} /></marker>
+        <marker key={k} id={`dg-${k}`} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill={c} /></marker>
       ))}
     </defs>
   );
@@ -72,7 +72,7 @@ function Edge({ e }) {
   const mid = e.points.length === 2 ? [(e.points[0][0] + e.points[1][0]) / 2, e.points[0][1] + 14] : [(e.points[2][0] + e.points[3][0]) / 2, e.points[2][1] - 6];
   return (
     <g data-testid={`diagram-edge-${e.from}-${e.to}`}>
-      <path d={d} fill="none" stroke={COLORS.flow} strokeWidth={1.6} strokeLinejoin="round" markerEnd="url(#dg-flow)" />
+      <path d={d} fill="none" stroke={COLORS.flow} strokeWidth={2.6} strokeLinejoin="round" markerEnd="url(#dg-flow)" />
       {e.label && <text x={mid[0]} y={mid[1]} fontSize={10} textAnchor="middle" fill="#374151">{short(e.label, 22)}</text>}
     </g>
   );

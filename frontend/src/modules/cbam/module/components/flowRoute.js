@@ -24,6 +24,20 @@ export function attach(flow, id, parent, newId) {
   };
 }
 
+/** Add a process after the most recently added step (or as the first step). */
+export function append(flow, id, newId) {
+  if (flow.placed.includes(id)) return flow;
+  return attach(flow, id, flow.placed.at(-1) ?? null, newId);
+}
+
+/** Set exactly which processes follow a step. A process already placed elsewhere is moved under this step. */
+export function setNext(flow, from, nextIds, newId) {
+  const current = flow.edges.filter((e) => e.from === from).map((e) => e.to);
+  let next = { ...flow, edges: flow.edges.filter((e) => e.from !== from || nextIds.includes(e.to)) };
+  nextIds.filter((id) => !current.includes(id)).forEach((id) => { next = attach(next, id, from, newId); });
+  return next;
+}
+
 /** Take a process out of the route. Its next steps become starts. */
 export const detach = (flow, id) => ({ placed: flow.placed.filter((p) => p !== id), edges: flow.edges.filter((e) => e.from !== id && e.to !== id) });
 

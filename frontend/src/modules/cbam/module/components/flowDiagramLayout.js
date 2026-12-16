@@ -3,7 +3,7 @@ import { productLinks } from "./flowGraph";
 export const D = { w: 200, h: 96, gapX: 110, gapY: 170, cols: 3, left: 150, top: 190, lane: 28 };
 export const COLORS = {
   raw_material: "#4c9fb5", intermediate_product: "#a8b820", precursor_product: "#e69b3a", electricity: "#2b3a67", heat: "#e8603c", fuel: "#1f2937",
-  final_product: "#16a34a", by_product: "#6b7280", co_product: "#6b7280", flow: "#3d9a5a",
+  final_product: "#16a34a", by_product: "#6b7280", co_product: "#6b7280", flow: "#15803d",
 };
 export const LEGEND = [["raw_material", "Raw material"], ["intermediate_product", "Intermediate product"], ["precursor_product", "Precursor product"],
   ["electricity", "Electricity"], ["heat", "Heat"], ["fuel", "Fuel"]];

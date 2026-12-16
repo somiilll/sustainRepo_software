@@ -3,7 +3,7 @@ import { GripHorizontal, Plus, Search } from "lucide-react";
 import { Badge } from "../../ui";
 import { outputSummary } from "./routeText";
 
-export function ProcessList({ processes, products, placed, onCreate }) {
+export function ProcessList({ processes, products, placed, onCreate, onAdd }) {
   const [text, setText] = useState("");
   const [name, setName] = useState("");
   const shown = useMemo(() => processes.filter((p) => p.name.toLowerCase().includes(text.trim().toLowerCase())), [processes, text]);
@@ -28,7 +28,12 @@ export function ProcessList({ processes, products, placed, onCreate }) {
             <div key={p.id} draggable={!inRoute} onDragStart={(e) => e.dataTransfer.setData("text/process", p.id)} data-testid={`flow-palette-${p.id}`}
               className={`flex items-center justify-between gap-3 rounded-2xl border px-5 py-4 transition ${inRoute ? "border-slate-100 bg-slate-50" : "cursor-grab border-slate-200 bg-white shadow-sm hover:-translate-y-0.5 hover:shadow-md"}`}>
               <div className="min-w-0"><p className="truncate text-xs font-medium text-indigo-600">{p.name}</p><p className="mt-1 truncate text-sm text-slate-700">{outputSummary(p, products)}</p></div>
-              {inRoute ? <Badge tone="green" tiny>In route</Badge> : <GripHorizontal size={18} className="shrink-0 text-slate-400" />}
+              {inRoute ? <Badge tone="green" tiny>In route</Badge> : (
+                <div className="flex shrink-0 items-center gap-2">
+                  <button className="btn-outline rounded-full" onClick={() => onAdd(p.id)} data-testid={`flow-add-${p.id}`}><Plus size={14} />Add</button>
+                  <GripHorizontal size={18} className="text-slate-400" />
+                </div>
+              )}
             </div>
           );
         })}

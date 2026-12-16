@@ -5,7 +5,7 @@ import { uid } from "../ids";
 import { FlowDiagram } from "./FlowDiagram";
 import { ProcessList } from "./ProcessList";
 import { ProcessRoute } from "./ProcessRoute";
-import { emptyFlow } from "./flowRoute";
+import { append, emptyFlow } from "./flowRoute";
 
 export function ProcessFlowTab({ doc, upd, dirty }) {
   const [view, setView] = useState("build");
@@ -20,7 +20,7 @@ export function ProcessFlowTab({ doc, upd, dirty }) {
       {view === "build" ? (
         <div className="grid items-start gap-6 lg:grid-cols-[1.1fr_1fr]">
           <ProcessRoute flow={flow} processes={doc.processes} products={doc.products} setFlow={setFlow} onPreview={() => setView("diagram")} />
-          <ProcessList processes={doc.processes} products={doc.products} placed={flow.placed}
+          <ProcessList processes={doc.processes} products={doc.products} placed={flow.placed} onAdd={(id) => setFlow(append(flow, id, uid))}
             onCreate={(name) => upd({ processes: [...doc.processes, { id: uid(), name, inputs: [], outputs: [] }] })} />
         </div>
       ) : doc.processes.length ? <FlowDiagram doc={{ ...doc, flow }} />
