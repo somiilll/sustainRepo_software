@@ -26,14 +26,17 @@ function StepCard({ node, ctx }) {
   const proc = processes.find((p) => p.id === node.id);
   if (!proc) return null;
   const blocked = new Set([node.id, ...ancestors(flow.edges, node.id)]);
-  const options = Object.fromEntries(processes.filter((p) => !blocked.has(p.id)).map((p) => [p.id, p.name]));
+  const options = Object.fromEntries(processes.filter((p) => !blocked.has(p.id)).map((p) => [p.id, `${p.processName} › ${p.name}`]));
   const next = flow.edges.filter((e) => e.from === node.id).map((e) => e.to);
+  const drawnBelow = new Set(node.children.map((c) => c.id));
+  const also = next.filter((id) => !drawnBelow.has(id)).map((id) => processes.find((p) => p.id === id)?.name).filter(Boolean);
   return (
     <div className="w-72 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
       <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0"><p className="truncate text-xs font-medium text-indigo-600">{proc.name}</p><p className="mt-1 truncate text-sm text-slate-700">{outputSummary(proc, products)}</p></div>
+        <div className="min-w-0"><p className="truncate text-xs font-medium text-indigo-600">{proc.processName} › {proc.name}</p><p className="mt-1 truncate text-sm text-slate-700">{outputSummary(proc, products)}</p></div>
         <button aria-label="Remove from route" className="text-slate-400 hover:text-red-600" onClick={() => setFlow(detach(flow, node.id))} data-testid={`route-remove-${node.id}`}><X size={15} /></button>
       </div>
+      {!!also.length && <p className="mt-2 text-xs text-slate-500" data-testid={`route-also-${node.id}`}>Also feeds: {also.join(", ")}</p>}
       <div className="mt-3">
         <CheckboxSelect searchable options={options} value={next} onChange={(ids) => setFlow(setNext(flow, node.id, ids, uid))} placeholder="Choose next steps" width="w-full" testid={`route-next-${node.id}`} />
       </div>
@@ -68,7 +71,7 @@ export function ProcessRoute({ flow, processes, products, setFlow, onPreview }) 
         <h3 className="text-lg font-semibold text-slate-800">Production route</h3>
         <button className="flex items-center gap-1.5 text-sm text-slate-600 hover:text-indigo-600" onClick={onPreview} data-testid="route-show-preview"><PlayCircle size={18} />Show preview</button>
       </div>
-      {!tree.length && <p className="py-16 text-center text-sm text-slate-400" data-testid="route-empty">Press "Add" on a process in the list, or drag it here. Each new process goes after the last one.</p>}
+      {!tree.length && <p className="py-16 text-center text-sm text-slate-400" data-testid="route-empty">Press "Add" on a step in the list, or drag it here. Each new process goes after the last one.</p>}
       <div className="overflow-x-auto pb-2">
         <div className="flex min-w-max items-start justify-center gap-10">{tree.map((n) => renderStep(n, ctx))}</div>
       </div>

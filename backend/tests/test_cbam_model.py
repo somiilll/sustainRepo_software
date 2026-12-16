@@ -131,3 +131,33 @@ def test_library_factor_units():
     assert mj["ncv"] == pytest.approx(0.043)
     none, why = ef_resolver.library_factor({**diesel, "density": None}, "kl")
     assert none is None and "density" in why
+
+
+def stepped():
+    """One production process with two steps: step 1 makes slabs, step 2 rolls them into coil. A second process buys the coil."""
+    step1 = {"id": "s1", "name": "Melt", "inputs": [{"id": "a", "type": "fuel", "fuels": ["Coal"], "data": {"Coal": {"quantity": 2, "unit": "t"}}},
+                                                    {"id": "b", "type": "precursor_product", "product_id": "fecr", "quantity": 7}],
+             "outputs": [{"id": "c", "type": "intermediate_product", "product_id": "slab", "quantity": 100}]}
+    step2 = {"id": "s2", "name": "Roll", "inputs": [{"id": "d", "type": "intermediate_product", "product_id": "slab", "quantity": 100}, {"id": "h", "type": "heat", "quantity": 1, "ef": 50}],
+             "outputs": [{"id": "e", "type": "final_product", "product_id": "coil", "quantity": 95}]}
+    return inst({"id": "pp", "name": "Production process 1", "steps": [step1, step2]})
+
+
+def test_steps_are_rolled_up_into_their_process():
+    d = model.derive(stepped(), {})
+    proc = d["processes"][0]
+    assert (proc["cn_code"], proc["activity_level_t"]) == ("72189980", 95.0)
+    assert [s["id"] for s in d["source_streams"]] == ["a:Coal"]
+    assert [p["id"] for p in d["precursors"]] == ["b"]
+    assert proc["heat_imp_tj"] == 1.0 and "steps" in proc
+
+
+def test_product_passed_between_steps_is_not_a_precursor_of_the_process():
+    ids = {p["id"] for p in model.derive(stepped(), {})["precursors"]}
+    assert "d" not in ids
+
+
+def test_upgrade_gives_old_process_one_step_with_its_own_id():
+    i = model.upgrade({"processes": [{"id": "p1", "name": "P", "inputs": [{"id": "x"}], "outputs": []}]})
+    assert i["processes"][0]["steps"] == [{"id": "p1", "name": "Step 1", "inputs": [{"id": "x"}], "outputs": []}]
+    assert "inputs" not in i["processes"][0]

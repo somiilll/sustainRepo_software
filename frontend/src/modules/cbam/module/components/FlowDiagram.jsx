@@ -65,6 +65,13 @@ function Stub({ x, y, dir, kind, label }) {
   );
 }
 
+const ProcessBoxes = ({ boxes }) => boxes.map((b) => (
+  <G key={b.id ?? "process"} data-testid={`diagram-process-${b.id}`}>
+    <rect x={b.x} y={b.y} width={b.w} height={b.h} rx={12} fill="none" stroke="#dc2626" strokeWidth={1.4} strokeDasharray="7 5" />
+    <SvgText x={b.x + b.w - 12} y={b.y + 18} fontSize={12} textAnchor="end" fontWeight={600} fill="#dc2626">{b.name}</SvgText>
+  </G>
+));
+
 function Edge({ e }) {
   const d = e.points.map(([x, y], i) => `${i ? "L" : "M"}${x},${y}`).join(" ");
   const mid = e.points.length === 2 ? [(e.points[0][0] + e.points[1][0]) / 2, e.points[0][1] + 14] : [(e.points[2][0] + e.points[3][0]) / 2, e.points[2][1] - 6];
@@ -87,6 +94,7 @@ export function FlowDiagram({ doc }) {
         <Legend />
         <rect x={bx} y={by} width={layout.width - bx + 20} height={bh} rx={10} fill="none" stroke="#9ca3af" strokeDasharray="6 5" />
         <text transform={`translate(${bx - 8}, ${by + bh / 2}) rotate(-90)`} fontSize={10} textAnchor="middle" fill="#6b7280">Installation boundary</text>
+        <ProcessBoxes boxes={layout.boxes} />
         <Bus layout={layout} />
         {layout.edges.map((e) => <Edge key={`${e.from}-${e.to}`} e={e} />)}
         {layout.nodes.map((n) => <ProcessBox key={n.proc.id} n={n} layout={layout} />)}

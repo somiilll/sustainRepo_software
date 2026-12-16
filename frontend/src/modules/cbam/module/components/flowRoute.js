@@ -30,11 +30,17 @@ export function append(flow, id, newId) {
   return attach(flow, id, flow.placed.at(-1) ?? null, newId);
 }
 
-/** Set exactly which processes follow a step. A process already placed elsewhere is moved under this step. */
+/** Join two steps with an arrow. A step may have several previous steps (a merge). A loop is refused. */
+export function link(flow, from, to, newId) {
+  if (from === to || descendants(flow.edges, to).has(from) || flow.edges.some((e) => e.from === from && e.to === to)) return flow;
+  return { placed: flow.placed.includes(to) ? flow.placed : [...flow.placed, to], edges: [...flow.edges, { id: newId(), from, to }] };
+}
+
+/** Set exactly which steps follow a step. */
 export function setNext(flow, from, nextIds, newId) {
   const current = flow.edges.filter((e) => e.from === from).map((e) => e.to);
   let next = { ...flow, edges: flow.edges.filter((e) => e.from !== from || nextIds.includes(e.to)) };
-  nextIds.filter((id) => !current.includes(id)).forEach((id) => { next = attach(next, id, from, newId); });
+  nextIds.filter((id) => !current.includes(id)).forEach((id) => { next = link(next, from, id, newId); });
   return next;
 }
 

@@ -67,14 +67,43 @@ function route(a, b) {
   return [[ax, ay], [ax + D.lane, ay], [ax + D.lane, gy], [b.x - D.lane, gy], [b.x - D.lane, by], [b.x, by]];
 }
 
+const PAD = { x: 28, top: 62, bottom: 70 };
+
+/** Steps of one production process stay together; each process starts on a new row. */
+function placeSteps(procs, conns, products) {
+  const groups = [];
+  procs.forEach((p) => {
+    const g = groups.find((x) => x.id === p.processId) ?? groups[groups.push({ id: p.processId, name: p.processName, steps: [] }) - 1];
+    g.steps.push(p);
+  });
+  const nodes = [];
+  let row = 0;
+  groups.forEach((g) => {
+    g.steps.forEach((p, i) => {
+      const r = row + Math.floor(i / D.cols);
+      nodes.push({ ...nodeDetails(p, conns, products, r, D.left + (i % D.cols) * (D.w + D.gapX), D.top + r * (D.h + D.gapY)), processId: g.id });
+    });
+    row += Math.ceil(g.steps.length / D.cols);
+  });
+  return { nodes, rows: Math.max(1, row), groups };
+}
+
+/** Dashed box around the steps of each production process. */
+function processBoxes(nodes, groups) {
+  return groups.map((g) => {
+    const mine = nodes.filter((n) => n.processId === g.id);
+    const x = Math.min(...mine.map((n) => n.x)) - PAD.x, y = Math.min(...mine.map((n) => n.y)) - PAD.top;
+    return { id: g.id, name: g.name, x, y, w: Math.max(...mine.map((n) => n.x)) + D.w + PAD.x - x, h: Math.max(...mine.map((n) => n.y)) + D.h + PAD.bottom - y };
+  });
+}
+
 export function layoutDiagram(doc) {
   const conns = connections(doc), procs = orderProcesses(doc, conns);
-  const nodes = procs.map((p, i) => nodeDetails(p, conns, doc.products, Math.floor(i / D.cols), D.left + (i % D.cols) * (D.w + D.gapX), D.top + Math.floor(i / D.cols) * (D.h + D.gapY)));
+  const { nodes, rows, groups } = placeSteps(procs, conns, doc.products);
   const at = Object.fromEntries(nodes.map((n) => [n.proc.id, n]));
   const edges = conns.filter((c) => at[c.from] && at[c.to]).map((c) => ({ ...c, points: route(at[c.from], at[c.to]) }));
-  const rows = Math.max(1, Math.ceil(procs.length / D.cols));
-  const width = D.left + Math.min(procs.length, D.cols) * (D.w + D.gapX) + 60;
+  const width = D.left + Math.min(Math.max(...groups.map((g) => g.steps.length), 1), D.cols) * (D.w + D.gapX) + 60;
   const height = D.top + rows * (D.h + D.gapY);
   const busY = Object.fromEntries(BUS.map((t, i) => [t, D.top - 110 + i * 24]));
-  return { nodes, edges, width, height, busY, usedBus: BUS.filter((t) => nodes.some((n) => n.markers.includes(t))) };
+  return { nodes, edges, width, height, busY, usedBus: BUS.filter((t) => nodes.some((n) => n.markers.includes(t))), boxes: processBoxes(nodes, groups) };
 }
