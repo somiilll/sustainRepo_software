@@ -19,35 +19,12 @@ def _weighted(rows: Pairs) -> float:
 
 
 def assign_ids(body: dict, new_id) -> None:
-    """Give every product, process, step, input and output an id (the UI creates them, API users may not)."""
-    def fill(item):
-        item.setdefault("id", new_id())
-        for row in (*item.get("inputs", []), *item.get("outputs", [])):
-            row.setdefault("id", new_id())
-        for step in item.get("steps", []):
-            fill(step)
-    for item in (*(body.get("processes") or []), *(body.get("products") or [])):
-        fill(item)
-
-
-def upgrade(inst: dict) -> dict:
-    """A process saved before steps existed becomes a process with one step. The step keeps the process id, so route links stay valid."""
-    for p in inst.get("processes", []):
-        if "steps" not in p and ("inputs" in p or "outputs" in p):
-            p["steps"] = [{"id": p["id"], "name": "Step 1", "inputs": p.pop("inputs", []), "outputs": p.pop("outputs", [])}]
-    return inst
-
-
-def _view(proc: dict) -> dict:
-    """What a production process takes in and gives out. A product made by one step and used by another step of the same process stays inside it."""
-    steps = proc.get("steps") or []
-    ins = [i for s in steps for i in s.get("inputs") or []]
-    outs = [o for s in steps for o in s.get("outputs") or []]
-    made = {o.get("product_id") for o in outs if o.get("type") in GOODS and o.get("product_id")}
-    used = {i.get("product_id") for i in ins if i.get("type") in PRECURSOR_INPUTS and i.get("product_id")}
-    return {**proc,
-            "inputs": [i for i in ins if not (i.get("type") in PRECURSOR_INPUTS and i.get("product_id") in made)],
-            "outputs": [o for o in outs if not (o.get("type") in GOODS and o.get("product_id") in used)]}
+    """Give every product, process, input and output an id (the UI creates them, API users may not)."""
+    for coll in ("processes", "products"):
+        for item in body.get(coll) or []:
+            item.setdefault("id", new_id())
+            for row in (*item.get("inputs", []), *item.get("outputs", [])):
+                row.setdefault("id", new_id())
 
 
 def _goods_fields(proc: dict, products: dict) -> tuple[dict, list[str]]:
@@ -116,19 +93,17 @@ def _energy_fields(proc: dict, grid_ef: dict, country: str | None) -> dict:
 
 
 def derive(inst: dict, grid_ef: dict | None = None) -> dict:
-    """Return the processes, source_streams and precursors built from the product, step and input/output data."""
+    """Return the processes, source_streams and precursors built from the product and input/output data."""
     products = {p["id"]: p for p in inst.get("products", []) if p.get("id")}
-    views = {p["id"]: _view(p) if "steps" in p else p for p in inst.get("processes", [])}
-    producer = {o["product_id"]: pid for pid, v in reversed(list(views.items())) for o in v.get("outputs") or []
+    producer = {o["product_id"]: p["id"] for p in reversed(inst.get("processes", [])) for o in p.get("outputs") or []
                 if o.get("product_id") and o.get("type") in GOODS}
     streams, precursors, processes = [], [], []
     for proc in inst.get("processes", []):
-        view = views[proc["id"]]
-        if "inputs" not in view and "outputs" not in view:
+        if "inputs" not in proc and "outputs" not in proc:
             processes.append(proc)
             continue
-        goods, warns = _goods_fields(view, products)
-        for i in view.get("inputs") or []:
+        goods, warns = _goods_fields(proc, products)
+        for i in proc.get("inputs") or []:
             kind = i.get("type")
             if kind == "fuel":
                 streams.extend(_fuel_streams(proc["id"], i))
@@ -139,5 +114,5 @@ def derive(inst: dict, grid_ef: dict | None = None) -> dict:
                 if row:
                     precursors.append(row)
         processes.append({**{k: v for k, v in proc.items() if k not in ENERGY_KEYS}, **goods,
-                          **_energy_fields(view, grid_ef or {}, inst.get("country")), "model_warnings": warns})
+                          **_energy_fields(proc, grid_ef or {}, inst.get("country")), "model_warnings": warns})
     return {"processes": processes, "source_streams": streams, "precursors": precursors}

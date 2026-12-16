@@ -1448,3 +1448,10 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 - Build gotcha: a React component that renders itself (`<Step>` inside `Step`) crashes the dev babel visual-edits plugin ("Maximum call stack size exceeded"). Use a plain recursive render function instead (see `renderStep` in `ProcessRoute.jsx`).
 - Route builder simplified: "Add" on a process (or drag it onto the route) puts it after the last added step; each step has one "Choose next steps" checkbox list for branches. No separate start zones. Diagram arrows made bolder.
 - Diagram bug (empty diagram): the dev-only visual-edits babel plugin wraps every `{expression}` child of a lowercase JSX tag in an HTML `<span>`; SVG does not draw it. SVG parts with dynamic children now use `svgParts.js` (createElement wrappers). Always build SVG this way in this repo. Verified in a real browser (headless) with the user's installation: nodes, arrows, markers and labels render.
+
+## CBAM process flow: stages (Dec 2026)
+- Processes are flat again (own inputs and outputs). The steps-inside-a-process layer was removed.
+- Flow is `flow.stages: [{id, name, process_ids}]`. Processes in one stage run side by side. Drag a process into a stage or into "New stage"; an "Add to…" select is the click fallback.
+- Arrows are automatic, from products one process makes and another uses (`flowGraph.productLinks`). No manual connecting.
+- The diagram draws one red dashed box per stage. Old flows saved as `placed/edges/route` are ignored and need rebuilding.
+- Frontend: `StageBoard.jsx`, `ProcessList.jsx`, `flowStages.js`, `flowDiagramLayout.js`.

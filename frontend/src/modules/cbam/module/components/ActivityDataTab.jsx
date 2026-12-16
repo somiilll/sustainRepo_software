@@ -37,15 +37,15 @@ function DataRows({ title, types, isInput, items, products, streams, onChange, i
 }
 
 export function ActivityDataTab({ doc, upd }) {
-  const setStep = (proc, id, patch) => upd({ processes: doc.processes.map((p) => (p.id !== proc.id ? p : { ...p, steps: p.steps.map((s) => (s.id === id ? { ...s, ...patch } : s)) })) });
+  const setProc = (id, patch) => upd({ processes: doc.processes.map((p) => (p.id === id ? { ...p, ...patch } : p)) });
   if (!doc.processes.length) return <Empty icon={<Database size={22} />} title="No processes yet" body="Add processes and choose their inputs and outputs first." />;
-  return doc.processes.flatMap((p, pi) => p.steps.map((st, si) => (
-    <FormSection key={st.id} title={`Activity data · ${p.name} › ${st.name}`} subtitle="Quantities for the reporting period. The finished or intermediate product quantity is the activity level.">
+  return doc.processes.map((p, i) => (
+    <FormSection key={p.id} title={`Activity data · ${p.name}`} subtitle="Quantities for the reporting period. The finished or intermediate product quantity is the activity level.">
       <div className="grid gap-5">
-        <DataRows title="Inputs" types={IN_TYPES} isInput items={st.inputs ?? []} products={doc.products} streams={doc.source_streams ?? []} onChange={(patch) => setStep(p, st.id, patch)} index={`${pi}-${si}`} />
-        <DataRows title="Outputs" types={OUT_TYPES} items={st.outputs ?? []} products={doc.products} streams={[]} onChange={(patch) => setStep(p, st.id, patch)} index={`${pi}-${si}`} />
-        {!(st.inputs?.length || st.outputs?.length) && <p className="text-xs text-ink-soft">Choose inputs and outputs in the Processes tab first.</p>}
+        <DataRows title="Inputs" types={IN_TYPES} isInput items={p.inputs ?? []} products={doc.products} streams={doc.source_streams ?? []} onChange={(patch) => setProc(p.id, patch)} index={i} />
+        <DataRows title="Outputs" types={OUT_TYPES} items={p.outputs ?? []} products={doc.products} streams={[]} onChange={(patch) => setProc(p.id, patch)} index={i} />
+        {!(p.inputs?.length || p.outputs?.length) && <p className="text-xs text-ink-soft">Choose inputs and outputs in the Processes tab first.</p>}
       </div>
     </FormSection>
-  )));
+  ));
 }

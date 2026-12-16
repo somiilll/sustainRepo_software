@@ -278,13 +278,13 @@ async def create_installation(body: dict, user: User = Depends(require_role("ope
         raise HTTPException(422, "Select a facility")
     data = {"name": fac["name"], "facility_id": fac["id"], "country": fac.get("country", ""), "reporting_year": 2026,
             "cn_codes": [digits(c) for c in body.get("cn_codes", [])], "verification_status": "Not started", "verifier": "", "carbon_price_paid": 0,
-            "products": [], "processes": [], "flow": {"placed": [], "edges": []}, "source_streams": [], "precursors": []}
+            "products": [], "processes": [], "flow": {"stages": []}, "source_streams": [], "precursors": []}
     return await db.insert_doc("installations", user.org_id, data, user.email)
 
 
 @router.get("/installations/{inst_id}")
 async def get_installation(inst_id: str, user: User = Depends(current_user)):
-    inst = model.upgrade(_404(await db.get_doc("installations", user.org_id, inst_id)))
+    inst = _404(await db.get_doc("installations", user.org_id, inst_id))
     return {**inst, "results": compute_installation(inst, load_reference(), await get_factors(user.org_id))}
 
 
@@ -315,7 +315,7 @@ async def update_installation(inst_id: str, body: dict, user: User = Depends(req
         body.update(name=fac["name"], country=fac.get("country", ""))
     if "cn_codes" in body:
         body["cn_codes"] = [digits(c) for c in body["cn_codes"]]
-    merged = model.upgrade({**model.upgrade(cur), **body})
+    merged = {**cur, **body}
     derived = model.derive(merged, await get_grid_ef(user.org_id))
     await ef_resolver.fill_streams(user.org_id, merged.get("country"), derived["source_streams"])
     inst = _404(await db.update_doc("installations", user.org_id, inst_id, {**body, **derived}, user.email))

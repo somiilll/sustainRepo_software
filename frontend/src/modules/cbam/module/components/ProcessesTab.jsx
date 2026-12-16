@@ -4,7 +4,6 @@ import { uid } from "../ids";
 import { Empty, FormSection } from "../../ui";
 import { ProcessIoRow } from "./ProcessIoRow";
 import { IN_TYPES, OUT_TYPES, newRow } from "./processIo";
-import { newProcess, newStep } from "./steps";
 
 function IoSection({ title, types, isInput, items, products, onChange, onAddProduct, index }) {
   const key = isInput ? "inputs" : "outputs";
@@ -27,33 +26,16 @@ function IoSection({ title, types, isInput, items, products, onChange, onAddProd
   );
 }
 
-function StepBlock({ step, index, products, onChange, onDelete, onAddProduct, canDelete }) {
-  return (
-    <div className="space-y-5 rounded-xl border border-slate-200 bg-slate-50/50 p-4" data-testid={`step-${index}`}>
-      <div className="flex items-center justify-between gap-3">
-        <input className="input w-64" value={step.name} onChange={(e) => onChange({ name: e.target.value })} data-testid={`step-name-${index}`} />
-        {canDelete && <button className="btn-ghost text-red-600" aria-label="Delete step" onClick={onDelete} data-testid={`step-delete-${index}`}><Trash2 size={15} /></button>}
-      </div>
-      <IoSection title="Step Inputs" types={IN_TYPES} isInput items={step.inputs ?? []} products={products} onChange={onChange} onAddProduct={onAddProduct} index={index} />
-      <IoSection title="Step Outputs" types={OUT_TYPES} items={step.outputs ?? []} products={products} onChange={onChange} onAddProduct={onAddProduct} index={index} />
-    </div>
-  );
-}
-
 function ProcessCard({ proc, index, products, onChange, onDelete, onAddProduct }) {
-  const setStep = (id, patch) => onChange({ steps: proc.steps.map((s) => (s.id === id ? { ...s, ...patch } : s)) });
   return (
-    <FormSection title={`Production process · ${proc.name}`} subtitle="A production process makes one kind of good. Split it into steps if it has several stages."
+    <FormSection title={proc.name} subtitle="Choose what goes in and what comes out."
       right={<div className="flex gap-2">
         <input className="input w-56" value={proc.name} onChange={(e) => onChange({ name: e.target.value })} data-testid={`process-name-${index}`} />
         <button className="btn-ghost text-red-600" aria-label="Delete process" onClick={onDelete} data-testid={`process-delete-${index}`}><Trash2 size={15} /></button>
       </div>}>
-      <div className="space-y-4">
-        {proc.steps.map((st, i) => (
-          <StepBlock key={st.id} step={st} index={`${index}-${i}`} products={products} canDelete={proc.steps.length > 1} onAddProduct={onAddProduct}
-            onChange={(patch) => setStep(st.id, patch)} onDelete={() => onChange({ steps: proc.steps.filter((x) => x.id !== st.id) })} />
-        ))}
-        <button className="btn-outline rounded-full" onClick={() => onChange({ steps: [...proc.steps, newStep(uid, proc.steps.length + 1)] })} data-testid={`add-step-${index}`}><Plus size={14} />Add step</button>
+      <div className="grid gap-6">
+        <IoSection title="Process Inputs" types={IN_TYPES} isInput items={proc.inputs ?? []} products={products} onChange={onChange} onAddProduct={onAddProduct} index={index} />
+        <IoSection title="Process Outputs" types={OUT_TYPES} items={proc.outputs ?? []} products={products} onChange={onChange} onAddProduct={onAddProduct} index={index} />
       </div>
     </FormSection>
   );
@@ -64,14 +46,14 @@ export function ProcessesTab({ doc, upd, setTab }) {
   const setProc = (id, patch) => upd({ processes: doc.processes.map((p) => (p.id === id ? { ...p, ...patch } : p)) });
   const add = () => {
     if (!name.trim()) return;
-    upd({ processes: [...doc.processes, newProcess(uid, name.trim())] });
+    upd({ processes: [...doc.processes, { id: uid(), name: name.trim(), inputs: [], outputs: [] }] });
     setName("");
   };
   return (
     <div className="space-y-5">
-      <FormSection title="Production processes" subtitle="Name the production process. Each has one step to start with. Add more steps, then choose the inputs and outputs of each step. Enter quantities in the Activity data tab.">
+      <FormSection title="Processes" subtitle="Name the process, then choose its inputs and outputs. Enter the quantities in the Activity data tab.">
         <div className="flex gap-3">
-          <input className="input max-w-sm" placeholder="Process name, e.g. Production process 1" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && add()} data-testid="new-process-name" />
+          <input className="input max-w-sm" placeholder="Process name, e.g. Electric arc furnace" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && add()} data-testid="new-process-name" />
           <button className="btn-primary" disabled={!name.trim()} onClick={add} data-testid="add-process-btn"><Plus size={15} />Add process</button>
         </div>
       </FormSection>
