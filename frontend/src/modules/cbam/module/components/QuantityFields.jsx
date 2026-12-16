@@ -11,15 +11,16 @@ export function Num({ value, onChange, placeholder, testid, w = "w-28" }) {
 
 const Unit = ({ children }) => <span className="text-xs text-ink-soft">{children}</span>;
 
-function FuelQuantity({ io, set, stream, tid }) {
-  const [own, setOwn] = useState(Boolean(io.ncv || io.ef));
+/** Quantity, unit and own NCV / EF of one chosen fuel. */
+export function FuelQuantity({ datum = {}, set, stream, tid }) {
+  const [own, setOwn] = useState(Boolean(datum.ncv || datum.ef));
   return (
     <>
-      <Num value={io.quantity} onChange={(quantity) => set({ quantity })} placeholder="Quantity" testid={`${tid}-qty`} />
-      <select className="input w-24" value={io.unit ?? "t"} onChange={(e) => set({ unit: e.target.value })}>{UNITS.map((u) => <option key={u}>{u}</option>)}</select>
+      <Num value={datum.quantity} onChange={(quantity) => set({ quantity })} placeholder="Quantity" testid={`${tid}-qty`} />
+      <select className="input w-24" value={datum.unit ?? "t"} onChange={(e) => set({ unit: e.target.value })}>{UNITS.map((u) => <option key={u}>{u}</option>)}</select>
       <button className="text-xs text-blue-600 underline" onClick={() => setOwn(!own)}>{own ? "Hide" : "Own"} NCV / EF</button>
       {stream && <Badge tone={TIER_TONE[stream.ef_tier] ?? "blue"} tiny>{stream.ef_source || "Factor"}</Badge>}
-      {own && <><Num value={io.ncv} onChange={(ncv) => set({ ncv })} placeholder="NCV TJ/unit" w="w-32" /><Num value={io.ef} onChange={(ef) => set({ ef })} placeholder="EF tCO₂/TJ" w="w-32" /></>}
+      {own && <><Num value={datum.ncv} onChange={(ncv) => set({ ncv })} placeholder="NCV TJ/unit" w="w-32" /><Num value={datum.ef} onChange={(ef) => set({ ef })} placeholder="EF tCO₂/TJ" w="w-32" /></>}
     </>
   );
 }
@@ -43,10 +44,9 @@ function Tonnes({ io, set, isInput, tid }) {
 }
 
 /** The numbers for one chosen input or output, shown by type. */
-export function QuantityFields({ io, isInput, set, stream, tid }) {
+export function QuantityFields({ io, isInput, set, tid }) {
   const grid = isInput && (io.source ?? "grid") === "grid";
   switch (io.type) {
-    case "fuel": return <FuelQuantity io={io} set={set} stream={stream} tid={tid} />;
     case "electricity": return <WithFactor io={io} set={set} unit="MWh" efPlaceholder={grid ? "EF (blank = grid)" : "EF tCO₂e/MWh"} tid={tid} />;
     case "heat": return <WithFactor io={io} set={set} unit="TJ" efPlaceholder="EF tCO₂/TJ" tid={tid} />;
     case "waste_gas": return <><Num value={io.quantity} onChange={(quantity) => set({ quantity })} placeholder="TJ" testid={`${tid}-qty`} /><Unit>TJ</Unit></>;

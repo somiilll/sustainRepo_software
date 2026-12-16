@@ -39,9 +39,14 @@ def _goods_fields(proc: dict, products: dict) -> tuple[dict, list[str]]:
     return {"cn_code": first.get("cn_code") or "", "activity_level_t": _num(goods[0].get("quantity"))}, warns
 
 
-def _fuel_stream(proc_id: str, i: dict) -> dict:
-    return {"id": i["id"], "process_id": proc_id, "name": i["fuel"], "fuel": i["fuel"], "kind": "combustion", "unit": i.get("unit") or "t",
-            "ncv": i.get("ncv"), "ef": i.get("ef"), "of": 1.0, "derived": True, "months": [{"month": "annual", "qty": _num(i.get("quantity"))}]}
+def _fuel_streams(proc_id: str, i: dict) -> list[dict]:
+    """One combustion stream for each fuel chosen on a fuel input. Quantity, unit and own NCV/EF are in i['data'][fuel]."""
+    out = []
+    for fuel in i.get("fuels") or []:
+        d = (i.get("data") or {}).get(fuel, {})
+        out.append({"id": f"{i['id']}:{fuel}", "process_id": proc_id, "name": fuel, "fuel": fuel, "kind": "combustion", "unit": d.get("unit") or "t",
+                    "ncv": d.get("ncv"), "ef": d.get("ef"), "of": 1.0, "derived": True, "months": [{"month": "annual", "qty": _num(d.get("quantity"))}]})
+    return out
 
 
 def _carbon_stream(proc_id: str, i: dict, products: dict) -> dict:
@@ -100,8 +105,8 @@ def derive(inst: dict, grid_ef: dict | None = None) -> dict:
         goods, warns = _goods_fields(proc, products)
         for i in proc.get("inputs") or []:
             kind = i.get("type")
-            if kind == "fuel" and i.get("fuel"):
-                streams.append(_fuel_stream(proc["id"], i))
+            if kind == "fuel":
+                streams.extend(_fuel_streams(proc["id"], i))
             elif kind == "raw_material" and i.get("carbon_content") not in (None, ""):
                 streams.append(_carbon_stream(proc["id"], i, products))
             elif kind in PRECURSOR_INPUTS and i.get("product_id") in products:

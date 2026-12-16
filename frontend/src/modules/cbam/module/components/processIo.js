@@ -11,12 +11,12 @@ export const PRODUCT_KIND = {
 export const PRECURSOR_SOURCES = {
   self_route: "Self produced within this production route", self_separate: "Self produced using separate production route", purchased: "Purchased from a supplier",
 };
-export const ELECTRICITY_SOURCES = { grid: "Grid", private: "Private", chp: "CHP" };
+export const ELECTRICITY_SOURCES = { grid: "Grid (Received from Grid)", private: "Private Supplier (Provided by directly connected installation)" };
 export const UNITS = ["t", "kg", "L", "kl", "m3", "Nm3"];
 export const TIER_TONE = { none: "amber", custom: "purple", user: "gray", library: "blue" };
 export const newRow = (type, uid) => ({ id: uid(), type });
 
 export function rowLabel(io, types, products) {
   const product = products.find((p) => p.id === io.product_id)?.name;
-  return product || io.fuel || types[io.type];
+  return product || types[io.type];
 }

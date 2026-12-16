@@ -7,7 +7,8 @@ import { SearchSelect } from "./SearchSelect";
 
 function FuelSelect({ value, onChange, tid }) {
   const q = useQuery({ queryKey: ["fuels-stationary"], queryFn: () => api.get("/ef/fuels?stationary=true&limit=500"), staleTime: Infinity });
-  return <SearchSelect options={(q.data || []).map((n) => ({ value: n, label: n }))} value={value} onChange={onChange} placeholder="Select fuel" testid={`${tid}-fuel`} />;
+  const options = Object.fromEntries((q.data || []).map((n) => [n, n]));
+  return <CheckboxSelect searchable options={options} value={value} onChange={onChange} placeholder="Select fuels" width="w-80" testid={`${tid}-fuels`} />;
 }
 
 function ProductSelect({ products, kind, value, onChange, onAddProduct, tid }) {
@@ -27,9 +28,9 @@ export function ProcessIoRow({ io, label, isInput, products, onChange, onDelete,
   return (
     <div className="flex flex-wrap items-center gap-4 border-t border-line py-3 first:border-t-0" data-testid={tid}>
       <span className="w-44 text-sm font-semibold">{label}</span>
-      {io.type === "fuel" && <FuelSelect value={io.fuel} onChange={(fuel) => set({ fuel })} tid={tid} />}
+      {io.type === "fuel" && <FuelSelect value={io.fuels ?? []} onChange={(fuels) => set({ fuels })} tid={tid} />}
       {io.type === "electricity" && isInput && (
-        <select className="input w-40" value={io.source ?? "grid"} onChange={(e) => set({ source: e.target.value })} data-testid={`${tid}-source`}>
+        <select className="input w-auto min-w-[16rem]" value={io.source ?? "grid"} onChange={(e) => set({ source: e.target.value })} data-testid={`${tid}-source`}>
           {Object.entries(ELECTRICITY_SOURCES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
       )}
       {kind && <ProductSelect products={products} kind={kind} value={io.product_id} onChange={(product_id) => set({ product_id })} onAddProduct={onAddProduct} tid={tid} />}

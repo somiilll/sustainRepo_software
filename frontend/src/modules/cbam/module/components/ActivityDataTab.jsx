@@ -1,21 +1,37 @@
 import { Empty, FormSection } from "../../ui";
 import { Database } from "lucide-react";
 import { IN_TYPES, OUT_TYPES, rowLabel } from "./processIo";
-import { QuantityFields } from "./QuantityFields";
+import { FuelQuantity, QuantityFields } from "./QuantityFields";
+
+const Row = ({ label, kind, tid, children }) => (
+  <div className="flex flex-wrap items-center gap-3 border-t border-line py-2 first:border-t-0" data-testid={tid}>
+    <span className="w-56 truncate text-sm font-medium">{label} <span className="text-xs font-normal text-ink-soft">{kind}</span></span>{children}
+  </div>
+);
+
+function FuelRows({ io, streams, set, tid }) {
+  if (!io.fuels?.length) return <Row label="Fuel" kind="Choose fuels in the Processes tab" tid={tid} />;
+  return io.fuels.map((fuel) => (
+    <Row key={fuel} label={fuel} kind="Fuel" tid={`${tid}-${fuel}`}>
+      <FuelQuantity datum={io.data?.[fuel]} stream={streams.find((s) => s.id === `${io.id}:${fuel}`)} tid={`${tid}-${fuel}`}
+        set={(patch) => set({ data: { ...io.data, [fuel]: { ...io.data?.[fuel], ...patch } } })} />
+    </Row>
+  ));
+}
 
 function DataRows({ title, types, isInput, items, products, streams, onChange, index }) {
   const key = isInput ? "inputs" : "outputs";
   if (!items.length) return null;
+  const setRow = (io) => (patch) => onChange({ [key]: items.map((x) => (x.id === io.id ? { ...x, ...patch } : x)) });
   return (
     <div>
       <h4 className="mb-2 text-sm font-semibold text-ink-soft">{title}</h4>
-      {items.map((io, i) => (
-        <div key={io.id} className="flex flex-wrap items-center gap-3 border-t border-line py-2 first:border-t-0" data-testid={`data-${key}-${index}-${i}`}>
-          <span className="w-56 truncate text-sm font-medium">{rowLabel(io, types, products)} <span className="text-xs font-normal text-ink-soft">{types[io.type]}</span></span>
-          <QuantityFields io={io} isInput={isInput} stream={streams.find((s) => s.id === io.id)} tid={`data-${key}-${index}-${i}`}
-            set={(patch) => onChange({ [key]: items.map((x) => (x.id === io.id ? { ...x, ...patch } : x)) })} />
-        </div>
-      ))}
+      {items.map((io, i) => {
+        const tid = `data-${key}-${index}-${i}`;
+        return io.type === "fuel"
+          ? <FuelRows key={io.id} io={io} streams={streams} set={setRow(io)} tid={tid} />
+          : <Row key={io.id} label={rowLabel(io, types, products)} kind={types[io.type]} tid={tid}><QuantityFields io={io} isInput={isInput} set={setRow(io)} tid={tid} /></Row>;
+      })}
     </div>
   );
 }

@@ -13,7 +13,7 @@ PRODUCTS = [
     {"id": "coil", "name": "Coil", "cn_code": "72189980", "type": "final"},
 ]
 EAF = {"id": "eaf", "name": "EAF", "inputs": [
-    {"id": "i1", "type": "fuel", "fuel": "Natural Gas", "quantity": 1000, "unit": "m3"},
+    {"id": "i1", "type": "fuel", "fuels": ["Natural Gas"], "data": {"Natural Gas": {"quantity": 1000, "unit": "m3"}}},
     {"id": "i2", "type": "electricity", "source": "grid", "quantity": 50},
     {"id": "i3", "type": "raw_material", "product_id": "scrap", "quantity": 120, "carbon_content": 0.004},
     {"id": "i4", "type": "intermediate_product", "product_id": "fecr", "quantity": 20}],
@@ -34,7 +34,7 @@ def test_derive_goods_streams_and_precursors():
     eaf, roll = d["processes"]
     assert (eaf["cn_code"], eaf["activity_level_t"]) == ("72189110", 100.0)
     assert (roll["cn_code"], roll["activity_level_t"]) == ("72189980", 95.0)
-    assert {s["id"]: s["kind"] for s in d["source_streams"]} == {"i1": "combustion", "i3": "mass_balance"}
+    assert {s["id"]: s["kind"] for s in d["source_streams"]} == {"i1:Natural Gas": "combustion", "i3": "mass_balance"}
     assert (eaf["el_mwh"], eaf["ef_el"]) == (50.0, 0.7)
     by_id = {p["id"]: p for p in d["precursors"]}
     assert "internal_from" not in by_id["i4"]
@@ -52,6 +52,12 @@ def test_precursor_product_input_becomes_a_precursor():
     proc = {"id": "p", "name": "P", "inputs": [{"id": "k", "type": "precursor_product", "product_id": "fecr", "quantity": 5}], "outputs": []}
     d = model.derive(inst(proc), {})
     assert [(r["id"], r["cn_code"], r["mass_t"]) for r in d["precursors"]] == [("k", "72024110", 5.0)]
+
+
+def test_each_chosen_fuel_gets_its_own_stream():
+    fuel = {"id": "f", "type": "fuel", "fuels": ["Coal", "Diesel"], "data": {"Coal": {"quantity": 5, "unit": "t", "ncv": 0.02, "ef": 95}}}
+    streams = model.derive(inst({"id": "p", "name": "P", "inputs": [fuel], "outputs": []}), {})["source_streams"]
+    assert [(x["id"], x["fuel"], x["months"][0]["qty"], x["ncv"], x["ef"]) for x in streams] == [("f:Coal", "Coal", 5.0, 0.02, 95), ("f:Diesel", "Diesel", 0.0, None, None)]
 
 
 def test_bought_precursor_does_not_link_to_the_producing_process():
