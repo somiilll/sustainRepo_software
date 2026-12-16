@@ -29,10 +29,11 @@ export function connections(doc) {
   return [...byPair.values()];
 }
 
-/** Upstream processes first. Ties keep the order of the canvas (top to bottom, left to right). */
+/** Upstream processes first. Ties keep the order the processes were added to the route; processes outside the route come last. */
 export function orderProcesses(doc, conns) {
-  const pos = doc.flow?.positions ?? {};
-  const base = [...doc.processes].sort((a, b) => (pos[a.id]?.y ?? 1e6) - (pos[b.id]?.y ?? 1e6) || (pos[a.id]?.x ?? 1e6) - (pos[b.id]?.x ?? 1e6));
+  const placed = doc.flow?.placed ?? [];
+  const rank = (p) => (placed.includes(p.id) ? placed.indexOf(p.id) : placed.length + doc.processes.indexOf(p));
+  const base = [...doc.processes].sort((a, b) => rank(a) - rank(b));
   const out = [], seen = new Set();
   const visit = (p, path) => {
     if (seen.has(p.id) || path.has(p.id)) return;

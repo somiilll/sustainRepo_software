@@ -278,7 +278,7 @@ async def create_installation(body: dict, user: User = Depends(require_role("ope
         raise HTTPException(422, "Select a facility")
     data = {"name": fac["name"], "facility_id": fac["id"], "country": fac.get("country", ""), "reporting_year": 2026,
             "cn_codes": [digits(c) for c in body.get("cn_codes", [])], "verification_status": "Not started", "verifier": "", "carbon_price_paid": 0,
-            "products": [], "processes": [], "flow": {"positions": {}, "edges": []}, "source_streams": [], "precursors": []}
+            "products": [], "processes": [], "flow": {"placed": [], "edges": []}, "source_streams": [], "precursors": []}
     return await db.insert_doc("installations", user.org_id, data, user.email)
 
 

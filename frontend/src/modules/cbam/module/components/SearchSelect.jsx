@@ -5,22 +5,25 @@ import { ChevronDown } from "lucide-react";
 export function SearchSelect({ options, value, onChange, placeholder = "Select", testid = "search-select", width = "w-56" }) {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
+  const [rect, setRect] = useState(null);
   const box = useRef(null);
   useEffect(() => {
     const close = (e) => { if (box.current && !box.current.contains(e.target)) setOpen(false); };
+    const shut = () => setOpen(false);
     document.addEventListener("mousedown", close);
-    return () => document.removeEventListener("mousedown", close);
+    window.addEventListener("resize", shut);
+    return () => { document.removeEventListener("mousedown", close); window.removeEventListener("resize", shut); };
   }, []);
   const shown = useMemo(() => options.filter((o) => o.label.toLowerCase().includes(text.trim().toLowerCase())).slice(0, 80), [options, text]);
   const pick = (v) => { onChange(v); setOpen(false); setText(""); };
   return (
     <div className={`relative ${width}`} ref={box} data-testid={testid}>
-      <button type="button" className="input flex w-full items-center justify-between gap-2 text-left" onClick={() => setOpen(!open)} data-testid={`${testid}-trigger`}>
+      <button type="button" className="input flex w-full items-center justify-between gap-2 text-left" onClick={() => { setRect(box.current.getBoundingClientRect()); setOpen(!open); }} data-testid={`${testid}-trigger`}>
         <span className={`truncate text-sm ${value ? "" : "text-ink-soft"}`}>{options.find((o) => o.value === value)?.label ?? value ?? placeholder}</span>
         <ChevronDown size={14} className="shrink-0 text-ink-soft" />
       </button>
-      {open && (
-        <div className="absolute z-30 mt-1 w-full min-w-[220px] rounded-lg border border-line bg-white text-ink shadow-lg">
+      {open && rect && (
+        <div style={{ position: "fixed", top: rect.bottom + 4, left: rect.left, width: Math.max(rect.width, 220) }} className="z-50 rounded-lg border border-line bg-white text-ink shadow-lg">
           <input autoFocus className="w-full border-b border-line bg-white px-3 py-2 text-sm outline-none" placeholder="Search" value={text} onChange={(e) => setText(e.target.value)} data-testid={`${testid}-search`} />
           <div className="max-h-56 overflow-y-auto">
             {!shown.length && <p className="p-3 text-xs text-ink-soft">Nothing found</p>}
