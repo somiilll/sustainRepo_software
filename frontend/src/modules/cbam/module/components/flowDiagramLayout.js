@@ -1,6 +1,6 @@
 import { productLinks } from "./flowGraph";
 
-export const D = { w: 200, h: 96, gapX: 110, gapY: 170, cols: 3, left: 150, top: 190, lane: 28 };
+export const D = { w: 200, h: 96, gapX: 110, gapY: 170, cols: 3, left: 200, top: 210, lane: 28 };
 export const COLORS = {
   raw_material: "#4c9fb5", intermediate_product: "#a8b820", precursor_product: "#e69b3a", electricity: "#2b3a67", heat: "#e8603c", fuel: "#1f2937",
   final_product: "#16a34a", by_product: "#6b7280", co_product: "#6b7280", flow: "#15803d",
