@@ -9,7 +9,7 @@ import { ShipmentsTab, VerificationTab } from "../components/InstallationExtras"
 import { ProductsTab } from "../components/ProductsTab";
 import { ProcessesTab } from "../components/ProcessesTab";
 import { ActivityDataTab } from "../components/ActivityDataTab";
-import { ProcessFlowCanvas } from "../components/ProcessFlowCanvas";
+import { ProcessFlowTab } from "../components/ProcessFlowTab";
 import { InstallationForm } from "../components/InstallationForm";
 import { fmtCn } from "../components/CnSelect";
 import { Badge, ChartCard, ErrorNote, Field, FormSection, KpiCard, Loading, Modal, Segmented, Trace, statusTone, useToast } from "../../ui";
@@ -38,7 +38,7 @@ export default function InstallationDetail() {
       name: d.name, country: d.country, reporting_year: d.reporting_year, verification_status: d.verification_status, verifier: d.verifier,
       carbon_price_paid: d.carbon_price_paid, products: d.products, processes: d.processes, flow: d.flow,
     }),
-    onSuccess: (r) => { qc.setQueryData(["installation", id], r); qc.invalidateQueries({ queryKey: ["installations"] }); toast("Saved and recalculated"); },
+    onSuccess: (r) => { qc.setQueryData(["installation", id], r); qc.invalidateQueries({ queryKey: ["installations"] }); toast("Saved"); },
     onError: (e) => toast(String((e ).message)),
   });
   if (q.isLoading || !doc) return <Loading />;
@@ -61,7 +61,7 @@ export default function InstallationDetail() {
         <div className="flex items-center gap-3">
           <button className="btn-outline rounded-full" onClick={() => setEditing(true)} data-testid="edit-installation-btn"><Pencil size={14} />Edit details</button>
           {dirty && <span className="text-xs text-amber-600">Unsaved changes</span>}
-          <button className="btn-primary" disabled={!dirty || save.isPending} onClick={() => save.mutate(doc)}><Save size={15} /> Save & recalculate</button>
+          <button className="btn-primary" disabled={!dirty || save.isPending} onClick={() => save.mutate(doc)}><Save size={15} /> Save</button>
         </div>
       </div>
 
@@ -70,7 +70,7 @@ export default function InstallationDetail() {
 
         {tab === "Products" && <ProductsTab doc={doc} upd={upd} />}
         {tab === "Processes" && <ProcessesTab doc={doc} upd={upd} setTab={setTab} />}
-        {tab === "Process flow" && <ProcessFlowCanvas doc={doc} upd={upd} />}
+        {tab === "Process flow" && <ProcessFlowTab doc={doc} upd={upd} dirty={dirty} />}
         {tab === "Activity data" && <ActivityDataTab doc={doc} upd={upd} />}
 
         {tab === "Steel data" && doc.processes.map((p) => {

@@ -3,20 +3,23 @@ import { useState } from "react";
 /** Pointer dragging of nodes inside a canvas element. The new position is saved once, when the pointer is released. */
 export function useNodeDrag(canvasRef, positions, onCommit) {
   const [drag, setDrag] = useState(null);
-  const rect = () => canvasRef.current.getBoundingClientRect();
+  const origin = (e) => {
+    const c = canvasRef.current, r = c.getBoundingClientRect();
+    return { x: e.clientX - r.left + c.scrollLeft, y: e.clientY - r.top + c.scrollTop };
+  };
   const clamp = (v) => Math.max(0, v);
   return {
     position: (id) => (drag?.id === id ? drag : positions[id]),
     start: (e, id) => {
       if (e.target.closest("[data-nodrag]")) return;
-      const r = rect(), p = positions[id];
+      const o = origin(e), p = positions[id];
       e.currentTarget.setPointerCapture(e.pointerId);
-      setDrag({ id, ...p, off: { x: e.clientX - r.left - p.x, y: e.clientY - r.top - p.y } });
+      setDrag({ id, ...p, off: { x: o.x - p.x, y: o.y - p.y } });
     },
     move: (e) => {
       if (!drag) return;
-      const r = rect();
-      setDrag({ ...drag, x: clamp(e.clientX - r.left - drag.off.x), y: clamp(e.clientY - r.top - drag.off.y) });
+      const o = origin(e);
+      setDrag({ ...drag, x: clamp(o.x - drag.off.x), y: clamp(o.y - drag.off.y) });
     },
     end: () => {
       if (drag) onCommit(drag.id, { x: drag.x, y: drag.y });
