@@ -70,13 +70,14 @@ function Stub({ x, y, dir, kind, label }) {
 const StageBoxes = ({ boxes }) => boxes.map((b) => (
   <G key={b.id ?? "process"} data-testid={`diagram-stage-${b.id}`}>
     <rect x={b.x} y={b.y} width={b.w} height={b.h} rx={12} fill="none" stroke="#dc2626" strokeWidth={1.4} strokeDasharray="7 5" />
-    <SvgText x={b.x + b.w - 12} y={b.y + 18} fontSize={12} textAnchor="end" fontWeight={600} fill="#dc2626">{b.name}</SvgText>
+    <rect x={b.x + 14} y={b.y - 9} width={b.name.length * 7 + 16} height={18} fill="#fff" />
+    <SvgText x={b.x + 22} y={b.y + 4} fontSize={12} fontWeight={600} fill="#dc2626">{b.name}</SvgText>
   </G>
 ));
 
 function Edge({ e }) {
   const d = e.points.map(([x, y], i) => `${i ? "L" : "M"}${x},${y}`).join(" ");
-  const mid = e.points.length === 2 ? [(e.points[0][0] + e.points[1][0]) / 2, e.points[0][1] + 14] : [(e.points[2][0] + e.points[3][0]) / 2, e.points[2][1] - 6];
+  const mid = e.points.length === 2 ? [(e.points[0][0] + e.points[1][0]) / 2, e.points[0][1] + 14] : [(e.points[2][0] + e.points[3][0]) / 2, e.points[2][1] + 13];
   return (
     <G data-testid={`diagram-edge-${e.from}-${e.to}`}>
       <path d={d} fill="none" stroke={COLORS[e.kind]} strokeWidth={2.6} strokeLinejoin="round" markerEnd={`url(#dg-${e.kind})`} />

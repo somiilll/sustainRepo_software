@@ -1,7 +1,7 @@
 import { productLinks } from "./flowGraph";
 import { stagesOf } from "./flowStages";
 
-export const D = { w: 200, h: 96, gapX: 110, gapY: 170, cols: 3, left: 200, top: 210, lane: 28 };
+export const D = { w: 200, h: 96, gapX: 110, gapY: 170, cols: 3, left: 200, top: 230, lane: 42 };
 export const COLORS = {
   raw_material: "#4c9fb5", intermediate_product: "#8cc63f", precursor_product: "#e69b3a", electricity: "#2563eb", heat: "#e8603c", fuel: "#78350f",
   final_product: "#16a34a", by_product: "#6b7280", co_product: "#6b7280",
@@ -46,7 +46,7 @@ function route(a, b, slot, order) {
   const ay = a.y + D.h / 2, by = b.y + D.h / 2, ax = a.x + D.w;
   if (a.row === b.row && b.x === a.x + D.w + D.gapX) return [[ax, ay], [b.x, by]];
   if (b.row > a.row) {
-    const gy = a.y + D.h + 90 + (order % 3) * 10, tx = topSlot(b, slot);
+    const gy = a.y + D.h + 84 + (order % 3) * 8, tx = topSlot(b, slot);
     return [[ax, ay], [ax + D.lane, ay], [ax + D.lane, gy], [tx, gy], [tx, b.y]];
   }
   const gy = b.row < a.row ? a.y - D.gapY / 2 : a.y + D.h + 36;
@@ -54,6 +54,7 @@ function route(a, b, slot, order) {
 }
 
 const PAD = { x: 28, top: 62, bottom: 70 };
+const LEGEND_WIDTH = D.left + 3 * 200 + 20;
 
 /** Every placement of a process is its own box, so a repeated process is drawn once per placement. */
 function placements(doc) {
@@ -109,8 +110,8 @@ export function layoutDiagram(doc) {
     bySource[c.from] ??= byRow[row] = (byRow[row] ?? -1) + 1;
     return { ...c, points: route(at[c.from], at[c.to], slot, bySource[c.from]) };
   });
-  const width = D.left + Math.max(...stages.map((s) => s.items.length), 1) * (D.w + D.gapX) + 60;
+  const width = Math.max(D.left + Math.max(...stages.map((s) => s.items.length), 1) * (D.w + D.gapX) + 60, LEGEND_WIDTH);
   const height = D.top + Math.max(stages.length, 1) * (D.h + D.gapY);
-  const busY = Object.fromEntries(BUS.map((t, i) => [t, D.top - 110 + i * 24]));
+  const busY = Object.fromEntries(BUS.map((t, i) => [t, D.top - 130 + i * 22]));
   return { nodes, edges, width, height, busY, usedBus: BUS.filter((t) => nodes.some((n) => n.markers.includes(t))), boxes: stageBoxes(nodes, stages) };
 }
