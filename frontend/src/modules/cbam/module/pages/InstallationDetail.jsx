@@ -9,12 +9,12 @@ import { ShipmentsTab, VerificationTab } from "../components/InstallationExtras"
 import { ProductsTab } from "../components/ProductsTab";
 import { ProcessesTab } from "../components/ProcessesTab";
 import { ActivityDataTab } from "../components/ActivityDataTab";
-import { ProcessFlowTab } from "../components/ProcessFlowTab";
+import { ProductionRouteTab } from "../components/ProductionRouteTab";
 import { InstallationForm } from "../components/InstallationForm";
 import { fmtCn } from "../components/CnSelect";
 import { Badge, ChartCard, ErrorNote, Field, FormSection, KpiCard, Loading, Modal, Segmented, Trace, statusTone, useToast } from "../../ui";
 
-const TABS = ["Products", "Processes", "Process flow", "Activity data", "Steel data", "Results", "Verification", "Shipments", "Report"];
+const TABS = ["Products", "Processes", "Production route", "Activity data", "Steel data", "Results", "Verification", "Shipments", "Report"];
 
 const STEEL_LABELS = {
   reducing_agent: "Main reducing agent", mn_pct: "Mass % manganese (Mn)", cr_pct: "Mass % chromium (Cr)", ni_pct: "Mass % nickel (Ni)",
@@ -36,7 +36,7 @@ export default function InstallationDetail() {
   const save = useMutation({
     mutationFn: (d) => api.put(`/installations/${id}`, {
       name: d.name, country: d.country, reporting_year: d.reporting_year, verification_status: d.verification_status, verifier: d.verifier,
-      carbon_price_paid: d.carbon_price_paid, products: d.products, processes: d.processes, flow: d.flow,
+      carbon_price_paid: d.carbon_price_paid, products: d.products, processes: d.processes, routes: d.routes,
     }),
     onSuccess: (r) => { qc.setQueryData(["installation", id], r); qc.invalidateQueries({ queryKey: ["installations"] }); toast("Saved"); },
     onError: (e) => toast(String((e ).message)),
@@ -70,7 +70,7 @@ export default function InstallationDetail() {
 
         {tab === "Products" && <ProductsTab doc={doc} upd={upd} />}
         {tab === "Processes" && <ProcessesTab doc={doc} upd={upd} setTab={setTab} />}
-        {tab === "Process flow" && <ProcessFlowTab doc={doc} upd={upd} dirty={dirty} />}
+        {tab === "Production route" && <ProductionRouteTab doc={doc} upd={upd} dirty={dirty} />}
         {tab === "Activity data" && <ActivityDataTab doc={doc} upd={upd} />}
 
         {tab === "Steel data" && doc.processes.map((p) => {

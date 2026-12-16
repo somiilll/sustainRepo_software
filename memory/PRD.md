@@ -1455,3 +1455,7 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 - Arrows are automatic, from products one process makes and another uses (`flowGraph.productLinks`). No manual connecting.
 - The diagram draws one red dashed box per stage. Old flows saved as `placed/edges/route` are ignored and need rebuilding.
 - Frontend: `StageBoard.jsx`, `ProcessList.jsx`, `flowStages.js`, `flowDiagramLayout.js`.
+
+## CBAM production routes (Dec 2026)
+- "Process flow" tab is now "Production route". An installation has `routes: [{id, name, final_product_id, stages}]`; pills switch between routes. A flow saved before routes becomes route 1.
+- Diagram: electricity / heat / fuel use icons (bolt, flame, fuel pump) and distinct line colours. Arrows take the product colour (intermediate light green, precursor orange) and enter the top of a lower-row process.

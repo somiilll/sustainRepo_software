@@ -1,8 +1,9 @@
+import { Flame, Fuel, Zap } from "lucide-react";
 import { D, COLORS, LEGEND, layoutDiagram } from "./flowDiagramLayout";
 import { Defs, G, Svg, SvgText } from "./svgParts";
 
 const BUS_LABEL = { electricity: "Electricity", heat: "Heat", fuel: "Fuel" };
-const BUS_LETTER = { electricity: "E", heat: "H", fuel: "F" };
+const BUS_ICON = { electricity: Zap, heat: Flame, fuel: Fuel };
 const short = (t, n = 18) => (t.length > n ? `${t.slice(0, n - 1)}…` : t);
 
 const ArrowHeads = () => (
@@ -22,7 +23,7 @@ const Legend = () => LEGEND.map(([k, label], i) => (
 function Bus({ layout }) {
   return layout.usedBus.map((t) => (
     <G key={t}>
-      <line x1={D.left - 90} x2={layout.width + 40} y1={layout.busY[t]} y2={layout.busY[t]} stroke={COLORS[t]} strokeWidth={2} />
+      <line x1={D.left - 90} x2={layout.width + 20} y1={layout.busY[t]} y2={layout.busY[t]} stroke={COLORS[t]} strokeWidth={2} />
       <circle cx={D.left - 90} cy={layout.busY[t]} r={5} fill={COLORS[t]} />
       <SvgText x={D.left - 100} y={layout.busY[t] + 4} fontSize={11} textAnchor="end" fill="#374151">{BUS_LABEL[t]}</SvgText>
     </G>
@@ -30,17 +31,18 @@ function Bus({ layout }) {
 }
 
 function Marker({ type, x, y, toY }) {
+  const Icon = BUS_ICON[type];
   return (
     <G data-testid={`diagram-marker-${type}`}>
       <line x1={x} x2={x} y1={y} y2={toY} stroke={COLORS[type]} strokeWidth={1.6} markerEnd={`url(#dg-${type})`} />
       <circle cx={x} cy={y} r={10} fill="#fff" stroke={COLORS[type]} strokeWidth={1.6} />
-      <SvgText x={x} y={y + 4} fontSize={11} fontWeight={700} textAnchor="middle" fill={COLORS[type]}>{BUS_LETTER[type]}</SvgText>
+      <Icon x={x - 6} y={y - 6} size={12} strokeWidth={2.4} color={COLORS[type]} />
     </G>
   );
 }
 
 function ProcessBox({ n, layout }) {
-  const mx = (i) => n.x + 50 + i * 46;
+  const mx = (i) => n.x + 26 + i * 36;
   return (
     <G data-testid={`diagram-node-${n.proc.id}`}>
       {n.markers.map((t, i) => <Marker key={t} type={t} x={mx(i)} y={n.row === 0 ? layout.busY[t] : n.y - 40} toY={n.y} />)}
@@ -77,20 +79,20 @@ function Edge({ e }) {
   const mid = e.points.length === 2 ? [(e.points[0][0] + e.points[1][0]) / 2, e.points[0][1] + 14] : [(e.points[2][0] + e.points[3][0]) / 2, e.points[2][1] - 6];
   return (
     <G data-testid={`diagram-edge-${e.from}-${e.to}`}>
-      <path d={d} fill="none" stroke={COLORS.flow} strokeWidth={2.6} strokeLinejoin="round" markerEnd="url(#dg-flow)" />
+      <path d={d} fill="none" stroke={COLORS[e.kind]} strokeWidth={2.6} strokeLinejoin="round" markerEnd={`url(#dg-${e.kind})`} />
       {e.label && <SvgText x={mid[0]} y={mid[1]} fontSize={10} textAnchor="middle" fill="#374151">{short(e.label, 22)}</SvgText>}
     </G>
   );
 }
 
-export function FlowDiagram({ doc }) {
+export function FlowDiagram({ doc, title = "Production route" }) {
   const layout = layoutDiagram(doc);
   const bx = D.left - 60, by = layout.busY.electricity - 30, bh = layout.height - by + 60;
   return (
     <div className="overflow-auto rounded-xl border border-line bg-white p-4" data-testid="flow-diagram">
       <Svg width={layout.width + 60} height={layout.height + 110} fontFamily="inherit">
         <ArrowHeads />
-        <text x={D.left} y={16} fontSize={14} fill="#6b7280">Production route</text>
+        <SvgText x={D.left} y={16} fontSize={14} fill="#6b7280">{title}</SvgText>
         <Legend />
         <rect x={bx} y={by} width={layout.width - bx + 20} height={bh} rx={10} fill="none" stroke="#9ca3af" strokeDasharray="6 5" />
         <text transform={`translate(${bx - 8}, ${by + bh / 2}) rotate(-90)`} fontSize={10} textAnchor="middle" fill="#6b7280">Installation boundary</text>
