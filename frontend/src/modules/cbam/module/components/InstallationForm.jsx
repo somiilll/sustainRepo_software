@@ -19,7 +19,7 @@ export function InstallationForm({ title, submitLabel, initial, onClose, onSave 
               {fac.data?.map((d) => <option key={d.id} value={d.id}>{d.name} ({d.country})</option>)}
             </select>
           </Field>
-          <Field label="CN codes" required hint="You can choose more than one. Search by code or by description.">
+          <Field label="CN codes" required hint="You can choose more than one. Search by code.">
             <CnSelect multiple value={f.cn_codes} onChange={(cn_codes) => setF({ ...f, cn_codes })} testid="installation-cn-select" />
           </Field>
         </div>

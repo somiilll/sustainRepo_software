@@ -54,6 +54,21 @@ def test_precursor_product_input_becomes_a_precursor():
     assert [(r["id"], r["cn_code"], r["mass_t"]) for r in d["precursors"]] == [("k", "72024110", 5.0)]
 
 
+def test_bought_precursor_does_not_link_to_the_producing_process():
+    bought = {"id": "j1", "type": "precursor_product", "product_id": "slab", "quantity": 100, "sources": ["purchased"]}
+    own = {"id": "j1", "type": "precursor_product", "product_id": "slab", "quantity": 100, "sources": ["self_route"]}
+    for row, linked in ((bought, False), (own, True)):
+        consumer = {"id": "roll", "name": "Rolling", "inputs": [row], "outputs": []}
+        assert bool(model.derive(inst(EAF, consumer), {})["precursors"][-1].get("internal_from")) is linked
+
+
+def test_waste_gas_and_process_emissions_outputs():
+    proc = {"id": "p", "name": "P", "inputs": [], "outputs": [{"id": "a", "type": "waste_gas", "quantity": 3}, {"id": "b", "type": "process_emissions", "quantity": 40},
+                                                             {"id": "c", "type": "by_product", "product_id": "scrap", "quantity": 9}]}
+    out = model.derive(inst(proc), {})["processes"][0]
+    assert (out["wg_exp_tj"], out["other_direct_em"], out["cn_code"]) == (3.0, 40.0, "")
+
+
 def test_derive_leaves_legacy_processes_alone():
     legacy = {"id": "p", "name": "Old", "cn_code": "7208 51 20", "activity_level_t": 5}
     assert model.derive({"products": [], "processes": [legacy]})["processes"] == [legacy]

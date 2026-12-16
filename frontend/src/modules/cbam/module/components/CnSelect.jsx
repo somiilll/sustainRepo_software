@@ -5,7 +5,7 @@ import { api } from "../api";
 
 export const fmtCn = (c) => (c || "").replace(/^(\d{4})(\d{2})(\d{2})$/, "$1 $2 $3").replace(/^(\d{4})(\d{2})$/, "$1 $2");
 
-export function CnSelect({ value, onChange, multiple = false, pinned = [], placeholder = "Search CN code or description", testid = "cn-select" }) {
+export function CnSelect({ value, onChange, multiple = false, pinned = [], placeholder = "Search CN code", testid = "cn-select" }) {
   const q = useQuery({ queryKey: ["cn-codes"], queryFn: () => api.get("/reference/cn-codes"), staleTime: Infinity });
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
@@ -16,10 +16,9 @@ export function CnSelect({ value, onChange, multiple = false, pinned = [], place
     return () => document.removeEventListener("mousedown", h);
   }, []);
   const sel = multiple ? value || [] : value ? [value] : [];
-  const byCode = useMemo(() => Object.fromEntries((q.data || []).map((o) => [o.code, o])), [q.data]);
   const list = useMemo(() => {
-    const digits = text.replace(/\s/g, ""), words = text.trim().toLowerCase();
-    const hit = (o) => !words || o.code.startsWith(digits) || o.description.toLowerCase().includes(words);
+    const digits = text.replace(/\s/g, "");
+    const hit = (o) => !digits || o.code.startsWith(digits);
     const all = (q.data || []).filter(hit);
     const first = all.filter((o) => pinned.includes(o.code));
     return [...first, ...all.filter((o) => !pinned.includes(o.code))].slice(0, 60);
@@ -36,7 +35,7 @@ export function CnSelect({ value, onChange, multiple = false, pinned = [], place
           <span key={c} className="inline-flex items-center gap-1 rounded bg-blue-50 px-1.5 py-0.5 text-xs text-blue-700">{fmtCn(c)}
             <button type="button" aria-label={`Remove ${c}`} onClick={(e) => { e.stopPropagation(); pick(c); }}><X size={11} /></button></span>
         ))}
-        {!multiple && sel[0] && !open && <span className="truncate text-sm">{fmtCn(sel[0])} <span className="text-ink-soft">{byCode[sel[0]]?.description?.slice(0, 40)}</span></span>}
+        {!multiple && sel[0] && !open && <span className="truncate text-sm">{fmtCn(sel[0])}</span>}
         {(open || !sel.length || multiple) && (
           <input className="min-w-[120px] flex-1 bg-transparent text-sm outline-none" placeholder={sel.length && multiple ? "Add another" : placeholder} value={text}
             onFocus={() => setOpen(true)} onChange={(e) => { setText(e.target.value); setOpen(true); }} data-testid={`${testid}-search`} />
@@ -47,7 +46,7 @@ export function CnSelect({ value, onChange, multiple = false, pinned = [], place
         <div className="absolute z-30 mt-1 max-h-64 w-full min-w-[320px] overflow-y-auto rounded-lg border border-line bg-white shadow-lg" data-testid={`${testid}-list`}>
           {q.isLoading ? <p className="p-3 text-xs text-ink-soft">Loading…</p> : !list.length ? <p className="p-3 text-xs text-ink-soft">No CN code found</p> : list.map((o) => (
             <button type="button" key={o.code} className={`flex w-full items-start gap-2 px-3 py-2 text-left text-sm hover:bg-gray-50 ${sel.includes(o.code) ? "bg-blue-50/60" : ""}`} onClick={() => pick(o.code)} data-testid={`${testid}-option-${o.code}`}>
-              <span className="w-24 shrink-0 font-medium tabular-nums">{fmtCn(o.code)}</span><span className="text-xs text-ink-soft">{o.description.slice(0, 90)}</span>
+              <span className="font-medium tabular-nums">{fmtCn(o.code)}</span>
             </button>
           ))}
         </div>

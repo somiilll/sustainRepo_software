@@ -3,7 +3,9 @@ import { Empty, Field, FormSection } from "../../ui";
 import { uid } from "../ids";
 import { CnSelect } from "./CnSelect";
 
-export const PRODUCT_TYPES = { raw: "Raw material", intermediate: "Intermediate product", final: "Final product", by_product: "By-product", precursor: "Precursor product" };
+export const PRODUCT_TYPES = {
+  raw: "Raw material", intermediate: "Intermediate product", precursor: "Precursor product", final: "Finished product", by_product: "By-product and waste", co_product: "Co-product",
+};
 
 export function ProductsTab({ doc, upd }) {
   const set = (id, patch) => upd({ products: doc.products.map((p) => (p.id === id ? { ...p, ...patch } : p)) });

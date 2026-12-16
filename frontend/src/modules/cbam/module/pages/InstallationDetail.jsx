@@ -8,12 +8,13 @@ import { api, fmt } from "../api";
 import { ShipmentsTab, VerificationTab } from "../components/InstallationExtras";
 import { ProductsTab } from "../components/ProductsTab";
 import { ProcessesTab } from "../components/ProcessesTab";
+import { ActivityDataTab } from "../components/ActivityDataTab";
 import { ProcessFlowCanvas } from "../components/ProcessFlowCanvas";
 import { InstallationForm } from "../components/InstallationForm";
 import { fmtCn } from "../components/CnSelect";
 import { Badge, ChartCard, ErrorNote, Field, FormSection, KpiCard, Loading, Modal, Segmented, Trace, statusTone, useToast } from "../../ui";
 
-const TABS = ["Products", "Processes", "Process flow", "Steel data", "Results", "Verification", "Shipments", "Report"];
+const TABS = ["Products", "Processes", "Process flow", "Activity data", "Steel data", "Results", "Verification", "Shipments", "Report"];
 
 const STEEL_LABELS = {
   reducing_agent: "Main reducing agent", mn_pct: "Mass % manganese (Mn)", cr_pct: "Mass % chromium (Cr)", ni_pct: "Mass % nickel (Ni)",
@@ -70,6 +71,7 @@ export default function InstallationDetail() {
         {tab === "Products" && <ProductsTab doc={doc} upd={upd} />}
         {tab === "Processes" && <ProcessesTab doc={doc} upd={upd} setTab={setTab} />}
         {tab === "Process flow" && <ProcessFlowCanvas doc={doc} upd={upd} />}
+        {tab === "Activity data" && <ActivityDataTab doc={doc} upd={upd} />}
 
         {tab === "Steel data" && doc.processes.map((p) => {
           const t = res?.processes.find((r) => r.process_id === p.id)?.table_3_1;

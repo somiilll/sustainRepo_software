@@ -1,8 +1,22 @@
-const COMMON = { fuel: "Fuel", electricity: "Electricity", heat: "Heat", raw_material: "Raw material", intermediate_product: "Intermediate product" };
-export const IN_TYPES = { ...COMMON, precursor_product: "Precursor product" };
-export const OUT_TYPES = { ...COMMON, final_product: "Final product", by_product: "By-product" };
-export const PRODUCT_KIND = { raw_material: "raw", intermediate_product: "intermediate", final_product: "final", precursor_product: "precursor", by_product: "by_product" };
-export const UNITS = ["t", "kg", "L", "kl", "m3", "Nm3"];
+export const IN_TYPES = {
+  electricity: "Electricity", fuel: "Fuel", heat: "Heat", raw_material: "Raw material", intermediate_product: "Intermediate product", precursor_product: "Precursor product",
+};
+export const OUT_TYPES = {
+  electricity: "Electricity", heat: "Heat", process_emissions: "Process emissions", waste_gas: "Waste gases", by_product: "By-product and waste",
+  co_product: "Co-product", final_product: "Finished product", intermediate_product: "Intermediate product", precursor_product: "Precursor product",
+};
+export const PRODUCT_KIND = {
+  raw_material: "raw", intermediate_product: "intermediate", precursor_product: "precursor", final_product: "final", by_product: "by_product", co_product: "co_product",
+};
+export const PRECURSOR_SOURCES = {
+  self_route: "Self produced within this production route", self_separate: "Self produced using separate production route", purchased: "Purchased from a supplier",
+};
 export const ELECTRICITY_SOURCES = { grid: "Grid", private: "Private", chp: "CHP" };
-export const newRow = (isInput, uid) => ({ id: uid(), type: isInput ? "fuel" : "final_product" });
+export const UNITS = ["t", "kg", "L", "kl", "m3", "Nm3"];
 export const TIER_TONE = { none: "amber", custom: "purple", user: "gray", library: "blue" };
+export const newRow = (type, uid) => ({ id: uid(), type });
+
+export function rowLabel(io, types, products) {
+  const product = products.find((p) => p.id === io.product_id)?.name;
+  return product || io.fuel || types[io.type];
+}

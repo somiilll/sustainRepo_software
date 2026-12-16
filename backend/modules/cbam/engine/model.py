@@ -1,8 +1,8 @@
 """Products + process inputs/outputs -> the fields the calculation reads (source streams, precursors, heat, electricity, CN code, activity level)."""
 
-GOODS = ("intermediate_product", "final_product")
+GOODS = ("intermediate_product", "precursor_product", "final_product")
 PRECURSOR_INPUTS = ("intermediate_product", "precursor_product")
-ENERGY_KEYS = ("heat_imp_tj", "ef_heat_imp", "heat_exp_tj", "ef_heat_exp", "wg_exp_tj", "el_prod_em", "el_mwh", "ef_el")
+ENERGY_KEYS = ("heat_imp_tj", "ef_heat_imp", "heat_exp_tj", "ef_heat_exp", "wg_exp_tj", "el_prod_em", "el_mwh", "ef_el", "other_direct_em")
 Pairs = list[tuple[float, float]]       # (quantity, emission factor)
 
 
@@ -51,14 +51,16 @@ def _carbon_stream(proc_id: str, i: dict, products: dict) -> dict:
 
 
 def _precursor(proc_id: str, i: dict, products: dict, producer: dict, warns: list[str]) -> dict | None:
-    """A product used as input. One made by another process of this installation links to that process; any other uses the default value."""
+    """A product used as input. One made by another process of this installation links to that process, unless the user says it is bought; any other uses the default value."""
     prod = products[i["product_id"]]
     if not prod.get("cn_code"):
         warns.append(f"Product '{prod.get('name')}' has no CN code. It is counted as 0.")
         return None
     row = {"id": i["id"], "process_id": proc_id, "name": prod.get("name"), "cn_code": prod["cn_code"], "mass_t": _num(i.get("quantity")),
            "basis": "default", "country": "", "derived": True}
-    if producer.get(prod["id"]) not in (None, proc_id):
+    sources = i.get("sources") or []
+    made_here = not sources or any(x.startswith("self") for x in sources)
+    if made_here and producer.get(prod["id"]) not in (None, proc_id):
         row["internal_from"] = producer[prod["id"]]
     return row
 
@@ -79,7 +81,8 @@ def _energy_fields(proc: dict, grid_ef: dict, country: str | None) -> dict:
         "el_source": next((i.get("source") for i in inputs if i.get("type") == "electricity"), "grid"),
         "heat_imp_tj": sum(q for q, _ in heat_in), "ef_heat_imp": _weighted(heat_in),
         "heat_exp_tj": sum(q for q, _ in heat_out), "ef_heat_exp": _weighted(heat_out),
-        "wg_exp_tj": sum(_num(o.get("quantity")) for o in outputs if o.get("type") == "fuel"),
+        "wg_exp_tj": sum(_num(o.get("quantity")) for o in outputs if o.get("type") == "waste_gas"),
+        "other_direct_em": sum(_num(o.get("quantity")) for o in outputs if o.get("type") == "process_emissions"),
         "el_prod_em": sum(_num(o.get("quantity")) * _num(o.get("ef")) for o in outputs if o.get("type") == "electricity"),
     }
 
