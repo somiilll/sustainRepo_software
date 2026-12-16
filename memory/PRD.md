@@ -1459,3 +1459,5 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 ## CBAM production routes (Dec 2026)
 - "Process flow" tab is now "Production route". An installation has `routes: [{id, name, final_product_id, stages}]`; pills switch between routes. A flow saved before routes becomes route 1.
 - Diagram: electricity / heat / fuel use icons (bolt, flame, fuel pump) and distinct line colours. Arrows take the product colour (intermediate light green, precursor orange) and enter the top of a lower-row process.
+- A process can be placed several times in one route (repeat). Dragging from the process list adds a copy; dragging a placed chip between stages moves it. Each placement is its own box (`Name (1)`, `(2)`). Repeats are drawn only and do not change the calculation.
+- Final product dropdown lists only products of type Finished product.

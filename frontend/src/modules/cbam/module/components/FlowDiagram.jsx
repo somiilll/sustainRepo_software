@@ -44,11 +44,11 @@ function Marker({ type, x, y, toY }) {
 function ProcessBox({ n, layout }) {
   const mx = (i) => n.x + 26 + i * 36;
   return (
-    <G data-testid={`diagram-node-${n.proc.id}`}>
+    <G data-testid={`diagram-node-${n.key}`}>
       {n.markers.map((t, i) => <Marker key={t} type={t} x={mx(i)} y={n.row === 0 ? layout.busY[t] : n.y - 40} toY={n.y} />)}
       <rect x={n.x} y={n.y} width={D.w} height={D.h} rx={14} fill="#fff" stroke="#374151" strokeWidth={1.2} />
       <foreignObject x={n.x + 8} y={n.y + 4} width={D.w - 16} height={D.h - 8}>
-        <div style={{ height: "100%", display: "flex", alignItems: "center", justifyContent: "center", textAlign: "center", fontSize: 13, lineHeight: 1.25, color: "#111827" }}>{n.proc.name}</div>
+        <div style={{ height: "100%", display: "flex", alignItems: "center", justifyContent: "center", textAlign: "center", fontSize: 13, lineHeight: 1.25, color: "#111827" }}>{n.runs > 1 ? `${n.proc.name} (${n.run})` : n.proc.name}</div>
       </foreignObject>
       {n.externals.map((e, i) => <Stub key={`in-${i}`} x={n.x + 34 + i * 62} y={n.y + D.h} dir="up" kind={e.kind} label={e.label} />)}
       {n.outputs.map((o, i) => <Stub key={`out-${i}`} x={n.x + D.w - 34 - i * 62} y={n.y + D.h} dir="down" kind={o.kind} label={o.label} />)}
@@ -99,7 +99,7 @@ export function FlowDiagram({ doc, title = "Production route" }) {
         <StageBoxes boxes={layout.boxes} />
         <Bus layout={layout} />
         {layout.edges.map((e) => <Edge key={`${e.from}-${e.to}`} e={e} />)}
-        {layout.nodes.map((n) => <ProcessBox key={n.proc.id} n={n} layout={layout} />)}
+        {layout.nodes.map((n) => <ProcessBox key={n.key} n={n} layout={layout} />)}
       </Svg>
     </div>
   );

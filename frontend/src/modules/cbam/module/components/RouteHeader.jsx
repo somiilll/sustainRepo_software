@@ -3,7 +3,7 @@ import { Field } from "../../ui";
 
 /** Name and final product of one production route. */
 export function RouteHeader({ route, products, onChange, onDelete }) {
-  const finals = products.filter((p) => p.type !== "raw");
+  const finals = products.filter((p) => p.type === "final");
   return (
     <div className="flex flex-wrap items-end gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-testid="route-header">
       <Field label="Route name"><input className="input w-64" value={route.name} onChange={(e) => onChange({ name: e.target.value })} data-testid="route-name" /></Field>
