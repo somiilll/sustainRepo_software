@@ -40,7 +40,7 @@ def steel_category(cn: str) -> str | None:
         return None
     for prefix, name in (("7201", "Pig iron"), ("720211", "Ferro-manganese"), ("720219", "Ferro-manganese"), ("720241", "Ferro-chromium"),
                          ("720249", "Ferro-chromium"), ("720260", "Ferro-nickel"), ("7203", "DRI"), ("7206", "Crude steel"),
-                         ("7207", "Crude steel"), ("721810", "Crude steel"), ("722410", "Crude steel")):
+                         ("7207", "Crude steel"), ("7218", "Crude steel"), ("7224", "Crude steel")):
         if c.startswith(prefix):
             return name
     return None if c.startswith("7202") or c.startswith("7204") else "Iron or steel products"
@@ -177,6 +177,19 @@ def _stream_emissions(s: dict) -> float:
     return total
 
 
+def _factor_warnings(streams: list[dict]) -> list[str]:
+    out = []
+    for s in streams:
+        if not any(m.get("qty") not in (None, "", 0) for m in s.get("months", [])):
+            continue
+        kind = s.get("kind", "combustion")
+        gaps = [n for n, ok in (("NCV", kind != "combustion" or s.get("ncv")), ("EF", kind == "mass_balance" or s.get("ef")),
+                                ("carbon content", kind != "mass_balance" or s.get("carbon_content"))) if not ok]
+        if gaps:
+            out.append(f"Stream '{s.get('name')}' has quantity but no {' and '.join(gaps)}. Its emissions count as 0. Enter the value or choose a fuel to look up the factor.")
+    return out
+
+
 def _precursor_inputs(precs: list[dict], year: int, ref: ReferenceData, f: Factors) -> tuple[list, list, list]:
     inputs, rows, warnings = [], [], []
     for p in precs:
@@ -246,6 +259,7 @@ def compute_installation(inst: dict, ref: ReferenceData, f: Factors) -> dict:
             al = float(proc.get("activity_level_t") or 0)
             streams = [s for s in inst.get("source_streams", []) if s.get("process_id") == proc["id"]]
             dir_em = sum(_stream_emissions(s) for s in streams) + float(proc.get("other_direct_em") or 0)
+            pr["warnings"] += _factor_warnings(streams)
             att = calc.attributed_direct(dir_em, *(float(proc.get(k) or 0) for k in
                                          ("heat_imp_tj", "ef_heat_imp", "heat_exp_tj", "ef_heat_exp", "wg_imp_tj", "wg_exp_tj", "el_prod_em")))
             el_mwh = electricity_mwh(proc)
@@ -270,7 +284,7 @@ def compute_installation(inst: dict, ref: ReferenceData, f: Factors) -> dict:
                 attribution_steps=[s.as_dict() for s in att.steps],
                 see_steps=[s.as_dict() for s in see.steps], sefa_steps=[s.as_dict() for s in sefa.steps],
                 precursors=p_rows,
-                streams=[{"id": s["id"], "name": s.get("name"), "emissions": _stream_emissions(s)} for s in streams],
+                streams=[{"id": s["id"], "name": s.get("name"), "emissions": _stream_emissions(s), "ef_source": s.get("ef_source") or ("SustainRepo GHG logs" if s.get("source") == "sustainrepo-ghg" else "Entered by user")} for s in streams],
             )
             pr["warnings"] += att.warnings + see.warnings + bm_scale_warnings(bm_a, bm_b)
             t31 = table_3_1(proc, cn)

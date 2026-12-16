@@ -61,7 +61,7 @@ def build(inst: dict, res: dict, verification: dict) -> bytes:
                       "source for each parameter and the tier / default value used.")
     _table(doc, ["Source stream", "Process", "Type", "Unit", "NCV (TJ/unit)", "EF (tCO2/TJ)", "OF", "Data source"],
            [[s.get("name"), s.get("process_id"), s.get("kind"), s.get("unit"), s.get("ncv"), s.get("ef"), s.get("of"),
-             "SustainRepo GHG logs" if s.get("source") == "sustainrepo-ghg" else (s.get("source") or TODO)]
+             "SustainRepo GHG logs" if s.get("source") == "sustainrepo-ghg" else (s.get("ef_source") or s.get("source") or TODO)]
             for s in inst.get("source_streams", [])])
 
     _h(doc, "4. Measurable heat and waste gases")

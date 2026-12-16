@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
 import { ArrowLeft, Download, Factory, Flame, Layers, Plug, Plus, Save, Trash2, Upload, Waves } from "lucide-react";
@@ -6,6 +6,7 @@ import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis
 import { api, fmt } from "../api";
 
 import { ProcessFlow, ShipmentsTab, VerificationTab } from "../components/InstallationExtras";
+import { FactorLookup } from "../components/FactorLookup";
 import { Badge, ChartCard, ErrorNote, Field, FormSection, KpiCard, Loading, Modal, Segmented, Trace, statusTone, useToast } from "../../ui";
 
 const TABS = ["Processes", "Process flow", "Source streams", "Heat & waste gas", "Electricity", "Steel data", "Precursors", "Results", "Verification", "Shipments", "Report"] ;
@@ -90,7 +91,7 @@ export default function InstallationDetail() {
             </div>}>
             <div className="space-y-5">
               {doc.source_streams.filter((s) => s.process_id === p.id).map((s) => (
-                <StreamEditor key={s.id} s={s} result={res?.processes.find((r) => r.process_id === p.id)?.streams?.find((x) => x.id === s.id)?.emissions}
+                <StreamEditor key={s.id} s={s} country={doc.country} result={res?.processes.find((r) => r.process_id === p.id)?.streams?.find((x) => x.id === s.id)?.emissions}
                   onChange={(ns) => upd({ source_streams: doc.source_streams.map((x) => (x.id === s.id ? ns : x)) })}
                   onDelete={() => upd({ source_streams: doc.source_streams.filter((x) => x.id !== s.id) })} />
               ))}
@@ -218,7 +219,8 @@ export default function InstallationDetail() {
   );
 }
 
-function StreamEditor({ s, result, onChange, onDelete }) {
+function StreamEditor({ s, result, country, onChange, onDelete }) {
+  const typed = (patch) => onChange({ ...s, ...patch, ef_source: "Entered by user", ef_tier: "user" });
   const filled = s.months.filter((m) => m.qty !== null && m.qty !== undefined).length;
   const setM = (i, patch) => onChange({ ...s, months: s.months.map((m, j) => (j === i ? { ...m, ...patch } : m)) });
   return (
@@ -229,11 +231,12 @@ function StreamEditor({ s, result, onChange, onDelete }) {
           <option value="combustion">Heat basis (NCV)</option><option value="process">Process (EF per unit)</option><option value="mass_balance">Mass balance</option></select></Field>
         <Field label="Unit"><input className="input" value={s.unit} onChange={(e) => onChange({ ...s, unit: e.target.value })} /></Field>
         <Field label={s.kind === "mass_balance" ? "Carbon content (tC/unit)" : "NCV (TJ/unit)"}>
-          <input type="number" step="any" className="input" value={(s.kind === "mass_balance" ? s.carbon_content : s.ncv) ?? ""} onChange={(e) => onChange({ ...s, [s.kind === "mass_balance" ? "carbon_content" : "ncv"]: num(e.target.value) })} /></Field>
-        <Field label={s.kind === "combustion" ? "EF (tCO₂/TJ)" : "EF (tCO₂/unit)"}><input type="number" step="any" className="input" value={s.ef ?? ""} onChange={(e) => onChange({ ...s, ef: num(e.target.value) })} /></Field>
+          <input type="number" step="any" className="input" value={(s.kind === "mass_balance" ? s.carbon_content : s.ncv) ?? ""} onChange={(e) => typed({ [s.kind === "mass_balance" ? "carbon_content" : "ncv"]: num(e.target.value) })} /></Field>
+        <Field label={s.kind === "combustion" ? "EF (tCO₂/TJ)" : "EF (tCO₂/unit)"}><input type="number" step="any" className="input" value={s.ef ?? ""} onChange={(e) => typed({ ef: num(e.target.value) })} /></Field>
         <Field label="OF"><input type="number" step="any" className="input" value={s.of ?? 1} onChange={(e) => onChange({ ...s, of: num(e.target.value) })} /></Field>
         <button className="btn-ghost text-red-600" onClick={onDelete}><Trash2 size={15} /></button>
       </div>
+      <FactorLookup s={s} country={country} onChange={onChange} />
       <div className="flex items-center justify-between px-4 pt-3">
         <h4 className="text-sm font-semibold">Monthly data {s.source === "sustainrepo-ghg" && <Badge tiny tone="purple">From GHG Logs</Badge>}</h4>
         <span className="text-xs text-ink-soft">{filled} / {s.months.length} periods filled · <b className="text-ink">{fmt.n(result, 1)} tCO₂e</b> (after save)</span>
@@ -305,9 +308,16 @@ function Results({ inst }) {
         <ChartCard title="Precursors used" subtitle="Values actually applied (defaults include the mark-up)" accent="purple">
           <table className="w-full">
             <thead><tr>{["Precursor", "Mass (t)", "SEE dir", "SEFA", "Source"].map((h) => <th key={h} className="th">{h}</th>)}</tr></thead>
-            <tbody>{p.precursors?.map((x) => (
-              <tr key={x.id}><td className="td">{x.name}</td><td className="td tabular-nums">{fmt.n(x.mass_t, 0)}</td><td className="td tabular-nums">{fmt.n(x.see_direct_used, 3)}</td>
-                <td className="td tabular-nums">{fmt.n(x.sefa_used, 3)}</td><td className="td"><Badge tone={x.basis === "verified" ? "green" : "blue"}>{x.basis === "verified" ? "Verified" : x.default_source ?? "Default"}</Badge></td></tr>
+            <tbody>{p.precursors?.map((x, i, all) => (
+              <Fragment key={x.id}>
+                <tr><td className="td">{x.name}</td><td className="td tabular-nums">{fmt.n(x.mass_t, 0)}</td><td className="td tabular-nums">{fmt.n(x.see_direct_used, 3)}</td>
+                  <td className="td tabular-nums">{fmt.n(x.sefa_used, 3)}</td><td className="td"><Badge tone={x.basis === "verified" ? "green" : "blue"}>{x.basis === "verified" ? "Verified" : x.default_source ?? "Default"}</Badge></td></tr>
+                {x.weighted_average && all.map((y) => y.cn_code).lastIndexOf(x.cn_code) === i && (
+                  <tr className="bg-gray-50" data-testid={`precursor-weighted-average-${x.id}`}><td className="td font-semibold">Weighted average · {x.weighted_average.sources} sources</td>
+                    <td className="td tabular-nums font-semibold">{fmt.n(x.weighted_average.mass_t, 0)}</td><td className="td tabular-nums font-semibold">{fmt.n(x.weighted_average.see_direct, 3)}</td>
+                    <td className="td tabular-nums font-semibold">{fmt.n(x.weighted_average.sefa, 3)}</td><td className="td text-xs text-ink-soft">Σ(mass × value) ÷ Σ mass. Totals are unchanged.</td></tr>
+                )}
+              </Fragment>
             ))}</tbody>
           </table>
         </ChartCard>

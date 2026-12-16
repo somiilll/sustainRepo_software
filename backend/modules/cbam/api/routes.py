@@ -15,6 +15,7 @@ from ..core import db
 from ..core.auth import User, current_user, require_role
 from ..core.config import settings
 from ..engine.factors import Factors
+from ..engine import ef_resolver
 from ..engine.guards import CbamError
 from ..engine.lookups import lookup_benchmark, lookup_dv, sector_of
 from ..engine.pipeline import compute_import_line, compute_installation
@@ -289,11 +290,23 @@ async def get_installation(inst_id: str, user: User = Depends(current_user)):
     return {**inst, "results": compute_installation(inst, load_reference(), await get_factors(user.org_id))}
 
 
+@router.get("/ef/fuels")
+async def ef_fuels(q: str = "", user: User = Depends(current_user)):
+    return await ef_resolver.list_fuels(user.org_id, q)
+
+
+@router.get("/ef/resolve")
+async def ef_resolve(fuel: str, unit: str, country: str | None = None, user: User = Depends(current_user)):
+    """Factor for one fuel: organisation custom factor first, then the IPCC / DEFRA library."""
+    return await ef_resolver.resolve(user.org_id, fuel, unit, country)
+
+
 @router.put("/installations/{inst_id}")
 async def update_installation(inst_id: str, body: dict, user: User = Depends(require_role("operator"))):
     for coll in ("processes", "source_streams", "precursors"):
         for item in body.get(coll, []) or []:
             item.setdefault("id", db.new_id())
+    await ef_resolver.fill_streams(user.org_id, body.get("country"), body.get("source_streams"))
     inst = _404(await db.update_doc("installations", user.org_id, inst_id, body, user.email))
     return {**inst, "results": compute_installation(inst, load_reference(), await get_factors(user.org_id))}
 
