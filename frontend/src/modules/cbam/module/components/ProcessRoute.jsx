@@ -30,7 +30,7 @@ function Branches({ children }) {
   );
 }
 
-function Step({ node, ctx }) {
+function StepCard({ node, ctx }) {
   const { flow, processes, products, setFlow } = ctx;
   const proc = processes.find((p) => p.id === node.id);
   if (!proc) return null;
@@ -38,7 +38,7 @@ function Step({ node, ctx }) {
   const options = processes.filter((p) => !blocked.has(p.id)).map((p) => ({ value: p.id, label: p.name }));
   const add = (id) => setFlow(attach(flow, id, node.id, uid));
   return (
-    <div className="flex flex-col items-center gap-3" data-testid={`route-step-${node.id}`}>
+    <>
       <div draggable onDragStart={(e) => e.dataTransfer.setData("text/process", node.id)}
         className="flex w-72 cursor-grab items-start justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
         <div className="min-w-0"><p className="truncate text-xs font-medium text-indigo-600">{proc.name}</p><p className="mt-1 truncate text-sm text-slate-700">{outputSummary(proc, products)}</p></div>
@@ -50,7 +50,16 @@ function Step({ node, ctx }) {
       <DropZone onDropProcess={add} testid={`route-next-${node.id}`}>
         <SearchSelect options={options} value={null} onChange={add} placeholder="+ Add next step" width="w-48" testid={`route-add-${node.id}`} />
       </DropZone>
-      {!!node.children.length && <Branches>{node.children.map((c) => <Step key={c.id} node={c} ctx={ctx} />)}</Branches>}
+    </>
+  );
+}
+
+/** A step with everything after it. A plain function, not a component: a component that renders itself breaks the dev build plugin. */
+function renderStep(node, ctx) {
+  return (
+    <div key={node.id} className="flex flex-col items-center gap-3" data-testid={`route-step-${node.id}`}>
+      <StepCard node={node} ctx={ctx} />
+      {!!node.children.length && <Branches>{node.children.map((c) => renderStep(c, ctx))}</Branches>}
     </div>
   );
 }
@@ -68,7 +77,7 @@ export function ProcessRoute({ flow, processes, products, setFlow, onPreview }) 
       </div>
       <div className="overflow-x-auto pb-4">
         <div className="flex min-w-max items-start justify-center gap-10">
-          {tree.map((n) => <Step key={n.id} node={n} ctx={ctx} />)}
+          {tree.map((n) => renderStep(n, ctx))}
         </div>
       </div>
       <DropZone onDropProcess={start} testid="route-start-zone">
