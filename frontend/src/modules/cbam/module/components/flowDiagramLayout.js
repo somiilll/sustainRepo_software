@@ -1,16 +1,22 @@
 import { productLinks } from "./flowGraph";
 import { stagesOf } from "./flowStages";
+import { createRouter } from "./flowRouter";
+import { processTip, supplyTip, utilityTip } from "./flowTips";
 
-export const D = { w: 200, h: 96, gapX: 110, gapY: 170, cols: 3, left: 200, top: 230, lane: 42 };
+export const D = { w: 200, h: 100, gapX: 120, pitch: 220, left: 120, top: 130, bandGap: 90, cols: 4 };
 export const COLORS = {
   raw_material: "#4c9fb5", intermediate_product: "#8cc63f", precursor_product: "#e69b3a", electricity: "#2563eb", heat: "#e8603c", fuel: "#78350f",
   final_product: "#16a34a", by_product: "#6b7280", co_product: "#6b7280",
 };
 export const LEGEND = [["raw_material", "Raw material"], ["intermediate_product", "Intermediate product"], ["precursor_product", "Precursor product"],
   ["electricity", "Electricity"], ["heat", "Heat"], ["fuel", "Fuel"]];
+const PAD = { x: 30, top: 60, bottom: 70 };
+const WALL = { side: 8, above: 56, below: 70 };
+const MIN_WIDTH = D.left * 2 + 600;
 const BUS = ["electricity", "heat", "fuel"];
 const SUPPLIED = ["raw_material", "intermediate_product", "precursor_product"];
 const PRODUCT_OUT = ["final_product", "by_product", "co_product", "intermediate_product", "precursor_product"];
+const snap = (y) => Math.floor(y / 10) * 10 + 5;
 
 /** Process-to-process arrows, one per pair, found from the products they make and use. */
 export function connections(doc) {
@@ -24,43 +30,10 @@ export function connections(doc) {
   return [...byPair.values()];
 }
 
-const typesOf = (p) => new Set((p.inputs ?? []).map((i) => i.type));
-
-function nodeDetails(proc, key, conns, products, rowIndex, x, y) {
-  const name = (id) => products.find((p) => p.id === id)?.name ?? "Product";
-  const incoming = new Set(conns.filter((c) => c.to === key).flatMap((c) => c.products));
-  const outgoing = new Set(conns.filter((c) => c.from === key).flatMap((c) => c.products));
-  return {
-    proc, key, x, y, row: rowIndex,
-    markers: BUS.filter((t) => typesOf(proc).has(t)),
-    externals: (proc.inputs ?? []).filter((i) => SUPPLIED.includes(i.type) && !incoming.has(i.product_id)).map((i) => ({ kind: i.type, label: name(i.product_id) })),
-    outputs: (proc.outputs ?? []).filter((o) => PRODUCT_OUT.includes(o.type) && !outgoing.has(o.product_id)).map((o) => ({ kind: o.type, label: name(o.product_id) })),
-  };
-}
-
-/** Where an arrow enters the top of node b: right part of the top edge, one slot per arrow. */
-export const topSlot = (b, k) => b.x + D.w - 34 - k * 26;
-
-/** Orthogonal route from node a to node b. Down to a lower row enters from the top, the rest enter from the left. */
-function route(a, b, slot, order) {
-  const ay = a.y + D.h / 2, by = b.y + D.h / 2, ax = a.x + D.w;
-  if (a.row === b.row && b.x === a.x + D.w + D.gapX) return [[ax, ay], [b.x, by]];
-  if (b.row > a.row) {
-    const gy = a.y + D.h + 84 + (order % 3) * 8, tx = topSlot(b, slot);
-    return [[ax, ay], [ax + D.lane, ay], [ax + D.lane, gy], [tx, gy], [tx, b.y]];
-  }
-  const gy = b.row < a.row ? a.y - D.gapY / 2 : a.y + D.h + 36;
-  return [[ax, ay], [ax + D.lane, ay], [ax + D.lane, gy], [b.x - D.lane, gy], [b.x - D.lane, by], [b.x, by]];
-}
-
-const PAD = { x: 28, top: 62, bottom: 70 };
-const LEGEND_WIDTH = D.left + 3 * 200 + 20;
-
 /** Every placement of a process is its own box, so a repeated process is drawn once per placement. */
 function placements(doc) {
   const byId = Object.fromEntries(doc.processes.map((p) => [p.id, p]));
-  const seen = {};
-  const total = {};
+  const seen = {}, total = {};
   stagesOf(doc.flow).forEach((s) => s.process_ids.forEach((id) => { total[id] = (total[id] ?? 0) + 1; }));
   return stagesOf(doc.flow).map((s) => ({
     ...s,
@@ -82,36 +55,65 @@ function boxLinks(stages, links) {
   }));
 }
 
-/** One row per stage. The processes of a stage sit side by side in it. */
-function placeStages(doc, stages, conns) {
-  const nodes = stages.flatMap((s, r) => s.items.map((it, i) => ({
-    ...nodeDetails(it.proc, it.key, conns, doc.products, r, D.left + i * (D.w + D.gapX), D.top + r * (D.h + D.gapY)), stageId: s.id, run: it.run, runs: it.runs,
-  })));
-  return nodes;
+function nodeDetails(it, conns, products, x, y, dir) {
+  const { proc, key } = it;
+  const name = (id) => products.find((p) => p.id === id)?.name ?? "Product";
+  const incoming = new Set(conns.filter((c) => c.to === key).flatMap((c) => c.products));
+  const outgoing = new Set(conns.filter((c) => c.from === key).flatMap((c) => c.products));
+  const types = new Set((proc.inputs ?? []).map((i) => i.type));
+  return {
+    proc, key, x, y, dir, run: it.run, runs: it.runs, tip: processTip(proc, products),
+    markers: BUS.filter((t) => types.has(t)).map((type) => ({ type, tip: utilityTip(proc, type) })),
+    externals: (proc.inputs ?? []).filter((i) => SUPPLIED.includes(i.type) && !incoming.has(i.product_id)).map((i) => ({ kind: i.type, label: name(i.product_id), tip: supplyTip(i, products, "comes in") })),
+    outputs: (proc.outputs ?? []).filter((o) => PRODUCT_OUT.includes(o.type) && !outgoing.has(o.product_id)).map((o) => ({ kind: o.type, label: name(o.product_id), tip: supplyTip(o, products, "leaves the route") })),
+  };
 }
 
-/** Dashed box around each stage. */
-function stageBoxes(nodes, stages) {
-  return stages.map((s) => {
-    const mine = nodes.filter((n) => n.stageId === s.id);
-    const x = Math.min(...mine.map((n) => n.x)) - PAD.x, y = mine[0].y - PAD.top;
-    return { id: s.id, name: s.name, x, y, w: Math.max(...mine.map((n) => n.x)) + D.w + PAD.x - x, h: mine[0].y + D.h + PAD.bottom - y };
-  });
+/** Stages run left to right and wrap into bands. Odd bands run right to left. A stage's processes stack top to bottom. */
+function placeStages(stages, conns, products) {
+  const colsUsed = Math.min(stages.length, D.cols);
+  const nodes = [], boxes = [];
+  let bandTop = D.top;
+  for (let b = 0; b * D.cols < stages.length; b++) {
+    const band = stages.slice(b * D.cols, (b + 1) * D.cols), dir = b % 2 === 0 ? 1 : -1;
+    const tallest = Math.max(...band.map((s) => (s.items.length - 1) * D.pitch + D.h));
+    band.forEach((s, c) => {
+      const x = D.left + (dir === 1 ? c : colsUsed - 1 - c) * (D.w + D.gapX);
+      s.items.forEach((it, j) => nodes.push({ ...nodeDetails(it, conns, products, x, bandTop + PAD.top + j * D.pitch, dir), stageId: s.id }));
+      boxes.push({ id: s.id, name: s.name, x: x - PAD.x, y: bandTop, w: D.w + 2 * PAD.x, h: PAD.top + (s.items.length - 1) * D.pitch + D.h + PAD.bottom });
+    });
+    bandTop += PAD.top + tallest + PAD.bottom + D.bandGap;
+  }
+  return { nodes, boxes, colsUsed, height: bandTop - D.bandGap + 60 };
+}
+
+const outPort = (n) => ({ x: n.dir === 1 ? n.x + D.w : n.x, y: snap(n.y + 45), out: [n.dir, 0] });
+const inPort = (n, k) => ({ x: n.dir === 1 ? n.x : n.x + D.w, y: snap(n.y + 25 + (k % 4) * 20), out: [-n.dir, 0] });
+
+/** Put the arrow label on the middle of its longest straight run. */
+function labelAt(points) {
+  let best = null;
+  for (let i = 1; i < points.length; i++) {
+    const [ax, ay] = points[i - 1], [bx, by] = points[i], len = Math.abs(bx - ax) + Math.abs(by - ay);
+    if (!best || len > best.len) best = { len, ax, ay, bx, by };
+  }
+  return best.ay === best.by ? { x: (best.ax + best.bx) / 2, y: best.ay - 7, anchor: "middle" } : { x: best.ax, y: (best.ay + best.by) / 2 + 3, anchor: "middle" };
 }
 
 export function layoutDiagram(doc) {
   const stages = placements(doc);
   const conns = boxLinks(stages, connections(doc));
-  const nodes = placeStages(doc, stages, conns);
-  const at = Object.fromEntries(nodes.map((n) => [n.key, n]));
-  const into = {}, byRow = {}, bySource = {};
-  const edges = conns.filter((c) => at[c.from] && at[c.to]).map((c) => {
-    const slot = into[c.to] = (into[c.to] ?? -1) + 1, row = at[c.from].row;
-    bySource[c.from] ??= byRow[row] = (byRow[row] ?? -1) + 1;
-    return { ...c, points: route(at[c.from], at[c.to], slot, bySource[c.from]) };
+  const { nodes, boxes, colsUsed, height } = placeStages(stages, conns, doc.products);
+  const width = Math.max(MIN_WIDTH, D.left * 2 + colsUsed * D.w + (colsUsed - 1) * D.gapX);
+  const router = createRouter({
+    width, height, borders: boxes,
+    walls: nodes.map((n) => ({ x: n.x - WALL.side, y: n.y - WALL.above, w: D.w + 2 * WALL.side, h: D.h + WALL.above + WALL.below })),
   });
-  const width = Math.max(D.left + Math.max(...stages.map((s) => s.items.length), 1) * (D.w + D.gapX) + 60, LEGEND_WIDTH);
-  const height = D.top + Math.max(stages.length, 1) * (D.h + D.gapY);
-  const busY = Object.fromEntries(BUS.map((t, i) => [t, D.top - 130 + i * 22]));
-  return { nodes, edges, width, height, busY, usedBus: BUS.filter((t) => nodes.some((n) => n.markers.includes(t))), boxes: stageBoxes(nodes, stages) };
+  const at = Object.fromEntries(nodes.map((n) => [n.key, n])), into = {};
+  const edges = conns.filter((c) => at[c.from] && at[c.to]).map((c) => {
+    const a = at[c.from], b = at[c.to], from = outPort(a), to = inPort(b, into[c.to] = (into[c.to] ?? -1) + 1);
+    const points = router(from, to) ?? [[from.x, from.y], [to.x, from.y], [to.x, to.y]];
+    return { ...c, points, labelPos: labelAt(points), tip: `${c.label || "Product"}\n${a.proc.name} → ${b.proc.name}` };
+  });
+  return { nodes, edges, boxes, width, height };
 }

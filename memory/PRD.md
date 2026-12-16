@@ -1461,3 +1461,9 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 - Diagram: electricity / heat / fuel use icons (bolt, flame, fuel pump) and distinct line colours. Arrows take the product colour (intermediate light green, precursor orange) and enter the top of a lower-row process.
 - A process can be placed several times in one route (repeat). Dragging from the process list adds a copy; dragging a placed chip between stages moves it. Each placement is its own box (`Name (1)`, `(2)`). Repeats are drawn only and do not change the calculation.
 - Final product dropdown lists only products of type Finished product.
+
+## CBAM diagram: horizontal snake layout (Dec 2026)
+- Stages run left to right, 4 per band; the next band runs right to left (snake). Processes of one stage stack top to bottom.
+- Arrows are routed by a grid router (`flowRouter.js`) that avoids process boxes and stage borders. Utility icons (bolt, flame, fuel pump) have a short feeder each; the long bus lines were removed.
+- Hover tooltips (SVG `<title>`) on icons, arrows, supply stubs and process boxes (`flowTips.js`).
+- Zoom, fit, 100%, PNG and PDF export (`DiagramToolbar.jsx`, `diagramExport.js`; PDF via jspdf, page = diagram size).

@@ -6,3 +6,4 @@ export const Svg = tag("svg");
 export const G = tag("g");
 export const SvgText = tag("text");
 export const Defs = tag("defs");
+export const Title = tag("title");
