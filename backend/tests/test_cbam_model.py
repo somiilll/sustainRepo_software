@@ -7,10 +7,10 @@ from modules.cbam.engine.pipeline import _process_order, compute_installation, s
 from modules.cbam.reference.loader import load_reference
 
 PRODUCTS = [
-    {"id": "scrap", "name": "Scrap", "cn_code": "", "type": "raw", "source": "supplier"},
-    {"id": "fecr", "name": "FeCr", "cn_code": "72024110", "type": "intermediate", "source": "supplier"},
-    {"id": "slab", "name": "Slab", "cn_code": "72189110", "type": "intermediate", "source": "internal"},
-    {"id": "coil", "name": "Coil", "cn_code": "72189980", "type": "final", "source": "internal"},
+    {"id": "scrap", "name": "Scrap", "cn_code": "", "type": "raw"},
+    {"id": "fecr", "name": "FeCr", "cn_code": "72024110", "type": "intermediate"},
+    {"id": "slab", "name": "Slab", "cn_code": "72189110", "type": "intermediate"},
+    {"id": "coil", "name": "Coil", "cn_code": "72189980", "type": "final"},
 ]
 EAF = {"id": "eaf", "name": "EAF", "inputs": [
     {"id": "i1", "type": "fuel", "fuel": "Natural Gas", "quantity": 1000, "unit": "m3"},
@@ -42,10 +42,16 @@ def test_derive_goods_streams_and_precursors():
     assert (roll["heat_imp_tj"], roll["ef_heat_imp"], roll["heat_exp_tj"], roll["ef_heat_exp"]) == (2.0, 60.0, 1.0, 50.0)
 
 
-def test_derive_warns_when_internal_product_has_no_producer():
+def test_product_without_a_producing_process_uses_the_default_value():
     d = model.derive(inst(ROLL), {})
     assert not d["precursors"][0].get("internal_from")
-    assert any("no other process makes it" in w for w in d["processes"][0]["model_warnings"])
+    assert d["processes"][0]["model_warnings"] == []
+
+
+def test_precursor_product_input_becomes_a_precursor():
+    proc = {"id": "p", "name": "P", "inputs": [{"id": "k", "type": "precursor_product", "product_id": "fecr", "quantity": 5}], "outputs": []}
+    d = model.derive(inst(proc), {})
+    assert [(r["id"], r["cn_code"], r["mass_t"]) for r in d["precursors"]] == [("k", "72024110", 5.0)]
 
 
 def test_derive_leaves_legacy_processes_alone():

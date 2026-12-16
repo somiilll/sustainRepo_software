@@ -1,6 +1,7 @@
 """Products + process inputs/outputs -> the fields the calculation reads (source streams, precursors, heat, electricity, CN code, activity level)."""
 
 GOODS = ("intermediate_product", "final_product")
+PRECURSOR_INPUTS = ("intermediate_product", "precursor_product")
 ENERGY_KEYS = ("heat_imp_tj", "ef_heat_imp", "heat_exp_tj", "ef_heat_exp", "wg_exp_tj", "el_prod_em", "el_mwh", "ef_el")
 Pairs = list[tuple[float, float]]       # (quantity, emission factor)
 
@@ -50,18 +51,15 @@ def _carbon_stream(proc_id: str, i: dict, products: dict) -> dict:
 
 
 def _precursor(proc_id: str, i: dict, products: dict, producer: dict, warns: list[str]) -> dict | None:
-    """A product used as input. One made by another process of this installation links to that process."""
+    """A product used as input. One made by another process of this installation links to that process; any other uses the default value."""
     prod = products[i["product_id"]]
     if not prod.get("cn_code"):
         warns.append(f"Product '{prod.get('name')}' has no CN code. It is counted as 0.")
         return None
     row = {"id": i["id"], "process_id": proc_id, "name": prod.get("name"), "cn_code": prod["cn_code"], "mass_t": _num(i.get("quantity")),
            "basis": "default", "country": "", "derived": True}
-    if prod.get("source") == "internal":
-        if producer.get(prod["id"]) not in (None, proc_id):
-            row["internal_from"] = producer[prod["id"]]
-        else:
-            warns.append(f"'{prod.get('name')}' is marked as made in this installation, but no other process makes it. The default value is used.")
+    if producer.get(prod["id"]) not in (None, proc_id):
+        row["internal_from"] = producer[prod["id"]]
     return row
 
 
@@ -103,7 +101,7 @@ def derive(inst: dict, grid_ef: dict | None = None) -> dict:
                 streams.append(_fuel_stream(proc["id"], i))
             elif kind == "raw_material" and i.get("carbon_content") not in (None, ""):
                 streams.append(_carbon_stream(proc["id"], i, products))
-            elif kind == "intermediate_product" and i.get("product_id") in products:
+            elif kind in PRECURSOR_INPUTS and i.get("product_id") in products:
                 row = _precursor(proc["id"], i, products, producer, warns)
                 if row:
                     precursors.append(row)
