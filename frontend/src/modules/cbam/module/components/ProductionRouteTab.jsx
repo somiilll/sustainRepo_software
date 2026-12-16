@@ -5,8 +5,8 @@ import { uid } from "../ids";
 import { FlowDiagram } from "./FlowDiagram";
 import { ProcessList } from "./ProcessList";
 import { RouteHeader } from "./RouteHeader";
-import { StageBoard } from "./StageBoard";
-import { place } from "./flowStages";
+import { RouteCanvas } from "./RouteCanvas";
+import { addNode } from "./routeGraph";
 import { newRoute, routesOf } from "./routes";
 
 export function ProductionRouteTab({ doc, upd, dirty }) {
@@ -17,7 +17,6 @@ export function ProductionRouteTab({ doc, upd, dirty }) {
   const setRoutes = (next) => upd({ routes: next });
   const setRoute = (patch) => setRoutes(routes.map((r) => (r.id === route.id ? { ...r, ...patch } : r)));
   const add = () => { const r = newRoute(uid, routes.length + 1); setRoutes([...routes, r]); setActiveId(r.id); setView("build"); };
-  const setFlow = (flow) => setRoute({ stages: flow.stages });
   const finalName = doc.products.find((p) => p.id === route?.final_product_id)?.name;
   return (
     <div className="space-y-4">
@@ -33,16 +32,16 @@ export function ProductionRouteTab({ doc, upd, dirty }) {
           <>
             <RouteHeader route={route} products={doc.products} onChange={setRoute} onDelete={() => { setRoutes(routes.filter((r) => r.id !== route.id)); setActiveId(null); }} />
             <div className="flex items-center gap-3">
-              <Segmented pill value={view} onChange={setView} options={[{ value: "build", label: "Build stages" }, { value: "diagram", label: "Diagram" }]} />
+              <Segmented pill value={view} onChange={setView} options={[{ value: "build", label: "Build route" }, { value: "diagram", label: "Diagram" }]} />
               {view === "diagram" && dirty && <span className="text-xs text-amber-600" data-testid="diagram-unsaved">Showing unsaved changes. Press Save to keep them.</span>}
             </div>
             {view === "build" ? (
-              <div className="grid items-start gap-6 lg:grid-cols-[1.1fr_1fr]">
-                <StageBoard flow={route} processes={doc.processes} products={doc.products} setFlow={setFlow} newId={uid} onPreview={() => setView("diagram")} />
-                <ProcessList processes={doc.processes} products={doc.products} flow={route} onPlace={(pid, stageId) => setFlow(place(route, pid, stageId, uid))} />
+              <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,0.8fr)]">
+                <RouteCanvas route={route} processes={doc.processes} products={doc.products} onChange={(next) => setRoute(next)} newId={uid} />
+                <ProcessList processes={doc.processes} products={doc.products} route={route} onAdd={(pid) => setRoute(addNode(route, pid, uid))} />
               </div>
-            ) : route.stages.length ? <FlowDiagram doc={{ ...doc, flow: route }} title={finalName ? `${route.name} → ${finalName}` : route.name} />
-              : <Empty icon={<Workflow size={22} />} title="No stages yet" body="Add processes to stages in Build stages, then the diagram appears here." />}
+            ) : route.nodes.length ? <FlowDiagram doc={{ ...doc, flow: route }} title={finalName ? `${route.name} → ${finalName}` : route.name} />
+              : <Empty icon={<Workflow size={22} />} title="Nothing in this route yet" body="Add processes and connect them in Build route, then the diagram appears here." />}
           </>
         )}
     </div>

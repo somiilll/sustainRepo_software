@@ -1,5 +1,17 @@
-import { stagesOf } from "./flowStages";
+import { legacyToGraph, sharedProducts } from "./routeGraph";
 
-/** An installation can have several production routes. A flow saved before routes existed becomes route 1. */
-export const routesOf = (doc) => doc.routes ?? (stagesOf(doc.flow).length ? [{ id: "route-legacy", name: "Production route 1", final_product_id: "", stages: stagesOf(doc.flow) }] : []);
-export const newRoute = (uid, n) => ({ id: uid(), name: `Production route ${n}`, final_product_id: "", stages: [] });
+/** An installation can have several production routes. Routes saved as stage lists are converted to graphs. */
+export function routesOf(doc) {
+  const saved = doc.routes ?? (doc.flow?.stages?.length ? [{ id: "route-legacy", name: "Production route 1", final_product_id: "", stages: doc.flow.stages }] : []);
+  return saved.map((r) => (r.nodes ? r : legacyToGraph(r, doc.processes)));
+}
+export const newRoute = (uid, n) => ({ id: uid(), name: `Production route ${n}`, final_product_id: "", nodes: [], links: [] });
+
+/** Links that no longer join an output to an input, for example after a process was edited. */
+export function routeProblems(doc) {
+  const procOf = (route) => (nodeId) => doc.processes.find((p) => p.id === route.nodes.find((n) => n.id === nodeId)?.process_id);
+  return routesOf(doc).flatMap((r) => r.links.flatMap((l) => {
+    const a = procOf(r)(l.from), b = procOf(r)(l.to);
+    return a && b && !sharedProducts(a, b).length ? [`${r.name}: ${a.name} → ${b.name}. ${a.name} makes nothing that ${b.name} uses. Remove the link or fix the products.`] : [];
+  }));
+}

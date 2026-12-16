@@ -1468,3 +1468,8 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 - Hover tooltips (SVG `<title>`) on icons, arrows, supply stubs and process boxes (`flowTips.js`).
 - Zoom, fit, 100%, PNG and PDF export (`DiagramToolbar.jsx`, `diagramExport.js`; PDF via jspdf, page = diagram size).
 - Diagram icons per kind (`diagramIcons.js`): raw material pickaxe, intermediate cog, precursor boxes, finished product package-check, by-product recycle, plus bolt / flame / fuel pump. Used on stubs and in the legend. The finished-product arrow is longer, leaves the stage box, and its label is bold.
+
+## CBAM production route: canvas with explicit connections (Dec 2026)
+- A route is a graph: `routes[].nodes [{id, process_id, x, y}]` and `links [{id, from, to}]`. Build route tab = canvas (drag cards, drag from the green dot to connect, or click the dot then the target). A link is only allowed if the source makes a product the target uses as an input; no loops or duplicates. Save is blocked if a saved link no longer matches (`routes.js: routeProblems`).
+- Diagram view derives stages from link depth (`routeGraph.depthGroups`) and draws exactly the saved links. Old stage-list routes are converted on load (`legacyToGraph`).
+- Files: `RouteCanvas.jsx`, `CanvasNode.jsx`, `routeGraph.js`, `routes.js`, `ProcessList.jsx`. Removed: stage board and automatic product matching.

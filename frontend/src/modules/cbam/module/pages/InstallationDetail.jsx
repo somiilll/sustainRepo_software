@@ -9,6 +9,7 @@ import { ShipmentsTab, VerificationTab } from "../components/InstallationExtras"
 import { ProductsTab } from "../components/ProductsTab";
 import { ProcessesTab } from "../components/ProcessesTab";
 import { ActivityDataTab } from "../components/ActivityDataTab";
+import { routeProblems } from "../components/routes";
 import { ProductionRouteTab } from "../components/ProductionRouteTab";
 import { InstallationForm } from "../components/InstallationForm";
 import { fmtCn } from "../components/CnSelect";
@@ -61,7 +62,7 @@ export default function InstallationDetail() {
         <div className="flex items-center gap-3">
           <button className="btn-outline rounded-full" onClick={() => setEditing(true)} data-testid="edit-installation-btn"><Pencil size={14} />Edit details</button>
           {dirty && <span className="text-xs text-amber-600">Unsaved changes</span>}
-          <button className="btn-primary" disabled={!dirty || save.isPending} onClick={() => save.mutate(doc)}><Save size={15} /> Save</button>
+          <button className="btn-primary" disabled={!dirty || save.isPending} onClick={() => { const problems = routeProblems(doc); if (problems.length) toast(problems[0]); else save.mutate(doc); }}><Save size={15} /> Save</button>
         </div>
       </div>
 

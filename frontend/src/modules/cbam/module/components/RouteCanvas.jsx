@@ -1,0 +1,85 @@
+import { useRef, useState } from "react";
+import { COLORS } from "./flowDiagramLayout";
+import { CanvasNode, NODE } from "./CanvasNode";
+import { addNode, openInputs, removeLink, removeNode, sharedProducts, tryLink } from "./routeGraph";
+import { G, Svg, SvgText } from "./svgParts";
+
+const curve = (a, b) => `M${a[0]},${a[1]} C${a[0] + 70},${a[1]} ${b[0] - 70},${b[1]} ${b[0]},${b[1]}`;
+
+/** Where to draw: a link runs from the right dot of one card to the left dot of another. */
+const port = (n, side) => [n.x + (side === "out" ? NODE.w : 0), n.y + NODE.h / 2];
+
+export function RouteCanvas({ route, processes, products, onChange, newId }) {
+  const box = useRef(null);
+  const [wire, setWire] = useState(null);
+  const [armed, setArmed] = useState(null);
+  const [msg, setMsg] = useState("");
+  const procOf = (nodeId) => processes.find((p) => p.id === route.nodes.find((n) => n.id === nodeId)?.process_id);
+  const nodes = route.nodes.filter((n) => procOf(n.id));
+  const at = (e) => { const r = box.current.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  const connect = (from, to) => {
+    const r = tryLink(route, procOf, from, to, newId);
+    setMsg(r.error ?? "");
+    if (r.route) onChange(r.route);
+  };
+  const wireApi = {
+    start: (from, e) => setWire({ from, sx: e.clientX, sy: e.clientY, x: at(e)[0], y: at(e)[1] }),
+    move: (e) => wire && setWire({ ...wire, x: at(e)[0], y: at(e)[1] }),
+    end: (from, e) => {
+      const to = document.elementFromPoint(e.clientX, e.clientY)?.closest("[data-node-id]")?.dataset.nodeId;
+      if (to && to !== from) { connect(from, to); setArmed(null); }
+      else if (Math.hypot(e.clientX - wire.sx, e.clientY - wire.sy) < 5) setArmed(armed === from ? null : from);
+      setWire(null);
+    },
+  };
+  const source = wire?.from ?? armed;
+  const stateOf = (n) => {
+    if (!source || n.id === source) return "";
+    const a = procOf(source), b = procOf(n.id);
+    return sharedProducts(a, b).length && !route.links.some((l) => l.from === source && l.to === n.id) ? "ok" : "no";
+  };
+  const width = Math.max(900, ...nodes.map((n) => n.x + NODE.w + 80)), height = Math.max(520, ...nodes.map((n) => n.y + NODE.h + 80));
+  const name = (id) => products.find((p) => p.id === id)?.name;
+  const move = (id, x, y) => onChange({ ...route, nodes: route.nodes.map((n) => (n.id === id ? { ...n, x, y } : n)) });
+  const pick = (id) => { if (armed && armed !== id) { connect(armed, id); setArmed(null); } };
+  const drop = (e) => {
+    e.preventDefault();
+    const raw = e.dataTransfer.getData("text/process");
+    if (raw) { const [x, y] = at(e); onChange(addNode(route, JSON.parse(raw).pid, newId, { x: Math.max(0, x - NODE.w / 2), y: Math.max(0, y - NODE.h / 2) })); }
+  };
+  return (
+    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-testid="route-canvas">
+      <h3 className="text-lg font-semibold text-slate-800">Build the route</h3>
+      <p className="mb-3 text-xs text-slate-500">Add processes from the list, move them around, then drag from the green dot on one process to the process that uses its output.</p>
+      {(msg || armed) && <p className={`mb-3 rounded-lg px-3 py-2 text-sm ${msg ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-800"}`} data-testid="canvas-message">{msg || "Now click the process that uses this output."}</p>}
+      <div className="overflow-auto rounded-xl border border-slate-100 bg-slate-50/50" style={{ maxHeight: 640 }}>
+        <div ref={box} className="relative" style={{ width, height }} onDragOver={(e) => e.preventDefault()} onDrop={drop} data-testid="canvas-area">
+          <Svg width={width} height={height} style={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
+            <defs><marker id="cv-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#4d7c0f" /></marker></defs>
+            {route.links.map((l) => {
+              const a = nodes.find((n) => n.id === l.from), b = nodes.find((n) => n.id === l.to);
+              if (!a || !b) return null;
+              const [p, q] = [port(a, "out"), port(b, "in")], mid = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+              const label = sharedProducts(procOf(l.from), procOf(l.to)).map(name).filter(Boolean).join(", ");
+              return (
+                <G key={l.id} data-testid={`canvas-link-${l.id}`}>
+                  <path d={curve(p, q)} fill="none" stroke={COLORS.intermediate_product} strokeWidth={2.6} markerEnd="url(#cv-arrow)" />
+                  <SvgText x={mid[0]} y={mid[1] - 10} fontSize={10} textAnchor="middle" fill="#374151">{label}</SvgText>
+                  <G style={{ pointerEvents: "auto", cursor: "pointer" }} onClick={() => onChange(removeLink(route, l.id))} data-testid={`canvas-link-remove-${l.id}`}>
+                    <circle cx={mid[0]} cy={mid[1]} r={8} fill="#fff" stroke="#9ca3af" /><SvgText x={mid[0]} y={mid[1] + 3.5} fontSize={11} textAnchor="middle" fill="#6b7280">×</SvgText>
+                  </G>
+                </G>
+              );
+            })}
+            {wire && <path d={curve(port(nodes.find((n) => n.id === wire.from), "out"), [wire.x, wire.y])} fill="none" stroke="#10b981" strokeWidth={2.4} strokeDasharray="6 5" />}
+          </Svg>
+          {nodes.map((n) => (
+            <CanvasNode key={n.id} node={n} proc={procOf(n.id)} products={products} open={openInputs(route, procOf, n).length} state={stateOf(n)}
+              onMove={move} onRemove={(id) => onChange(removeNode(route, id))} onWire={wireApi} onPick={pick} />
+          ))}
+          {!nodes.length && <p className="absolute inset-0 grid place-items-center text-sm text-slate-400">Add processes from the list to start</p>}
+        </div>
+      </div>
+    </section>
+  );
+}

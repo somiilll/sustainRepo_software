@@ -1,5 +1,4 @@
-import { productLinks } from "./flowGraph";
-import { stagesOf } from "./flowStages";
+import { depthGroups, sharedProducts } from "./routeGraph";
 import { createRouter } from "./flowRouter";
 import { processTip, supplyTip, utilityTip } from "./flowTips";
 
@@ -18,41 +17,29 @@ const SUPPLIED = ["raw_material", "intermediate_product", "precursor_product"];
 const PRODUCT_OUT = ["final_product", "by_product", "co_product", "intermediate_product", "precursor_product"];
 const snap = (y) => Math.floor(y / 10) * 10 + 5;
 
-/** Process-to-process arrows, one per pair, found from the products they make and use. */
-export function connections(doc) {
-  const byPair = new Map();
-  productLinks(doc.processes, doc.products).forEach((l) => {
-    const key = `${l.from}|${l.to}`, c = byPair.get(key) ?? { from: l.from, to: l.to, kind: l.kind, label: "", products: [] };
-    c.products.push(l.product_id);
-    c.label = [c.label, l.label].filter(Boolean).join(", ");
-    byPair.set(key, c);
+const KIND = ["intermediate_product", "precursor_product"];
+
+/** The links the user drew, as arrows with the product they carry. */
+function graphLinks(route, doc) {
+  const procOf = (nodeId) => doc.processes.find((p) => p.id === route.nodes.find((n) => n.id === nodeId)?.process_id);
+  return route.links.flatMap((l) => {
+    const a = procOf(l.from), b = procOf(l.to);
+    if (!a || !b) return [];
+    const products = sharedProducts(a, b);
+    const kind = (b.inputs ?? []).find((i) => products.includes(i.product_id) && KIND.includes(i.type))?.type ?? "intermediate_product";
+    return [{ from: l.from, to: l.to, kind, products, label: products.map((id) => doc.products.find((p) => p.id === id)?.name).filter(Boolean).join(", ") }];
   });
-  return [...byPair.values()];
 }
 
-/** Every placement of a process is its own box, so a repeated process is drawn once per placement. */
-function placements(doc) {
+/** Every node of the route is its own box. Stages are the columns found from the links. */
+function placements(route, doc) {
   const byId = Object.fromEntries(doc.processes.map((p) => [p.id, p]));
-  const seen = {}, total = {};
-  stagesOf(doc.flow).forEach((s) => s.process_ids.forEach((id) => { total[id] = (total[id] ?? 0) + 1; }));
-  return stagesOf(doc.flow).map((s) => ({
-    ...s,
-    items: s.process_ids.filter((id) => byId[id]).map((id) => {
-      seen[id] = (seen[id] ?? 0) + 1;
-      return { proc: byId[id], key: seen[id] === 1 ? id : `${id}#${seen[id]}`, run: seen[id], runs: total[id] };
-    }),
+  const total = {}, seen = {};
+  route.nodes.forEach((n) => { total[n.process_id] = (total[n.process_id] ?? 0) + 1; });
+  return depthGroups(route).map((group, i) => ({
+    id: `stage-${i + 1}`, name: `Stage ${i + 1}`,
+    items: group.filter((n) => byId[n.process_id]).map((n) => ({ proc: byId[n.process_id], key: n.id, run: seen[n.process_id] = (seen[n.process_id] ?? 0) + 1, runs: total[n.process_id] })),
   })).filter((s) => s.items.length);
-}
-
-/** Process arrows become box arrows: each box takes the closest earlier box of the process that feeds it. */
-function boxLinks(stages, links) {
-  const all = stages.flatMap((s, r) => s.items.map((it, i) => ({ ...it, r, i })));
-  const before = (a, b) => a.r < b.r || (a.r === b.r && a.i < b.i);
-  return links.flatMap((c) => all.filter((t) => t.proc.id === c.to).flatMap((t) => {
-    const from = all.filter((f) => f.proc.id === c.from);
-    const src = from.filter((f) => before(f, t)).pop() ?? from[0];
-    return src ? [{ ...c, from: src.key, to: t.key }] : [];
-  }));
 }
 
 function nodeDetails(it, conns, products, x, y, dir) {
@@ -101,8 +88,8 @@ function labelAt(points) {
 }
 
 export function layoutDiagram(doc) {
-  const stages = placements(doc);
-  const conns = boxLinks(stages, connections(doc));
+  const stages = placements(doc.flow, doc);
+  const conns = graphLinks(doc.flow, doc);
   const { nodes, boxes, colsUsed, height } = placeStages(stages, conns, doc.products);
   const width = Math.max(MIN_WIDTH, D.left * 2 + colsUsed * D.w + (colsUsed - 1) * D.gapX);
   const router = createRouter({
