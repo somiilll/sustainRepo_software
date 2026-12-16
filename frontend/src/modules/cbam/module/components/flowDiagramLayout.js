@@ -3,15 +3,15 @@ import { stagesOf } from "./flowStages";
 import { createRouter } from "./flowRouter";
 import { processTip, supplyTip, utilityTip } from "./flowTips";
 
-export const D = { w: 200, h: 100, gapX: 120, pitch: 220, left: 120, top: 130, bandGap: 90, cols: 4 };
+export const D = { w: 200, h: 100, gapX: 120, pitch: 270, left: 120, top: 130, bandGap: 90, cols: 4 };
 export const COLORS = {
   raw_material: "#4c9fb5", intermediate_product: "#8cc63f", precursor_product: "#e69b3a", electricity: "#2563eb", heat: "#e8603c", fuel: "#78350f",
   final_product: "#16a34a", by_product: "#6b7280", co_product: "#6b7280",
 };
-export const LEGEND = [["raw_material", "Raw material"], ["intermediate_product", "Intermediate product"], ["precursor_product", "Precursor product"],
+export const LEGEND = [["raw_material", "Raw material"], ["intermediate_product", "Intermediate product"], ["precursor_product", "Precursor product"], ["final_product", "Finished product"],
   ["electricity", "Electricity"], ["heat", "Heat"], ["fuel", "Fuel"]];
-const PAD = { x: 30, top: 60, bottom: 70 };
-const WALL = { side: 8, above: 56, below: 70 };
+const PAD = { x: 30, top: 60, bottom: 80 };
+const WALL = { side: 8, above: 56, below: 120 };
 const MIN_WIDTH = D.left * 2 + 600;
 const BUS = ["electricity", "heat", "fuel"];
 const SUPPLIED = ["raw_material", "intermediate_product", "precursor_product"];
@@ -84,7 +84,7 @@ function placeStages(stages, conns, products) {
     });
     bandTop += PAD.top + tallest + PAD.bottom + D.bandGap;
   }
-  return { nodes, boxes, colsUsed, height: bandTop - D.bandGap + 60 };
+  return { nodes, boxes, colsUsed, height: bandTop - D.bandGap + 90 };
 }
 
 const outPort = (n) => ({ x: n.dir === 1 ? n.x + D.w : n.x, y: snap(n.y + 45), out: [n.dir, 0] });

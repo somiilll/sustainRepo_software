@@ -1,11 +1,10 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { Flame, Fuel, Zap } from "lucide-react";
 import { D, COLORS, LEGEND, layoutDiagram } from "./flowDiagramLayout";
 import { DiagramToolbar } from "./DiagramToolbar";
+import { KIND_ICON } from "./diagramIcons";
 import { downloadPdf, downloadPng } from "./diagramExport";
 import { Defs, G, Svg, SvgText, Title } from "./svgParts";
 
-const BUS_ICON = { electricity: Zap, heat: Flame, fuel: Fuel };
 const short = (t, n = 18) => (t.length > n ? `${t.slice(0, n - 1)}…` : t);
 
 /** Split a process name over up to three lines. */
@@ -26,14 +25,19 @@ const ArrowHeads = () => (
   </Defs>
 );
 
-const Legend = () => LEGEND.map(([k, label], i) => (
-  <G key={k} transform={`translate(${D.left + (i % 3) * 200}, ${34 + Math.floor(i / 3) * 22})`}>
-    <circle r={4} fill={COLORS[k]} /><SvgText x={10} y={4} fontSize={13} fill={COLORS[k]}>{label}</SvgText>
-  </G>
-));
+const Legend = () => LEGEND.map(([k, label], i) => {
+  const Icon = KIND_ICON[k];
+  return (
+    <G key={k} transform={`translate(${D.left + (i % 4) * 175}, ${36 + Math.floor(i / 4) * 24})`}>
+      <circle r={9} fill="#fff" stroke={COLORS[k]} strokeWidth={1.5} />
+      <Icon x={-5.5} y={-5.5} size={11} strokeWidth={2.4} color={COLORS[k]} />
+      <SvgText x={16} y={4} fontSize={13} fill={COLORS[k]}>{label}</SvgText>
+    </G>
+  );
+});
 
 function Marker({ type, tip, x, y, toY }) {
-  const Icon = BUS_ICON[type];
+  const Icon = KIND_ICON[type];
   return (
     <G data-testid={`diagram-marker-${type}`}>
       <Title>{tip}</Title>
@@ -44,13 +48,19 @@ function Marker({ type, tip, x, y, toY }) {
   );
 }
 
+const STUB = { in: 36, out: 30, final: 100 };
+
+/** A product that comes in from outside the route (up) or leaves it (down), with its icon and name. The finished product leaves the stage box. */
 function Stub({ x, y, dir, kind, label, tip }) {
-  const far = y + 44;
+  const Icon = KIND_ICON[kind], final = kind === "final_product";
+  const far = y + (dir === "up" ? STUB.in : final ? STUB.final : STUB.out), cy = dir === "up" ? far : far + 14;
   return (
     <G>
       <Title>{tip}</Title>
-      <line x1={x} x2={x} y1={dir === "up" ? far : y} y2={dir === "up" ? y : far} stroke={COLORS[kind]} strokeWidth={1.8} markerEnd={`url(#dg-${kind})`} />
-      <SvgText x={x} y={far + 14} fontSize={10} textAnchor="middle" fill={COLORS[kind]}>{short(label || "Product", 16)}</SvgText>
+      <line x1={x} x2={x} y1={dir === "up" ? far : y} y2={dir === "up" ? y : far} stroke={COLORS[kind]} strokeWidth={final ? 2.4 : 1.8} markerEnd={`url(#dg-${kind})`} />
+      <circle cx={x} cy={cy} r={10} fill="#fff" stroke={COLORS[kind]} strokeWidth={1.6} />
+      <Icon x={x - 6} y={cy - 6} size={12} strokeWidth={2.4} color={COLORS[kind]} />
+      <SvgText x={x} y={cy + (final ? 26 : 22)} fontSize={final ? 12 : 10} fontWeight={final ? 700 : 400} textAnchor="middle" fill={COLORS[kind]}>{short(label || "Product", 18)}</SvgText>
     </G>
   );
 }
@@ -64,8 +74,8 @@ function ProcessBox({ n }) {
       {n.markers.map((m, i) => <Marker key={m.type} {...m} x={n.x + 26 + i * 40} y={n.y - 40} toY={n.y} />)}
       <rect x={n.x} y={n.y} width={D.w} height={D.h} rx={14} fill="#fff" stroke="#374151" strokeWidth={1.3} />
       {lines.map((l, i) => <SvgText key={i} x={n.x + D.w / 2} y={top + i * 16} fontSize={13} textAnchor="middle" fill="#111827">{l}</SvgText>)}
-      {n.externals.map((e, i) => <Stub key={`in-${i}`} x={n.x + 34 + i * 62} y={n.y + D.h} dir="up" {...e} />)}
-      {n.outputs.map((o, i) => <Stub key={`out-${i}`} x={n.x + D.w - 34 - i * 62} y={n.y + D.h} dir="down" {...o} />)}
+      {n.externals.map((e, i) => <Stub key={`in-${i}`} x={n.x + 34 + i * 70} y={n.y + D.h} dir="up" {...e} />)}
+      {n.outputs.map((o, i) => <Stub key={`out-${i}`} x={n.x + D.w - 34 - i * 70} y={n.y + D.h} dir="down" {...o} />)}
     </G>
   );
 }

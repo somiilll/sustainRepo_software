@@ -1467,3 +1467,4 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 - Arrows are routed by a grid router (`flowRouter.js`) that avoids process boxes and stage borders. Utility icons (bolt, flame, fuel pump) have a short feeder each; the long bus lines were removed.
 - Hover tooltips (SVG `<title>`) on icons, arrows, supply stubs and process boxes (`flowTips.js`).
 - Zoom, fit, 100%, PNG and PDF export (`DiagramToolbar.jsx`, `diagramExport.js`; PDF via jspdf, page = diagram size).
+- Diagram icons per kind (`diagramIcons.js`): raw material pickaxe, intermediate cog, precursor boxes, finished product package-check, by-product recycle, plus bolt / flame / fuel pump. Used on stubs and in the legend. The finished-product arrow is longer, leaves the stage box, and its label is bold.
