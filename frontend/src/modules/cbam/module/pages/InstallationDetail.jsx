@@ -147,6 +147,17 @@ function Results({ inst }) {
   if (!p) return <FormSection title="No processes" subtitle="Add a production process first."><span /></FormSection>;
   const tabs = procs.length > 1 && <Segmented value={pid} onChange={setPid} options={procs.map((x) => ({ value: x.process_id, label: [x.name, ...(x.bubbled_from ?? []).map((b) => b.name)].join(" + ") }))} />;
   if (p.error) return <div className="space-y-5">{tabs}<ErrorNote error={p.error} /></div>;
+  if (p.utility) return (
+    <div className="space-y-5">
+      {tabs}
+      <div className="rounded-xl border border-line bg-white p-5" data-testid="results-utility">
+        <p className="text-sm font-semibold text-slate-800">{p.name}: makes energy, not a CBAM good</p>
+        <p className="mt-1 text-sm text-ink-soft">This process has no CN code, so it has no specific embedded emissions of its own. Other processes take its electricity, heat or waste gas through their own emission factors.</p>
+        <p className="mt-3 text-2xl font-semibold" data-testid="results-utility-emissions">{fmt.n(p.stream_emissions, 0)} <span className="text-sm font-normal text-ink-soft">tCO₂e from its fuels</span></p>
+      </div>
+      {!!p.warnings?.length && <div className="space-y-1">{p.warnings.map((w) => <p key={w} className="text-xs text-amber-700">{w}</p>)}</div>}
+    </div>
+  );
   return (
     <div className="space-y-5">
       {tabs}

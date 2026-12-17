@@ -33,7 +33,8 @@ def _goods_fields(proc: dict, products: dict) -> tuple[dict, list[str]]:
     """CN code and activity level come from the first goods output of the process."""
     goods = [o for o in proc.get("outputs") or [] if o.get("type") in GOODS and o.get("product_id") in products]
     if not goods:
-        return {"cn_code": "", "activity_level_t": 0.0}, []
+        energy_only = any(o.get("type") in ("electricity", "heat", "waste_gas") for o in proc.get("outputs") or [])
+        return {"cn_code": "", "activity_level_t": 0.0, "energy_only": energy_only}, []
     first = products[goods[0]["product_id"]]
     warns = []
     if len({products[g["product_id"]].get("cn_code") for g in goods}) > 1:

@@ -294,6 +294,14 @@ def _mark_bubbled(by_id: dict) -> None:
                                                   "attr_indirect_monitored": maker["attr_indirect_monitored"]})
 
 
+def _utility_result(inst: dict, proc: dict, pr: dict) -> None:
+    """A process that only makes electricity, heat or waste gas has no CBAM good, so no SEE. Its own emissions are reported."""
+    streams = [s for s in inst.get("source_streams", []) if s.get("process_id") == proc["id"]]
+    dir_em = sum(_stream_emissions(s) for s in streams) + float(proc.get("other_direct_em") or 0)
+    pr.update(utility=True, stream_emissions=dir_em, el_produced_mwh=float(proc.get("el_produced_mwh") or 0))
+    pr["warnings"] += [*(proc.get("model_warnings") or []), *_factor_warnings(streams)]
+
+
 def compute_installation(inst: dict, ref: ReferenceData, f: Factors) -> dict:
     year = int(inst.get("reporting_year", 2026))
     results, done = [], {}
@@ -301,6 +309,11 @@ def compute_installation(inst: dict, ref: ReferenceData, f: Factors) -> dict:
         pr: dict = {"process_id": proc["id"], "name": proc.get("name"), "cn_code": proc.get("cn_code"),
                     "warnings": [], "error": None}
         try:
+            if not proc.get("cn_code") and proc.get("energy_only"):
+                _utility_result(inst, proc, pr)
+                results.append(pr)
+                done[proc["id"]] = pr
+                continue
             if not proc.get("cn_code"):
                 raise CbamError("Add an output product with a CN code and a quantity to this process.")
             cn = digits(proc["cn_code"])

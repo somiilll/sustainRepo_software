@@ -314,3 +314,14 @@ def test_a_chain_of_bubbled_processes_is_shown_with_the_last_process():
     _mark_bubbled(by_id)
     assert by_id["a"]["bubbled_into"]["process_id"] == "c" and by_id["b"]["bubbled_into"]["process_id"] == "c"
     assert [x["process_id"] for x in by_id["c"]["bubbled_from"]] == ["a", "b"] and "bubbled_into" not in by_id["c"]
+
+
+def test_energy_only_process_is_reported_without_an_error():
+    power = {"id": "pp", "name": "Power Plant", "inputs": [
+        {"id": "f1", "type": "fuel", "fuels": ["Natural Gas"], "data": {"Natural Gas": {"quantity": 1000, "unit": "m3"}}}],
+        "outputs": [{"id": "e1", "type": "electricity", "quantity": 500, "ef": 0.4}]}
+    d = model.derive(inst(power), {"India": 0.7})
+    assert d["processes"][0]["energy_only"] is True
+    d["source_streams"] = [{"process_id": "pp", "kind": "combustion", "months": [{"qty": 100}], "ncv": 40, "ef": 0.05}]
+    res = compute_installation(d, load_reference(), Factors())["processes"][0]
+    assert res["error"] is None and res["utility"] is True and res["stream_emissions"] > 0
