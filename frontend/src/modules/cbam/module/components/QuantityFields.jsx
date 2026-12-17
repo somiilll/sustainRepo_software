@@ -37,6 +37,11 @@ function Tonnes({ io, set, tid }) {
   return (
     <>
       <Num value={io.quantity} onChange={(quantity) => set({ quantity })} placeholder="Tonnes" testid={`${tid}-qty`} /><Unit>t</Unit>
+      {io.use_scope === "partial" && (
+        <>
+          <Num value={io.outside_quantity} onChange={(outside_quantity) => set({ outside_quantity })} placeholder="Used outside the route" w="w-52" testid={`${tid}-outside-qty`} /><Unit>t outside the route</Unit>
+        </>
+      )}
     </>
   );
 }

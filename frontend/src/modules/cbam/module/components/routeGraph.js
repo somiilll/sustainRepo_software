@@ -13,7 +13,18 @@ const flowsIn = (p) => (p.inputs ?? []).filter((i) => i.type === "waste_gas" || 
 
 export const usesOf = (p) => new Set([...requiredOf(p), ...flowsIn(p)]);
 export const makesOf = (p) => new Set([...withProduct(p.outputs).map((o) => o.product_id), ...(p.outputs ?? []).filter((o) => o.type in ENERGY_FLOWS).map((o) => `flow:${o.type}`)]);
-export const sharedProducts = (from, to) => [...makesOf(from)].filter((id) => usesOf(to).has(id));
+const idsOf = (rows, types) => withProduct(rows).filter((r) => types.includes(r.type)).map((r) => r.product_id);
+
+/** A by-product or scrap one process makes that another takes back in as a raw material. It carries no embedded emissions. */
+export const recycledOf = (from, to) => idsOf(from.outputs, ["by_product", "co_product"]).filter((id) => idsOf(to.inputs, ["raw_material"]).includes(id));
+
+/** Products that pass embedded emissions from one process to the next. */
+export const chainOf = (from, to) => [...makesOf(from)].filter((id) => !(id in FLOW_LABELS) && usesOf(to).has(id));
+
+export const sharedProducts = (from, to) => [...new Set([...[...makesOf(from)].filter((id) => usesOf(to).has(id)), ...recycledOf(from, to)])];
+
+const carriesEmissions = (from, to) => chainOf(from, to).length > 0;
+const chainLinks = (route, procOf) => route.links.filter((l) => procOf(l.from) && procOf(l.to) && carriesEmissions(procOf(l.from), procOf(l.to)));
 
 const reaches = (links, start) => {
   const seen = new Set(), todo = [start];
@@ -29,7 +40,7 @@ export function tryLink(route, procOf, from, to, newId) {
   const a = procOf(from), b = procOf(to);
   if (!a || !b || from === to) return { error: "Choose a different process to connect to." };
   if (route.links.some((l) => l.from === from && l.to === to)) return { error: `${a.name} is already connected to ${b.name}.` };
-  if (reaches(route.links, to).has(from)) return { error: `${a.name} → ${b.name} would make a loop.` };
+  if (carriesEmissions(a, b) && reaches(chainLinks(route, procOf), to).has(from)) return { error: `${a.name} → ${b.name} would make a loop of products. Scrap or by-products taken back in as a raw material are allowed to loop.` };
   if (!sharedProducts(a, b).length) return { error: `${a.name} makes nothing that ${b.name} uses as an input.` };
   return { route: { ...route, links: [...route.links, { id: newId(), from, to }] } };
 }
@@ -47,13 +58,15 @@ export function openInputs(route, procOf, node) {
   return [...requiredOf(procOf(node.id))].filter((id) => !fed.has(id));
 }
 
-/** Nodes grouped by how far they are from the start of the route. */
-export function depthGroups(route) {
+/** Nodes grouped by how far they are from the start of the route. Product links decide first. Energy and recycle links count only when they do not close a loop. */
+export function depthGroups(route, procOf) {
+  const usable = chainLinks(route, procOf);
+  route.links.filter((l) => !usable.includes(l) && l.from !== l.to).forEach((l) => { if (!reaches(usable, l.to).has(l.from)) usable.push(l); });
   const depth = {};
   const of = (id, trail = new Set()) => {
     if (depth[id] !== undefined) return depth[id];
     if (trail.has(id)) return 0;
-    const d = Math.max(-1, ...route.links.filter((l) => l.to === id).map((l) => of(l.from, new Set([...trail, id])))) + 1;
+    const d = Math.max(-1, ...usable.filter((l) => l.to === id).map((l) => of(l.from, new Set([...trail, id])))) + 1;
     depth[id] = d;
     return d;
   };

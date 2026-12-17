@@ -273,3 +273,14 @@ def test_intermediate_used_by_several_processes_needs_an_allocation():
     run2 = model.derive({"country": "India", "products": [{"id": "mid", "name": "Mid", "cn_code": "72189110", "type": "intermediate"}],
                          "processes": [run["processes"][0], run["processes"][1], c]})
     assert any("is used by 2 processes" in w for p in run2["processes"] for w in p["model_warnings"])
+
+
+def test_intermediate_partly_used_outside_the_route_keeps_entered_quantities_and_checks_the_total():
+    run = _shared_run()
+    make = run["processes"][0]["outputs"][0]
+    user = run["processes"][1]
+    procs = [{**run["processes"][0], "outputs": [{**make, "use_scope": "partial", "outside_quantity": 20}]},
+             {**user, "inputs": [{**i, "quantity": 999} if i["id"] == "b2" else i for i in user["inputs"]]}]
+    out = model.derive({"country": "India", "products": [{"id": "mid", "name": "Mid", "cn_code": "72189110", "type": "intermediate"}], "processes": procs})
+    assert out["processes"][1]["inputs"][1]["quantity"] == 999
+    assert any("100 t made, but 1019 t is accounted for" in w for w in out["processes"][0]["model_warnings"])

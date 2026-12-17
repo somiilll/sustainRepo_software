@@ -1,4 +1,4 @@
-import { FLOW_LABELS, depthGroups, sharedProducts } from "./routeGraph";
+import { FLOW_LABELS, chainOf, depthGroups, sharedProducts } from "./routeGraph";
 import { createRouter } from "./flowRouter";
 import { processTip, supplyTip, utilityTip } from "./flowTips";
 
@@ -27,7 +27,8 @@ function graphLinks(route, doc) {
     if (!a || !b) return [];
     const products = sharedProducts(a, b);
     const flow = products.find((id) => id in FLOW_LABELS)?.slice(5);
-    const kind = (b.inputs ?? []).find((i) => products.includes(i.product_id) && KIND.includes(i.type))?.type ?? flow ?? "intermediate_product";
+    const chain = chainOf(a, b).length > 0;
+    const kind = (b.inputs ?? []).find((i) => products.includes(i.product_id) && KIND.includes(i.type))?.type ?? flow ?? (chain ? "intermediate_product" : "by_product");
     return [{ from: l.from, to: l.to, kind, products, label: products.map((id) => doc.products.find((p) => p.id === id)?.name ?? FLOW_LABELS[id]).filter(Boolean).join(", ") }];
   });
 }
@@ -37,7 +38,8 @@ function placements(route, doc) {
   const byId = Object.fromEntries(doc.processes.map((p) => [p.id, p]));
   const total = {}, seen = {};
   route.nodes.forEach((n) => { total[n.process_id] = (total[n.process_id] ?? 0) + 1; });
-  return depthGroups(route).map((group, i) => ({
+  const procOf = (nodeId) => byId[route.nodes.find((n) => n.id === nodeId)?.process_id];
+  return depthGroups(route, procOf).map((group, i) => ({
     id: `stage-${i + 1}`, name: `Stage ${i + 1}`,
     items: group.filter((n) => byId[n.process_id]).map((n) => ({ proc: byId[n.process_id], key: n.id, run: seen[n.process_id] = (seen[n.process_id] ?? 0) + 1, runs: total[n.process_id] })),
   })).filter((s) => s.items.length);

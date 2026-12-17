@@ -24,8 +24,11 @@ const GOODS = ["intermediate_product", "precursor_product", "final_product"];
 const isBought = (io) => (io.sources ?? []).includes("purchased");
 
 /** An intermediate product made in this route: its quantity follows from the process that makes it, so it is not asked for. */
-export const isDerivedInput = (io, processes) => io.type === "intermediate_product" && !isBought(io)
-  && processes.some((p) => (p.outputs ?? []).some((o) => o.product_id === io.product_id && GOODS.includes(o.type)));
+export const isDerivedInput = (io, processes) => {
+  if (io.type !== "intermediate_product" || isBought(io)) return false;
+  const makers = processes.flatMap((p) => p.outputs ?? []).filter((o) => o.product_id === io.product_id && GOODS.includes(o.type));
+  return makers.length > 0 && !makers.some((o) => o.use_scope === "partial");
+};
 
 /** A derived intermediate that several processes use needs an allocation % for each. */
 export const isSharedIntermediate = (io, processes) => isDerivedInput(io, processes)

@@ -197,12 +197,12 @@ def _bought(i: dict) -> bool:
     return "purchased" in (i.get("sources") or [])
 
 
-def _made_here_output(processes: list[dict], product_id: str) -> float | None:
-    """Quantity of a product as the process that makes it reports it."""
+def _made_here_output(processes: list[dict], product_id: str) -> tuple[dict, dict] | None:
+    """The process and output row that make a product, when the quantity is given."""
     for proc in reversed(processes):
         for o in proc.get("outputs") or []:
             if o.get("product_id") == product_id and o.get("type") in GOODS and _num(o.get("quantity")):
-                return _num(o["quantity"])
+                return proc, o
     return None
 
 
@@ -225,8 +225,14 @@ def _derived_quantities(inst: dict) -> tuple[dict[str, float], dict[str, list[st
             elif i.get("type") == "intermediate_product":
                 users.setdefault(pid, []).append((proc, i))
     for pid, rows in users.items():
-        made = _made_here_output(processes, pid)
-        if made is None:
+        maker = _made_here_output(processes, pid)
+        if maker is None:
+            continue
+        made = _num(maker[1]["quantity"])
+        if maker[1].get("use_scope") == "partial":
+            used = sum(_num(i.get("quantity")) for _, i in rows) + _num(maker[1].get("outside_quantity"))
+            if abs(used - made) > 0.01 * made:
+                warns.setdefault(maker[0]["id"], []).append(f"'{names.get(pid, 'This product')}': {made:g} t made, but {used:g} t is accounted for (used in the route plus used outside it).")
             continue
         for proc, i in rows:
             if len(rows) == 1:
