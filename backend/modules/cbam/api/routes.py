@@ -90,7 +90,7 @@ async def benchmark_routes(cn: str, user: User = Depends(current_user)):
     for code in filter(None, (c.strip() for c in cn.split(","))):
         opts = route_options(ref, code)
         if opts:
-            out[code] = [{"value": o, "label": f"{o} {ROUTE_LABELS.get(o, '')}".strip()} for o in opts]
+            out[code] = [{"value": o, "label": ROUTE_LABELS.get(o, f"Route {o}")} for o in opts]
     return out
 
 
