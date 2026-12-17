@@ -42,10 +42,11 @@ def _goods_fields(proc: dict, products: dict) -> tuple[dict, list[str]]:
 def _fuel_streams(proc_id: str, i: dict) -> list[dict]:
     """One combustion stream for each fuel chosen on a fuel input. Quantity, unit and own NCV/EF are in i['data'][fuel]."""
     out = []
+    own = i.get("ef_source") != "ipcc_defra"
     for fuel in i.get("fuels") or []:
         d = (i.get("data") or {}).get(fuel, {})
         out.append({"id": f"{i['id']}:{fuel}", "process_id": proc_id, "name": fuel, "fuel": fuel, "kind": "combustion", "unit": d.get("unit") or "t",
-                    "ncv": d.get("ncv"), "ef": d.get("ef"), "of": 1.0, "derived": True, "months": [{"month": "annual", "qty": _num(d.get("quantity"))}]})
+                    "ncv": d.get("ncv") if own else None, "ef": d.get("ef") if own else None, "of": 1.0, "derived": True, "months": [{"month": "annual", "qty": _num(d.get("quantity"))}]})
     return out
 
 
@@ -67,6 +68,8 @@ def _precursor(proc_id: str, i: dict, products: dict, producer: dict, warns: lis
     made_here = not sources or any(x.startswith("self") for x in sources)
     if made_here and producer.get(prod["id"]) not in (None, proc_id):
         row["internal_from"] = producer[prod["id"]]
+    elif "purchased" in sources and i.get("data_basis") == "verified":
+        row.update(basis="verified", see_direct=_num(i.get("see_direct")), see_indirect=_num(i.get("see_indirect")), sefa=_num(i.get("sefa")))
     return row
 
 
@@ -75,8 +78,8 @@ def _energy_fields(proc: dict, grid_ef: dict, country: str | None) -> dict:
     inputs, outputs = proc.get("inputs") or [], proc.get("outputs") or []
     elec: Pairs = []
     for i in (x for x in inputs if x.get("type") == "electricity"):
-        ef = i.get("ef")
-        if ef in (None, "") and i.get("source", "grid") == "grid":
+        ef = None if i.get("ef_source") == "cea" else i.get("ef")
+        if ef in (None, "") and (i.get("ef_source") == "cea" or i.get("source", "grid") == "grid"):
             ef = grid_ef.get(country)
         elec.append((_num(i.get("quantity")), _num(ef)))
     heat_in: Pairs = [(_num(i.get("quantity")), _num(i.get("ef"))) for i in inputs if i.get("type") == "heat"]

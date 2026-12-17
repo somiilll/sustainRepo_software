@@ -153,3 +153,29 @@ def test_refresh_resets_a_row_whose_type_changed():
     run = {"processes": [{"id": "p", "name": "P", "inputs": [{"id": "r", "type": "fuel", "quantity": 4}], "outputs": []}]}
     inst = {"name": "A", "processes": [{"id": "p", "name": "P", "inputs": [{"id": "r", "type": "heat", "quantity": 99}], "outputs": []}]}
     assert model.refresh_structure(run, inst)["processes"][0]["inputs"] == [{"id": "r", "type": "heat"}]
+
+
+def _eaf_with(**patch):
+    p = {**EAF, "inputs": [{**i, **patch.get(i["id"], {})} for i in EAF["inputs"]]}
+    return model.derive(inst(p), {"India": 0.7})
+
+
+def test_electricity_cea_uses_grid_factor_and_own_uses_entered_factor():
+    cea = _eaf_with(i2={"source": "private", "ef_source": "cea", "ef": 0.1})["processes"][0]
+    assert cea["ef_el"] == 0.7
+    own = _eaf_with(i2={"ef_source": "own", "ef": 0.9})["processes"][0]
+    assert own["ef_el"] == 0.9
+
+
+def test_fuel_ipcc_defra_ignores_own_factors():
+    data = {"Natural Gas": {"quantity": 1000, "unit": "m3", "ncv": 0.03, "ef": 56}}
+    own = _eaf_with(i1={"ef_source": "own", "data": data})["source_streams"][0]
+    lib = _eaf_with(i1={"ef_source": "ipcc_defra", "data": data})["source_streams"][0]
+    assert (own["ncv"], own["ef"]) == (0.03, 56) and (lib["ncv"], lib["ef"]) == (None, None)
+
+
+def test_purchased_precursor_uses_supplier_data_only_when_chosen():
+    buy = {"sources": ["purchased"], "see_direct": 1.5, "see_indirect": 0.2, "sefa": 0.1}
+    row = _eaf_with(i4={**buy, "data_basis": "verified"})["precursors"][0]
+    assert (row["basis"], row["see_direct"], row["see_indirect"], row["sefa"]) == ("verified", 1.5, 0.2, 0.1)
+    assert _eaf_with(i4={**buy, "data_basis": "default"})["precursors"][0]["basis"] == "default"
