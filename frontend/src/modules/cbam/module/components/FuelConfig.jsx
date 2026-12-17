@@ -56,11 +56,11 @@ function OwnParameters({ d, method, set, tid }) {
   );
 }
 
-function FuelParameters({ fuel, d, own, method, set, tid }) {
+function FuelParameters({ fuel, d, own, custom, method, set, tid }) {
   return (
-    <ConfigField label={fuel} hint={own ? "Own parameters" : "Factor from IPCC / DEFRA"}>
+    <ConfigField label={fuel} hint={custom ? "Custom fuel: enter its own parameters" : own ? "Own parameters" : "Factor from IPCC / DEFRA"}>
       <div className="flex flex-wrap items-end gap-x-5 gap-y-3" data-testid={`${tid}-fuel-${fuel}`}>
-        {own && <OwnParameters d={d} method={method} set={set} tid={`${tid}-${fuel}`} />}
+        {(own || custom) && <OwnParameters d={d} method={method} set={set} tid={`${tid}-${fuel}`} />}
         <Mini label="Biomass share (optional)">
           <Num value={d.biomass_pct} onChange={(biomass_pct) => set({ biomass_pct: biomass_pct === "" ? "" : Math.min(100, biomass_pct) })} placeholder="0" w="w-24" testid={`${tid}-${fuel}-biomass`} />
           <span className="text-sm text-slate-400">%</span>
@@ -78,9 +78,11 @@ function FuelParameters({ fuel, d, own, method, set, tid }) {
 /** Where a fuel's emission factor comes from, how an own factor is calculated, and any biomass share. */
 export function FuelConfig({ io, set, tid }) {
   const own = io.ef_source === "own";
+  const custom = io.custom_fuels ?? [];
   const method = io.calc_method ?? "ncv_ef";
   const setFuel = (fuel, patch) => set({ data: { ...io.data, [fuel]: { ...io.data?.[fuel], ...patch } } });
   const withoutOwn = (unit) => Object.fromEntries((io.fuels ?? []).map((f) => {
+    if (custom.includes(f)) return [f, io.data?.[f] ?? {}];
     const kept = Object.fromEntries(Object.entries(io.data?.[f] ?? {}).filter(([k]) => !OWN_KEYS.includes(k)));
     return [f, unit && !MASS_UNITS.includes(kept.unit) ? { ...kept, unit } : kept];
   }));
@@ -91,13 +93,13 @@ export function FuelConfig({ io, set, tid }) {
       <ConfigField label="Emission factor" hint="Used to convert consumption to emissions">
         <Segmented value={io.ef_source} options={FUEL_FACTORS} tid={`${tid}-ef-source`} onChange={pickSource} />
       </ConfigField>
-      {own && (
+      {(own || custom.length > 0) && (
         <ConfigField label="Calculation method" hint="Mass balance uses the carbon in the fuel and needs the quantity in kg, g or t">
           <Segmented value={method} options={FUEL_METHODS} tid={`${tid}-calc-method`} onChange={pickMethod} />
         </ConfigField>
       )}
       {(io.fuels ?? []).map((fuel) => (
-        <FuelParameters key={fuel} fuel={fuel} d={io.data?.[fuel] ?? {}} own={own} method={method} set={(patch) => setFuel(fuel, patch)} tid={tid} />
+        <FuelParameters key={fuel} fuel={fuel} d={io.data?.[fuel] ?? {}} own={own} custom={custom.includes(fuel)} method={method} set={(patch) => setFuel(fuel, patch)} tid={tid} />
       ))}
     </>
   );

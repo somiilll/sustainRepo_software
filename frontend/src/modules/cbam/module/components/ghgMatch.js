@@ -23,6 +23,6 @@ export function inCalendarYear(period, year) {
 export function ghgMatches(io, records, year) {
   const matching = records.filter((r) => CATEGORY[io.type].test(r.category ?? ""));
   const group = (label, rows) => ({ label, records: rows.filter((r) => inCalendarYear(r.period, year)), other: [...new Set(rows.filter((r) => !inCalendarYear(r.period, year)).map((r) => r.period))] });
-  if (io.type === "fuel") return (io.fuels ?? []).map((fuel) => group(fuel, matching.filter((r) => near(r.sub_category, fuel))));
+  if (io.type === "fuel") return (io.fuels ?? []).filter((fuel) => !(io.custom_fuels ?? []).includes(fuel)).map((fuel) => group(fuel, matching.filter((r) => near(r.sub_category, fuel))));
   return [group(io.type === "electricity" ? "Purchased electricity" : "Purchased heat", matching)];
 }

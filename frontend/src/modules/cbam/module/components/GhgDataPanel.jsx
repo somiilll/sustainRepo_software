@@ -5,9 +5,11 @@ import { ghgMatches } from "./ghgMatch";
 /** The facility's GHG records for the calendar year behind an allocated input, with this process's share. */
 export function GhgDataPanel({ io, records, year, tid }) {
   const pct = Number(io.allocation_pct) || 0;
+  const groups = ghgMatches(io, records, year);
+  if (!groups.length) return null;
   return (
     <div className="mb-3 ml-1 space-y-1.5 rounded-lg bg-sky-50/60 px-3 py-2" data-testid={`${tid}-ghg`}>
-      {ghgMatches(io, records, year).map((g) => {
+      {groups.map((g) => {
         const total = g.records.reduce((n, r) => n + (Number(r.tco2e) || 0), 0);
         return (
           <div key={g.label} className="flex flex-wrap items-center gap-2 text-xs text-slate-700" data-testid={`${tid}-ghg-${g.label}`}>

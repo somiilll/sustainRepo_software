@@ -224,3 +224,10 @@ def test_purchased_precursor_carbon_joins_the_mass_balance():
     streams = _eaf_with(i4={"sources": ["purchased"], "carbon_pct": 5.2})["source_streams"]
     assert [(s["kind"], s["carbon_content"], s["months"][0]["qty"]) for s in streams if s["id"] == "i4:carbon"] == [("mass_balance", pytest.approx(0.052), 20.0)]
     assert not [s for s in _eaf_with(i4={"carbon_pct": 5.2})["source_streams"] if s["id"] == "i4:carbon"]
+
+
+def test_custom_fuel_always_uses_its_own_parameters():
+    d = _eaf_with(i1={"ef_source": "ipcc_defra", "fuels": ["Natural Gas", "Pet coke mix"], "custom_fuels": ["Pet coke mix"],
+                      "data": {"Natural Gas": {"quantity": 5, "ncv": 9, "ef": 9}, "Pet coke mix": {"quantity": 5, "unit": "t", "ncv": 0.03, "ef": 90}}})
+    by_fuel = {s["fuel"]: s for s in d["source_streams"] if s.get("fuel")}
+    assert (by_fuel["Natural Gas"]["ncv"], by_fuel["Natural Gas"]["ef"]) == (None, None) and (by_fuel["Pet coke mix"]["ncv"], by_fuel["Pet coke mix"]["ef"]) == (0.03, 90)

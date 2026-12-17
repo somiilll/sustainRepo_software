@@ -338,8 +338,8 @@ async def get_installation(inst_id: str, user: User = Depends(current_user)):
 
 
 @router.get("/ef/fuels")
-async def ef_fuels(q: str = "", stationary: bool = False, limit: int = 30, user: User = Depends(current_user)):
-    return await ef_resolver.list_fuels(user.org_id, q, min(limit, 500), stationary)
+async def ef_fuels(q: str = "", stationary: bool = False, limit: int = 30, library_only: bool = False, user: User = Depends(current_user)):
+    return await ef_resolver.list_fuels(user.org_id, q, min(limit, 500), stationary, library_only)
 
 
 @router.get("/reference/cn-codes")

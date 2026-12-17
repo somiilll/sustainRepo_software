@@ -17,8 +17,9 @@ const Row = ({ label, kind, tid, children }) => (
 
 function FuelRows({ io, streams, set, tid, groups }) {
   if (!io.fuels?.length) return <Row label="Fuel" kind="Choose fuels in the Processes tab" tid={tid} />;
-  const units = io.ef_source === "own" && io.calc_method === "mass_balance" ? MASS_UNITS : UNITS;
   return io.fuels.map((fuel) => {
+    const own = io.ef_source === "own" || (io.custom_fuels ?? []).includes(fuel);
+    const units = own && io.calc_method === "mass_balance" ? MASS_UNITS : UNITS;
     const setFuel = (patch) => set({ data: { ...io.data, [fuel]: { ...io.data?.[fuel], ...patch } } });
     return (
       <Row key={fuel} label={fuel} kind="Fuel" tid={`${tid}-${fuel}`}>

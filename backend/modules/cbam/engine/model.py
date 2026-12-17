@@ -78,12 +78,11 @@ def _biomass_share(fuel: str, d: dict, warns: list[str]) -> float:
 def _fuel_streams(proc_id: str, i: dict, warns: list[str]) -> list[dict]:
     """One stream for each fuel chosen on a fuel input. Quantity, unit and any own parameters are in i['data'][fuel]."""
     out = []
-    own = i.get("ef_source") != "ipcc_defra"
     for fuel in i.get("fuels") or []:
         d = (i.get("data") or {}).get(fuel, {})
         unit = d.get("unit") or "t"
         params = {"kind": "combustion", "ncv": None, "ef": None, "of": 1.0}
-        if own:
+        if i.get("ef_source") != "ipcc_defra" or fuel in (i.get("custom_fuels") or []):
             params = _own_parameters(d, i.get("calc_method") or "ncv_ef", unit)
             if params is None:
                 warns.append(f"Fuel '{fuel}': a unit you chose does not fit the quantity unit '{unit}'. The parameter is not used.")
@@ -187,7 +186,7 @@ def derive(inst: dict, grid_ef: dict | None = None) -> dict:
     return {"processes": processes, "source_streams": streams, "precursors": precursors}
 
 
-STRUCTURE_KEYS = ("id", "type", "product_id", "fuels", "source", "sources")
+STRUCTURE_KEYS = ("id", "type", "product_id", "fuels", "custom_fuels", "source", "sources")
 
 
 def _refresh_rows(fresh: list[dict], old: list[dict]) -> list[dict]:

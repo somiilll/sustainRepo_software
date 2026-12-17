@@ -108,14 +108,15 @@ async def resolve(org_id: str, fuel: str, unit: str, country: str | None = None)
     return out
 
 
-async def list_fuels(org_id: str, q: str = "", limit: int = 30, stationary: bool = False) -> list[str]:
+async def list_fuels(org_id: str, q: str = "", limit: int = 30, stationary: bool = False, library_only: bool = False) -> list[str]:
     rx = {"$regex": re.escape(q.strip()), "$options": "i"} if q.strip() else {"$exists": True}
     custom = {"is_custom": True, "organization_id": org_id, "sub_category": rx}
     library = {"fuel_name": rx, "calorific_value": {"$ne": None}, "emission_factor_co2": {"$ne": None}}
     if stationary:
         custom["category"] = STATIONARY
         library["$or"] = [{"category": STATIONARY}, {"categories": STATIONARY}]
-    names = {n.strip() for n in [*await host_db.emission_factors.distinct("sub_category", custom), *await host_db.fuel_database.distinct("fuel_name", library)]
+    own = [] if library_only else await host_db.emission_factors.distinct("sub_category", custom)
+    names = {n.strip() for n in [*own, *await host_db.fuel_database.distinct("fuel_name", library)]
              if n and "\n" not in n and len(n) < 60}
     return sorted(names, key=str.lower)[:limit]
 
