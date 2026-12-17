@@ -1,5 +1,7 @@
 """Products + process inputs/outputs -> the fields the calculation reads (source streams, precursors, heat, electricity, CN code, activity level)."""
 
+from . import units
+
 GOODS = ("intermediate_product", "precursor_product", "final_product")
 PRECURSOR_INPUTS = ("intermediate_product", "precursor_product")
 ENERGY_KEYS = ("heat_imp_tj", "ef_heat_imp", "heat_exp_tj", "ef_heat_exp", "wg_exp_tj", "el_prod_em", "el_mwh", "ef_el", "other_direct_em")
@@ -39,14 +41,50 @@ def _goods_fields(proc: dict, products: dict) -> tuple[dict, list[str]]:
     return {"cn_code": first.get("cn_code") or "", "activity_level_t": _num(goods[0].get("quantity"))}, warns
 
 
-def _fuel_streams(proc_id: str, i: dict) -> list[dict]:
-    """One combustion stream for each fuel chosen on a fuel input. Quantity, unit and own NCV/EF are in i['data'][fuel]."""
+def _num_or_none(v) -> float | None:
+    return None if v in (None, "") else float(v)
+
+
+def _own_parameters(d: dict, mass_balance: bool, unit: str) -> dict | None:
+    """ncv, ef, of, carbon_content for one fuel the user gave own values for, in the activity unit. None when a unit does not fit."""
+    if mass_balance:
+        cc = _num_or_none(d.get("carbon_content"))
+        cc = None if cc is None else units.per_activity_unit(cc, units.CARBON_CONTENT, d.get("cc_unit"), unit)
+        return None if cc is None and d.get("carbon_content") not in (None, "") else {"kind": "mass_balance", "carbon_content": cc}
+    ef, ef_unit = _num_or_none(d.get("ef")), d.get("ef_unit") or "tCO2/TJ"
+    if ef_unit in units.EF_PER_ACTIVITY:
+        ef = None if ef is None else units.per_activity_unit(ef, units.EF_PER_ACTIVITY, ef_unit, unit)
+        return None if ef is None and d.get("ef") not in (None, "") else {"kind": "combustion", "ncv": 1.0, "ef": ef, "of": _num_or_none(d.get("of")) or 1.0}
+    ncv = _num_or_none(d.get("ncv"))
+    ncv = None if ncv is None else units.per_activity_unit(ncv, units.NCV, d.get("ncv_unit"), unit)
+    if ncv is None and d.get("ncv") not in (None, ""):
+        return None
+    return {"kind": "combustion", "ncv": ncv, "ef": None if ef is None else ef * units.EF_PER_ENERGY[ef_unit], "of": _num_or_none(d.get("of")) or 1.0}
+
+
+def _biomass_share(fuel: str, d: dict, warns: list[str]) -> float:
+    share = min(1.0, max(0.0, _num(d.get("biomass_pct")) / 100))
+    if share and d.get("biomass_criteria") != "met":
+        warns.append(f"Fuel '{fuel}': the biomass share is counted as fossil until you confirm the sustainability criteria are met.")
+        return 0.0
+    return share
+
+
+def _fuel_streams(proc_id: str, i: dict, warns: list[str]) -> list[dict]:
+    """One stream for each fuel chosen on a fuel input. Quantity, unit and any own parameters are in i['data'][fuel]."""
     out = []
     own = i.get("ef_source") != "ipcc_defra"
     for fuel in i.get("fuels") or []:
         d = (i.get("data") or {}).get(fuel, {})
-        out.append({"id": f"{i['id']}:{fuel}", "process_id": proc_id, "name": fuel, "fuel": fuel, "kind": "combustion", "unit": d.get("unit") or "t",
-                    "ncv": d.get("ncv") if own else None, "ef": d.get("ef") if own else None, "of": 1.0, "derived": True, "months": [{"month": "annual", "qty": _num(d.get("quantity"))}]})
+        unit = d.get("unit") or "t"
+        params = {"kind": "combustion", "ncv": None, "ef": None, "of": 1.0}
+        if own:
+            params = _own_parameters(d, i.get("calc_method") == "mass_balance", unit)
+            if params is None:
+                warns.append(f"Fuel '{fuel}': a unit you chose does not fit the quantity unit '{unit}'. The parameter is not used.")
+                params = {"kind": "mass_balance", "carbon_content": None} if i.get("calc_method") == "mass_balance" else {"kind": "combustion", "ncv": None, "ef": None, "of": 1.0}
+        out.append({"id": f"{i['id']}:{fuel}", "process_id": proc_id, "name": fuel, "fuel": fuel, "unit": unit, "derived": True,
+                    "biomass_fraction": _biomass_share(fuel, d, warns), "months": [{"month": "annual", "qty": _num(d.get("quantity"))}], **params})
     return out
 
 
@@ -109,7 +147,7 @@ def derive(inst: dict, grid_ef: dict | None = None) -> dict:
         for i in proc.get("inputs") or []:
             kind = i.get("type")
             if kind == "fuel":
-                streams.extend(_fuel_streams(proc["id"], i))
+                streams.extend(_fuel_streams(proc["id"], i, warns))
             elif kind == "raw_material" and i.get("carbon_content") not in (None, ""):
                 streams.append(_carbon_stream(proc["id"], i, products))
             elif kind in PRECURSOR_INPUTS and i.get("product_id") in products:

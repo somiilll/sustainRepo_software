@@ -179,3 +179,27 @@ def test_purchased_precursor_uses_supplier_data_only_when_chosen():
     row = _eaf_with(i4={**buy, "data_basis": "verified"})["precursors"][0]
     assert (row["basis"], row["see_direct"], row["see_indirect"], row["sefa"]) == ("verified", 1.5, 0.2, 0.1)
     assert _eaf_with(i4={**buy, "data_basis": "default"})["precursors"][0]["basis"] == "default"
+
+
+def _fuel(**patch):
+    base = {"quantity": 2, "unit": "kg", **patch.pop("data", {})}
+    return _eaf_with(i1={"ef_source": "own", "fuels": ["Plastic"], "data": {"Plastic": base}, **patch})
+
+
+def test_own_fuel_units_are_converted_to_the_quantity_unit():
+    s = _fuel(data={"ncv": 40, "ncv_unit": "GJ/t", "ef": 75, "ef_unit": "kgCO2/GJ"})["source_streams"][0]
+    assert s["ncv"] == pytest.approx(40e-3 * 1e-3) and s["ef"] == 75
+    per_t = _fuel(data={"ef": 2.5, "ef_unit": "kgCO2/kg"})["source_streams"][0]
+    assert (per_t["ncv"], per_t["ef"]) == (1.0, pytest.approx(2.5e-3))
+
+
+def test_own_fuel_unit_that_does_not_fit_warns():
+    d = _fuel(data={"ncv": 40, "ncv_unit": "MJ/L", "ef": 70})
+    assert d["source_streams"][0]["ncv"] is None and any("does not fit" in w for w in d["processes"][0]["model_warnings"])
+
+
+def test_fuel_by_mass_balance_and_biomass_share():
+    s = _fuel(calc_method="mass_balance", data={"carbon_content": 60, "cc_unit": "%", "biomass_pct": 25, "biomass_criteria": "met"})["source_streams"][0]
+    assert (s["kind"], s["carbon_content"], s["biomass_fraction"]) == ("mass_balance", pytest.approx(0.6e-3), 0.25)
+    pending = _fuel(data={"ncv": 0.03, "ef": 56, "biomass_pct": 25})
+    assert pending["source_streams"][0]["biomass_fraction"] == 0 and any("biomass" in w for w in pending["processes"][0]["model_warnings"])

@@ -174,7 +174,7 @@ def _stream_emissions(s: dict) -> float:
         ncv = m.get("ncv") if m.get("ncv_override") else s.get("ncv")
         total += calc.source_stream_emissions(s.get("kind", "combustion"), float(qty), ncv, s.get("ef"),
                                               s.get("of", 1.0), s.get("carbon_content"))
-    return total
+    return total * (1 - float(s.get("biomass_fraction") or 0))
 
 
 STREAM_PARAMETERS = {"combustion": {"ncv": "NCV", "ef": "EF"}, "process": {"ef": "EF"}, "mass_balance": {"carbon_content": "carbon content"}}
