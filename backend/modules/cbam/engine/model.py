@@ -128,7 +128,7 @@ def _precursor(proc_id: str, i: dict, products: dict, producer: dict, warns: lis
         warns.append(f"Product '{prod.get('name')}' has no CN code. It is counted as 0.")
         return None
     row = {"id": i["id"], "process_id": proc_id, "name": prod.get("name"), "cn_code": prod["cn_code"], "mass_t": _num(i.get("quantity")),
-           "basis": "default", "country": "", "derived": True}
+           "basis": "default", "country": "", "derived": True, "bubble": bool(i.get("bubble"))}
     sources = i.get("sources") or []
     made_here = not sources or any(x.startswith("self") for x in sources)
     if made_here and producer.get(prod["id"]) not in (None, proc_id):
@@ -199,21 +199,26 @@ def _bought(i: dict) -> bool:
 
 
 def _made_here_output(processes: list[dict], product_id: str) -> tuple[dict, dict] | None:
-    """The process and output row that make a product, when the quantity is given."""
+    """The process and output row that make a product. A row with a quantity is preferred."""
+    found = None
     for proc in reversed(processes):
         for o in proc.get("outputs") or []:
-            if o.get("product_id") == product_id and o.get("type") in GOODS and _num(o.get("quantity")):
-                return proc, o
-    return None
+            if o.get("product_id") == product_id and o.get("type") in GOODS:
+                if _num(o.get("quantity")):
+                    return proc, o
+                found = found or (proc, o)
+    return found
 
 
-def _derived_quantities(inst: dict) -> tuple[dict[str, float], dict[str, list[str]]]:
+def _derived_quantities(inst: dict) -> tuple[dict[str, float], dict[str, list[str]], set[str], dict[str, float]]:
     """Quantities the user does not enter for each process. A raw material or bought precursor is entered once for the run and split by allocation %.
     An intermediate product made in the route is the quantity its maker reports, split the same way when several processes use it."""
     processes, shared = inst.get("processes", []), inst.get("shared_quantities") or {}
     names = {p.get("id"): p.get("name") for p in inst.get("products", [])}
     out: dict[str, float] = {}
     warns: dict[str, list[str]] = {}
+    bubbled: set[str] = set()
+    placeholders: dict[str, float] = {}
     users: dict[str, list[tuple[dict, dict]]] = {}
     for proc in processes:
         for i in proc.get("inputs") or []:
@@ -229,10 +234,14 @@ def _derived_quantities(inst: dict) -> tuple[dict[str, float], dict[str, list[st
         maker = _made_here_output(processes, pid)
         if maker is None:
             continue
-        made = _num(maker[1]["quantity"])
+        made = _num(maker[1].get("quantity"))
+        if not made and maker[1].get("type") == "intermediate_product" and maker[1].get("use_scope") != "partial":
+            made = placeholders[maker[1]["id"]] = 1.0
+            bubbled.update(i["id"] for _, i in rows)
+            warns.setdefault(maker[0]["id"], []).append(f"No quantity is entered for '{names.get(pid, 'this product')}', so all its emissions pass to the process that uses it (bubble approach). Its own SEE per tonne is not meaningful, and its SEFA is left out.")
         if maker[1].get("use_scope") == "partial":
             used = sum(_num(i.get("quantity")) for _, i in rows) + _num(maker[1].get("outside_quantity"))
-            if abs(used - made) > 0.01 * made:
+            if made and abs(used - made) > 0.01 * made:
                 warns.setdefault(maker[0]["id"], []).append(f"'{names.get(pid, 'This product')}': {made:g} t made, but {used:g} t is accounted for (used in the route plus used outside it).")
             continue
         for proc, i in rows:
@@ -242,7 +251,7 @@ def _derived_quantities(inst: dict) -> tuple[dict[str, float], dict[str, list[st
                 out[i["id"]] = made * _num(i["allocation_pct"]) / 100
             else:
                 warns.setdefault(proc["id"], []).append(f"'{names.get(pid, 'This product')}' is used by {len(rows)} processes. Set its allocation % in Configure data so the quantity can be split.")
-    return out, warns
+    return out, warns, bubbled, placeholders
 
 
 def derive(inst: dict, grid_ef: dict | None = None) -> dict:
@@ -252,13 +261,13 @@ def derive(inst: dict, grid_ef: dict | None = None) -> dict:
                 if o.get("product_id") and o.get("type") in GOODS}
     streams, precursors, processes = [], [], []
     over_allocated = _allocation_warnings(inst.get("processes", []), products)
-    quantities, split_warnings = _derived_quantities(inst)
+    quantities, split_warnings, bubbled, placeholders = _derived_quantities(inst)
     for proc in inst.get("processes", []):
         if "inputs" not in proc and "outputs" not in proc:
             processes.append(proc)
             continue
-        proc = {**proc, "inputs": [{**i, "quantity": quantities.get(i.get("id"), i.get("quantity"))} for i in proc.get("inputs") or []]}
-        goods, warns = _goods_fields(proc, products)
+        proc = {**proc, "inputs": [{**i, "quantity": quantities.get(i.get("id"), i.get("quantity")), **({"bubble": True} if i.get("id") in bubbled else {})} for i in proc.get("inputs") or []]}
+        goods, warns = _goods_fields({**proc, "outputs": [{**o, "quantity": placeholders.get(o.get("id"), o.get("quantity"))} for o in proc.get("outputs") or []]}, products)
         warns.extend([*over_allocated.get(proc["id"], []), *split_warnings.get(proc["id"], [])])
         for i in proc.get("inputs") or []:
             kind = i.get("type")

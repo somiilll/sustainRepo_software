@@ -289,3 +289,16 @@ def test_intermediate_partly_used_outside_the_route_keeps_entered_quantities_and
 def test_own_electricity_factor_is_converted_to_tco2_per_mwh():
     assert _eaf_with(i2={"ef_source": "own", "ef": 800, "ef_unit": "kgCO2/MWh"})["processes"][0]["ef_el"] == 0.8
     assert _eaf_with(i2={"ef_source": "own", "ef": 0.9})["processes"][0]["ef_el"] == 0.9
+
+
+def test_intermediate_without_a_quantity_is_bubbled_into_the_process_that_uses_it():
+    run = _shared_run()
+    make = run["processes"][0]["outputs"][0]
+    procs = [{**run["processes"][0], "outputs": [{**make, "quantity": None}]}, run["processes"][1]]
+    out = model.derive({"country": "India", "products": [{"id": "mid", "name": "Mid", "cn_code": "72189110", "type": "intermediate"}, {"id": "fin", "name": "Fin", "cn_code": "72189980", "type": "final"}], "processes": procs})
+    maker, user = out["processes"]
+    assert maker["activity_level_t"] == 1.0
+    assert maker["outputs"][0]["quantity"] is None
+    assert user["inputs"][1]["bubble"] and user["inputs"][1]["quantity"] == 1.0
+    assert any("bubble approach" in w for w in maker["model_warnings"])
+    assert [p["bubble"] for p in out["precursors"]] == [True]

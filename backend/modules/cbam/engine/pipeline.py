@@ -204,6 +204,9 @@ def _precursor_inputs(precs: list[dict], year: int, ref: ReferenceData, f: Facto
                 raise CbamError(f"The process that makes '{p.get('name')}' has an error or is part of a loop. Fix it first.")
             see_dir, see_indir, sefa = up["see_direct"], up["see_indirect"], up["sefa"]
             row["note"] = "Made in this installation: SEE and SEFA of the upstream process"
+            if p.get("bubble"):
+                sefa = 0.0
+                row["note"] = "Made in this installation and fully used here: all emissions of the upstream process pass on (bubble approach). Its SEFA is left out."
         elif p.get("is_scrap") or cn.startswith("7204"):  # scrap is not a CBAM good: zero embedded emissions (Guidance 5d, footnote 10); its carbon stays in the mass balance
             see_dir = see_indir = sefa = 0.0
             row["note"] = "Scrap: zero embedded emissions. Carbon in scrap belongs in the mass balance."
