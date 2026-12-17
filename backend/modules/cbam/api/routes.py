@@ -14,7 +14,7 @@ from ..core.auth import User, current_user, require_role
 from ..engine.factors import Factors
 from ..engine import ef_resolver, model
 from ..engine.guards import CbamError
-from ..engine.lookups import lookup_benchmark, lookup_dv, sector_of
+from ..engine.lookups import ROUTE_LABELS, lookup_benchmark, lookup_dv, route_options, sector_of
 from ..engine.pipeline import compute_import_line, compute_installation
 from ..engine.projection import project
 from ..reference.loader import OTHER, SECTORS, digits, load_reference
@@ -79,6 +79,18 @@ async def bm_search(q: str = "", user: User = Depends(current_user)):
                         "col_a": [o.__dict__ for o in r.col_a], "col_b": [o.__dict__ for o in r.col_b]})
         if len(out) >= 300:
             break
+    return out
+
+
+@router.get("/reference/benchmark-routes")
+async def benchmark_routes(cn: str, user: User = Depends(current_user)):
+    """For comma-separated CN codes: the routes a benchmark depends on, only for codes where it does."""
+    ref = load_reference()
+    out = {}
+    for code in filter(None, (c.strip() for c in cn.split(","))):
+        opts = route_options(ref, code)
+        if opts:
+            out[code] = [{"value": o, "label": f"{o} {ROUTE_LABELS.get(o, '')}".strip()} for o in opts]
     return out
 
 

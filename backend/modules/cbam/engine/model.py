@@ -263,6 +263,7 @@ def derive(inst: dict, grid_ef: dict | None = None) -> dict:
     streams, precursors, processes = [], [], []
     over_allocated = _allocation_warnings(inst.get("processes", []), products)
     quantities, split_warnings, bubbled, placeholders = _derived_quantities(inst)
+    route_of = {n.get("process_id"): r["benchmark_route"] for r in inst.get("routes") or [] if r.get("benchmark_route") for n in r.get("nodes") or []}
     for proc in inst.get("processes", []):
         if "inputs" not in proc and "outputs" not in proc:
             processes.append(proc)
@@ -281,7 +282,7 @@ def derive(inst: dict, grid_ef: dict | None = None) -> dict:
                 if row:
                     precursors.append(row)
                 streams.extend(filter(None, [_purchased_carbon_stream(proc["id"], i, products)]))
-        processes.append({**{k: v for k, v in proc.items() if k not in ENERGY_KEYS}, **goods,
+        processes.append({**{k: v for k, v in proc.items() if k not in ENERGY_KEYS}, **goods, **({"route": route_of[proc["id"]]} if proc["id"] in route_of else {}),
                           **_energy_fields(proc, grid_ef or {}, inst.get("country")), "model_warnings": warns})
     return {"processes": processes, "source_streams": streams, "precursors": precursors}
 

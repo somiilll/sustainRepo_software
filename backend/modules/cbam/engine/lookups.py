@@ -109,8 +109,15 @@ def _pick(options: list[BMOption], route: str | None, year: int) -> BMOption:
     raise CbamError(f"Benchmark needs a production route; options: {[o.indicator for o in options]}, given {route!r}")
 
 
-def lookup_benchmark(ref: ReferenceData, cn, column: str, route: str | None, year: int) -> tuple[float, str]:
-    """column 'A' = process-only BM* (actual data); 'B' = whole-chain default BM."""
+ROUTE_LABELS = {
+    "(C)": "Carbon steel: blast furnace + basic oxygen furnace", "(D)": "Carbon steel: direct reduced iron + electric arc furnace",
+    "(E)": "Carbon steel: electric arc furnace, scrap-based", "(F)": "Low alloy steel: blast furnace + basic oxygen furnace",
+    "(G)": "Low alloy steel: direct reduced iron + electric arc furnace", "(H)": "Low alloy steel: electric arc furnace, scrap-based",
+    "(J)": "High alloy steel: electric arc furnace", "(K)": "Primary aluminium (electrolysis)", "(L)": "Secondary aluminium (remelted scrap)",
+}
+
+
+def _bm_row(ref: ReferenceData, cn):
     code = digits(cn).ljust(8, "0")[:8]
     row = ref.bm.get(code)
     if row is None:  # fall back to the first 8-digit code under this heading
@@ -118,5 +125,21 @@ def lookup_benchmark(ref: ReferenceData, cn, column: str, route: str | None, yea
         if not cands:
             raise CbamError(f"No CBAM benchmark for CN {code}")
         row = cands[0]
+    return row
+
+
+def route_options(ref: ReferenceData, cn) -> list[str]:
+    """Route letters the benchmark of this CN code can depend on. Empty when it has one benchmark."""
+    try:
+        row = _bm_row(ref, cn)
+    except CbamError:
+        return []
+    letters = sorted({_parts(o.indicator)[0] for o in row.col_a + row.col_b} - {""})
+    return letters if len(letters) > 1 else []
+
+
+def lookup_benchmark(ref: ReferenceData, cn, column: str, route: str | None, year: int) -> tuple[float, str]:
+    """column 'A' = process-only BM* (actual data); 'B' = whole-chain default BM."""
+    row = _bm_row(ref, cn)
     opt = _pick(row.col_a if column == "A" else row.col_b, route, year)
     return opt.value, opt.indicator

@@ -30,7 +30,7 @@ export function ProductionRouteTab({ doc, upd, dirty }) {
       {!route ? <Empty icon={<Workflow size={22} />} title="No production routes yet" body="A production route shows how your processes lead to one final product. Add one to start." />
         : (
           <>
-            <RouteHeader route={route} products={doc.products} onChange={setRoute} onDelete={() => { setRoutes(routes.filter((r) => r.id !== route.id)); setActiveId(null); }} />
+            <RouteHeader route={route} products={doc.products} processes={doc.processes} onChange={setRoute} onDelete={() => { setRoutes(routes.filter((r) => r.id !== route.id)); setActiveId(null); }} />
             <div className="flex items-center gap-3">
               <Segmented pill value={view} onChange={setView} options={[{ value: "build", label: "Build route" }, { value: "diagram", label: "Diagram" }]} />
               {view === "diagram" && dirty && <span className="text-xs text-amber-600" data-testid="diagram-unsaved">Showing unsaved changes. Press Save to keep them.</span>}

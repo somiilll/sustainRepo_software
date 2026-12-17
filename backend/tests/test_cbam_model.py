@@ -325,3 +325,17 @@ def test_energy_only_process_is_reported_without_an_error():
     d["source_streams"] = [{"process_id": "pp", "kind": "combustion", "months": [{"qty": 100}], "ncv": 40, "ef": 0.05}]
     res = compute_installation(d, load_reference(), Factors())["processes"][0]
     assert res["error"] is None and res["utility"] is True and res["stream_emissions"] > 0
+
+
+def test_benchmark_route_of_the_production_route_reaches_its_processes():
+    d = inst(EAF, ROLL)
+    d["routes"] = [{"id": "r", "benchmark_route": "(C)", "nodes": [{"id": "n1", "process_id": "eaf"}], "links": []}]
+    eaf, roll = model.derive(d, {})["processes"]
+    assert eaf["route"] == "(C)" and "route" not in roll
+
+
+def test_route_options_only_for_codes_with_several_routes():
+    from modules.cbam.engine.lookups import route_options
+    ref = load_reference()
+    assert route_options(ref, "72071111") == ["(C)", "(D)", "(E)"]
+    assert route_options(ref, "72011011") == []

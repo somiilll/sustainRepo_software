@@ -361,6 +361,8 @@ def compute_installation(inst: dict, ref: ReferenceData, f: Factors) -> dict:
                 pr["warnings"].append(BM_AFTER_2030)
         except (CbamError, KeyError, ValueError, ZeroDivisionError) as e:
             pr["error"] = str(e)
+            if "needs a production route" in pr["error"]:
+                pr["error"] += ". Choose the benchmark route on the Production route tab of the installation, then refresh the structure of this run."
         results.append(pr)
         done[proc["id"]] = pr
     by_id = {r["process_id"]: r for r in results}
