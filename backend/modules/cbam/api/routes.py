@@ -300,7 +300,7 @@ async def create_run(body: dict, user: User = Depends(require_role("operator")))
     if any(d.get("run_of") == src["id"] and d.get("reporting_year") == year for d in docs):
         raise HTTPException(409, f"A run for {year} already exists for this installation")
     data = {k: v for k, v in src.items() if k not in RUN_SKIP}
-    data.update(run_of=src["id"], reporting_year=year, verification_status="Not started", verifier="")
+    data.update(run_of=src["id"], reporting_year=year, verification_status="Draft", verifier="")
     return await db.insert_doc("installations", user.org_id, data, user.email)
 
 
@@ -310,7 +310,7 @@ async def create_installation(body: dict, user: User = Depends(require_role("ope
     if not fac:
         raise HTTPException(422, "Select a facility")
     data = {"name": fac["name"], "facility_id": fac["id"], "country": fac.get("country", ""),
-            "cn_codes": [digits(c) for c in body.get("cn_codes", [])], "verification_status": "Not started", "verifier": "", "carbon_price_paid": 0,
+            "cn_codes": [digits(c) for c in body.get("cn_codes", [])], "verification_status": "Draft", "verifier": "", "carbon_price_paid": 0,
             "products": [], "processes": [], "routes": [], "source_streams": [], "precursors": []}
     return await db.insert_doc("installations", user.org_id, data, user.email)
 

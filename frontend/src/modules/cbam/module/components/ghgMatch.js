@@ -1,5 +1,10 @@
-const norm = (t) => (t ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
-const near = (a, b) => { const x = norm(a), y = norm(b); return !!x && !!y && (x.includes(y) || y.includes(x)); };
+const words = (t) => (t ?? "").toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).map((w) => w.replace(/s$/, ""));
+/** Same fuel: every word of the shorter name is a whole word of the longer one. "Diesel" matches "Diesel oil" but not "Biodiesel". */
+const near = (a, b) => {
+  const x = words(a), y = words(b);
+  const [short, long] = x.length <= y.length ? [x, y] : [y, x];
+  return !!short.length && short.every((w) => long.includes(w));
+};
 
 export const TRACKED = ["electricity", "fuel", "heat"];
 export const METHODS = { submetering: "Process sub-metering", allocation: "Allocation method" };

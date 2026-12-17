@@ -15,12 +15,20 @@ def _quantity(r: dict) -> tuple:
     return field.get("value"), field.get("unit") or ""
 
 
-def _record(r: dict) -> dict:
+def _density(r: dict, library: dict) -> float | None:
+    """kg/L: the value entered on the record, else the fuel database's."""
+    field = (r.get("dynamic_field_values") or {}).get("density") or {}
+    if field.get("value") and field.get("unit") == "kg/L":
+        return field["value"]
+    return library.get(r.get("fuel_database_id"))
+
+
+def _record(r: dict, library: dict) -> dict:
     qty, unit = _quantity(r)
     scope = str(r.get("scope", ""))
     return {"id": r["id"], "scope": f"Scope {scope[-1]}" if scope.startswith("scope") else scope, "category": r.get("category", ""),
             "sub_category": r.get("sub_category") or r.get("fuel_type") or "", "period": r.get("reporting_period", ""),
-            "quantity": qty, "unit": unit, "tco2e": r.get("co2e_emissions", r.get("total_emissions"))}
+            "quantity": qty, "unit": unit, "density": _density(r, library), "tco2e": r.get("co2e_emissions", r.get("total_emissions"))}
 
 
 class HostAdapter(MockAdapter):
@@ -42,4 +50,6 @@ class HostAdapter(MockAdapter):
         if not await host_db.facilities.find_one({"id": facility_id, "organization_id": org_id}, {"_id": 1}):
             return await super().list_emission_records(org_id, facility_id, fy)
         rows = await host_db.emission_records.find({"facility_id": facility_id, "organization_id": org_id}, {"_id": 0}).to_list(5000)
-        return [_record(r) for r in rows]
+        ids = list({r["fuel_database_id"] for r in rows if r.get("fuel_database_id")})
+        fuels = await host_db.fuel_database.find({"id": {"$in": ids}, "density_unit": "kg/L", "density": {"$gt": 0}}, {"_id": 0, "id": 1, "density": 1}).to_list(len(ids) or 1)
+        return [_record(r, {f["id"]: f["density"] for f in fuels}) for r in rows]

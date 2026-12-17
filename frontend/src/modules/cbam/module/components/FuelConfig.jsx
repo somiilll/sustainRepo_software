@@ -31,7 +31,7 @@ function OwnParameters({ d, method, set, tid }) {
           <Num value={d.carbon_content} onChange={(carbon_content) => set({ carbon_content: carbon_content === "" ? "" : Math.min(100, carbon_content) })} placeholder="Carbon" w="w-28" testid={`${tid}-cc`} />
           <span className="text-sm text-slate-400">%</span>
         </Mini>
-        <Mini label="Density (optional)">
+        <Mini label="Density override (optional)">
           <Num value={d.density} onChange={(density) => set({ density })} placeholder="Density" w="w-28" testid={`${tid}-density`} />
           <span className="text-sm text-slate-400">kg/L</span>
         </Mini>
