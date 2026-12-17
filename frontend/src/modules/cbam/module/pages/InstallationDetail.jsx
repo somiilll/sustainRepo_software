@@ -143,8 +143,8 @@ function Results({ inst }) {
     if (!p?.attribution_steps) return [];
     const steps = p.attribution_steps.slice(0, -1).filter((s) => Math.abs(s.value) > 0.001);
     let acc = 0;
-    return [...steps.map((s) => { const start = acc; acc += s.value; return { name: s.label.replace("Directly attributable emissions", "DirEm*"), base: Math.min(start, acc), value: Math.abs(s.value), neg: s.value < 0 }; }),
-      { name: "AttrEm_dir", base: 0, value: p.attr_direct ?? 0, neg: false, total: true }];
+    return [...steps.map((s) => { const start = acc; acc += s.value; return { name: s.label.replace("Directly attributable emissions", "Direct emissions"), base: Math.min(start, acc), value: Math.abs(s.value), neg: s.value < 0 }; }),
+      { name: "Attributed emissions", base: 0, value: p.attr_direct ?? 0, neg: false, total: true }];
   }, [p]);
   if (!p) return <FormSection title="No processes" subtitle="Add a production process first."><span /></FormSection>;
   const tabs = procs.length > 1 && <Segmented value={pid} onChange={setPid} options={procs.map((x) => ({ value: x.process_id, label: [x.name, ...(x.bubbled_from ?? []).map((b) => b.name)].join(" + ") }))} />;
