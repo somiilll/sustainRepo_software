@@ -186,10 +186,10 @@ function Results({ inst }) {
             </BarChart>
           </ResponsiveContainer>
         </ChartCard>
-        <ChartCard title="SEE build-up" accent="green"><Trace steps={p.see_steps ?? []} /></ChartCard>
+        <ChartCard title="SEE build-up" accent="green"><Trace steps={p.see_steps ?? []} formulas={false} /></ChartCard>
       </div>
       <div className="grid grid-cols-2 gap-5">
-        <ChartCard title="SEFA build-up" accent="teal"><Trace steps={p.sefa_steps ?? []} /></ChartCard>
+        <ChartCard title="SEFA build-up" accent="teal"><Trace steps={p.sefa_steps ?? []} formulas={false} /></ChartCard>
         <ChartCard title="Precursors used" accent="purple">
           <table className="w-full">
             <thead><tr>{["Precursor", "Mass (t)", "SEE dir", "SEFA", "Source"].map((h) => <th key={h} className="th">{h}</th>)}</tr></thead>

@@ -265,13 +265,13 @@ export function LegendRow({ color, label, value }) {
 }
 
 /** Calculation trace (formula -> value) used in drawers and installation results. */
-export function Trace({ steps }) {
+export function Trace({ steps, formulas = true }) {
   return (
     <div className="overflow-hidden rounded-lg border border-line">
       {steps.map((s, i) => (
-        <div key={i} className="grid grid-cols-[1.3fr_1.4fr_auto] items-center gap-3 border-t border-line px-3 py-2 text-[13px] first:border-t-0 odd:bg-gray-50/60">
+        <div key={i} className={`grid ${formulas ? "grid-cols-[1.3fr_1.4fr_auto]" : "grid-cols-[1fr_auto]"} items-center gap-3 border-t border-line px-3 py-2 text-[13px] first:border-t-0 odd:bg-gray-50/60`}>
           <span className="font-medium">{s.label}</span>
-          <code className="truncate text-[12px] text-ink-soft" title={s.formula}>{s.formula}</code>
+          {formulas && <code className="truncate text-[12px] text-ink-soft" title={s.formula}>{s.formula}</code>}
           <span className="text-right font-semibold tabular-nums">
             {s.value.toLocaleString("en-GB", { maximumFractionDigits: 4 })} <span className="font-normal text-ink-soft">{s.unit}</span>
           </span>
