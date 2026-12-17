@@ -21,3 +21,6 @@ def per_activity_unit(value: float, table: dict, unit: str | None, activity_unit
         return value * factor
     activity_dim, size = QUANTITY.get(activity_unit, (None, 1.0))
     return value * factor * size if dim == activity_dim else None
+
+# unit of an own electricity emission factor -> factor to tCO2 per MWh
+EF_ELECTRICITY = {"tCO2/MWh": 1.0, "kgCO2/MWh": 1e-3, "kgCO2/kWh": 1.0, "gCO2/kWh": 1e-3}

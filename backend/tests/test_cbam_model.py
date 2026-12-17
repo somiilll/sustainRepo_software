@@ -221,9 +221,9 @@ def test_raw_material_by_carbon_percent_or_emission_factor():
 
 
 def test_purchased_precursor_carbon_joins_the_mass_balance():
-    streams = _eaf_with(i4={"sources": ["purchased"], "carbon_pct": 5.2})["source_streams"]
+    streams = _eaf_with(i4={"sources": ["purchased"], "data_basis": "verified", "carbon_pct": 5.2})["source_streams"]
     assert [(s["kind"], s["carbon_content"], s["months"][0]["qty"]) for s in streams if s["id"] == "i4:carbon"] == [("mass_balance", pytest.approx(0.052), 20.0)]
-    assert not [s for s in _eaf_with(i4={"carbon_pct": 5.2})["source_streams"] if s["id"] == "i4:carbon"]
+    assert not [s for s in _eaf_with(i4={"sources": ["purchased"], "data_basis": "default", "carbon_pct": 5.2})["source_streams"] if s["id"] == "i4:carbon"]
 
 
 def test_custom_fuel_always_uses_its_own_parameters():
@@ -284,3 +284,8 @@ def test_intermediate_partly_used_outside_the_route_keeps_entered_quantities_and
     out = model.derive({"country": "India", "products": [{"id": "mid", "name": "Mid", "cn_code": "72189110", "type": "intermediate"}], "processes": procs})
     assert out["processes"][1]["inputs"][1]["quantity"] == 999
     assert any("100 t made, but 1019 t is accounted for" in w for w in out["processes"][0]["model_warnings"])
+
+
+def test_own_electricity_factor_is_converted_to_tco2_per_mwh():
+    assert _eaf_with(i2={"ef_source": "own", "ef": 800, "ef_unit": "kgCO2/MWh"})["processes"][0]["ef_el"] == 0.8
+    assert _eaf_with(i2={"ef_source": "own", "ef": 0.9})["processes"][0]["ef_el"] == 0.9

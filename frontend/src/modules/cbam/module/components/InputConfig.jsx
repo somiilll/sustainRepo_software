@@ -8,6 +8,7 @@ import { TrackingBlock } from "./TrackingBlock";
 import { allocationStatus, isSharedIntermediate } from "./allocation";
 
 const PRECURSORS = ["intermediate_product", "precursor_product"];
+const ELECTRICITY_EF_UNITS = { "tCO2/MWh": "tCO₂e/MWh", "kgCO2/MWh": "kgCO₂e/MWh", "kgCO2/kWh": "kgCO₂e/kWh", "gCO2/kWh": "gCO₂e/kWh" };
 const ELECTRICITY_FACTORS = { cea: "CEA", own: "Own" };
 const RAW_MATERIAL_METHODS = { carbon: "Carbon content", ef: "Emission factor" };
 const PRECURSOR_DATA = { verified: "Supplier's verified data", default: "Default value" };
@@ -28,7 +29,14 @@ function ElectricityFactor({ io, set, tid }) {
   return (
     <ConfigField label="Emission factor" hint="Used to convert consumption to emissions">
       <Segmented value={io.ef_source} options={ELECTRICITY_FACTORS} tid={`${tid}-ef-source`} onChange={(ef_source) => set({ ef_source, ef: "" })} />
-      {io.ef_source === "own" && <Num value={io.ef} onChange={(ef) => set({ ef })} placeholder="EF tCO₂e/MWh" w="w-40" testid={`${tid}-own-ef`} />}
+      {io.ef_source === "own" && (
+        <>
+          <Num value={io.ef} onChange={(ef) => set({ ef })} placeholder="EF" w="w-32" testid={`${tid}-own-ef`} />
+          <select className="input w-36" value={io.ef_unit ?? "tCO2/MWh"} onChange={(e) => set({ ef_unit: e.target.value })} data-testid={`${tid}-own-ef-unit`}>
+            {Object.entries(ELECTRICITY_EF_UNITS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          </select>
+        </>
+      )}
     </ConfigField>
   );
 }
@@ -47,9 +55,11 @@ function PrecursorData({ io, set, products, status, tid }) {
           </>
         )}
       </ConfigField>
-      <ConfigField label="Carbon content (optional)" hint="Carbon that comes in with this precursor counts in the direct emissions mass balance">
-        <Percent value={io.carbon_pct} onChange={(carbon_pct) => set({ carbon_pct })} tid={`${tid}-carbon`} />
-      </ConfigField>
+      {io.data_basis === "verified" && (
+        <ConfigField label="Carbon content (optional)" hint="Carbon that comes in with this precursor counts in the direct emissions mass balance">
+          <Percent value={io.carbon_pct} onChange={(carbon_pct) => set({ carbon_pct })} tid={`${tid}-carbon`} />
+        </ConfigField>
+      )}
     </ConfigCard>
   );
 }

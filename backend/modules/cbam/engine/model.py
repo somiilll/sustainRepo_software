@@ -112,9 +112,9 @@ def _raw_material_stream(proc_id: str, i: dict, products: dict) -> dict | None:
 
 
 def _purchased_carbon_stream(proc_id: str, i: dict, products: dict) -> dict | None:
-    """Carbon that comes in with a bought precursor (ferro-alloys, crude steel) counts in the mass balance as well as its embedded emissions."""
+    """Carbon that comes in with a bought precursor whose supplier gave verified data counts in the mass balance as well as its embedded emissions."""
     carbon = _num_or_none(i.get("carbon_pct"))
-    if carbon is None or "purchased" not in (i.get("sources") or []):
+    if carbon is None or "purchased" not in (i.get("sources") or []) or i.get("data_basis") != "verified":
         return None
     name = (products.get(i.get("product_id")) or {}).get("name") or "Precursor"
     return {"id": f"{i['id']}:carbon", "process_id": proc_id, "name": f"{name} (carbon)", "kind": "mass_balance", "unit": "t", "carbon_content": carbon / 100,
@@ -143,8 +143,9 @@ def _energy_fields(proc: dict, grid_ef: dict, country: str | None) -> dict:
     inputs, outputs = proc.get("inputs") or [], proc.get("outputs") or []
     elec: Pairs = []
     for i in (x for x in inputs if x.get("type") == "electricity"):
-        ef = None if i.get("ef_source") == "cea" else i.get("ef")
-        if ef in (None, "") and (i.get("ef_source") == "cea" or i.get("source", "grid") == "grid"):
+        ef = None if i.get("ef_source") == "cea" else _num_or_none(i.get("ef"))
+        ef = None if ef is None else ef * units.EF_ELECTRICITY.get(i.get("ef_unit"), 1.0)
+        if ef is None and (i.get("ef_source") == "cea" or i.get("source", "grid") == "grid"):
             ef = grid_ef.get(country)
         elec.append((_num(i.get("quantity")), _num(ef)))
     heat_in: Pairs = [(_num(i.get("quantity")), _num(i.get("ef"))) for i in inputs if i.get("type") == "heat"]
