@@ -9,6 +9,7 @@ import { ShipmentsTab, VerificationTab } from "../components/InstallationExtras"
 import { ProductsTab } from "../components/ProductsTab";
 import { ProcessesTab } from "../components/ProcessesTab";
 import { ActivityDataTab } from "../components/ActivityDataTab";
+import { ConfigureDataTab } from "../components/ConfigureDataTab";
 import { RefreshStructure } from "../components/RefreshStructure";
 import { routeProblems } from "../components/routes";
 import { ProductionRouteTab } from "../components/ProductionRouteTab";
@@ -16,7 +17,7 @@ import { InstallationForm } from "../components/InstallationForm";
 import { fmtCn } from "../components/CnSelect";
 import { Badge, ChartCard, ErrorNote, Field, FormSection, KpiCard, Loading, Modal, Segmented, Trace, statusTone, useToast } from "../../ui";
 
-const TABS = { installation: ["Products", "Processes", "Production route", "Shipments"], run: ["Activity data", "Steel data", "Results", "Verification", "Report"] };
+const TABS = { installation: ["Products", "Processes", "Production route", "Shipments"], run: ["Configure data", "Activity Data", "Steel data", "Results", "Verification", "Report"] };
 
 const STEEL_LABELS = {
   reducing_agent: "Main reducing agent", mn_pct: "Mass % manganese (Mn)", cr_pct: "Mass % chromium (Cr)", ni_pct: "Mass % nickel (Ni)",
@@ -76,7 +77,8 @@ export default function InstallationDetail({ mode = "installation" }) {
         {tab === "Products" && <ProductsTab doc={doc} upd={upd} />}
         {tab === "Processes" && <ProcessesTab doc={doc} upd={upd} setTab={setTab} />}
         {tab === "Production route" && <ProductionRouteTab doc={doc} upd={upd} dirty={dirty} />}
-        {tab === "Activity data" && <ActivityDataTab doc={doc} upd={upd} />}
+        {tab === "Configure data" && <ConfigureDataTab doc={doc} upd={upd} />}
+        {tab === "Activity Data" && <ActivityDataTab doc={doc} upd={upd} />}
 
         {tab === "Steel data" && doc.processes.map((p) => {
           const t = res?.processes.find((r) => r.process_id === p.id)?.table_3_1;

@@ -1,9 +1,6 @@
-import { useQuery } from "@tanstack/react-query";
-import { Empty, FormSection } from "../../ui";
+import { Empty } from "../../ui";
 import { Database } from "lucide-react";
-import { api } from "../api";
-import { TRACKED } from "./ghgMatch";
-import { TrackingBlock } from "./TrackingBlock";
+import { ProcessSection } from "./ProcessSection";
 import { IN_TYPES, OUT_TYPES, rowLabel } from "./processIo";
 import { FuelQuantity, QuantityFields } from "./QuantityFields";
 
@@ -23,7 +20,7 @@ function FuelRows({ io, streams, set, tid }) {
   ));
 }
 
-function DataRows({ title, types, isInput, items, products, streams, records, onChange, index }) {
+function DataRows({ title, types, isInput, items, products, streams, onChange, index }) {
   const key = isInput ? "inputs" : "outputs";
   if (!items.length) return null;
   const setRow = (io) => (patch) => onChange({ [key]: items.map((x) => (x.id === io.id ? { ...x, ...patch } : x)) });
@@ -32,14 +29,9 @@ function DataRows({ title, types, isInput, items, products, streams, records, on
       <h4 className="mb-2 text-sm font-semibold text-ink-soft">{title}</h4>
       {items.map((io, i) => {
         const tid = `data-${key}-${index}-${i}`;
-        return (
-          <div key={io.id}>
-            {isInput && TRACKED.includes(io.type) && <TrackingBlock io={io} set={setRow(io)} records={records} tid={tid} />}
-            {io.type === "fuel"
-              ? <FuelRows io={io} streams={streams} set={setRow(io)} tid={tid} />
-              : <Row label={rowLabel(io, types, products)} kind={types[io.type]} tid={tid}><QuantityFields io={io} isInput={isInput} set={setRow(io)} tid={tid} /></Row>}
-          </div>
-        );
+        return io.type === "fuel"
+          ? <FuelRows key={io.id} io={io} streams={streams} set={setRow(io)} tid={tid} />
+          : <Row key={io.id} label={rowLabel(io, types, products)} kind={types[io.type]} tid={tid}><QuantityFields io={io} isInput={isInput} set={setRow(io)} tid={tid} /></Row>;
       })}
     </div>
   );
@@ -47,16 +39,14 @@ function DataRows({ title, types, isInput, items, products, streams, records, on
 
 export function ActivityDataTab({ doc, upd }) {
   const setProc = (id, patch) => upd({ processes: doc.processes.map((p) => (p.id === id ? { ...p, ...patch } : p)) });
-  const ghg = useQuery({ queryKey: ["ghg-records", doc.facility_id], queryFn: () => api.get(`/platform/emission-records/${doc.facility_id}`), enabled: !!doc.facility_id });
-  const records = ghg.data ?? [];
   if (!doc.processes.length) return <Empty icon={<Database size={22} />} title="No processes yet" body="Add processes and choose their inputs and outputs first." />;
   return doc.processes.map((p, i) => (
-    <FormSection key={p.id} title={p.name} subtitle="Quantities for the reporting period. The finished or intermediate product quantity is the activity level.">
+    <ProcessSection key={p.id} title={p.name} subtitle={`Quantity consumed in CY ${doc.reporting_year}. The finished or intermediate product quantity is the activity level.`} tid={`activity-${i}`}>
       <div className="grid gap-5">
-        <DataRows title="Inputs" types={IN_TYPES} isInput items={p.inputs ?? []} products={doc.products} streams={doc.source_streams ?? []} records={records} onChange={(patch) => setProc(p.id, patch)} index={i} />
+        <DataRows title="Inputs" types={IN_TYPES} isInput items={p.inputs ?? []} products={doc.products} streams={doc.source_streams ?? []} onChange={(patch) => setProc(p.id, patch)} index={i} />
         <DataRows title="Outputs" types={OUT_TYPES} items={p.outputs ?? []} products={doc.products} streams={[]} onChange={(patch) => setProc(p.id, patch)} index={i} />
         {!(p.inputs?.length || p.outputs?.length) && <p className="text-xs text-ink-soft">Choose inputs and outputs in the Processes tab first.</p>}
       </div>
-    </FormSection>
+    </ProcessSection>
   ));
 }
