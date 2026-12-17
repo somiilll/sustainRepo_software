@@ -134,7 +134,7 @@ export default function InstallationDetail({ mode = "installation" }) {
 }
 
 function Results({ inst }) {
-  const procs = inst.results?.processes ?? [];
+  const procs = (inst.results?.processes ?? []).filter((x) => !x.bubbled_into);
   const [pid, setPid] = useState(procs[0]?.process_id);
   const p = procs.find((x) => x.process_id === pid) ?? procs[0];
   const waterfall = useMemo(() => {
@@ -145,10 +145,20 @@ function Results({ inst }) {
       { name: "AttrEm_dir", base: 0, value: p.attr_direct ?? 0, neg: false, total: true }];
   }, [p]);
   if (!p) return <FormSection title="No processes" subtitle="Add a production process first."><span /></FormSection>;
-  if (p.error) return <ErrorNote error={p.error} />;
+  const tabs = procs.length > 1 && <Segmented value={pid} onChange={setPid} options={procs.map((x) => ({ value: x.process_id, label: [x.name, ...(x.bubbled_from ?? []).map((b) => b.name)].join(" + ") }))} />;
+  if (p.error) return <div className="space-y-5">{tabs}<ErrorNote error={p.error} /></div>;
   return (
     <div className="space-y-5">
-      {procs.length > 1 && <Segmented value={pid} onChange={setPid} options={procs.map((x) => ({ value: x.process_id, label: x.name }))} />}
+      {tabs}
+      {!!p.bubbled_from?.length && (
+        <div className="rounded-xl border border-line bg-mint/40 p-4 text-sm" data-testid="results-combined-note">
+          <p className="font-medium text-slate-800">Combined with {p.bubbled_from.map((b) => b.name).join(", ")} (bubble approach)</p>
+          <p className="mt-1 text-xs text-ink-soft">
+            {p.bubbled_from.map((b) => `${b.name}: ${fmt.n(b.attr_direct, 0)} tCO₂e direct, ${fmt.n(b.attr_indirect_monitored, 0)} tCO₂e indirect`).join(" · ")}.
+            All of it is used by {p.name}, so these emissions are carried into its results below as precursor emissions.
+          </p>
+        </div>
+      )}
       <div className="grid grid-cols-5 gap-4">
         <KpiCard label="Attributed direct" value={fmt.n(p.attr_direct, 0)} unit="tCO₂e" icon={<Flame size={18} />} accent="slate" />
         <KpiCard label="SEE total" value={fmt.n(p.see, 3)} unit="tCO₂e/t" icon={<Layers size={18} />} accent="green" delta={<>direct {fmt.n(p.see_direct, 3)} · indirect {fmt.n(p.see_indirect, 3)}</>} />

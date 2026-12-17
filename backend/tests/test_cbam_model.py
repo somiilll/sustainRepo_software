@@ -302,3 +302,15 @@ def test_intermediate_without_a_quantity_is_bubbled_into_the_process_that_uses_i
     assert user["inputs"][1]["bubble"] and user["inputs"][1]["quantity"] == 1.0
     assert any("bubble approach" in w for w in maker["model_warnings"])
     assert [p["bubble"] for p in out["precursors"]] == [True]
+
+
+def test_a_chain_of_bubbled_processes_is_shown_with_the_last_process():
+    from modules.cbam.engine.pipeline import _mark_bubbled
+
+    def proc(pid, bubble_from=None):
+        return {"process_id": pid, "name": pid, "attr_direct": 1.0, "attr_indirect_monitored": 0.0, "precursors": [{"internal_from": bubble_from, "bubble": True}] if bubble_from else []}
+
+    by_id = {"a": proc("a"), "b": proc("b", "a"), "c": proc("c", "b")}
+    _mark_bubbled(by_id)
+    assert by_id["a"]["bubbled_into"]["process_id"] == "c" and by_id["b"]["bubbled_into"]["process_id"] == "c"
+    assert [x["process_id"] for x in by_id["c"]["bubbled_from"]] == ["a", "b"] and "bubbled_into" not in by_id["c"]

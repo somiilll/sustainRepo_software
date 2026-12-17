@@ -277,6 +277,23 @@ def _process_order(inst: dict) -> list[dict]:
     return order
 
 
+def _mark_bubbled(by_id: dict) -> None:
+    """A process fully passed to the next one is shown with it. A chain of them is shown with the last process, which lists the emissions it takes in."""
+    passed_to = {row["internal_from"]: pr["process_id"] for pr in by_id.values() for row in pr.get("precursors") or []
+                 if row.get("bubble") and by_id.get(row.get("internal_from")) and not by_id[row["internal_from"]].get("error")}
+
+    def last(pid: str) -> str:
+        while pid in passed_to:
+            pid = passed_to[pid]
+        return pid
+
+    for maker_id in passed_to:
+        maker, end = by_id[maker_id], by_id[last(maker_id)]
+        maker["bubbled_into"] = {"process_id": end["process_id"], "name": end["name"]}
+        end.setdefault("bubbled_from", []).append({"process_id": maker_id, "name": maker["name"], "attr_direct": maker["attr_direct"],
+                                                  "attr_indirect_monitored": maker["attr_indirect_monitored"]})
+
+
 def compute_installation(inst: dict, ref: ReferenceData, f: Factors) -> dict:
     year = int(inst.get("reporting_year", 2026))
     results, done = [], {}
@@ -334,4 +351,5 @@ def compute_installation(inst: dict, ref: ReferenceData, f: Factors) -> dict:
         results.append(pr)
         done[proc["id"]] = pr
     by_id = {r["process_id"]: r for r in results}
+    _mark_bubbled(by_id)
     return {"reporting_year": year, "processes": [by_id[p["id"]] for p in inst.get("processes", [])]}
