@@ -1,14 +1,14 @@
-import { depthGroups, sharedProducts } from "./routeGraph";
+import { FLOW_LABELS, depthGroups, sharedProducts } from "./routeGraph";
 import { createRouter } from "./flowRouter";
 import { processTip, supplyTip, utilityTip } from "./flowTips";
 
 export const D = { w: 200, h: 100, gapX: 120, pitch: 270, left: 120, top: 130, bandGap: 90, cols: 4 };
 export const COLORS = {
-  raw_material: "#4c9fb5", intermediate_product: "#8cc63f", precursor_product: "#e69b3a", electricity: "#2563eb", heat: "#e8603c", fuel: "#78350f",
+  raw_material: "#4c9fb5", intermediate_product: "#8cc63f", precursor_product: "#e69b3a", electricity: "#2563eb", heat: "#e8603c", fuel: "#78350f", waste_gas: "#64748b",
   final_product: "#16a34a", by_product: "#6b7280", co_product: "#6b7280",
 };
 export const LEGEND = [["raw_material", "Raw material"], ["intermediate_product", "Intermediate product"], ["precursor_product", "Precursor product"], ["final_product", "Finished product"],
-  ["electricity", "Electricity"], ["heat", "Heat"], ["fuel", "Fuel"]];
+  ["electricity", "Electricity"], ["heat", "Heat"], ["fuel", "Fuel"], ["waste_gas", "Waste gas"]];
 const PAD = { x: 30, top: 60, bottom: 80 };
 const WALL = { side: 8, above: 56, below: 120 };
 const MIN_WIDTH = D.left * 2 + 600;
@@ -26,8 +26,9 @@ function graphLinks(route, doc) {
     const a = procOf(l.from), b = procOf(l.to);
     if (!a || !b) return [];
     const products = sharedProducts(a, b);
-    const kind = (b.inputs ?? []).find((i) => products.includes(i.product_id) && KIND.includes(i.type))?.type ?? "intermediate_product";
-    return [{ from: l.from, to: l.to, kind, products, label: products.map((id) => doc.products.find((p) => p.id === id)?.name).filter(Boolean).join(", ") }];
+    const flow = products.find((id) => id in FLOW_LABELS)?.slice(5);
+    const kind = (b.inputs ?? []).find((i) => products.includes(i.product_id) && KIND.includes(i.type))?.type ?? flow ?? "intermediate_product";
+    return [{ from: l.from, to: l.to, kind, products, label: products.map((id) => doc.products.find((p) => p.id === id)?.name ?? FLOW_LABELS[id]).filter(Boolean).join(", ") }];
   });
 }
 

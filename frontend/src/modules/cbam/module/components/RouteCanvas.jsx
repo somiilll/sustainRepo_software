@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { COLORS } from "./flowDiagramLayout";
 import { CanvasNode, NODE } from "./CanvasNode";
-import { addNode, openInputs, removeLink, removeNode, sharedProducts, tryLink } from "./routeGraph";
+import { FLOW_LABELS, addNode, openInputs, removeLink, removeNode, sharedProducts, tryLink } from "./routeGraph";
 import { G, Svg, SvgText } from "./svgParts";
 
 const curve = (a, b) => `M${a[0]},${a[1]} C${a[0] + 70},${a[1]} ${b[0] - 70},${b[1]} ${b[0]},${b[1]}`;
@@ -39,7 +39,7 @@ export function RouteCanvas({ route, processes, products, onChange, newId }) {
     return sharedProducts(a, b).length && !route.links.some((l) => l.from === source && l.to === n.id) ? "ok" : "no";
   };
   const width = Math.max(900, ...nodes.map((n) => n.x + NODE.w + 80)), height = Math.max(520, ...nodes.map((n) => n.y + NODE.h + 80));
-  const name = (id) => products.find((p) => p.id === id)?.name;
+  const name = (id) => products.find((p) => p.id === id)?.name ?? FLOW_LABELS[id];
   const move = (id, x, y) => onChange({ ...route, nodes: route.nodes.map((n) => (n.id === id ? { ...n, x, y } : n)) });
   const pick = (id) => { if (armed && armed !== id) { connect(armed, id); setArmed(null); } };
   const drop = (e) => {
