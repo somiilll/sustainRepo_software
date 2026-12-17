@@ -265,10 +265,43 @@ async def list_installations(user: User = Depends(current_user)):
     ref, f = load_reference(), await get_factors(user.org_id)
     out = []
     for inst in await db.list_docs("installations", user.org_id):
-        res = compute_installation(inst, ref, f)
-        out.append({**{k: inst[k] for k in inst if k not in ("source_streams", "precursors")},
-                    "summary": [{k: p.get(k) for k in ("name", "cn_code", "see", "sefa", "net_per_t", "error")} for p in res["processes"]]})
+        if not inst.get("run_of"):
+            out.append(_listed(inst, compute_installation(inst, ref, f)))
     return out
+
+
+def _listed(inst: dict, res: dict) -> dict:
+    return {**{k: inst[k] for k in inst if k not in ("source_streams", "precursors")},
+            "summary": [{k: p.get(k) for k in ("name", "cn_code", "see", "sefa", "net_per_t", "error")} for p in res["processes"]]}
+
+
+# A CBAM run is a copy of an installation's structure for one reporting year. It holds the quantities, steel data, results, report and verification.
+RUN_SKIP = ("id", "org_id", "created_by", "created_at", "updated_at", "results", "flow")
+
+
+@router.get("/runs")
+async def list_runs(user: User = Depends(current_user)):
+    ref, f = load_reference(), await get_factors(user.org_id)
+    return [_listed(r, compute_installation(r, ref, f)) for r in await db.list_docs("installations", user.org_id) if r.get("run_of")]
+
+
+@router.post("/runs")
+async def create_run(body: dict, user: User = Depends(require_role("operator"))):
+    docs = await db.list_docs("installations", user.org_id)
+    src = next((d for d in docs if d["id"] == body.get("installation_id") and not d.get("run_of")), None)
+    if not src:
+        raise HTTPException(422, "Select an installation")
+    try:
+        year = int(body.get("reporting_year"))
+    except (TypeError, ValueError):
+        year = 0
+    if not 2023 <= year <= 2100:
+        raise HTTPException(422, "Enter a valid reporting year")
+    if any(d.get("run_of") == src["id"] and d.get("reporting_year") == year for d in docs):
+        raise HTTPException(409, f"A run for {year} already exists for this installation")
+    data = {k: v for k, v in src.items() if k not in RUN_SKIP}
+    data.update(run_of=src["id"], reporting_year=year, verification_status="Not started", verifier="")
+    return await db.insert_doc("installations", user.org_id, data, user.email)
 
 
 @router.post("/installations")
@@ -276,7 +309,7 @@ async def create_installation(body: dict, user: User = Depends(require_role("ope
     fac = await get_adapter().get_facility(user.org_id, body.get("facility_id", ""))
     if not fac:
         raise HTTPException(422, "Select a facility")
-    data = {"name": fac["name"], "facility_id": fac["id"], "country": fac.get("country", ""), "reporting_year": 2026,
+    data = {"name": fac["name"], "facility_id": fac["id"], "country": fac.get("country", ""),
             "cn_codes": [digits(c) for c in body.get("cn_codes", [])], "verification_status": "Not started", "verifier": "", "carbon_price_paid": 0,
             "products": [], "processes": [], "routes": [], "source_streams": [], "precursors": []}
     return await db.insert_doc("installations", user.org_id, data, user.email)
@@ -401,7 +434,7 @@ async def dashboard(year: int = 2026, sector: str = "", country: str = "", suppl
     lines = filter_lines(all_lines, {"sector": sector, "country": country, "supplier": supplier, "quarter": quarter, "basis": basis})
     s = summarise(lines, f, year)
     reqs = await db.list_docs("supplier_requests", user.org_id)
-    insts = await db.list_docs("installations", user.org_id)
+    insts = [i for i in await db.list_docs("installations", user.org_id) if not i.get("run_of")]
     sups = await get_adapter().list_suppliers(user.org_id)
     s.update(analytics(lines, f, sups, reqs))
     s["supplier_requests"] = {st: sum(1 for r in reqs if r["status"] == st) for st in REQUEST_STATUSES}

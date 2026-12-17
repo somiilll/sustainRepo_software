@@ -1473,3 +1473,8 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 - A route is a graph: `routes[].nodes [{id, process_id, x, y}]` and `links [{id, from, to}]`. Build route tab = canvas (drag cards, drag from the green dot to connect, or click the dot then the target). A link is only allowed if the source makes a product the target uses as an input; no loops or duplicates. Save is blocked if a saved link no longer matches (`routes.js: routeProblems`).
 - Diagram view derives stages from link depth (`routeGraph.depthGroups`) and draws exactly the saved links. Old stage-list routes are converted on load (`legacyToGraph`).
 - Files: `RouteCanvas.jsx`, `CanvasNode.jsx`, `routeGraph.js`, `routes.js`, `ProcessList.jsx`. Removed: stage board and automatic product matching.
+
+## CBAM Run (Dec 2026)
+- New sidebar item "CBAM Run" under Installations (`/cbam/runs`, `/cbam/runs/:id`). A run is stored as an installation document with `run_of` and `reporting_year`, created by `POST /api/cbam/runs` (copies products, processes, routes; one run per installation and year). `/installations` lists only structures, `/runs` lists only runs; all other endpoints work on both by id.
+- Run tabs: Activity data, Steel data, Results, Verification, Report. Installation tabs: Products, Processes, Production route, Shipments. Installations no longer have a reporting year.
+- Not done: a run does not follow later installation edits (no "refresh structure"); Shipments still use the installation's own calculation.

@@ -51,7 +51,7 @@ export function ProcessesTab({ doc, upd, setTab }) {
   };
   return (
     <div className="space-y-5">
-      <FormSection title="Processes" subtitle="Name the process, then choose its inputs and outputs. Enter the quantities in the Activity data tab.">
+      <FormSection title="Processes" subtitle="Name the process, then choose its inputs and outputs. Quantities are entered in a CBAM Run, once for each reporting period.">
         <div className="flex gap-3">
           <input className="input max-w-sm" placeholder="Process name, e.g. Electric arc furnace" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && add()} data-testid="new-process-name" />
           <button className="btn-primary" disabled={!name.trim()} onClick={add} data-testid="add-process-btn"><Plus size={15} />Add process</button>

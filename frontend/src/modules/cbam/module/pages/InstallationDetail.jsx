@@ -15,7 +15,7 @@ import { InstallationForm } from "../components/InstallationForm";
 import { fmtCn } from "../components/CnSelect";
 import { Badge, ChartCard, ErrorNote, Field, FormSection, KpiCard, Loading, Modal, Segmented, Trace, statusTone, useToast } from "../../ui";
 
-const TABS = ["Products", "Processes", "Production route", "Activity data", "Steel data", "Results", "Verification", "Shipments", "Report"];
+const TABS = { installation: ["Products", "Processes", "Production route", "Shipments"], run: ["Activity data", "Steel data", "Results", "Verification", "Report"] };
 
 const STEEL_LABELS = {
   reducing_agent: "Main reducing agent", mn_pct: "Mass % manganese (Mn)", cr_pct: "Mass % chromium (Cr)", ni_pct: "Mass % nickel (Ni)",
@@ -24,11 +24,13 @@ const STEEL_LABELS = {
 };
 const REDUCING_AGENTS = ["Coke / coal", "Natural gas", "Hydrogen", "Charcoal / biomass", "Electricity (electric arc furnace)", "Other"];
 
-export default function InstallationDetail() {
+export default function InstallationDetail({ mode = "installation" }) {
+  const isRun = mode === "run";
+  const base = isRun ? "/cbam/runs" : "/cbam/installations";
   const { id } = useParams();
   const qc = useQueryClient();
   const { toast, node } = useToast();
-  const [tab, setTab] = useState("Products");
+  const [tab, setTab] = useState(TABS[mode][0]);
   const q = useQuery({ queryKey: ["installation", id], queryFn: () => api.get(`/installations/${id}`) });
   const [doc, setDoc] = useState(null);
   const [dirty, setDirty] = useState(false);
@@ -39,7 +41,7 @@ export default function InstallationDetail() {
       name: d.name, country: d.country, reporting_year: d.reporting_year, verification_status: d.verification_status, verifier: d.verifier,
       carbon_price_paid: d.carbon_price_paid, products: d.products, processes: d.processes, routes: d.routes,
     }),
-    onSuccess: (r) => { qc.setQueryData(["installation", id], r); qc.invalidateQueries({ queryKey: ["installations"] }); toast("Saved"); },
+    onSuccess: (r) => { qc.setQueryData(["installation", id], r); qc.invalidateQueries({ queryKey: [isRun ? "runs" : "installations"] }); toast("Saved"); },
     onError: (e) => toast(String((e ).message)),
   });
   if (q.isLoading || !doc) return <Loading />;
@@ -52,22 +54,22 @@ export default function InstallationDetail() {
     <div>
       <div className="flex items-center justify-between border-b border-line bg-white px-7 py-4">
         <div className="flex items-center gap-4">
-          <Link to="/cbam/installations" className="rounded p-1.5 hover:bg-gray-100"><ArrowLeft size={18} /></Link>
+          <Link to={base} className="rounded p-1.5 hover:bg-gray-100"><ArrowLeft size={18} /></Link>
           <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-blue-100 bg-blue-50 text-blue-600"><Factory size={20} /></span>
           <div>
-            <h1 className="text-[22px] font-semibold text-[#0f2e22]">{doc.name}</h1>
-            <p className="text-xs text-ink-soft">{doc.country} · {(doc.cn_codes ?? []).map(fmtCn).join(", ") || "No CN codes"} · <Badge tone={statusTone(doc.verification_status)} tiny>{doc.verification_status}</Badge></p>
+            <h1 className="text-[22px] font-semibold text-[#0f2e22]">{isRun ? `${doc.name} · ${doc.reporting_year}` : doc.name}</h1>
+            <p className="text-xs text-ink-soft">{isRun && "CBAM Run · "}{doc.country} · {(doc.cn_codes ?? []).map(fmtCn).join(", ") || "No CN codes"} · <Badge tone={statusTone(doc.verification_status)} tiny>{doc.verification_status}</Badge></p>
           </div>
         </div>
         <div className="flex items-center gap-3">
-          <button className="btn-outline rounded-full" onClick={() => setEditing(true)} data-testid="edit-installation-btn"><Pencil size={14} />Edit details</button>
+          {!isRun && <button className="btn-outline rounded-full" onClick={() => setEditing(true)} data-testid="edit-installation-btn"><Pencil size={14} />Edit details</button>}
           {dirty && <span className="text-xs text-amber-600">Unsaved changes</span>}
           <button className="btn-primary" disabled={!dirty || save.isPending} onClick={() => { const problems = routeProblems(doc); if (problems.length) toast(problems[0]); else save.mutate(doc); }}><Save size={15} /> Save</button>
         </div>
       </div>
 
       <div className="space-y-5 p-6">
-        <div className="overflow-x-auto"><Segmented pill value={tab} onChange={setTab} options={TABS.map((t) => ({ value: t, label: t }))} /></div>
+        <div className="overflow-x-auto"><Segmented pill value={tab} onChange={setTab} options={TABS[mode].map((t) => ({ value: t, label: t }))} /></div>
 
         {tab === "Products" && <ProductsTab doc={doc} upd={upd} />}
         {tab === "Processes" && <ProcessesTab doc={doc} upd={upd} setTab={setTab} />}

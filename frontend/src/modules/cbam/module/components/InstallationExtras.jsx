@@ -86,7 +86,7 @@ export function ShipmentsTab({ inst, toast }) {
   const blank = { ref: "", date: "", buyer: "", process_id: inst.processes[0]?.id ?? "", quantity_t: "" };
   const [f, setF] = useState(blank);
   const [buyer, setBuyer] = useState("");
-  const [period, setPeriod] = useState(String(inst.reporting_year));
+  const [period, setPeriod] = useState(String(inst.reporting_year ?? new Date().getFullYear()));
   const add = useMutation({
     mutationFn: () => api.post(`/installations/${inst.id}/shipments`, { ...f, quantity_t: Number(f.quantity_t) }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: key }); setF(blank); toast("Shipment added"); },
@@ -94,7 +94,7 @@ export function ShipmentsTab({ inst, toast }) {
   const del = useMutation({ mutationFn: (sid) => api.del(`/installations/${inst.id}/shipments/${sid}`), onSuccess: () => qc.invalidateQueries({ queryKey: key }) });
   const rows = q.data ?? [];
   const buyers = [...new Set(rows.map((r) => r.buyer).filter(Boolean))];
-  const y = inst.reporting_year;
+  const y = inst.reporting_year ?? new Date().getFullYear();
   const exp = (fmtx) => api.download(`/installations/${inst.id}/communication.${fmtx}?buyer=${encodeURIComponent(buyer)}&period=${period}`,
     `CBAM_communication_${buyer || "all"}_${period}.${fmtx}`);
   return (
