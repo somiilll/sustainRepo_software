@@ -11,6 +11,7 @@ import { ProcessesTab } from "../components/ProcessesTab";
 import { ActivityDataTab } from "../components/ActivityDataTab";
 import { ConfigureDataTab } from "../components/ConfigureDataTab";
 import { RefreshStructure } from "../components/RefreshStructure";
+import { ChangeRunRoute } from "../components/ChangeRunRoute";
 import { routeProblems } from "../components/routes";
 import { ProductionRouteTab } from "../components/ProductionRouteTab";
 import { InstallationForm } from "../components/InstallationForm";
@@ -65,6 +66,7 @@ export default function InstallationDetail({ mode = "installation" }) {
         </div>
         <div className="flex items-center gap-3">
           {!isRun && <button className="btn-outline rounded-full" onClick={() => setEditing(true)} data-testid="edit-installation-btn"><Pencil size={14} />Edit details</button>}
+          {isRun && <ChangeRunRoute run={doc} disabled={dirty} onDone={(r) => { qc.setQueryData(["installation", id], r); qc.invalidateQueries({ queryKey: ["runs"] }); toast("Production route changed"); }} />}
           {isRun && <RefreshStructure runId={id} disabled={dirty} onDone={(r) => { qc.setQueryData(["installation", id], r); qc.invalidateQueries({ queryKey: ["runs"] }); toast("Structure refreshed"); }} />}
           {dirty && <span className="text-xs text-amber-600">Unsaved changes</span>}
           <button className="btn-primary" disabled={!dirty || save.isPending} onClick={() => { const problems = routeProblems(doc); if (problems.length) toast(problems[0]); else save.mutate(doc); }}><Save size={15} /> Save</button>
