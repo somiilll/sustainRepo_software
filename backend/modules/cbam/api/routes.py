@@ -309,10 +309,22 @@ async def create_run(body: dict, user: User = Depends(require_role("operator")))
         year = 0
     if not 2023 <= year <= 2100:
         raise HTTPException(422, "Enter a valid reporting year")
-    if any(d.get("run_of") == src["id"] and d.get("reporting_year") == year for d in docs):
-        raise HTTPException(409, f"A run for {year} already exists for this installation")
+    route_id = body.get("route_id") or None
+    if src.get("routes") and not route_id:
+        raise HTTPException(422, "Select a production route")
+    if any(d.get("run_of") == src["id"] and d.get("reporting_year") == year and d.get("route_id") == route_id for d in docs):
+        raise HTTPException(409, f"A run for {year} already exists for this production route")
     data = {k: v for k, v in src.items() if k not in RUN_SKIP}
-    data.update(run_of=src["id"], reporting_year=year, verification_status="Draft", verifier="")
+    if route_id:
+        try:
+            data["products"], data["processes"], data["routes"] = model.route_scope(src.get("products", []), src.get("processes", []), src.get("routes", []), route_id)
+        except ValueError as e:
+            raise HTTPException(422, "Select a production route") from e
+        kept = {p["id"] for p in data["processes"]}
+        for key in ("source_streams", "precursors"):
+            data[key] = [x for x in src.get(key, []) if x.get("process_id") in kept]
+        data["route_name"] = data["routes"][0].get("name", "")
+    data.update(run_of=src["id"], route_id=route_id, reporting_year=year, verification_status="Draft", verifier="")
     return await db.insert_doc("installations", user.org_id, data, user.email)
 
 
@@ -336,7 +348,12 @@ async def refresh_run(run_id: str, user: User = Depends(require_role("operator")
     inst = await db.get_doc("installations", user.org_id, run["run_of"])
     if not inst:
         raise HTTPException(404, "The installation of this run no longer exists")
-    body = model.refresh_structure(run, inst)
+    try:
+        body = model.refresh_structure(run, inst)
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from e
+    if run.get("route_id"):
+        body["route_name"] = body["routes"][0].get("name", "")
     derived = model.derive({**run, **body}, await get_grid_ef(user.org_id))
     await ef_resolver.fill_streams(user.org_id, body.get("country"), derived["source_streams"])
     updated = _404(await db.update_doc("installations", user.org_id, run_id, {**body, **derived}, user.email))

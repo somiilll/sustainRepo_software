@@ -339,3 +339,12 @@ def test_route_options_only_for_codes_with_several_routes():
     ref = load_reference()
     assert route_options(ref, "72071111") == ["(C)", "(D)", "(E)"]
     assert route_options(ref, "72011011") == []
+
+
+def test_route_scope_keeps_only_the_chosen_route():
+    routes = [{"id": "a", "final_product_id": "slab", "nodes": [{"process_id": "eaf"}]}, {"id": "b", "final_product_id": "coil", "nodes": [{"process_id": "roll"}]}]
+    products, procs, kept = model.route_scope(PRODUCTS, [EAF, ROLL], routes, "a")
+    assert [p["id"] for p in procs] == ["eaf"] and [r["id"] for r in kept] == ["a"]
+    assert {p["id"] for p in products} == {"scrap", "fecr", "slab"}
+    with pytest.raises(ValueError):
+        model.route_scope(PRODUCTS, [EAF], routes, "gone")

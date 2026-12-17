@@ -59,7 +59,7 @@ export default function InstallationDetail({ mode = "installation" }) {
           <Link to={base} className="rounded p-1.5 hover:bg-gray-100"><ArrowLeft size={18} /></Link>
           <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-blue-100 bg-blue-50 text-blue-600"><Factory size={20} /></span>
           <div>
-            <h1 className="text-[22px] font-semibold text-[#0f2e22]">{isRun ? `${doc.name} · ${doc.reporting_year}` : doc.name}</h1>
+            <h1 className="text-[22px] font-semibold text-[#0f2e22]">{isRun ? `${doc.name} · ${doc.reporting_year}${doc.route_name ? ` · ${doc.route_name}` : ""}` : doc.name}</h1>
             <p className="text-xs text-ink-soft">{isRun && "CBAM Run · "}{doc.country} · {(doc.cn_codes ?? []).map(fmtCn).join(", ") || "No CN codes"} · <Badge tone={statusTone(doc.verification_status)} tiny>{doc.verification_status}</Badge></p>
           </div>
         </div>

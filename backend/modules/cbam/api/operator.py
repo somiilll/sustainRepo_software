@@ -164,18 +164,21 @@ async def verifier_opinion(token: str, body: dict):
 S_FIELDS = ("ref", "date", "buyer", "buyer_email", "process_id", "quantity_t", "note")
 
 
-async def _runs_by_year(org_id: str, inst_id: str) -> dict[int, tuple[dict, dict]]:
+async def _runs_by_year(org_id: str, inst_id: str) -> dict[int, list[tuple[dict, dict]]]:
     """The CBAM runs of an installation with their results, by reporting year. Shipments take SEE and SEFA from here."""
     ref, f = load_reference(), await get_factors(org_id)
-    return {int(r["reporting_year"]): (r, compute_installation(r, ref, f)) for r in await db.list_docs("installations", org_id, {"run_of": inst_id})}
+    out: dict[int, list[tuple[dict, dict]]] = {}
+    for r in await db.list_docs("installations", org_id, {"run_of": inst_id}):
+        out.setdefault(int(r["reporting_year"]), []).append((r, compute_installation(r, ref, f)))
+    return out
 
 
-def _enrich(s: dict, runs: dict[int, tuple[dict, dict]], inst: dict) -> dict:
+def _enrich(s: dict, runs: dict[int, list[tuple[dict, dict]]], inst: dict) -> dict:
     year = int(str(s.get("date") or "0000")[:4] or 0)
     if year not in runs:
         proc = next((p for p in inst.get("processes", []) if p["id"] == s.get("process_id")), {})
         return {**s, "year": year, "process_name": proc.get("name"), "see": None, "sefa": None, "embedded": None, "error": f"No CBAM Run for {year}"}
-    run, res = runs[year]
+    run, res = next((x for x in runs[year] if any(p["process_id"] == s.get("process_id") for p in x[1]["processes"])), runs[year][0])
     p = next((p for p in res["processes"] if p["process_id"] == s.get("process_id")), None) or {}
     q = float(s.get("quantity_t") or 0)
     see = p.get("see") or 0

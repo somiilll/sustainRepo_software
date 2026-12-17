@@ -307,14 +307,28 @@ def _refresh_rows(fresh: list[dict], old: list[dict]) -> list[dict]:
     return out
 
 
+def route_scope(products: list[dict], processes: list[dict], routes: list[dict], route_id: str) -> tuple[list[dict], list[dict], list[dict]]:
+    """Only the chosen production route: its processes and the products they use or make."""
+    route = next((r for r in routes if r.get("id") == route_id), None)
+    if route is None:
+        raise ValueError("The production route of this run no longer exists in the installation")
+    ids = {n.get("process_id") for n in route.get("nodes") or []}
+    procs = [p for p in processes if p["id"] in ids]
+    used = {route.get("final_product_id")} | {io.get("product_id") for p in procs for io in [*p.get("inputs", []), *p.get("outputs", [])]}
+    return [x for x in products if x["id"] in used], procs, [route]
+
+
 def refresh_structure(run: dict, inst: dict) -> dict:
     """The installation's latest products, processes and route for a run. Quantities and steel data of unchanged processes and rows are kept."""
     old = {p["id"]: p for p in run.get("processes", [])}
+    products, source, routes = inst.get("products", []), inst.get("processes", []), inst.get("routes", [])
+    if run.get("route_id"):
+        products, source, routes = route_scope(products, source, routes, run["route_id"])
     procs = []
-    for p in inst.get("processes", []):
+    for p in source:
         o = old.get(p["id"], {})
         procs.append({**{k: v for k, v in o.items() if k not in ("name", "inputs", "outputs")}, "id": p["id"], "name": p["name"],
                       "inputs": _refresh_rows(p.get("inputs", []), o.get("inputs", [])),
                       "outputs": _refresh_rows(p.get("outputs", []), o.get("outputs", []))})
     return {"name": inst["name"], "country": inst.get("country", ""), "facility_id": inst.get("facility_id"), "cn_codes": inst.get("cn_codes", []),
-            "products": inst.get("products", []), "routes": inst.get("routes", []), "processes": procs}
+            "products": products, "routes": routes, "processes": procs}
