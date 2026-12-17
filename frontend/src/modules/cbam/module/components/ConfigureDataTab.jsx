@@ -11,7 +11,7 @@ export function ConfigureDataTab({ doc, upd }) {
   return configurable.map(({ p, index, inputs }) => (
     <ProcessSection key={p.id} title={p.name} tid={`configure-${index}`}>
       <h4 className="mb-3 text-xs font-semibold uppercase tracking-wider text-ink-soft">Inputs</h4>
-      {inputs.map((io, j) => <InputConfig key={io.id} io={io} set={setInput(p, io.id)} products={doc.products} tid={`configure-${index}-${j}`} />)}
+      {inputs.map((io, j) => <InputConfig key={io.id} io={io} set={setInput(p, io.id)} products={doc.products} processes={doc.processes} tid={`configure-${index}-${j}`} />)}
     </ProcessSection>
   ));
 }

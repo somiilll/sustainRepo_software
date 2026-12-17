@@ -159,17 +159,51 @@ def _energy_fields(proc: dict, grid_ef: dict, country: str | None) -> dict:
     }
 
 
+def _allocation_names(i: dict, products: dict) -> list[tuple[str, str]]:
+    """What an allocated input shares, as (key, label). One electricity source, one fuel, heat or one product."""
+    kind = i.get("type")
+    if kind == "electricity":
+        return [(f"electricity:{i.get('source', 'grid')}", "Electricity (private supplier)" if i.get("source") == "private" else "Electricity (grid)")]
+    if kind == "fuel":
+        return [(f"fuel:{f}", f) for f in i.get("fuels") or []]
+    if kind == "heat":
+        return [("heat", "Heat")]
+    if kind == "raw_material" or kind in PRECURSOR_INPUTS:
+        return [(f"product:{i['product_id']}", (products.get(i["product_id"]) or {}).get("name") or "Product")] if i.get("product_id") else []
+    return []
+
+
+def _allocation_warnings(processes: list[dict], products: dict) -> dict[str, list[str]]:
+    """A warning for each process that shares something allocated above 100% across processes."""
+    shares: dict = {}
+    for proc in processes:
+        for i in proc.get("inputs") or []:
+            if i.get("tracking") == "allocation":
+                for key, label in _allocation_names(i, products):
+                    shares.setdefault(key, (label, []))[1].append((proc.get("name") or proc["id"], proc["id"], _num(i.get("allocation_pct"))))
+    out: dict[str, list[str]] = {}
+    for label, parts in shares.values():
+        total = round(sum(p[2] for p in parts), 6)
+        if total > 100:
+            text = f"{label} is allocated {total:g}% across {', '.join(f'{n} {pct:g}%' for n, _, pct in parts)}. The total cannot exceed 100%."
+            for _, pid, _ in parts:
+                out.setdefault(pid, []).append(text)
+    return out
+
+
 def derive(inst: dict, grid_ef: dict | None = None) -> dict:
     """Return the processes, source_streams and precursors built from the product and input/output data."""
     products = {p["id"]: p for p in inst.get("products", []) if p.get("id")}
     producer = {o["product_id"]: p["id"] for p in reversed(inst.get("processes", [])) for o in p.get("outputs") or []
                 if o.get("product_id") and o.get("type") in GOODS}
     streams, precursors, processes = [], [], []
+    over_allocated = _allocation_warnings(inst.get("processes", []), products)
     for proc in inst.get("processes", []):
         if "inputs" not in proc and "outputs" not in proc:
             processes.append(proc)
             continue
         goods, warns = _goods_fields(proc, products)
+        warns.extend(over_allocated.get(proc["id"], []))
         for i in proc.get("inputs") or []:
             kind = i.get("type")
             if kind == "fuel":

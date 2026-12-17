@@ -6,7 +6,7 @@ import { IN_TYPES, OUT_TYPES, UNITS, rowLabel } from "./processIo";
 import { FuelQuantity, QuantityFields } from "./QuantityFields";
 import { GhgDataPanel } from "./GhgDataPanel";
 import { UseGhgQuantity } from "./GhgQuantity";
-import { ghgMatches } from "./ghgMatch";
+import { TRACKED, ghgMatches } from "./ghgMatch";
 import { useGhgRecords } from "./useGhgRecords";
 
 const Row = ({ label, kind, tid, children }) => (
@@ -39,7 +39,7 @@ function DataRows({ title, types, isInput, items, products, streams, onChange, i
       <h4 className="mb-2 text-sm font-semibold text-ink-soft">{title}</h4>
       {items.map((io, i) => {
         const tid = `data-${key}-${index}-${i}`;
-        const allocated = isInput && io.tracking === "allocation";
+        const allocated = isInput && io.tracking === "allocation" && TRACKED.includes(io.type);
         const groups = allocated ? ghgMatches(io, ghg.records, ghg.year) : [];
         const row = io.type === "fuel"
           ? <FuelRows io={io} streams={streams} set={setRow(io)} tid={tid} groups={groups} />

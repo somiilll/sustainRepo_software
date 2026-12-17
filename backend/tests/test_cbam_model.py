@@ -231,3 +231,16 @@ def test_custom_fuel_always_uses_its_own_parameters():
                       "data": {"Natural Gas": {"quantity": 5, "ncv": 9, "ef": 9}, "Pet coke mix": {"quantity": 5, "unit": "t", "ncv": 0.03, "ef": 90}}})
     by_fuel = {s["fuel"]: s for s in d["source_streams"] if s.get("fuel")}
     assert (by_fuel["Natural Gas"]["ncv"], by_fuel["Natural Gas"]["ef"]) == (None, None) and (by_fuel["Pet coke mix"]["ncv"], by_fuel["Pet coke mix"]["ef"]) == (0.03, 90)
+
+
+def _allocated(pct_a, pct_b, **extra):
+    a = {"id": "a", "name": "P1", "inputs": [{"id": "e1", "type": "electricity", "tracking": "allocation", "allocation_pct": pct_a, **extra}], "outputs": []}
+    b = {"id": "b", "name": "P2", "inputs": [{"id": "e2", "type": "electricity", "tracking": "allocation", "allocation_pct": pct_b, **extra}], "outputs": []}
+    return {p["id"]: p["model_warnings"] for p in model.derive({"country": "India", "products": [], "processes": [a, b]})["processes"]}
+
+
+def test_allocation_above_100_percent_warns_every_process_that_shares_it():
+    over = _allocated(70, 50)
+    assert all("allocated 120% across P1 70%, P2 50%" in w[0] for w in over.values())
+    assert _allocated(60, 40) == {"a": [], "b": []}
+    assert _allocated(70, 50, source="private")["a"] and _allocated(70, 50, source="private")["a"] != over["a"]

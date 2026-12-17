@@ -5,6 +5,7 @@ import { ConfigCard, ConfigField, Segmented } from "./Segmented";
 import { IN_TYPES, rowLabel } from "./processIo";
 import { TRACKED } from "./ghgMatch";
 import { TrackingBlock } from "./TrackingBlock";
+import { allocationStatus } from "./allocation";
 
 const PRECURSORS = ["intermediate_product", "precursor_product"];
 const ELECTRICITY_FACTORS = { cea: "CEA", own: "Own" };
@@ -32,9 +33,10 @@ function ElectricityFactor({ io, set, tid }) {
   );
 }
 
-function PrecursorData({ io, set, products, tid }) {
+function PrecursorData({ io, set, products, status, tid }) {
   return (
     <ConfigCard icon={PackageCheck} title={rowLabel(io, IN_TYPES, products)} hint="Purchased from a supplier" tid={`${tid}-precursor`}>
+      <TrackingBlock io={io} set={set} status={status} tid={tid} />
       <ConfigField label="Emission data" hint="Where the embedded emissions come from">
         <Segmented value={io.data_basis} options={PRECURSOR_DATA} tid={`${tid}-data-basis`} onChange={(data_basis) => set({ data_basis })} />
         {io.data_basis === "verified" && (
@@ -54,10 +56,11 @@ function PrecursorData({ io, set, products, tid }) {
 
 const percentOf = (io) => io.carbon_pct ?? (io.carbon_content === undefined || io.carbon_content === null || io.carbon_content === "" ? "" : Number((io.carbon_content * 100).toPrecision(8)));
 
-function RawMaterial({ io, set, products, tid }) {
+function RawMaterial({ io, set, products, status, tid }) {
   const method = io.rm_method ?? "carbon";
   return (
     <ConfigCard icon={Boxes} title={rowLabel(io, IN_TYPES, products)} hint="Raw material" tid={`${tid}-raw-material`}>
+      <TrackingBlock io={io} set={set} status={status} tid={tid} />
       <ConfigField label="Emissions are worked out from" hint="Leave the value empty if the material has no carbon">
         <Segmented value={method} options={RAW_MATERIAL_METHODS} tid={`${tid}-rm-method`} onChange={(rm_method) => set({ rm_method })} />
         {method === "carbon"
@@ -76,12 +79,13 @@ function RawMaterial({ io, set, products, tid }) {
 const ICONS = { electricity: Zap, fuel: Flame, heat: Thermometer };
 
 /** What a run asks for one input: how it is tracked and where its emission factor comes from. */
-export function InputConfig({ io, set, products, tid }) {
-  if (io.type === "raw_material") return <RawMaterial io={io} set={set} products={products} tid={tid} />;
-  if (isPurchasedPrecursor(io)) return <PrecursorData io={io} set={set} products={products} tid={tid} />;
+export function InputConfig({ io, set, products, processes, tid }) {
+  const status = io.tracking === "allocation" ? allocationStatus(io, processes, products) : [];
+  if (io.type === "raw_material") return <RawMaterial io={io} set={set} products={products} status={status} tid={tid} />;
+  if (isPurchasedPrecursor(io)) return <PrecursorData io={io} set={set} products={products} status={status} tid={tid} />;
   return (
     <ConfigCard icon={ICONS[io.type]} title={rowLabel(io, IN_TYPES, products)} hint={io.type === "fuel" ? (io.fuels ?? []).join(", ") : undefined} tid={`${tid}-card`}>
-      <TrackingBlock io={io} set={set} tid={tid} />
+      <TrackingBlock io={io} set={set} status={status} tid={tid} />
       {io.type === "electricity" && <ElectricityFactor io={io} set={set} tid={tid} />}
       {io.type === "fuel" && <FuelConfig io={io} set={set} tid={tid} />}
     </ConfigCard>
