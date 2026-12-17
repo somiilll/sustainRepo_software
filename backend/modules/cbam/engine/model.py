@@ -4,7 +4,7 @@ from . import units
 
 GOODS = ("intermediate_product", "precursor_product", "final_product")
 PRECURSOR_INPUTS = ("intermediate_product", "precursor_product")
-ENERGY_KEYS = ("heat_imp_tj", "ef_heat_imp", "heat_exp_tj", "ef_heat_exp", "wg_exp_tj", "el_prod_em", "el_mwh", "ef_el", "other_direct_em")
+ENERGY_KEYS = ("heat_imp_tj", "ef_heat_imp", "heat_exp_tj", "ef_heat_exp", "wg_imp_tj", "wg_exp_tj", "el_prod_em", "el_mwh", "ef_el", "other_direct_em")
 Pairs = list[tuple[float, float]]       # (quantity, emission factor)
 
 
@@ -153,6 +153,7 @@ def _energy_fields(proc: dict, grid_ef: dict, country: str | None) -> dict:
         "el_source": next((i.get("source") for i in inputs if i.get("type") == "electricity"), "grid"),
         "heat_imp_tj": sum(q for q, _ in heat_in), "ef_heat_imp": _weighted(heat_in),
         "heat_exp_tj": sum(q for q, _ in heat_out), "ef_heat_exp": _weighted(heat_out),
+        "wg_imp_tj": sum(_num(i.get("quantity")) for i in inputs if i.get("type") == "waste_gas"),
         "wg_exp_tj": sum(_num(o.get("quantity")) for o in outputs if o.get("type") == "waste_gas"),
         "other_direct_em": sum(_num(o.get("quantity")) for o in outputs if o.get("type") == "process_emissions"),
         "el_prod_em": sum(_num(o.get("quantity")) * _num(o.get("ef")) for o in outputs if o.get("type") == "electricity"),

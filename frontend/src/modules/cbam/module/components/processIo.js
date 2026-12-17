@@ -1,5 +1,5 @@
 export const IN_TYPES = {
-  electricity: "Electricity", fuel: "Fuel", heat: "Heat", raw_material: "Raw material", intermediate_product: "Intermediate product", precursor_product: "Precursor product",
+  electricity: "Electricity", fuel: "Fuel", heat: "Heat", waste_gas: "Waste gases", raw_material: "Raw material", intermediate_product: "Intermediate product", precursor_product: "Precursor product",
 };
 export const OUT_TYPES = {
   electricity: "Electricity", heat: "Heat", process_emissions: "Process emissions", waste_gas: "Waste gases", by_product: "By-product and waste",

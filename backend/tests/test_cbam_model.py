@@ -244,3 +244,8 @@ def test_allocation_above_100_percent_warns_every_process_that_shares_it():
     assert all("allocated 120% across P1 70%, P2 50%" in w[0] for w in over.values())
     assert _allocated(60, 40) == {"a": [], "b": []}
     assert _allocated(70, 50, source="private")["a"] and _allocated(70, 50, source="private")["a"] != over["a"]
+
+
+def test_waste_gas_input_is_counted_as_imported_waste_gas():
+    p = {**EAF, "inputs": [*EAF["inputs"], {"id": "wg", "type": "waste_gas", "quantity": 3}]}
+    assert model.derive(inst(p), {"India": 0.7})["processes"][0]["wg_imp_tj"] == 3.0
