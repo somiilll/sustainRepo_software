@@ -5,7 +5,7 @@ import { ConfigCard, ConfigField, Segmented } from "./Segmented";
 import { IN_TYPES, rowLabel } from "./processIo";
 import { TRACKED } from "./ghgMatch";
 import { TrackingBlock } from "./TrackingBlock";
-import { allocationStatus } from "./allocation";
+import { allocationStatus, isSharedIntermediate } from "./allocation";
 
 const PRECURSORS = ["intermediate_product", "precursor_product"];
 const ELECTRICITY_FACTORS = { cea: "CEA", own: "Own" };
@@ -13,7 +13,7 @@ const RAW_MATERIAL_METHODS = { carbon: "Carbon content", ef: "Emission factor" }
 const PRECURSOR_DATA = { verified: "Supplier's verified data", default: "Default value" };
 
 export const isPurchasedPrecursor = (io) => PRECURSORS.includes(io.type) && (io.sources ?? []).includes("purchased");
-export const needsConfig = (io) => TRACKED.includes(io.type) || io.type === "raw_material" || isPurchasedPrecursor(io);
+export const needsConfig = (io, processes) => TRACKED.includes(io.type) || io.type === "raw_material" || isPurchasedPrecursor(io) || isSharedIntermediate(io, processes);
 
 function Percent({ value, onChange, tid }) {
   return (
@@ -80,7 +80,15 @@ const ICONS = { electricity: Zap, fuel: Flame, heat: Thermometer };
 
 /** What a run asks for one input: how it is tracked and where its emission factor comes from. */
 export function InputConfig({ io, set, products, processes, tid }) {
-  const status = io.tracking === "allocation" ? allocationStatus(io, processes, products) : [];
+  const shared = isSharedIntermediate(io, processes);
+  const status = io.tracking === "allocation" || shared ? allocationStatus(io, processes, products) : [];
+  if (shared) {
+    return (
+      <ConfigCard icon={PackageCheck} title={rowLabel(io, IN_TYPES, products)} hint="Made in this route and used by several processes" tid={`${tid}-shared`}>
+        <TrackingBlock io={io} set={set} status={status} allocationOnly tid={tid} />
+      </ConfigCard>
+    );
+  }
   if (io.type === "raw_material") return <RawMaterial io={io} set={set} products={products} status={status} tid={tid} />;
   if (isPurchasedPrecursor(io)) return <PrecursorData io={io} set={set} products={products} status={status} tid={tid} />;
   return (

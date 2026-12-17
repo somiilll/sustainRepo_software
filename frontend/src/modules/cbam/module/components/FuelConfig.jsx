@@ -61,14 +61,18 @@ function FuelParameters({ fuel, d, own, custom, method, set, tid }) {
     <ConfigField label={fuel} hint={custom ? "Custom fuel: enter its own parameters" : own ? "Own parameters" : "Factor from IPCC / DEFRA"}>
       <div className="flex flex-wrap items-end gap-x-5 gap-y-3" data-testid={`${tid}-fuel-${fuel}`}>
         {(own || custom) && <OwnParameters d={d} method={method} set={set} tid={`${tid}-${fuel}`} />}
-        <Mini label="Biomass share (optional)">
-          <Num value={d.biomass_pct} onChange={(biomass_pct) => set({ biomass_pct: biomass_pct === "" ? "" : Math.min(100, biomass_pct) })} placeholder="0" w="w-24" testid={`${tid}-${fuel}-biomass`} />
-          <span className="text-sm text-slate-400">%</span>
-        </Mini>
-        {Number(d.biomass_pct) > 0 && (
-          <Mini label="Sustainability criteria">
-            <Segmented value={d.biomass_criteria} options={BIOMASS_CRITERIA} onChange={(biomass_criteria) => set({ biomass_criteria })} tid={`${tid}-${fuel}-criteria`} />
-          </Mini>
+        {(own || custom) && (
+          <>
+            <Mini label="Biomass share (optional)">
+              <Num value={d.biomass_pct} onChange={(biomass_pct) => set({ biomass_pct: biomass_pct === "" ? "" : Math.min(100, biomass_pct) })} placeholder="0" w="w-24" testid={`${tid}-${fuel}-biomass`} />
+              <span className="text-sm text-slate-400">%</span>
+            </Mini>
+            {Number(d.biomass_pct) > 0 && (
+              <Mini label="Sustainability criteria">
+                <Segmented value={d.biomass_criteria} options={BIOMASS_CRITERIA} onChange={(biomass_criteria) => set({ biomass_criteria })} tid={`${tid}-${fuel}-criteria`} />
+              </Mini>
+            )}
+          </>
         )}
       </div>
     </ConfigField>

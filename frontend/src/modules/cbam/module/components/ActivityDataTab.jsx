@@ -7,6 +7,8 @@ import { FuelQuantity, QuantityFields } from "./QuantityFields";
 import { GhgDataPanel } from "./GhgDataPanel";
 import { UseGhgQuantity } from "./GhgQuantity";
 import { TRACKED, ghgMatches } from "./ghgMatch";
+import { isDerivedInput, isSharedInput } from "./allocation";
+import { SharedInputs } from "./SharedInputs";
 import { useGhgRecords } from "./useGhgRecords";
 
 const Row = ({ label, kind, tid, children }) => (
@@ -30,14 +32,15 @@ function FuelRows({ io, streams, set, tid, groups }) {
   });
 }
 
-function DataRows({ title, types, isInput, items, products, streams, onChange, index, ghg }) {
+function DataRows({ title, types, isInput, items, products, processes, streams, onChange, index, ghg }) {
   const key = isInput ? "inputs" : "outputs";
-  if (!items.length) return null;
+  const shown = isInput ? items.filter((io) => !isDerivedInput(io, processes) && !isSharedInput(io)) : items;
+  if (!shown.length) return null;
   const setRow = (io) => (patch) => onChange({ [key]: items.map((x) => (x.id === io.id ? { ...x, ...patch } : x)) });
   return (
     <div>
       <h4 className="mb-2 text-sm font-semibold text-ink-soft">{title}</h4>
-      {items.map((io, i) => {
+      {shown.map((io, i) => {
         const tid = `data-${key}-${index}-${i}`;
         const allocated = isInput && io.tracking === "allocation" && TRACKED.includes(io.type);
         const groups = allocated ? ghgMatches(io, ghg.records, ghg.year) : [];
@@ -64,13 +67,13 @@ export function ActivityDataTab({ doc, upd }) {
   const ghg = { records: useGhgRecords(doc), year: doc.reporting_year };
   const setProc = (id, patch) => upd({ processes: doc.processes.map((p) => (p.id === id ? { ...p, ...patch } : p)) });
   if (!doc.processes.length) return <Empty icon={<Database size={22} />} title="No processes yet" body="Add processes and choose their inputs and outputs first." />;
-  return doc.processes.map((p, i) => (
+  return [<SharedInputs key="shared" doc={doc} upd={upd} />, ...doc.processes.map((p, i) => (
     <ProcessSection key={p.id} title={p.name} subtitle={`Quantity consumed in CY ${doc.reporting_year}. The finished or intermediate product quantity is the activity level.`} tid={`activity-${i}`}>
       <div className="grid gap-5">
-        <DataRows title="Inputs" types={IN_TYPES} isInput items={p.inputs ?? []} products={doc.products} streams={doc.source_streams ?? []} onChange={(patch) => setProc(p.id, patch)} index={i} ghg={ghg} />
-        <DataRows title="Outputs" types={OUT_TYPES} items={p.outputs ?? []} products={doc.products} streams={[]} onChange={(patch) => setProc(p.id, patch)} index={i} ghg={ghg} />
+        <DataRows title="Inputs" types={IN_TYPES} isInput items={p.inputs ?? []} products={doc.products} processes={doc.processes} streams={doc.source_streams ?? []} onChange={(patch) => setProc(p.id, patch)} index={i} ghg={ghg} />
+        <DataRows title="Outputs" types={OUT_TYPES} items={p.outputs ?? []} products={doc.products} processes={doc.processes} streams={[]} onChange={(patch) => setProc(p.id, patch)} index={i} ghg={ghg} />
         {!(p.inputs?.length || p.outputs?.length) && <p className="text-xs text-ink-soft">Choose inputs and outputs in the Processes tab first.</p>}
       </div>
     </ProcessSection>
-  ));
+  ))];
 }

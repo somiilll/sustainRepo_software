@@ -249,3 +249,27 @@ def test_allocation_above_100_percent_warns_every_process_that_shares_it():
 def test_waste_gas_input_is_counted_as_imported_waste_gas():
     p = {**EAF, "inputs": [*EAF["inputs"], {"id": "wg", "type": "waste_gas", "quantity": 3}]}
     assert model.derive(inst(p), {"India": 0.7})["processes"][0]["wg_imp_tj"] == 3.0
+
+
+def _shared_run(**inst_extra):
+    prods = [{"id": "lime", "name": "Lime", "type": "raw"}, {"id": "mid", "name": "Mid", "cn_code": "72189110", "type": "intermediate"},
+             {"id": "fin", "name": "Fin", "cn_code": "72189980", "type": "final"}]
+    a = {"id": "a", "name": "A", "inputs": [{"id": "a1", "type": "raw_material", "product_id": "lime", "tracking": "allocation", "allocation_pct": 30}],
+         "outputs": [{"id": "ao", "type": "intermediate_product", "product_id": "mid", "quantity": 100}]}
+    b = {"id": "b", "name": "B", "inputs": [{"id": "b1", "type": "raw_material", "product_id": "lime", "tracking": "allocation", "allocation_pct": 70},
+                                           {"id": "b2", "type": "intermediate_product", "product_id": "mid", "quantity": 999}],
+         "outputs": [{"id": "bo", "type": "final_product", "product_id": "fin", "quantity": 90}]}
+    return model.derive({"country": "India", "products": prods, "processes": [a, b], **inst_extra})
+
+
+def test_shared_raw_material_is_split_by_allocation_and_single_user_intermediate_follows_its_maker():
+    inputs = {i["id"]: i for p in _shared_run(shared_quantities={"lime": 200})["processes"] for i in p["inputs"]}
+    assert (inputs["a1"]["quantity"], inputs["b1"]["quantity"], inputs["b2"]["quantity"]) == (60.0, 140.0, 100.0)
+
+
+def test_intermediate_used_by_several_processes_needs_an_allocation():
+    run = _shared_run()
+    c = {"id": "c", "name": "C", "inputs": [{"id": "c1", "type": "intermediate_product", "product_id": "mid"}], "outputs": []}
+    run2 = model.derive({"country": "India", "products": [{"id": "mid", "name": "Mid", "cn_code": "72189110", "type": "intermediate"}],
+                         "processes": [run["processes"][0], run["processes"][1], c]})
+    assert any("is used by 2 processes" in w for p in run2["processes"] for w in p["model_warnings"])

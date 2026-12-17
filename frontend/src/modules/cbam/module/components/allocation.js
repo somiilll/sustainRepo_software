@@ -19,3 +19,17 @@ export function allocationStatus(io, processes, products) {
     return { label, total, parts, over: total > 100 };
   });
 }
+
+const GOODS = ["intermediate_product", "precursor_product", "final_product"];
+const isBought = (io) => (io.sources ?? []).includes("purchased");
+
+/** An intermediate product made in this route: its quantity follows from the process that makes it, so it is not asked for. */
+export const isDerivedInput = (io, processes) => io.type === "intermediate_product" && !isBought(io)
+  && processes.some((p) => (p.outputs ?? []).some((o) => o.product_id === io.product_id && GOODS.includes(o.type)));
+
+/** A derived intermediate that several processes use needs an allocation % for each. */
+export const isSharedIntermediate = (io, processes) => isDerivedInput(io, processes)
+  && processes.flatMap((p) => p.inputs ?? []).filter((x) => x.type === io.type && x.product_id === io.product_id).length > 1;
+
+/** A raw material or bought precursor with an allocation: its total is asked once for the run and split by allocation %. */
+export const isSharedInput = (io) => io.tracking === "allocation" && !!io.product_id && (io.type === "raw_material" || (["intermediate_product", "precursor_product"].includes(io.type) && isBought(io)));

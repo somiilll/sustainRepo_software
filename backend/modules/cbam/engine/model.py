@@ -82,13 +82,14 @@ def _fuel_streams(proc_id: str, i: dict, warns: list[str]) -> list[dict]:
         d = (i.get("data") or {}).get(fuel, {})
         unit = d.get("unit") or "t"
         params = {"kind": "combustion", "ncv": None, "ef": None, "of": 1.0}
-        if i.get("ef_source") != "ipcc_defra" or fuel in (i.get("custom_fuels") or []):
+        own = i.get("ef_source") != "ipcc_defra" or fuel in (i.get("custom_fuels") or [])
+        if own:
             params = _own_parameters(d, i.get("calc_method") or "ncv_ef", unit)
             if params is None:
                 warns.append(f"Fuel '{fuel}': a unit you chose does not fit the quantity unit '{unit}'. The parameter is not used.")
                 params = {"kind": "mass_balance", "carbon_content": None} if i.get("calc_method") == "mass_balance" else {"kind": "combustion", "ncv": None, "ef": None, "of": 1.0}
         out.append({"id": f"{i['id']}:{fuel}", "process_id": proc_id, "name": fuel, "fuel": fuel, "unit": unit, "derived": True,
-                    "biomass_fraction": _biomass_share(fuel, d, warns), "months": [{"month": "annual", "qty": _num(d.get("quantity"))}], **params})
+                    "biomass_fraction": _biomass_share(fuel, d, warns) if own else 0.0, "months": [{"month": "annual", "qty": _num(d.get("quantity"))}], **params})
     return out
 
 
@@ -192,6 +193,51 @@ def _allocation_warnings(processes: list[dict], products: dict) -> dict[str, lis
     return out
 
 
+def _bought(i: dict) -> bool:
+    return "purchased" in (i.get("sources") or [])
+
+
+def _made_here_output(processes: list[dict], product_id: str) -> float | None:
+    """Quantity of a product as the process that makes it reports it."""
+    for proc in reversed(processes):
+        for o in proc.get("outputs") or []:
+            if o.get("product_id") == product_id and o.get("type") in GOODS and _num(o.get("quantity")):
+                return _num(o["quantity"])
+    return None
+
+
+def _derived_quantities(inst: dict) -> tuple[dict[str, float], dict[str, list[str]]]:
+    """Quantities the user does not enter for each process. A raw material or bought precursor is entered once for the run and split by allocation %.
+    An intermediate product made in the route is the quantity its maker reports, split the same way when several processes use it."""
+    processes, shared = inst.get("processes", []), inst.get("shared_quantities") or {}
+    names = {p.get("id"): p.get("name") for p in inst.get("products", [])}
+    out: dict[str, float] = {}
+    warns: dict[str, list[str]] = {}
+    users: dict[str, list[tuple[dict, dict]]] = {}
+    for proc in processes:
+        for i in proc.get("inputs") or []:
+            pid = i.get("product_id")
+            if not pid:
+                continue
+            if i.get("type") == "raw_material" or (i.get("type") in PRECURSOR_INPUTS and _bought(i)):
+                if i.get("tracking") == "allocation" and shared.get(pid) not in (None, ""):
+                    out[i["id"]] = _num(shared[pid]) * _num(i.get("allocation_pct")) / 100
+            elif i.get("type") == "intermediate_product":
+                users.setdefault(pid, []).append((proc, i))
+    for pid, rows in users.items():
+        made = _made_here_output(processes, pid)
+        if made is None:
+            continue
+        for proc, i in rows:
+            if len(rows) == 1:
+                out[i["id"]] = made
+            elif i.get("tracking") == "allocation" and i.get("allocation_pct") not in (None, ""):
+                out[i["id"]] = made * _num(i["allocation_pct"]) / 100
+            else:
+                warns.setdefault(proc["id"], []).append(f"'{names.get(pid, 'This product')}' is used by {len(rows)} processes. Set its allocation % in Configure data so the quantity can be split.")
+    return out, warns
+
+
 def derive(inst: dict, grid_ef: dict | None = None) -> dict:
     """Return the processes, source_streams and precursors built from the product and input/output data."""
     products = {p["id"]: p for p in inst.get("products", []) if p.get("id")}
@@ -199,12 +245,14 @@ def derive(inst: dict, grid_ef: dict | None = None) -> dict:
                 if o.get("product_id") and o.get("type") in GOODS}
     streams, precursors, processes = [], [], []
     over_allocated = _allocation_warnings(inst.get("processes", []), products)
+    quantities, split_warnings = _derived_quantities(inst)
     for proc in inst.get("processes", []):
         if "inputs" not in proc and "outputs" not in proc:
             processes.append(proc)
             continue
+        proc = {**proc, "inputs": [{**i, "quantity": quantities.get(i.get("id"), i.get("quantity"))} for i in proc.get("inputs") or []]}
         goods, warns = _goods_fields(proc, products)
-        warns.extend(over_allocated.get(proc["id"], []))
+        warns.extend([*over_allocated.get(proc["id"], []), *split_warnings.get(proc["id"], [])])
         for i in proc.get("inputs") or []:
             kind = i.get("type")
             if kind == "fuel":
