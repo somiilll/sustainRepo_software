@@ -44,7 +44,7 @@ function DataRows({ title, types, isInput, items, products, streams, onChange, i
           ? <FuelRows io={io} streams={streams} set={setRow(io)} tid={tid} groups={groups} />
           : (
             <Row label={rowLabel(io, types, products)} kind={types[io.type]} tid={tid}>
-              <QuantityFields io={io} isInput={isInput} set={setRow(io)} tid={tid} />
+              <QuantityFields io={io} set={setRow(io)} tid={tid} />
               <UseGhgQuantity group={groups[0]} pct={io.allocation_pct} units={[io.type === "heat" ? "TJ" : "MWh"]} onUse={({ quantity, quantity_source }) => setRow(io)({ quantity, quantity_source })} tid={tid} />
             </Row>
           );

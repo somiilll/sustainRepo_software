@@ -1,4 +1,4 @@
-import { Flame, PackageCheck, Thermometer, Zap } from "lucide-react";
+import { Boxes, Flame, PackageCheck, Thermometer, Zap } from "lucide-react";
 import { Num } from "./QuantityFields";
 import { FuelConfig } from "./FuelConfig";
 import { ConfigCard, ConfigField, Segmented } from "./Segmented";
@@ -8,10 +8,20 @@ import { TrackingBlock } from "./TrackingBlock";
 
 const PRECURSORS = ["intermediate_product", "precursor_product"];
 const ELECTRICITY_FACTORS = { cea: "CEA", own: "Own" };
+const RAW_MATERIAL_METHODS = { carbon: "Carbon content", ef: "Emission factor" };
 const PRECURSOR_DATA = { verified: "Supplier's verified data", default: "Default value" };
 
 export const isPurchasedPrecursor = (io) => PRECURSORS.includes(io.type) && (io.sources ?? []).includes("purchased");
-export const needsConfig = (io) => TRACKED.includes(io.type) || isPurchasedPrecursor(io);
+export const needsConfig = (io) => TRACKED.includes(io.type) || io.type === "raw_material" || isPurchasedPrecursor(io);
+
+function Percent({ value, onChange, tid }) {
+  return (
+    <>
+      <Num value={value} onChange={(v) => onChange(v === "" ? "" : Math.min(100, v))} placeholder="Carbon" w="w-28" testid={tid} />
+      <span className="text-sm text-slate-400">%</span>
+    </>
+  );
+}
 
 function ElectricityFactor({ io, set, tid }) {
   return (
@@ -35,6 +45,30 @@ function PrecursorData({ io, set, products, tid }) {
           </>
         )}
       </ConfigField>
+      <ConfigField label="Carbon content (optional)" hint="Carbon that comes in with this precursor counts in the direct emissions mass balance">
+        <Percent value={io.carbon_pct} onChange={(carbon_pct) => set({ carbon_pct })} tid={`${tid}-carbon`} />
+      </ConfigField>
+    </ConfigCard>
+  );
+}
+
+const percentOf = (io) => io.carbon_pct ?? (io.carbon_content === undefined || io.carbon_content === null || io.carbon_content === "" ? "" : Number((io.carbon_content * 100).toPrecision(8)));
+
+function RawMaterial({ io, set, products, tid }) {
+  const method = io.rm_method ?? "carbon";
+  return (
+    <ConfigCard icon={Boxes} title={rowLabel(io, IN_TYPES, products)} hint="Raw material" tid={`${tid}-raw-material`}>
+      <ConfigField label="Emissions are worked out from" hint="Leave the value empty if the material has no carbon">
+        <Segmented value={method} options={RAW_MATERIAL_METHODS} tid={`${tid}-rm-method`} onChange={(rm_method) => set({ rm_method })} />
+        {method === "carbon"
+          ? <Percent value={percentOf(io)} onChange={(carbon_pct) => set({ carbon_pct, carbon_content: "" })} tid={`${tid}-carbon`} />
+          : (
+            <>
+              <Num value={io.ef} onChange={(ef) => set({ ef })} placeholder="EF" w="w-28" testid={`${tid}-rm-ef`} />
+              <span className="text-sm text-slate-400">tCO₂/t</span>
+            </>
+          )}
+      </ConfigField>
     </ConfigCard>
   );
 }
@@ -43,6 +77,7 @@ const ICONS = { electricity: Zap, fuel: Flame, heat: Thermometer };
 
 /** What a run asks for one input: how it is tracked and where its emission factor comes from. */
 export function InputConfig({ io, set, products, tid }) {
+  if (io.type === "raw_material") return <RawMaterial io={io} set={set} products={products} tid={tid} />;
   if (isPurchasedPrecursor(io)) return <PrecursorData io={io} set={set} products={products} tid={tid} />;
   return (
     <ConfigCard icon={ICONS[io.type]} title={rowLabel(io, IN_TYPES, products)} hint={io.type === "fuel" ? (io.fuels ?? []).join(", ") : undefined} tid={`${tid}-card`}>

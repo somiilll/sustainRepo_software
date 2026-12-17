@@ -7,7 +7,7 @@ import { InputConfig, needsConfig } from "./InputConfig";
 export function ConfigureDataTab({ doc, upd }) {
   const setInput = (proc, id) => (patch) => upd({ processes: doc.processes.map((p) => (p.id !== proc.id ? p : { ...p, inputs: p.inputs.map((x) => (x.id === id ? { ...x, ...patch } : x)) })) });
   const configurable = doc.processes.map((p, index) => ({ p, index, inputs: (p.inputs ?? []).filter(needsConfig) })).filter((x) => x.inputs.length);
-  if (!configurable.length) return <Empty icon={<Settings2 size={22} />} title="Nothing to configure" body="Add processes with electricity, fuel, heat or purchased precursor inputs first." />;
+  if (!configurable.length) return <Empty icon={<Settings2 size={22} />} title="Nothing to configure" body="Add processes with electricity, fuel, heat, raw material or purchased precursor inputs first." />;
   return configurable.map(({ p, index, inputs }) => (
     <ProcessSection key={p.id} title={p.name} tid={`configure-${index}`}>
       <h4 className="mb-3 text-xs font-semibold uppercase tracking-wider text-ink-soft">Inputs</h4>

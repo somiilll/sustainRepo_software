@@ -210,3 +210,17 @@ def test_mass_balance_accepts_grams_and_rejects_volume_units():
     assert grams["carbon_content"] == pytest.approx(0.6e-6)
     litres = _fuel(calc_method="mass_balance", data={"unit": "L", "carbon_content": 60})
     assert litres["source_streams"][0]["carbon_content"] is None and any("does not fit" in w for w in litres["processes"][0]["model_warnings"])
+
+
+def test_raw_material_by_carbon_percent_or_emission_factor():
+    carbon = _eaf_with(i3={"carbon_pct": 0.273})["source_streams"]
+    assert [(s["kind"], s["carbon_content"]) for s in carbon if s["id"] == "i3"] == [("mass_balance", pytest.approx(0.00273))]
+    ef = _eaf_with(i3={"rm_method": "ef", "ef": 0.45})["source_streams"]
+    assert [(s["kind"], s["ef"]) for s in ef if s["id"] == "i3"] == [("process", 0.45)]
+    assert not [s for s in _eaf_with(i3={"carbon_content": None})["source_streams"] if s["id"] == "i3"]
+
+
+def test_purchased_precursor_carbon_joins_the_mass_balance():
+    streams = _eaf_with(i4={"sources": ["purchased"], "carbon_pct": 5.2})["source_streams"]
+    assert [(s["kind"], s["carbon_content"], s["months"][0]["qty"]) for s in streams if s["id"] == "i4:carbon"] == [("mass_balance", pytest.approx(0.052), 20.0)]
+    assert not [s for s in _eaf_with(i4={"carbon_pct": 5.2})["source_streams"] if s["id"] == "i4:carbon"]

@@ -33,22 +33,21 @@ function WithFactor({ io, set, unit, efPlaceholder, tid }) {
   );
 }
 
-function Tonnes({ io, set, isInput, tid }) {
+function Tonnes({ io, set, tid }) {
   return (
     <>
       <Num value={io.quantity} onChange={(quantity) => set({ quantity })} placeholder="Tonnes" testid={`${tid}-qty`} /><Unit>t</Unit>
-      {io.type === "raw_material" && isInput && <Num value={io.carbon_content} onChange={(carbon_content) => set({ carbon_content })} placeholder="Carbon tC/t" w="w-32" />}
     </>
   );
 }
 
 /** The numbers for one chosen input or output, shown by type. */
-export function QuantityFields({ io, isInput, set, tid }) {
+export function QuantityFields({ io, set, tid }) {
   switch (io.type) {
     case "electricity": return <><Num value={io.quantity} onChange={(quantity) => set({ quantity, quantity_source: "" })} placeholder="MWh" testid={`${tid}-qty`} /><Unit>MWh</Unit><GhgTag source={io.quantity_source} /></>;
     case "heat": return <WithFactor io={io} set={set} unit="TJ" efPlaceholder="EF tCO₂/TJ" tid={tid} />;
     case "waste_gas": return <><Num value={io.quantity} onChange={(quantity) => set({ quantity })} placeholder="TJ" testid={`${tid}-qty`} /><Unit>TJ</Unit></>;
     case "process_emissions": return <><Num value={io.quantity} onChange={(quantity) => set({ quantity })} placeholder="tCO₂e" testid={`${tid}-qty`} /><Unit>tCO₂e</Unit></>;
-    default: return <Tonnes io={io} set={set} isInput={isInput} tid={tid} />;
+    default: return <Tonnes io={io} set={set} tid={tid} />;
   }
 }

@@ -93,10 +93,32 @@ def _fuel_streams(proc_id: str, i: dict, warns: list[str]) -> list[dict]:
     return out
 
 
-def _carbon_stream(proc_id: str, i: dict, products: dict) -> dict:
+def _carbon_fraction(i: dict) -> float | None:
+    """tC per t of material: the % entered now, or the older fraction."""
+    pct = _num_or_none(i.get("carbon_pct"))
+    return pct / 100 if pct is not None else _num_or_none(i.get("carbon_content"))
+
+
+def _raw_material_stream(proc_id: str, i: dict, products: dict) -> dict | None:
+    """A stream for a raw material from its carbon content (mass balance) or its emission factor (tCO2/t). None until one is entered."""
     name = (products.get(i.get("product_id")) or {}).get("name") or i.get("name") or "Raw material"
-    return {"id": i["id"], "process_id": proc_id, "name": name, "kind": "mass_balance", "unit": i.get("unit") or "t",
-            "carbon_content": _num(i["carbon_content"]), "derived": True, "months": [{"month": "annual", "qty": _num(i.get("quantity"))}]}
+    base = {"id": i["id"], "process_id": proc_id, "name": name, "unit": i.get("unit") or "t", "derived": True,
+            "months": [{"month": "annual", "qty": _num(i.get("quantity"))}]}
+    if i.get("rm_method") == "ef":
+        ef = _num_or_none(i.get("ef"))
+        return None if ef is None else {**base, "kind": "process", "ef": ef}
+    carbon = _carbon_fraction(i)
+    return None if carbon is None else {**base, "kind": "mass_balance", "carbon_content": carbon}
+
+
+def _purchased_carbon_stream(proc_id: str, i: dict, products: dict) -> dict | None:
+    """Carbon that comes in with a bought precursor (ferro-alloys, crude steel) counts in the mass balance as well as its embedded emissions."""
+    carbon = _num_or_none(i.get("carbon_pct"))
+    if carbon is None or "purchased" not in (i.get("sources") or []):
+        return None
+    name = (products.get(i.get("product_id")) or {}).get("name") or "Precursor"
+    return {"id": f"{i['id']}:carbon", "process_id": proc_id, "name": f"{name} (carbon)", "kind": "mass_balance", "unit": "t", "carbon_content": carbon / 100,
+            "derived": True, "months": [{"month": "annual", "qty": _num(i.get("quantity"))}]}
 
 
 def _precursor(proc_id: str, i: dict, products: dict, producer: dict, warns: list[str]) -> dict | None:
@@ -153,12 +175,13 @@ def derive(inst: dict, grid_ef: dict | None = None) -> dict:
             kind = i.get("type")
             if kind == "fuel":
                 streams.extend(_fuel_streams(proc["id"], i, warns))
-            elif kind == "raw_material" and i.get("carbon_content") not in (None, ""):
-                streams.append(_carbon_stream(proc["id"], i, products))
+            elif kind == "raw_material":
+                streams.extend(filter(None, [_raw_material_stream(proc["id"], i, products)]))
             elif kind in PRECURSOR_INPUTS and i.get("product_id") in products:
                 row = _precursor(proc["id"], i, products, producer, warns)
                 if row:
                     precursors.append(row)
+                streams.extend(filter(None, [_purchased_carbon_stream(proc["id"], i, products)]))
         processes.append({**{k: v for k, v in proc.items() if k not in ENERGY_KEYS}, **goods,
                           **_energy_fields(proc, grid_ef or {}, inst.get("country")), "model_warnings": warns})
     return {"processes": processes, "source_streams": streams, "precursors": precursors}
