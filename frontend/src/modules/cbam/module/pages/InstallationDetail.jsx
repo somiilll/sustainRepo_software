@@ -163,15 +163,6 @@ function Results({ inst }) {
   return (
     <div className="space-y-5">
       {tabs}
-      {!!p.bubbled_from?.length && (
-        <div className="rounded-xl border border-line bg-mint/40 p-4 text-sm" data-testid="results-combined-note">
-          <p className="font-medium text-slate-800">Combined with {p.bubbled_from.map((b) => b.name).join(", ")} (bubble approach)</p>
-          <p className="mt-1 text-xs text-ink-soft">
-            {p.bubbled_from.map((b) => `${b.name}: ${fmt.n(b.attr_direct, 0)} tCO₂e direct, ${fmt.n(b.attr_indirect_monitored, 0)} tCO₂e indirect`).join(" · ")}.
-            All of it is used by {p.name}, so these emissions are carried into its results below as precursor emissions.
-          </p>
-        </div>
-      )}
       <div className="grid grid-cols-5 gap-4">
         <KpiCard label="Attributed direct" value={fmt.n(p.attr_direct, 0)} unit="tCO₂e" icon={<Flame size={18} />} accent="slate" />
         <KpiCard label="SEE total" value={fmt.n(p.see, 3)} unit="tCO₂e/t" icon={<Layers size={18} />} accent="green" delta={<>direct {fmt.n(p.see_direct, 3)} · indirect {fmt.n(p.see_indirect, 3)}</>} />
@@ -181,7 +172,7 @@ function Results({ inst }) {
       </div>
       {p.warnings.map((w) => <div key={w} className="rounded-lg bg-amber-50 px-4 py-2.5 text-sm text-amber-800">{w}</div>)}
       <div className="grid grid-cols-2 gap-5">
-        <ChartCard title="Attribution waterfall" subtitle="Eq. 55 – from directly attributable to attributed direct emissions" accent="slate">
+        <ChartCard title="Attribution waterfall" accent="slate">
           <ResponsiveContainer width="100%" height={260}>
             <BarChart data={waterfall}>
               <CartesianGrid strokeDasharray="4 4" vertical={false} stroke="#e5e7eb" />
@@ -195,11 +186,11 @@ function Results({ inst }) {
             </BarChart>
           </ResponsiveContainer>
         </ChartCard>
-        <ChartCard title="SEE build-up" subtitle="Own attributed emissions + precursors ÷ activity level" accent="green"><Trace steps={p.see_steps ?? []} /></ChartCard>
+        <ChartCard title="SEE build-up" accent="green"><Trace steps={p.see_steps ?? []} /></ChartCard>
       </div>
       <div className="grid grid-cols-2 gap-5">
-        <ChartCard title="SEFA build-up" subtitle="Column A × CBAM factor × CSCF + Σ m_i × SEFA_i" accent="teal"><Trace steps={p.sefa_steps ?? []} /></ChartCard>
-        <ChartCard title="Precursors used" subtitle="Values actually applied (defaults include the mark-up)" accent="purple">
+        <ChartCard title="SEFA build-up" accent="teal"><Trace steps={p.sefa_steps ?? []} /></ChartCard>
+        <ChartCard title="Precursors used" accent="purple">
           <table className="w-full">
             <thead><tr>{["Precursor", "Mass (t)", "SEE dir", "SEFA", "Source"].map((h) => <th key={h} className="th">{h}</th>)}</tr></thead>
             <tbody>{p.precursors?.map((x, i, all) => (
