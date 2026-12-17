@@ -131,3 +131,25 @@ def test_library_factor_units():
     assert mj["ncv"] == pytest.approx(0.043)
     none, why = ef_resolver.library_factor({**diesel, "density": None}, "kl")
     assert none is None and "density" in why
+
+
+def test_refresh_keeps_quantities_and_drops_removed_rows():
+    run = {"name": "A", "processes": [{"id": "p", "name": "Old", "steel": {"mn": 1}, "inputs": [
+        {"id": "f", "type": "fuel", "fuels": ["Coal", "Diesel"], "data": {"Coal": {"quantity": 5}, "Diesel": {"quantity": 2}}},
+        {"id": "x", "type": "electricity", "source": "grid", "quantity": 9}], "outputs": [{"id": "o", "type": "final_product", "product_id": "a", "quantity": 7}]}]}
+    inst = {"name": "A", "products": [{"id": "a"}], "routes": [], "processes": [
+        {"id": "p", "name": "New", "inputs": [{"id": "f", "type": "fuel", "fuels": ["Coal"]}, {"id": "n", "type": "heat"}],
+         "outputs": [{"id": "o", "type": "final_product", "product_id": "a"}]},
+        {"id": "q", "name": "Added", "inputs": [], "outputs": []}]}
+    body = model.refresh_structure(run, inst)
+    p = body["processes"][0]
+    assert [pp["name"] for pp in body["processes"]] == ["New", "Added"] and p["steel"] == {"mn": 1}
+    assert p["inputs"][0]["data"] == {"Coal": {"quantity": 5}}
+    assert p["inputs"] == [p["inputs"][0], {"id": "n", "type": "heat"}]
+    assert p["outputs"][0]["quantity"] == 7
+
+
+def test_refresh_resets_a_row_whose_type_changed():
+    run = {"processes": [{"id": "p", "name": "P", "inputs": [{"id": "r", "type": "fuel", "quantity": 4}], "outputs": []}]}
+    inst = {"name": "A", "processes": [{"id": "p", "name": "P", "inputs": [{"id": "r", "type": "heat", "quantity": 99}], "outputs": []}]}
+    assert model.refresh_structure(run, inst)["processes"][0]["inputs"] == [{"id": "r", "type": "heat"}]

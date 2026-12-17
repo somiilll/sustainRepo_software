@@ -116,3 +116,36 @@ def derive(inst: dict, grid_ef: dict | None = None) -> dict:
         processes.append({**{k: v for k, v in proc.items() if k not in ENERGY_KEYS}, **goods,
                           **_energy_fields(proc, grid_ef or {}, inst.get("country")), "model_warnings": warns})
     return {"processes": processes, "source_streams": streams, "precursors": precursors}
+
+
+STRUCTURE_KEYS = ("id", "type", "product_id", "fuels", "source", "sources")
+
+
+def _refresh_rows(fresh: list[dict], old: list[dict]) -> list[dict]:
+    """Rows as the installation now defines them, with the run's quantities kept where the row is unchanged."""
+    by_id = {r["id"]: r for r in old}
+    out = []
+    for r in fresh:
+        shape = {k: r[k] for k in STRUCTURE_KEYS if k in r}
+        o = by_id.get(r["id"])
+        if not o or o.get("type") != r.get("type"):
+            out.append(shape)
+            continue
+        row = {**{k: v for k, v in o.items() if k not in STRUCTURE_KEYS}, **shape}
+        if isinstance(row.get("data"), dict) and "fuels" in shape:
+            row["data"] = {f: v for f, v in row["data"].items() if f in shape["fuels"]}
+        out.append(row)
+    return out
+
+
+def refresh_structure(run: dict, inst: dict) -> dict:
+    """The installation's latest products, processes and route for a run. Quantities and steel data of unchanged processes and rows are kept."""
+    old = {p["id"]: p for p in run.get("processes", [])}
+    procs = []
+    for p in inst.get("processes", []):
+        o = old.get(p["id"], {})
+        procs.append({**{k: v for k, v in o.items() if k not in ("name", "inputs", "outputs")}, "id": p["id"], "name": p["name"],
+                      "inputs": _refresh_rows(p.get("inputs", []), o.get("inputs", [])),
+                      "outputs": _refresh_rows(p.get("outputs", []), o.get("outputs", []))})
+    return {"name": inst["name"], "country": inst.get("country", ""), "facility_id": inst.get("facility_id"), "cn_codes": inst.get("cn_codes", []),
+            "products": inst.get("products", []), "routes": inst.get("routes", []), "processes": procs}

@@ -164,37 +164,48 @@ async def verifier_opinion(token: str, body: dict):
 S_FIELDS = ("ref", "date", "buyer", "buyer_email", "process_id", "quantity_t", "note")
 
 
-def _enrich(s: dict, res: dict, inst: dict) -> dict:
+async def _runs_by_year(org_id: str, inst_id: str) -> dict[int, tuple[dict, dict]]:
+    """The CBAM runs of an installation with their results, by reporting year. Shipments take SEE and SEFA from here."""
+    ref, f = load_reference(), await get_factors(org_id)
+    return {int(r["reporting_year"]): (r, compute_installation(r, ref, f)) for r in await db.list_docs("installations", org_id, {"run_of": inst_id})}
+
+
+def _enrich(s: dict, runs: dict[int, tuple[dict, dict]], inst: dict) -> dict:
+    year = int(str(s.get("date") or "0000")[:4] or 0)
+    if year not in runs:
+        proc = next((p for p in inst.get("processes", []) if p["id"] == s.get("process_id")), {})
+        return {**s, "year": year, "process_name": proc.get("name"), "see": None, "sefa": None, "embedded": None, "error": f"No CBAM Run for {year}"}
+    run, res = runs[year]
     p = next((p for p in res["processes"] if p["process_id"] == s.get("process_id")), None) or {}
     q = float(s.get("quantity_t") or 0)
     see = p.get("see") or 0
-    return {**s, "process_name": p.get("name"), "cn_code": p.get("cn_code"), "route": p.get("route", ""),
+    return {**s, "year": year, "process_name": p.get("name"), "cn_code": p.get("cn_code"), "route": p.get("route", ""),
             "see_direct": p.get("see_direct"), "see_indirect": p.get("see_indirect"), "see": p.get("see"), "sefa": p.get("sefa"),
             "indirect_in_scope": p.get("indirect_in_scope"), "embedded": see * q,
-            "carbon_price_eur_per_t": inst.get("carbon_price_paid") or 0,
-            "verification": inst.get("verification_status"), "error": p.get("error") if p else "Unknown process"}
+            "carbon_price_eur_per_t": run.get("carbon_price_paid") or 0,
+            "verification": run.get("verification_status"), "error": p.get("error") if p else "Unknown process"}
 
 
 @router.get("/installations/{inst_id}/shipments")
 async def list_shipments(inst_id: str, user: User = Depends(current_user)):
-    inst, res = await _installation(user.org_id, inst_id)
-    rows = await db.list_docs("shipments", user.org_id, {"installation_id": inst_id}, sort="date")
-    return [_enrich(s, res, inst) for s in rows]
+    inst = _404(await db.get_doc("installations", user.org_id, inst_id))
+    runs = await _runs_by_year(user.org_id, inst_id)
+    return [_enrich(s, runs, inst) for s in await db.list_docs("shipments", user.org_id, {"installation_id": inst_id}, sort="date")]
 
 
 @router.post("/installations/{inst_id}/shipments")
 async def add_shipment(inst_id: str, body: dict, user: User = Depends(require_role("operator"))):
-    inst, res = await _installation(user.org_id, inst_id)
+    inst = _404(await db.get_doc("installations", user.org_id, inst_id))
     data = {k: body.get(k) for k in S_FIELDS}
     if not data["ref"] or not data["date"] or not data["process_id"]:
         raise HTTPException(422, "Shipment / invoice number, date and product (process) are required")
     if float(data.get("quantity_t") or 0) <= 0:
         raise HTTPException(422, "Quantity must be > 0 tonnes")
-    if not any(p["process_id"] == data["process_id"] for p in res["processes"]):
+    if not any(p["id"] == data["process_id"] for p in inst.get("processes", [])):
         raise HTTPException(422, "Unknown process for this installation")
     data["quantity_t"] = float(data["quantity_t"])
     doc = await db.insert_doc("shipments", user.org_id, {**data, "installation_id": inst_id}, user.email)
-    return _enrich(doc, res, inst)
+    return _enrich(doc, await _runs_by_year(user.org_id, inst_id), inst)
 
 
 @router.delete("/installations/{inst_id}/shipments/{sid}")
@@ -206,8 +217,9 @@ async def delete_shipment(inst_id: str, sid: str, user: User = Depends(require_r
 @router.get("/installations/{inst_id}/communication.{fmt}")
 async def communication(inst_id: str, fmt: str, buyer: str = "", period: str = "", user: User = Depends(current_user)):
     """Emissions data communication for one buyer and period (YYYY or YYYY-Qn)."""
-    inst, res = await _installation(user.org_id, inst_id)
-    rows = [_enrich(s, res, inst) for s in await db.list_docs("shipments", user.org_id, {"installation_id": inst_id}, sort="date")]
+    inst = _404(await db.get_doc("installations", user.org_id, inst_id))
+    runs = await _runs_by_year(user.org_id, inst_id)
+    rows = [_enrich(s, runs, inst) for s in await db.list_docs("shipments", user.org_id, {"installation_id": inst_id}, sort="date")]
 
     def in_period(d: str) -> bool:
         if not period:
@@ -218,7 +230,12 @@ async def communication(inst_id: str, fmt: str, buyer: str = "", period: str = "
         return d.startswith(period)
 
     rows = [r for r in rows if (not buyer or r.get("buyer") == buyer) and in_period(str(r.get("date", "")))]
-    label = period or str(inst.get("reporting_year"))
+    missing = sorted({r["year"] for r in rows if (r.get("error") or "").startswith("No CBAM Run")})
+    if missing:
+        raise HTTPException(409, f"Create a CBAM Run for {', '.join(map(str, missing))} first. Shipments take their SEE and SEFA from the run.")
+    year = int(period[:4]) if period[:4].isdigit() else None
+    inst = runs[year][0] if year in runs else inst
+    label = period or "all periods"
     name = f"CBAM_communication_{inst['name']}_{buyer or 'all'}_{label}"
     if fmt == "xlsx":
         return download(builders.communication_xlsx(inst, buyer, label, rows), XLSX, f"{name}.xlsx")
