@@ -5,6 +5,8 @@ import { MASS_UNITS } from "./fuelUnits";
 import { IN_TYPES, OUT_TYPES, UNITS, rowLabel } from "./processIo";
 import { FuelQuantity, QuantityFields } from "./QuantityFields";
 import { GhgDataPanel } from "./GhgDataPanel";
+import { UseGhgQuantity } from "./GhgQuantity";
+import { ghgMatches } from "./ghgMatch";
 import { useGhgRecords } from "./useGhgRecords";
 
 const Row = ({ label, kind, tid, children }) => (
@@ -13,14 +15,18 @@ const Row = ({ label, kind, tid, children }) => (
   </div>
 );
 
-function FuelRows({ io, streams, set, tid }) {
+function FuelRows({ io, streams, set, tid, groups }) {
   if (!io.fuels?.length) return <Row label="Fuel" kind="Choose fuels in the Processes tab" tid={tid} />;
-  return io.fuels.map((fuel) => (
-    <Row key={fuel} label={fuel} kind="Fuel" tid={`${tid}-${fuel}`}>
-      <FuelQuantity datum={io.data?.[fuel]} units={io.ef_source === "own" && io.calc_method === "mass_balance" ? MASS_UNITS : UNITS} stream={streams.find((s) => s.id === `${io.id}:${fuel}`)} tid={`${tid}-${fuel}`}
-        set={(patch) => set({ data: { ...io.data, [fuel]: { ...io.data?.[fuel], ...patch } } })} />
-    </Row>
-  ));
+  const units = io.ef_source === "own" && io.calc_method === "mass_balance" ? MASS_UNITS : UNITS;
+  return io.fuels.map((fuel) => {
+    const setFuel = (patch) => set({ data: { ...io.data, [fuel]: { ...io.data?.[fuel], ...patch } } });
+    return (
+      <Row key={fuel} label={fuel} kind="Fuel" tid={`${tid}-${fuel}`}>
+        <FuelQuantity datum={io.data?.[fuel]} units={units} stream={streams.find((s) => s.id === `${io.id}:${fuel}`)} tid={`${tid}-${fuel}`} set={setFuel} />
+        <UseGhgQuantity group={groups.find((g) => g.label === fuel)} pct={io.allocation_pct} units={units} current={io.data?.[fuel]?.unit} density={io.data?.[fuel]?.density} onUse={setFuel} tid={`${tid}-${fuel}`} />
+      </Row>
+    );
+  });
 }
 
 function DataRows({ title, types, isInput, items, products, streams, onChange, index, ghg }) {
@@ -32,12 +38,19 @@ function DataRows({ title, types, isInput, items, products, streams, onChange, i
       <h4 className="mb-2 text-sm font-semibold text-ink-soft">{title}</h4>
       {items.map((io, i) => {
         const tid = `data-${key}-${index}-${i}`;
+        const allocated = isInput && io.tracking === "allocation";
+        const groups = allocated ? ghgMatches(io, ghg.records, ghg.year) : [];
         const row = io.type === "fuel"
-          ? <FuelRows io={io} streams={streams} set={setRow(io)} tid={tid} />
-          : <Row label={rowLabel(io, types, products)} kind={types[io.type]} tid={tid}><QuantityFields io={io} isInput={isInput} set={setRow(io)} tid={tid} /></Row>;
+          ? <FuelRows io={io} streams={streams} set={setRow(io)} tid={tid} groups={groups} />
+          : (
+            <Row label={rowLabel(io, types, products)} kind={types[io.type]} tid={tid}>
+              <QuantityFields io={io} isInput={isInput} set={setRow(io)} tid={tid} />
+              <UseGhgQuantity group={groups[0]} pct={io.allocation_pct} units={[io.type === "heat" ? "TJ" : "MWh"]} onUse={({ quantity, quantity_source }) => setRow(io)({ quantity, quantity_source })} tid={tid} />
+            </Row>
+          );
         return (
           <div key={io.id}>
-            {isInput && io.tracking === "allocation" && <GhgDataPanel io={io} records={ghg.records} year={ghg.year} tid={tid} />}
+            {allocated && <GhgDataPanel io={io} records={ghg.records} year={ghg.year} tid={tid} />}
             {row}
           </div>
         );

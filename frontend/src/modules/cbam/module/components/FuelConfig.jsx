@@ -1,6 +1,6 @@
 import { Num } from "./QuantityFields";
 import { ConfigField, Segmented } from "./Segmented";
-import { BIOMASS_CRITERIA, CC_UNITS, ENERGY_EF_UNITS, FUEL_METHODS, MASS_UNITS, NCV_UNITS, OWN_KEYS, QUANTITY_EF_UNITS } from "./fuelUnits";
+import { BIOMASS_CRITERIA, ENERGY_EF_UNITS, FUEL_METHODS, MASS_UNITS, NCV_UNITS, OWN_KEYS, QUANTITY_EF_UNITS } from "./fuelUnits";
 
 const FUEL_FACTORS = { ipcc_defra: "IPCC / DEFRA", own: "Own" };
 
@@ -26,10 +26,16 @@ const EfField = ({ d, set, units, fallback, tid }) => (
 function OwnParameters({ d, method, set, tid }) {
   if (method === "mass_balance") {
     return (
-      <Mini label="Carbon content">
-        <Num value={d.carbon_content} onChange={(carbon_content) => set({ carbon_content })} placeholder="Carbon" w="w-28" testid={`${tid}-cc`} />
-        <UnitSelect value={d.cc_unit} units={CC_UNITS} fallback="%" onChange={(cc_unit) => set({ cc_unit })} tid={`${tid}-cc-unit`} />
-      </Mini>
+      <>
+        <Mini label="Carbon content">
+          <Num value={d.carbon_content} onChange={(carbon_content) => set({ carbon_content: carbon_content === "" ? "" : Math.min(100, carbon_content) })} placeholder="Carbon" w="w-28" testid={`${tid}-cc`} />
+          <span className="text-sm text-slate-400">%</span>
+        </Mini>
+        <Mini label="Density (optional)">
+          <Num value={d.density} onChange={(density) => set({ density })} placeholder="Density" w="w-28" testid={`${tid}-density`} />
+          <span className="text-sm text-slate-400">kg/L</span>
+        </Mini>
+      </>
     );
   }
   return (

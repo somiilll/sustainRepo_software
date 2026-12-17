@@ -1,6 +1,8 @@
 import { Badge } from "../../ui";
 import { TIER_TONE, UNITS } from "./processIo";
 
+export const GhgTag = ({ source }) => (source === "ghg" ? <Badge tone="blue" tiny>GHG Data</Badge> : null);
+
 export function Num({ value, onChange, placeholder, testid, w = "w-28" }) {
   return (
     <input type="number" step="any" min={0} className={`input ${w}`} placeholder={placeholder} value={value ?? ""}
@@ -14,8 +16,9 @@ const Unit = ({ children }) => <span className="text-xs text-ink-soft">{children
 export function FuelQuantity({ datum = {}, units = UNITS, set, stream, tid }) {
   return (
     <>
-      <Num value={datum.quantity} onChange={(quantity) => set({ quantity })} placeholder="Quantity" testid={`${tid}-qty`} />
+      <Num value={datum.quantity} onChange={(quantity) => set({ quantity, quantity_source: "" })} placeholder="Quantity" testid={`${tid}-qty`} />
       <select className="input w-24" value={datum.unit ?? "t"} onChange={(e) => set({ unit: e.target.value })}>{units.map((u) => <option key={u}>{u}</option>)}</select>
+      <GhgTag source={datum.quantity_source} />
       {stream && <Badge tone={TIER_TONE[stream.ef_tier] ?? "blue"} tiny>{stream.ef_source || "Factor"}</Badge>}
     </>
   );
@@ -24,7 +27,7 @@ export function FuelQuantity({ datum = {}, units = UNITS, set, stream, tid }) {
 function WithFactor({ io, set, unit, efPlaceholder, tid }) {
   return (
     <>
-      <Num value={io.quantity} onChange={(quantity) => set({ quantity })} placeholder={unit} testid={`${tid}-qty`} /><Unit>{unit}</Unit>
+      <Num value={io.quantity} onChange={(quantity) => set({ quantity, quantity_source: "" })} placeholder={unit} testid={`${tid}-qty`} /><Unit>{unit}</Unit><GhgTag source={io.quantity_source} />
       <Num value={io.ef} onChange={(ef) => set({ ef })} placeholder={efPlaceholder} w="w-40" />
     </>
   );
@@ -42,7 +45,7 @@ function Tonnes({ io, set, isInput, tid }) {
 /** The numbers for one chosen input or output, shown by type. */
 export function QuantityFields({ io, isInput, set, tid }) {
   switch (io.type) {
-    case "electricity": return <><Num value={io.quantity} onChange={(quantity) => set({ quantity })} placeholder="MWh" testid={`${tid}-qty`} /><Unit>MWh</Unit></>;
+    case "electricity": return <><Num value={io.quantity} onChange={(quantity) => set({ quantity, quantity_source: "" })} placeholder="MWh" testid={`${tid}-qty`} /><Unit>MWh</Unit><GhgTag source={io.quantity_source} /></>;
     case "heat": return <WithFactor io={io} set={set} unit="TJ" efPlaceholder="EF tCO₂/TJ" tid={tid} />;
     case "waste_gas": return <><Num value={io.quantity} onChange={(quantity) => set({ quantity })} placeholder="TJ" testid={`${tid}-qty`} /><Unit>TJ</Unit></>;
     case "process_emissions": return <><Num value={io.quantity} onChange={(quantity) => set({ quantity })} placeholder="tCO₂e" testid={`${tid}-qty`} /><Unit>tCO₂e</Unit></>;
