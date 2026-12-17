@@ -189,7 +189,7 @@ def _fuel(**patch):
 def test_own_fuel_units_are_converted_to_the_quantity_unit():
     s = _fuel(data={"ncv": 40, "ncv_unit": "GJ/t", "ef": 75, "ef_unit": "kgCO2/GJ"})["source_streams"][0]
     assert s["ncv"] == pytest.approx(40e-3 * 1e-3) and s["ef"] == 75
-    per_t = _fuel(data={"ef": 2.5, "ef_unit": "kgCO2/kg"})["source_streams"][0]
+    per_t = _fuel(calc_method="ef_quantity", data={"ef": 2.5, "ef_unit": "kgCO2/kg"})["source_streams"][0]
     assert (per_t["ncv"], per_t["ef"]) == (1.0, pytest.approx(2.5e-3))
 
 
@@ -203,3 +203,10 @@ def test_fuel_by_mass_balance_and_biomass_share():
     assert (s["kind"], s["carbon_content"], s["biomass_fraction"]) == ("mass_balance", pytest.approx(0.6e-3), 0.25)
     pending = _fuel(data={"ncv": 0.03, "ef": 56, "biomass_pct": 25})
     assert pending["source_streams"][0]["biomass_fraction"] == 0 and any("biomass" in w for w in pending["processes"][0]["model_warnings"])
+
+
+def test_mass_balance_accepts_grams_and_rejects_volume_units():
+    grams = _fuel(calc_method="mass_balance", data={"unit": "g", "carbon_content": 60})["source_streams"][0]
+    assert grams["carbon_content"] == pytest.approx(0.6e-6)
+    litres = _fuel(calc_method="mass_balance", data={"unit": "L", "carbon_content": 60})
+    assert litres["source_streams"][0]["carbon_content"] is None and any("does not fit" in w for w in litres["processes"][0]["model_warnings"])

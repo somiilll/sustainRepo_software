@@ -2,21 +2,21 @@
 The keys are the same strings as the UI's option lists in frontend fuelUnits.js."""
 
 # activity unit -> (dimension, size of one unit in the base unit: t for mass, m3 for volume)
-QUANTITY = {"t": ("mass", 1.0), "kg": ("mass", 1e-3), "L": ("volume", 1e-3), "kl": ("volume", 1.0), "m3": ("volume", 1.0), "Nm3": ("volume", 1.0)}
+QUANTITY = {"t": ("mass", 1.0), "kg": ("mass", 1e-3), "g": ("mass", 1e-6), "L": ("volume", 1e-3), "kl": ("volume", 1.0), "m3": ("volume", 1.0), "Nm3": ("volume", 1.0)}
 
 # unit -> (dimension, factor to the base: TJ per base unit, tCO2 per base unit, tC per base unit). Dimension None: already per activity unit.
 NCV = {"TJ/unit": (None, 1.0), "TJ/t": ("mass", 1.0), "GJ/t": ("mass", 1e-3), "MJ/kg": ("mass", 1e-3), "kcal/kg": ("mass", 4.1868e-6),
        "TJ/m3": ("volume", 1.0), "GJ/m3": ("volume", 1e-3), "MJ/m3": ("volume", 1e-6), "MJ/L": ("volume", 1e-3)}
 EF_PER_ACTIVITY = {"tCO2/unit": (None, 1.0), "tCO2/t": ("mass", 1.0), "kgCO2/kg": ("mass", 1.0), "kgCO2/t": ("mass", 1e-3),
                    "tCO2/m3": ("volume", 1.0), "kgCO2/m3": ("volume", 1e-3), "kgCO2/L": ("volume", 1.0)}
-CARBON_CONTENT = {"tC/unit": (None, 1.0), "tC/t": ("mass", 1.0), "%": ("mass", 0.01), "tC/m3": ("volume", 1.0), "kgC/m3": ("volume", 1e-3), "kgC/L": ("volume", 1.0)}
+CARBON_CONTENT = {"%": ("mass", 0.01), "tC/t": ("mass", 1.0), "tC/unit": (None, 1.0)}
 # unit -> factor to tCO2/TJ (needs an NCV)
 EF_PER_ENERGY = {"tCO2/TJ": 1.0, "kgCO2/GJ": 1.0, "gCO2/MJ": 1.0, "kgCO2/TJ": 1e-3}
 
 
 def per_activity_unit(value: float, table: dict, unit: str | None, activity_unit: str) -> float | None:
-    """The value as it is for one activity unit (t, L, m3 ...). None when the unit's dimension does not fit the activity unit."""
-    dim, factor = table[unit or next(iter(table))]
+    """The value as it is for one activity unit (t, L, m3 ...). A missing unit means the first in the table. None when the unit's dimension does not fit the activity unit."""
+    dim, factor = table.get(unit) or next(iter(table.values()))
     if dim is None:
         return value * factor
     activity_dim, size = QUANTITY.get(activity_unit, (None, 1.0))

@@ -1,7 +1,8 @@
 import { Empty } from "../../ui";
 import { Database } from "lucide-react";
 import { ProcessSection } from "./ProcessSection";
-import { IN_TYPES, OUT_TYPES, rowLabel } from "./processIo";
+import { MASS_UNITS } from "./fuelUnits";
+import { IN_TYPES, OUT_TYPES, UNITS, rowLabel } from "./processIo";
 import { FuelQuantity, QuantityFields } from "./QuantityFields";
 import { GhgDataPanel } from "./GhgDataPanel";
 import { useGhgRecords } from "./useGhgRecords";
@@ -16,7 +17,7 @@ function FuelRows({ io, streams, set, tid }) {
   if (!io.fuels?.length) return <Row label="Fuel" kind="Choose fuels in the Processes tab" tid={tid} />;
   return io.fuels.map((fuel) => (
     <Row key={fuel} label={fuel} kind="Fuel" tid={`${tid}-${fuel}`}>
-      <FuelQuantity datum={io.data?.[fuel]} stream={streams.find((s) => s.id === `${io.id}:${fuel}`)} tid={`${tid}-${fuel}`}
+      <FuelQuantity datum={io.data?.[fuel]} units={io.ef_source === "own" && io.calc_method === "mass_balance" ? MASS_UNITS : UNITS} stream={streams.find((s) => s.id === `${io.id}:${fuel}`)} tid={`${tid}-${fuel}`}
         set={(patch) => set({ data: { ...io.data, [fuel]: { ...io.data?.[fuel], ...patch } } })} />
     </Row>
   ));

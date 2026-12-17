@@ -1,6 +1,6 @@
 import { Num } from "./QuantityFields";
 import { ConfigField, Segmented } from "./Segmented";
-import { ACTIVITY_EF_UNITS, BIOMASS_CRITERIA, CC_UNITS, EF_UNITS, FUEL_METHODS, NCV_UNITS, OWN_KEYS } from "./fuelUnits";
+import { BIOMASS_CRITERIA, CC_UNITS, ENERGY_EF_UNITS, FUEL_METHODS, MASS_UNITS, NCV_UNITS, OWN_KEYS, QUANTITY_EF_UNITS } from "./fuelUnits";
 
 const FUEL_FACTORS = { ipcc_defra: "IPCC / DEFRA", own: "Own" };
 
@@ -16,28 +16,33 @@ function UnitSelect({ value, units, fallback, onChange, tid }) {
   );
 }
 
+const EfField = ({ d, set, units, fallback, tid }) => (
+  <Mini label="Emission factor">
+    <Num value={d.ef} onChange={(ef) => set({ ef })} placeholder="EF" w="w-28" testid={`${tid}-ef`} />
+    <UnitSelect value={d.ef_unit} units={units} fallback={fallback} onChange={(ef_unit) => set({ ef_unit })} tid={`${tid}-ef-unit`} />
+  </Mini>
+);
+
 function OwnParameters({ d, method, set, tid }) {
-  const perActivity = d.ef_unit in ACTIVITY_EF_UNITS;
   if (method === "mass_balance") {
     return (
       <Mini label="Carbon content">
         <Num value={d.carbon_content} onChange={(carbon_content) => set({ carbon_content })} placeholder="Carbon" w="w-28" testid={`${tid}-cc`} />
-        <UnitSelect value={d.cc_unit} units={CC_UNITS} fallback="tC/unit" onChange={(cc_unit) => set({ cc_unit })} tid={`${tid}-cc-unit`} />
+        <UnitSelect value={d.cc_unit} units={CC_UNITS} fallback="%" onChange={(cc_unit) => set({ cc_unit })} tid={`${tid}-cc-unit`} />
       </Mini>
     );
   }
   return (
     <>
-      {!perActivity && (
+      {method === "ncv_ef" && (
         <Mini label="NCV">
           <Num value={d.ncv} onChange={(ncv) => set({ ncv })} placeholder="NCV" w="w-28" testid={`${tid}-ncv`} />
           <UnitSelect value={d.ncv_unit} units={NCV_UNITS} fallback="TJ/unit" onChange={(ncv_unit) => set({ ncv_unit })} tid={`${tid}-ncv-unit`} />
         </Mini>
       )}
-      <Mini label="Emission factor">
-        <Num value={d.ef} onChange={(ef) => set({ ef })} placeholder="EF" w="w-28" testid={`${tid}-ef`} />
-        <UnitSelect value={d.ef_unit} units={EF_UNITS} fallback="tCO2/TJ" onChange={(ef_unit) => set({ ef_unit })} tid={`${tid}-ef-unit`} />
-      </Mini>
+      {method === "ncv_ef"
+        ? <EfField d={d} set={set} units={ENERGY_EF_UNITS} fallback="tCO2/TJ" tid={tid} />
+        : <EfField d={d} set={set} units={QUANTITY_EF_UNITS} fallback="tCO2/unit" tid={tid} />}
       <Mini label="Oxidation factor">
         <Num value={d.of} onChange={(of) => set({ of })} placeholder="1" w="w-24" testid={`${tid}-of`} />
       </Mini>
@@ -69,18 +74,20 @@ export function FuelConfig({ io, set, tid }) {
   const own = io.ef_source === "own";
   const method = io.calc_method ?? "ncv_ef";
   const setFuel = (fuel, patch) => set({ data: { ...io.data, [fuel]: { ...io.data?.[fuel], ...patch } } });
-  const pickSource = (ef_source) => set({
-    ef_source,
-    data: Object.fromEntries((io.fuels ?? []).map((f) => [f, Object.fromEntries(Object.entries(io.data?.[f] ?? {}).filter(([k]) => !OWN_KEYS.includes(k)))])),
-  });
+  const withoutOwn = (unit) => Object.fromEntries((io.fuels ?? []).map((f) => {
+    const kept = Object.fromEntries(Object.entries(io.data?.[f] ?? {}).filter(([k]) => !OWN_KEYS.includes(k)));
+    return [f, unit && !MASS_UNITS.includes(kept.unit) ? { ...kept, unit } : kept];
+  }));
+  const pickSource = (ef_source) => set({ ef_source, data: withoutOwn() });
+  const pickMethod = (calc_method) => set({ calc_method, data: withoutOwn(calc_method === "mass_balance" ? "t" : undefined) });
   return (
     <>
       <ConfigField label="Emission factor" hint="Used to convert consumption to emissions">
         <Segmented value={io.ef_source} options={FUEL_FACTORS} tid={`${tid}-ef-source`} onChange={pickSource} />
       </ConfigField>
       {own && (
-        <ConfigField label="Calculation method" hint="Mass balance uses the carbon in the fuel">
-          <Segmented value={method} options={FUEL_METHODS} tid={`${tid}-calc-method`} onChange={(calc_method) => set({ calc_method })} />
+        <ConfigField label="Calculation method" hint="Mass balance uses the carbon in the fuel and needs the quantity in kg, g or t">
+          <Segmented value={method} options={FUEL_METHODS} tid={`${tid}-calc-method`} onChange={pickMethod} />
         </ConfigField>
       )}
       {(io.fuels ?? []).map((fuel) => (

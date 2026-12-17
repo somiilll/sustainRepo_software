@@ -11,11 +11,11 @@ export function Num({ value, onChange, placeholder, testid, w = "w-28" }) {
 const Unit = ({ children }) => <span className="text-xs text-ink-soft">{children}</span>;
 
 /** Quantity and unit of one chosen fuel. The factor source is chosen in Configure data. */
-export function FuelQuantity({ datum = {}, set, stream, tid }) {
+export function FuelQuantity({ datum = {}, units = UNITS, set, stream, tid }) {
   return (
     <>
       <Num value={datum.quantity} onChange={(quantity) => set({ quantity })} placeholder="Quantity" testid={`${tid}-qty`} />
-      <select className="input w-24" value={datum.unit ?? "t"} onChange={(e) => set({ unit: e.target.value })}>{UNITS.map((u) => <option key={u}>{u}</option>)}</select>
+      <select className="input w-24" value={datum.unit ?? "t"} onChange={(e) => set({ unit: e.target.value })}>{units.map((u) => <option key={u}>{u}</option>)}</select>
       {stream && <Badge tone={TIER_TONE[stream.ef_tier] ?? "blue"} tiny>{stream.ef_source || "Factor"}</Badge>}
     </>
   );

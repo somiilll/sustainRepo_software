@@ -45,21 +45,26 @@ def _num_or_none(v) -> float | None:
     return None if v in (None, "") else float(v)
 
 
-def _own_parameters(d: dict, mass_balance: bool, unit: str) -> dict | None:
+def _own_parameters(d: dict, method: str, unit: str) -> dict | None:
     """ncv, ef, of, carbon_content for one fuel the user gave own values for, in the activity unit. None when a unit does not fit."""
-    if mass_balance:
-        cc = _num_or_none(d.get("carbon_content"))
-        cc = None if cc is None else units.per_activity_unit(cc, units.CARBON_CONTENT, d.get("cc_unit"), unit)
-        return None if cc is None and d.get("carbon_content") not in (None, "") else {"kind": "mass_balance", "carbon_content": cc}
-    ef, ef_unit = _num_or_none(d.get("ef")), d.get("ef_unit") or "tCO2/TJ"
-    if ef_unit in units.EF_PER_ACTIVITY:
-        ef = None if ef is None else units.per_activity_unit(ef, units.EF_PER_ACTIVITY, ef_unit, unit)
-        return None if ef is None and d.get("ef") not in (None, "") else {"kind": "combustion", "ncv": 1.0, "ef": ef, "of": _num_or_none(d.get("of")) or 1.0}
-    ncv = _num_or_none(d.get("ncv"))
-    ncv = None if ncv is None else units.per_activity_unit(ncv, units.NCV, d.get("ncv_unit"), unit)
-    if ncv is None and d.get("ncv") not in (None, ""):
+    value = {k: _num_or_none(d.get(k)) for k in ("ncv", "ef", "carbon_content")}
+    of = _num_or_none(d.get("of")) or 1.0
+    given = {k for k, v in value.items() if v is not None}
+
+    def convert(key: str, table: dict, unit_key: str) -> float | None:
+        return None if value[key] is None else units.per_activity_unit(value[key], table, d.get(unit_key), unit)
+
+    if method == "mass_balance":
+        cc = convert("carbon_content", units.CARBON_CONTENT, "cc_unit")
+        return None if cc is None and "carbon_content" in given else {"kind": "mass_balance", "carbon_content": cc}
+    if method == "ef_quantity":
+        ef = convert("ef", units.EF_PER_ACTIVITY, "ef_unit")
+        return None if ef is None and "ef" in given else {"kind": "combustion", "ncv": 1.0, "ef": ef, "of": of}
+    ncv = convert("ncv", units.NCV, "ncv_unit")
+    if ncv is None and "ncv" in given:
         return None
-    return {"kind": "combustion", "ncv": ncv, "ef": None if ef is None else ef * units.EF_PER_ENERGY[ef_unit], "of": _num_or_none(d.get("of")) or 1.0}
+    ef = None if value["ef"] is None else value["ef"] * units.EF_PER_ENERGY.get(d.get("ef_unit"), 1.0)
+    return {"kind": "combustion", "ncv": ncv, "ef": ef, "of": of}
 
 
 def _biomass_share(fuel: str, d: dict, warns: list[str]) -> float:
@@ -79,7 +84,7 @@ def _fuel_streams(proc_id: str, i: dict, warns: list[str]) -> list[dict]:
         unit = d.get("unit") or "t"
         params = {"kind": "combustion", "ncv": None, "ef": None, "of": 1.0}
         if own:
-            params = _own_parameters(d, i.get("calc_method") == "mass_balance", unit)
+            params = _own_parameters(d, i.get("calc_method") or "ncv_ef", unit)
             if params is None:
                 warns.append(f"Fuel '{fuel}': a unit you chose does not fit the quantity unit '{unit}'. The parameter is not used.")
                 params = {"kind": "mass_balance", "carbon_content": None} if i.get("calc_method") == "mass_balance" else {"kind": "combustion", "ncv": None, "ef": None, "of": 1.0}
