@@ -30,10 +30,10 @@ export function CarbonPriceFields({ value, onChange }) {
             <option value="voluntary_credit">Voluntary carbon credits</option>
           </select>
         </Field>
-        <Field label="Scheme" hint="e.g. K-ETS, China ETS, UK ETS"><input className="input" value={value.scheme ?? ""} onChange={set("scheme")} /></Field>
+        <Field label="Scheme"><input className="input" placeholder="e.g. K-ETS, China ETS, UK ETS" value={value.scheme ?? ""} onChange={set("scheme")} /></Field>
         <Field label="Currency"><input className="input uppercase" maxLength={3} value={value.currency ?? ""} onChange={set("currency")} /></Field>
-        <Field label="Price paid per tonne of goods" required><input type="number" step="any" className="input" value={value.amount_per_t ?? ""} onChange={set("amount_per_t")} /></Field>
-        <Field label="Rebates / compensation per tonne" hint="Free allocation, refunds, exemptions"><input type="number" step="any" className="input" value={value.rebate_per_t ?? ""} onChange={set("rebate_per_t")} /></Field>
+        <Field label="Price paid per tonne" required><input type="number" step="any" className="input" value={value.amount_per_t ?? ""} onChange={set("amount_per_t")} /></Field>
+        <Field label="Rebates per tonne"><input type="number" step="any" className="input" placeholder="Free allocation, refunds, exemptions" value={value.rebate_per_t ?? ""} onChange={set("rebate_per_t")} /></Field>
         <Field label={`FX ${value.currency || "?"} → EUR`} required={value.currency !== "EUR"}>
           <input type="number" step="any" className="input" value={value.fx_to_eur ?? ""} disabled={value.currency === "EUR"} onChange={set("fx_to_eur")} />
         </Field>

@@ -31,7 +31,6 @@ export function PortalHero({ org, chips, message, note, status }) {
     <section className={`${CARD} grid gap-6 bg-gradient-to-br from-white to-emerald-50/40 p-7 lg:grid-cols-[minmax(0,1fr)_21rem]`} data-testid="portal-hero">
       <div className="space-y-5">
         <div>
-          <p className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.16em] text-slate-600"><span className="h-2 w-2 rounded-full bg-emerald-600" />CBAM data request</p>
           <h1 className="text-2xl font-semibold text-slate-900">CBAM data request from {org}</h1>
         </div>
         <div className="flex flex-wrap gap-3">{chips.map((c) => <InfoChip key={c.label} {...c} />)}</div>

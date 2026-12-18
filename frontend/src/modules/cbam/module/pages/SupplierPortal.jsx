@@ -11,7 +11,6 @@ import { ErrorNote, Loading } from "../../ui";
 const FAQ = {
   installation: [
     ["Which installation?", "The site where the goods were produced (not your trading company). Use the name from your verified CBAM emissions report."],
-    ["What is the production route?", "The route letter used in the EU tables, e.g. (C) blast furnace / basic oxygen, (E) scrap electric arc. Ask your verifier if unsure."],
   ],
   goods: [
     ["What is SEE?", "Specific embedded emissions: tonnes CO₂e per tonne of the good, from your verified report. Direct = fuels and processes; indirect = electricity consumed."],
@@ -139,7 +138,7 @@ export default function SupplierPortal() {
       <PortalHero org={d.org_name} chips={chips} message={d.message} note={resubmit ? d.review_note : null}
         status={<StatusCard label={resubmit ? "Needs completion" : "Draft, not submitted"} tone="bg-amber-50 text-amber-800" done={filled} total={total} />} />
       {d.steps.bulk_upload && (
-        <div className="inline-flex gap-1 rounded-full border border-slate-200/70 bg-white p-1.5 shadow-sm" data-testid="portal-mode">
+        <div className="my-4 inline-flex gap-1 rounded-full border border-slate-200/70 bg-white p-1.5 shadow-sm" data-testid="portal-mode">
           {[["wizard", "Step by step", ListChecks], ["bulk", "Bulk upload (Excel)", Table2]].map(([k, label, Icon]) => (
             <button key={k} type="button" onClick={() => setMode(k)} data-testid={`portal-mode-${k}`}
               className={`flex items-center gap-2.5 rounded-full px-5 py-2 text-sm transition-colors ${mode === k ? "bg-emerald-950 text-white" : "text-slate-700 hover:bg-slate-50"}`}><Icon size={16} />{label}</button>
@@ -174,10 +173,8 @@ export default function SupplierPortal() {
             <>
               {cur === "installation" && (
                 <StepCard icon={Building2} title="Producing installation" subtitle="Where the goods were made" footer={footer()}>
-                  <div className="grid gap-6 md:grid-cols-2">
+                  <div className="max-w-xl">
                     <L label="Installation name" required icon={Factory} hint="Use the name from your verified CBAM emissions report."><input className={IN} placeholder="e.g. Baotou smelter" value={inst.installation_name} onChange={(e) => setInst({ ...inst, installation_name: e.target.value })} data-testid="portal-installation-name" /></L>
-                    <div><L label="Production route"><input className={PLAIN} placeholder="e.g. (C), (E)" value={inst.route} onChange={(e) => setInst({ ...inst, route: e.target.value })} data-testid="portal-route" /></L>
-                      <div className="mt-3 flex flex-wrap gap-2">{["(C) Blast furnace / basic oxygen", "(E) Scrap electric arc"].map((r) => <button key={r} type="button" className="rounded-full border border-dashed border-slate-300 px-3.5 py-1 text-sm text-slate-700 hover:bg-slate-50" onClick={() => setInst({ ...inst, route: r.slice(0, 3) })}>{r}</button>)}</div></div>
                   </div>
                 </StepCard>
               )}
@@ -187,11 +184,10 @@ export default function SupplierPortal() {
                     {goods.map((g, i) => (
                       <div key={g.cn_code} className="rounded-2xl border border-slate-200/80 p-5" data-testid={`portal-good-${i}`}>
                         <p className="mb-3 text-base font-semibold">CN {g.cn_code}</p>
-                        <div className="grid gap-4 md:grid-cols-4">
+                        <div className="grid gap-4 md:grid-cols-3">
                           <L label="SEE direct" required><input type="number" step="any" className={PLAIN} value={g.see_direct} onChange={(e) => gset(i, "see_direct", e.target.value)} data-testid={`portal-see-direct-${i}`} /></L>
                           <L label="SEE indirect"><input type="number" step="any" className={PLAIN} value={g.see_indirect} onChange={(e) => gset(i, "see_indirect", e.target.value)} data-testid={`portal-see-indirect-${i}`} /></L>
                           <L label="SEFA" required><input type="number" step="any" className={PLAIN} value={g.sefa} onChange={(e) => gset(i, "sefa", e.target.value)} data-testid={`portal-sefa-${i}`} /></L>
-                          <L label="Route"><input className={PLAIN} value={g.route} placeholder={inst.route} onChange={(e) => gset(i, "route", e.target.value)} /></L>
                         </div>
                       </div>
                     ))}
@@ -239,10 +235,10 @@ export default function SupplierPortal() {
                   footer={footer(<button className="inline-flex items-center gap-2 rounded-xl bg-emerald-950 px-6 py-2.5 text-sm text-white shadow-md hover:bg-emerald-900 disabled:opacity-40" disabled={!!missing.length || !confirmed} onClick={submit} data-testid="portal-submit"><Send size={16} />Submit to {d.org_name}</button>)}>
                   <FixBanner items={missing.map((m) => m.label)} />
                   <ReviewBlock tid="review-installation" title="Producing installation" status={valid.installation ? "Complete" : "Needs attention"} onEdit={() => goEdit("installation")}
-                    rows={[{ label: "Installation name", required: true, value: inst.installation_name }, { label: "Production route", value: inst.route }]} />
+                    rows={[{ label: "Installation name", required: true, value: inst.installation_name }]} />
                   {goods.map((g, i) => (
                     <ReviewBlock key={g.cn_code} tid={`review-good-${i}`} title={`Emissions per good · ${g.cn_code}`} status={g.see_direct !== "" && g.sefa !== "" ? "Complete" : "Needs attention"} onEdit={() => goEdit("goods")}
-                      rows={[{ label: "SEE direct", required: true, value: g.see_direct }, { label: "SEE indirect", value: g.see_indirect }, { label: "SEFA", required: true, value: g.sefa }, { label: "Route", value: g.route }]} />
+                      rows={[{ label: "SEE direct", required: true, value: g.see_direct }, { label: "SEE indirect", value: g.see_indirect }, { label: "SEFA", required: true, value: g.sefa }]} />
                   ))}
                   {d.steps.precursors && <ReviewBlock tid="review-precursors" title="Precursors" status={precs.length ? `${precs.length} added` : "None"} onEdit={() => goEdit("precursors")} rows={[{ label: "Precursors", value: precs.length ? precs.map((p) => p.name || p.cn_code).join(", ") : "None declared" }]} />}
                   {d.steps.carbon_price && <ReviewBlock tid="review-carbon" title="Carbon price paid" status={hasCp ? "Declared" : "None"} onEdit={() => goEdit("carbon")} rows={[{ label: "Carbon price", value: hasCp ? `${cp.scheme || cp.type} → ${fmt.eur(cpEur(cp), 2)} per tonne` : "No carbon price was paid" }]} />}
