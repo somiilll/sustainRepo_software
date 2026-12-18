@@ -520,3 +520,18 @@ def test_route_can_have_several_final_products_and_old_routes_still_read():
     assert final_product_ids({"final_product_ids": ["a", "b"]}) == ["a", "b"]
     assert final_product_ids({"final_product_id": "a"}) == ["a"]
     assert final_product_ids({"final_product_id": ""}) == []
+
+
+def test_purchased_precursor_can_be_split_between_suppliers():
+    sups = [{"id": "a", "supplier_name": "A", "mass_t": 15, "see_direct": 1.0, "see_indirect": 0.1, "sefa": 0.2},
+            {"id": "b", "supplier_name": "B", "mass_t": 50, "see_direct": 2.0, "see_indirect": 0.0, "sefa": 0.3}]
+    buy = {"sources": ["purchased"], "data_basis": "verified", "suppliers": sups}
+    one = _eaf_with(i4={**buy})
+    rows = one["precursors"]
+    assert [r["mass_t"] for r in rows[:2]] == [15, 50] and rows[0]["see_direct"] == 1.0 and rows[1]["sefa"] == 0.3
+    total = rows[0]["mass_t"] + rows[1]["mass_t"]
+    full = _eaf_with(i4={**buy, "quantity": total + 10})
+    assert full["precursors"][-1]["basis"] == "default" and full["precursors"][-1]["mass_t"] == 10
+    assert any("not allocated to a supplier" in w for w in full["processes"][0]["model_warnings"])
+    over = _eaf_with(i4={**buy, "quantity": total - 5})
+    assert any("more than the quantity bought" in w for w in over["processes"][0]["model_warnings"])

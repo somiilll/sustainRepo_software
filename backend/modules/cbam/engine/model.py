@@ -153,12 +153,29 @@ def _purchased_carbon_stream(proc_id: str, i: dict, products: dict) -> dict | No
             "derived": True, "months": [{"month": "annual", "qty": _num(i.get("quantity"))}]}
 
 
-def _precursor(proc_id: str, i: dict, products: dict, producer: dict, warns: list[str], country: str = "") -> dict | None:
+def _supplier_rows(row: dict, i: dict, warns: list[str]) -> list[dict]:
+    """One verified row per supplier the user allocated tonnes to. Tonnes left over use the CBAM default value."""
+    sups = [(n, s) for n, s in enumerate(i.get("suppliers") or []) if _num(s.get("mass_t")) > 0]
+    rows = [{**row, "id": f"{row['id']}:{s.get('id') or n}", "name": f"{row['name']} - {s.get('supplier_name') or 'supplier'}", "mass_t": _num(s["mass_t"]), "basis": "verified",
+             "see_direct": _num(s.get("see_direct")), "see_indirect": _num(s.get("see_indirect")), "sefa": _num(s.get("sefa"))} for n, s in sups]
+    if not rows:
+        return []
+    given, total = sum(r["mass_t"] for r in rows), row["mass_t"]
+    if total and total - given > 1e-9:
+        rest = {k: v for k, v in row.items() if k not in ("see_direct", "see_indirect", "sefa")}
+        rows.append({**rest, "id": f"{row['id']}:rest", "name": f"{row['name']} - not allocated to a supplier", "mass_t": total - given, "basis": "default"})
+        warns.append(f"{row['name']}: {total - given:g} t of {total:g} t are not allocated to a supplier. They are counted with the CBAM default value.")
+    elif total and given - total > 1e-9:
+        warns.append(f"{row['name']}: the supplier tonnes ({given:g} t) are more than the quantity bought ({total:g} t). Check the split.")
+    return rows
+
+
+def _precursor(proc_id: str, i: dict, products: dict, producer: dict, warns: list[str], country: str = "") -> list[dict]:
     """A product used as input. One made by another process of this installation links to that process, unless the user says it is bought; any other uses the default value."""
     prod = products[i["product_id"]]
     if not prod.get("cn_code"):
         warns.append(f"Product '{prod.get('name')}' has no CN code. It is counted as 0.")
-        return None
+        return []
     row = {"id": i["id"], "process_id": proc_id, "name": prod.get("name"), "cn_code": prod["cn_code"], "mass_t": _num(i.get("quantity")),
            "basis": "default", "country": country or "", "derived": True, "bubble": bool(i.get("bubble"))}
     sources = i.get("sources") or []
@@ -168,7 +185,8 @@ def _precursor(proc_id: str, i: dict, products: dict, producer: dict, warns: lis
         row["internal_from"] = producer[prod["id"]]
     elif bought and i.get("data_basis") == "verified":
         row.update(basis="verified", see_direct=_num(i.get("see_direct")), see_indirect=_num(i.get("see_indirect")), sefa=_num(i.get("sefa")))
-    return row
+        return _supplier_rows(row, i, warns) or [row]
+    return [row]
 
 
 def _waste_gas(rows: list[dict], exported: bool, warns: list[str]) -> tuple[float, float, float]:
@@ -335,9 +353,7 @@ def derive(inst: dict, grid_ef: dict | None = None) -> dict:
             elif kind == "raw_material" and not _cbam_raw(i):
                 streams.extend(filter(None, [_raw_material_stream(proc["id"], i, products)]))
             elif (kind in PRECURSOR_INPUTS or _cbam_raw(i)) and i.get("product_id") in products:
-                row = _precursor(proc["id"], i, products, producer, warns, inst.get("country"))
-                if row:
-                    precursors.append(row)
+                precursors.extend(_precursor(proc["id"], i, products, producer, warns, inst.get("country")))
                 streams.extend(filter(None, [_purchased_carbon_stream(proc["id"], i, products)]))
         warns.extend(_carbon_balance_warnings(proc["id"], streams))
         processes.append({**{k: v for k, v in proc.items() if k not in ENERGY_KEYS}, **goods, **({"route": route_of[proc["id"]]} if proc["id"] in route_of else {}),

@@ -8,6 +8,7 @@ import { TRACKED } from "./ghgMatch";
 import { TrackingBlock } from "./TrackingBlock";
 import { allocationStatus, isSharedIntermediate } from "./allocation";
 import { WasteGasConfig } from "./WasteGasConfig";
+import { SupplierSplit } from "./SupplierSplit";
 
 const PRECURSORS = ["intermediate_product", "precursor_product"];
 const ELECTRICITY_EF_UNITS = { "tCO2/MWh": "tCO₂e/MWh", "kgCO2/MWh": "kgCO₂e/MWh", "kgCO2/kWh": "kgCO₂e/kWh", "gCO2/kWh": "gCO₂e/kWh" };
@@ -35,12 +36,13 @@ function ElectricityFactor({ io, set, tid }) {
   );
 }
 
-function EmissionData({ io, set, tid }) {
+function EmissionData({ io, set, tid, cn }) {
+  const split = (io.suppliers ?? []).length > 0;
   return (
     <>
       <ConfigField label="Source of emission data" hint="Where the embedded emissions come from">
         <Segmented value={io.data_basis} options={PRECURSOR_DATA} tid={`${tid}-data-basis`} onChange={(data_basis) => set({ data_basis })} />
-        {io.data_basis === "verified" && (
+        {io.data_basis === "verified" && !split && (
           <>
             <Num value={io.see_direct} onChange={(see_direct) => set({ see_direct })} placeholder="Direct SEE tCO₂e/t" w="w-44" testid={`${tid}-see-direct`} />
             <Num value={io.see_indirect} onChange={(see_indirect) => set({ see_indirect })} placeholder="Indirect SEE tCO₂e/t" w="w-44" testid={`${tid}-see-indirect`} />
@@ -48,6 +50,11 @@ function EmissionData({ io, set, tid }) {
           </>
         )}
       </ConfigField>
+      {io.data_basis === "verified" && (
+        <ConfigField label="Suppliers" hint="Choose the suppliers this was bought from and the tonnes from each. Their verified data is filled in">
+          <SupplierSplit io={io} set={set} cn={cn} tid={tid} />
+        </ConfigField>
+      )}
       {io.data_basis === "verified" && (
         <ConfigField label="Carbon content (optional)" hint="Carbon that comes in with this material counts in the direct emissions mass balance">
           <PercentInput value={io.carbon_pct} onChange={(carbon_pct) => set({ carbon_pct })} tid={`${tid}-carbon`} />
@@ -61,7 +68,7 @@ function PrecursorData({ io, set, products, status, tid }) {
   return (
     <ConfigCard icon={PackageCheck} title={rowLabel(io, IN_TYPES, products)} hint="Purchased precursor" tone="precursor" tid={`${tid}-precursor`}>
       <TrackingBlock io={io} set={set} status={status} name={rowLabel(io, IN_TYPES, products)} tid={tid} />
-      <EmissionData io={io} set={set} tid={tid} />
+      <EmissionData io={io} set={set} tid={tid} cn={products.find((p) => p.id === io.product_id)?.cn_code} />
     </ConfigCard>
   );
 }
@@ -86,7 +93,7 @@ function RawMaterial({ io, set, products, status, tid }) {
             </>
           )}
       </ConfigField>
-      {method === "cbam" && <EmissionData io={io} set={set} tid={tid} />}
+      {method === "cbam" && <EmissionData io={io} set={set} tid={tid} cn={cn} />}
     </ConfigCard>
   );
 }
