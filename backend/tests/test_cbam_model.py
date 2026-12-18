@@ -460,14 +460,6 @@ def test_benchmark_of_a_cn_made_by_several_routes_is_weighted_by_tonnes():
     assert mixed == pytest.approx(0.75 * c + 0.25 * e) and label.startswith("weighted")
 
 
-def test_joint_process_is_blocked_by_a_product_used_outside_the_route():
-    from modules.cbam.engine.joint import joint_status
-    part = {"id": "o", "type": "intermediate_product", "product_id": "slab", "use_scope": "partial"}
-    d = {"joint_process": True, "products": PRODUCTS, "processes": [{"outputs": [part]}]}
-    assert joint_status(d)["active"] is False and joint_status(d)["blockers"]
-    assert joint_status({**d, "processes": [{"outputs": [{**part, "use_scope": "route"}]}]})["active"] is True
-
-
 def test_raw_material_reported_as_cbam_good_becomes_precursor_with_country():
     inst = {"country": "India", "products": [{"id": "ore", "name": "Ore", "cn_code": "26011200"}, {"id": "pi", "name": "Pig", "cn_code": "72011011"}],
             "processes": [{"id": "p1", "name": "BF", "inputs": [{"id": "i1", "type": "raw_material", "product_id": "ore", "rm_method": "cbam", "data_basis": "default", "quantity": "100"}],

@@ -2,7 +2,7 @@
 from datetime import date
 
 from ..reference.loader import ANNEX_II_SECTORS, ReferenceData, digits
-from . import calc, joint, plant
+from . import calc, plant
 from .carbon_price import carbon_price_eur_per_t
 from .factors import Factors
 from .guards import CbamError, bm_scale_warnings
@@ -457,4 +457,4 @@ def compute_installation(inst: dict, ref: ReferenceData, f: Factors) -> dict:
         done[proc["id"]] = pr
     by_id = {r["process_id"]: r for r in results}
     _mark_bubbled(by_id)
-    return {"reporting_year": year, "processes": [by_id[p["id"]] for p in inst.get("processes", [])], "joint": joint.joint_status(inst)}
+    return {"reporting_year": year, "processes": [by_id[p["id"]] for p in inst.get("processes", [])]}

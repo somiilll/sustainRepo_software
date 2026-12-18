@@ -130,24 +130,9 @@ class TestRuns:
         assert all("table_3_1" in g for g in roll["goods"])
         assert roll.get("sefa_incomplete") is True  # crude steel fully used, no quantity
         assert res["TEST_Power Plant"].get("utility") is True and res["TEST_Power Plant"]["error"] is None
-        assert doc["results"]["joint"] == {"active": False, "requested": False, "blockers": []}
         # flaring contributes 1000 * 0.00393 t to other direct emissions
         rp = next(p for p in doc["processes"] if p["id"] == "qa_roll")
         assert abs(rp["other_direct_em"] - 3.93) < 1e-6
-
-    def test_joint_mode_and_blocker(self, s):
-        rid = CREATED["runs"][0]
-        doc = s.put(f"{API}/installations/{rid}", json={"joint_process": True}).json()
-        assert doc["results"]["joint"]["active"] is True
-        run = s.get(f"{API}/installations/{rid}").json()
-        procs = [{k: v for k, v in p.items() if k in ("id", "name", "inputs", "outputs")} for p in run["processes"]]
-        for p in procs:
-            for o in p["outputs"]:
-                if o["id"] == "qa_eaf_out": o.update(use_scope="partial", quantity=1000, outside_quantity=0)
-        doc = s.put(f"{API}/installations/{rid}", json={"processes": procs}).json()
-        j = doc["results"]["joint"]
-        assert j["requested"] is True and j["active"] is False and "TEST_Crude steel" in j["blockers"]
-        s.put(f"{API}/installations/{rid}", json={"joint_process": False})
 
     def test_route_mix_weighted_benchmark(self, s):
         rid = CREATED["runs"][0]
