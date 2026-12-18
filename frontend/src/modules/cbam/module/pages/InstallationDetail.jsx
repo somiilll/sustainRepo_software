@@ -16,8 +16,7 @@ import { SteelDataTab } from "../components/SteelDataTab";
 import { GoodsTable } from "../components/GoodsTable";
 import { routeProblems } from "../components/routes";
 import { ProductionRouteTab } from "../components/ProductionRouteTab";
-import { fmtCn } from "../components/CnSelect";
-import { Badge, ChartCard, ErrorNote, Field, FormSection, KpiCard, Loading, Modal, Segmented, Trace, statusTone, useToast } from "../../ui";
+import { Badge, ChartCard, ErrorNote, Field, FormSection, KpiCard, Loading, Modal, Segmented, Trace, useToast } from "../../ui";
 
 const TABS = { installation: ["Products", "Processes", "Production route", "Shipments"], run: ["Configure data", "Activity Data", "Steel data", "Results", "Verification", "Report"] };
 
@@ -50,7 +49,6 @@ export default function InstallationDetail({ mode = "installation" }) {
     <div>
       <ModulePageHeader testId="cbam-detail" icon={<Factory className="h-6 w-6" />} iconClassName="border-teal-200 bg-teal-50 text-teal-700"
         title={<span className="inline-flex items-center gap-3"><Link to={base} className="rounded p-1 text-stone-500 hover:bg-stone-100" aria-label="Back"><ArrowLeft size={20} /></Link>{isRun ? (doc.route_name || doc.name) : doc.name}</span>}
-        subtitle={isRun ? undefined : <>{doc.country} · {[...new Set((doc.products ?? []).filter((p) => p.cn_code).map((p) => p.cn_code))].map(fmtCn).join(", ") || "No CN codes"} · <Badge tone={statusTone(doc.status)} tiny>{doc.status}</Badge></>}
         aside={<>
           {isRun && <RefreshStructure runId={id} disabled={dirty} onDone={(r) => { qc.setQueryData(["installation", id], r); qc.invalidateQueries({ queryKey: ["runs"] }); toast("Structure refreshed"); }} />}
           {dirty && <span className="text-xs text-amber-600">Unsaved changes</span>}
