@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Plus, Workflow } from "lucide-react";
-import { Empty, Segmented } from "../../ui";
+import { Empty } from "../../ui";
 import { uid } from "../ids";
 import { FlowDiagram } from "./FlowDiagram";
 import { ProcessList } from "./ProcessList";
@@ -30,11 +30,9 @@ export function ProductionRouteTab({ doc, upd, dirty }) {
       {!route ? <Empty icon={<Workflow size={22} />} title="No production routes yet" body="A production route shows how your processes lead to one final product. Add one to start." />
         : (
           <>
-            <RouteHeader route={route} products={doc.products} processes={doc.processes} onChange={setRoute} onDelete={() => { setRoutes(routes.filter((r) => r.id !== route.id)); setActiveId(null); }} />
-            <div className="mb-6 mt-7 flex items-center gap-3">
-              <Segmented soft value={view} onChange={setView} options={[{ value: "build", label: "Build route" }, { value: "diagram", label: "Diagram" }]} />
-              {view === "diagram" && dirty && <span className="text-xs text-amber-600" data-testid="diagram-unsaved">Showing unsaved changes. Press Save to keep them.</span>}
-            </div>
+            <RouteHeader route={route} products={doc.products} processes={doc.processes} onChange={setRoute} view={view} onView={setView} onDelete={() => { setRoutes(routes.filter((r) => r.id !== route.id)); setActiveId(null); }} />
+            {view === "diagram" && dirty && <p className="mt-4 text-xs text-amber-600" data-testid="diagram-unsaved">Showing unsaved changes. Press Save to keep them.</p>}
+            <div className="mt-6" />
             {view === "build" ? (
               <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
                 <RouteCanvas route={route} processes={doc.processes} products={doc.products} onChange={(next) => setRoute(next)} newId={uid} />

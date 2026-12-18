@@ -42,7 +42,7 @@ export function SidePanel({ title, tid, children }) {
 /** A list of checks, each ok or needing attention. */
 export function CheckList({ checks, tid }) {
   return (
-    <ul className="space-y-3" data-testid={tid}>
+    <ul className="flex flex-col gap-3.5" data-testid={tid}>
       {checks.map((c) => (
         <li key={c.label} className="flex items-start gap-3 text-sm text-slate-800">
           <span className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${c.ok ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-600"}`}>

@@ -41,7 +41,7 @@ function Rail({ doc, sel, setSel, name, setName, add }) {
         <input className="input" placeholder="New process, e.g. Electric arc furnace" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && add()} data-testid="new-process-name" />
         <button className="flex h-[42px] w-12 shrink-0 items-center justify-center rounded-xl bg-emerald-900 text-white shadow-md transition-colors hover:bg-emerald-800 disabled:opacity-40" disabled={!name.trim()} onClick={add} aria-label="Add process" data-testid="add-process-btn"><Plus size={18} /></button>
       </div>
-      <div className="space-y-3">
+      <div className="flex flex-col gap-3">
         {doc.processes.map((p, i) => {
           const on = i === sel;
           return (
@@ -65,11 +65,11 @@ function FlowPanel({ proc, products }) {
   const ins = names(proc.inputs ?? [], IN_TYPES), outs = names(proc.outputs ?? [], OUT_TYPES);
   return (
     <SidePanel title="Flow" tid="process-flow">
-      <ul className="space-y-2">{ins.map((l, i) => <Box key={i} label={l} i={i} />)}</ul>
+      <ul className="flex flex-col gap-2.5">{ins.map((l, i) => <Box key={i} label={l} i={i} />)}</ul>
       <ArrowDown size={16} className="mx-auto my-3 text-slate-400" />
       <div className="rounded-xl bg-emerald-950 px-4 py-3.5 text-center font-semibold text-white">{proc.name}</div>
       <ArrowDown size={16} className="mx-auto my-3 text-slate-400" />
-      <ul className="space-y-2">{outs.map((l, i) => <Box key={i} label={l} i={i} />)}</ul>
+      <ul className="flex flex-col gap-2.5">{outs.map((l, i) => <Box key={i} label={l} i={i} />)}</ul>
     </SidePanel>
   );
 }
@@ -120,17 +120,17 @@ export function ProcessesTab({ doc, upd, setTab }) {
   };
   return (
     <div className="grid items-start gap-6 xl:grid-cols-[18.5rem_minmax(0,1fr)_16rem]">
-      <Rail doc={doc} sel={sel} setSel={setPicked} name={name} setName={setName} add={add} />
+      <div className="flex flex-col gap-5">
+        <Rail doc={doc} sel={sel} setSel={setPicked} name={name} setName={setName} add={add} />
+        {proc && <SidePanel title="Checks" tid="process-checks"><CheckList checks={processChecks(doc, proc)} tid="process-checklist" /></SidePanel>}
+      </div>
       {!proc
         ? <div className="xl:col-span-2"><Empty icon={<Workflow size={22} />} title="No processes yet" body={doc.products.length ? "Add a process on the left." : "Add products first, then the processes."} /></div>
         : (
           <>
             <Editor proc={proc} index={sel} doc={doc} onChange={(patch) => setProc(proc.id, patch)} onAddProduct={() => setTab("Products")}
               onDelete={() => upd({ processes: doc.processes.filter((x) => x.id !== proc.id) })} />
-            <div className="space-y-5">
-              <FlowPanel proc={proc} products={doc.products} />
-              <SidePanel title="Checks" tid="process-checks"><CheckList checks={processChecks(doc, proc)} tid="process-checklist" /></SidePanel>
-            </div>
+            <FlowPanel proc={proc} products={doc.products} />
           </>
         )}
     </div>
