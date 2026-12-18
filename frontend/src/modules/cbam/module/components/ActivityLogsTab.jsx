@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { CalendarRange, Pencil, Plus, Trash2 } from "lucide-react";
+import { CalendarRange, Pencil, Plus } from "lucide-react";
 import { useAuth } from "../../../../contexts/AuthContext";
 import { fmt } from "../api";
 import { Empty, Modal, Segmented } from "../../ui";
@@ -36,7 +36,7 @@ function AddLogModal({ free, onClose, onAdd }) {
   );
 }
 
-function EntryModal({ log, item, year, onClose, onSave }) {
+function EntryModal({ log, item, year, onClose, onSave, onRemove }) {
   const [values, setValues] = useState(log.values ?? {});
   const total = totalOf(values);
   return (
@@ -55,7 +55,8 @@ function EntryModal({ log, item, year, onClose, onSave }) {
           ))}
         </div>
       </div>
-      <div className="flex justify-end gap-3">
+      <div className="flex items-center justify-end gap-3">
+        <button className="mr-auto text-sm text-red-600 hover:underline" onClick={onRemove} data-testid="log-entry-remove">Remove log</button>
         <button className="btn-outline rounded-full" onClick={onClose}>Cancel</button>
         <button className="btn-primary" onClick={() => onSave(values)} data-testid="log-entry-save">Save log</button>
       </div>
@@ -63,9 +64,46 @@ function EntryModal({ log, item, year, onClose, onSave }) {
   );
 }
 
-const IconBtn = ({ label, tone, onClick, tid, children }) => (
-  <button className={`rounded-lg p-1.5 text-slate-400 transition-colors ${tone}`} aria-label={label} onClick={(e) => { e.stopPropagation(); onClick(); }} data-testid={tid}>{children}</button>
-);
+const HEADS = [["Reporting period", "w-40"], ["Item", ""], ["Quantity", "w-32"], ["Unit", "w-24"], ["Created by", "w-40"], ["Updated at", "w-44"], ["", "w-16"]];
+
+function Ledger({ frequency, rows, onOpen }) {
+  return (
+    <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm" data-testid={`ledger-${frequency}`}>
+      <div className="flex items-center gap-3 border-b border-slate-100 px-5 py-3.5">
+        <h4 className="text-sm font-semibold text-emerald-950">{FREQUENCIES[frequency]} ledger</h4>
+        <span className="rounded-full bg-teal-50 px-2 py-0.5 text-[11px] font-medium text-teal-700">{rows.length} {rows.length === 1 ? "entry" : "entries"}</span>
+      </div>
+      <table className="w-full table-fixed text-left">
+        <thead className="bg-stone-50/80">
+          <tr>{HEADS.map(([h, w]) => <th key={h || "actions"} className={`${w} px-5 py-3 text-xs font-semibold uppercase tracking-wide text-stone-500 ${h === "Quantity" ? "text-right" : ""}`}>{h}</th>)}</tr>
+        </thead>
+        <tbody className="divide-y divide-slate-100">
+          {rows.map((r) => (
+            <tr key={r.id} className="cursor-pointer transition-colors hover:bg-emerald-50/40" onClick={() => onOpen(r.log.key)} data-testid={`log-row-${r.id}`}>
+              <td className="px-5 py-3 text-sm font-medium text-slate-700">{r.period}</td>
+              <td className="px-5 py-3"><div className="text-sm font-semibold text-emerald-950">{r.item.label}</div><div className="text-xs text-stone-500">{r.item.group}</div></td>
+              <td className="px-5 py-3 text-right text-sm font-semibold tabular-nums text-slate-800" data-testid={`log-qty-${r.id}`}>{r.qty == null ? <span className="font-normal text-stone-400">Not entered</span> : Number(r.qty).toLocaleString("en-GB", { maximumFractionDigits: 4 })}</td>
+              <td className="px-5 py-3 text-sm text-stone-500">{r.item.unit}</td>
+              <td className="px-5 py-3 text-sm text-stone-600">{r.log.created_by || "–"}</td>
+              <td className="px-5 py-3 text-xs text-stone-500">{fmt.dateTime(r.log.updated_at)}</td>
+              <td className="px-5 py-3 text-right"><button className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-emerald-900" aria-label="Edit log" onClick={(e) => { e.stopPropagation(); onOpen(r.log.key); }} data-testid={`log-edit-${r.id}`}><Pencil size={15} /></button></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  );
+}
+
+/** One row for every period that has data, or one "Not entered" row for a log with no data yet. */
+function ledgerRows(logs, frequency, items, year) {
+  return logs.filter((l) => l.frequency === frequency).flatMap((l) => {
+    const item = items.find((i) => i.key === l.key);
+    const entered = periodsOf(frequency, year).filter((p) => l.values?.[p.key] !== "" && l.values?.[p.key] != null);
+    const rows = entered.length ? entered.map((p) => ({ order: p.key, period: `${p.label}${frequency === "annual" ? "" : ` ${year}`}`, qty: l.values[p.key] })) : [{ order: "~", period: "–", qty: null }];
+    return rows.map((r) => ({ ...r, id: `${l.key}|${r.order}`, log: l, item }));
+  }).sort((a, b) => a.order.localeCompare(b.order) || a.item.label.localeCompare(b.item.label));
+}
 
 /** Period data (monthly, quarterly or annual) as a ledger. The total of each log fills that quantity in the Data tab. */
 export function ActivityLogsTab({ doc, upd }) {
@@ -91,7 +129,7 @@ export function ActivityLogsTab({ doc, upd }) {
     setOpenKey(null);
   };
   return (
-    <div className="space-y-4 pt-3" data-testid="activity-logs-tab">
+    <div className="flex flex-col gap-5 pt-3" data-testid="activity-logs-tab">
       <div className="flex items-end justify-between gap-4">
         <div>
           <h3 className="text-lg font-semibold text-emerald-950">Data logs</h3>
@@ -99,39 +137,10 @@ export function ActivityLogsTab({ doc, upd }) {
         </div>
         <button className="btn-primary" disabled={!free.length} onClick={() => setAdding(true)} data-testid="log-new-btn"><Plus size={16} /> Add log</button>
       </div>
-      {!logs.length ? <Empty icon={<CalendarRange size={22} />} title="No data logs yet" body="Add a log to record electricity, fuel or raw material data period by period." /> : (
-        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-          <table className="w-full text-left" data-testid="logs-ledger">
-            <thead className="bg-stone-50/80">
-              <tr>{["Item", "Quantity", "Unit", "Created by", "Updated at", ""].map((h, i) => <th key={i} className={`px-5 py-3 text-xs font-semibold uppercase tracking-wide text-stone-500 ${h === "Quantity" ? "text-right" : ""}`}>{h}</th>)}</tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {logs.map((l) => {
-                const item = itemOf(l);
-                const total = totalOf(l.values);
-                return (
-                  <tr key={l.key} className="cursor-pointer transition-colors hover:bg-emerald-50/40" onClick={() => setOpenKey(l.key)} data-testid={`log-row-${l.key}`}>
-                    <td className="px-5 py-3.5">
-                      <div className="text-sm font-semibold text-emerald-950">{item.label}</div>
-                      <div className="mt-0.5 flex items-center gap-2 text-xs text-stone-500">{item.group}<span className="rounded-full bg-teal-50 px-2 py-0.5 text-[11px] font-medium text-teal-700">{FREQUENCIES[l.frequency]}</span></div>
-                    </td>
-                    <td className="px-5 py-3.5 text-right text-sm font-semibold tabular-nums text-slate-800" data-testid={`log-total-${l.key}`}>{total == null ? "–" : total.toLocaleString("en-GB", { maximumFractionDigits: 4 })}</td>
-                    <td className="px-5 py-3.5 text-sm text-stone-500">{item.unit}</td>
-                    <td className="px-5 py-3.5 text-sm text-stone-600">{l.created_by || "–"}</td>
-                    <td className="px-5 py-3.5 text-xs text-stone-500">{fmt.dateTime(l.updated_at)}</td>
-                    <td className="px-5 py-3.5 text-right">
-                      <IconBtn label="Edit log" tone="hover:bg-slate-100 hover:text-emerald-900" onClick={() => setOpenKey(l.key)} tid={`log-edit-${l.key}`}><Pencil size={15} /></IconBtn>
-                      <IconBtn label="Remove log" tone="hover:bg-red-50 hover:text-red-600" onClick={() => upd({ activity_logs: all.filter((x) => x.key !== l.key) })} tid={`log-remove-${l.key}`}><Trash2 size={15} /></IconBtn>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
+      {!logs.length ? <Empty icon={<CalendarRange size={22} />} title="No data logs yet" body="Add a log to record electricity, fuel or raw material data period by period." />
+        : Object.keys(FREQUENCIES).filter((f) => logs.some((l) => l.frequency === f)).map((f) => <Ledger key={f} frequency={f} rows={ledgerRows(logs, f, items, doc.reporting_year)} onOpen={setOpenKey} />)}
       {adding && <AddLogModal free={free} onClose={() => setAdding(false)} onAdd={add} />}
-      {open && <EntryModal key={open.key} log={open} item={itemOf(open)} year={doc.reporting_year} onClose={() => setOpenKey(null)} onSave={save} />}
+      {open && <EntryModal key={open.key} log={open} item={itemOf(open)} year={doc.reporting_year} onClose={() => setOpenKey(null)} onSave={save} onRemove={() => { upd({ activity_logs: all.filter((x) => x.key !== openKey) }); setOpenKey(null); }} />}
     </div>
   );
 }
