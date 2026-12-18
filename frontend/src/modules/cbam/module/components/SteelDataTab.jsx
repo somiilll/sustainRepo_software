@@ -58,7 +58,6 @@ export function SteelDataTab({ doc, res, updProc }) {
   if (!cards.length) return <Empty icon={<Layers size={22} />} title="No steel data needed" body="None of the processes in this run make a good that needs extra steel parameters. If you changed a CN code, save first." />;
   return (
     <div className="space-y-5" data-testid="steel-data-tab">
-      <p className="text-sm text-stone-500">Extra parameters you report to the importer (Guidance 5d, Table 3-1). They do not change the embedded emissions.</p>
       {cards.map(({ p, t }) => <SteelCard key={p.id} p={p} t={t} onChange={(k, v) => updProc(p.id, { table_3_1: { ...(p.table_3_1 ?? {}), [k]: v } })} />)}
     </div>
   );
