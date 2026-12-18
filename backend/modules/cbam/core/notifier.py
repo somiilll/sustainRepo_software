@@ -1,8 +1,10 @@
 """Outbound notifications (supplier reminders, verifier invites).
 
-The test version never sends real e-mail: LogNotifier records the message in the audit trail and returns a
-mailto: link the user can open. Set NOTIFIER=smtp (plus SMTP_* env vars) once SustainRepo's mail service is wired.
+With RESEND_API_KEY set the message is e-mailed through the platform's Resend helper. Without it LogNotifier only
+records the message in the audit trail and returns a mailto: link the user can open.
 """
+import html
+import os
 from dataclasses import dataclass
 from urllib.parse import quote
 
@@ -26,12 +28,16 @@ class LogNotifier:
                 "mailto": f"mailto:{msg.to}?subject={quote(msg.subject)}&body={quote(msg.body)}"}
 
 
-class SmtpNotifier(LogNotifier):
-    channel = "smtp"
+class ResendNotifier(LogNotifier):
+    channel = "resend"
 
-    async def send(self, org_id, user, msg, entity, entity_id):  # pragma: no cover - needs a mail server
-        raise NotImplementedError("SMTP delivery is wired when SustainRepo's mail service is available")
+    async def send(self, org_id, user, msg, entity, entity_id):
+        from shared.helpers.email import send_email
+        paragraphs = "".join(f"<p>{html.escape(line)}</p>" for line in msg.body.splitlines() if line.strip())
+        sent = await send_email(msg.to, msg.subject, paragraphs)
+        result = await super().send(org_id, user, msg, entity, entity_id)
+        return {**result, "sent": sent, "channel": self.channel}
 
 
 def get_notifier() -> LogNotifier:
-    return SmtpNotifier() if settings.notifier == "smtp" else LogNotifier()
+    return ResendNotifier() if os.environ.get("RESEND_API_KEY") else LogNotifier()

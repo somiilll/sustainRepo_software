@@ -1,83 +1,11 @@
-/** Installation tabs: verification / assurance and the per-shipment ledger. */
+/** The per-shipment ledger. */
 import { shipmentGoods } from "./shipmentGoods";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, Download, Link2, Mail, Plus, Save, Trash2, XCircle } from "lucide-react";
+import { Download, Plus, Trash2 } from "lucide-react";
 import { api, fmt } from "../api";
 
 import { Badge, ErrorNote, Field, FormSection, Loading, statusTone } from "../../ui";
-
-export function VerificationTab({ instId, onChanged, toast }) {
-  const qc = useQueryClient();
-  const q = useQuery({ queryKey: ["verification", instId], queryFn: () => api.get(`/installations/${instId}/verification`) });
-  const [v, setV] = useState(null);
-  const [invite, setInvite] = useState({ email: "", name: "" });
-  const [link, setLink] = useState(null);
-  useEffect(() => { if (q.data) setV(q.data); }, [q.data]);
-  const save = useMutation({
-    mutationFn: () => api.put(`/installations/${instId}/verification`, v),
-    onSuccess: (r) => { qc.setQueryData(["verification", instId], r); onChanged(); toast("Verification details saved"); },
-  });
-  const inv = useMutation({
-    mutationFn: () => api.post(`/installations/${instId}/verification/invite`, invite),
-    onSuccess: (r) => { setLink(r.link); qc.invalidateQueries({ queryKey: ["verification", instId] }); onChanged(); toast("Verifier invited – link ready to share"); },
-  });
-  if (q.isLoading || !v) return <Loading />;
-  const set = (p) => setV({ ...v, ...p });
-  const site = v.site_visit ?? {};
-  return (
-    <div className="space-y-5">
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_380px]">
-        <FormSection title="Verifier & assurance" subtitle="Third-party verification by an accredited verifier (Impl. Reg. 2025/2546)"
-          right={<button className="btn-primary" disabled={save.isPending} onClick={() => save.mutate()}><Save size={15} /> Save</button>}>
-          <div className="grid gap-4 md:grid-cols-2">
-            <Field label="Verification body"><input className="input" value={v.verifier_body ?? ""} onChange={(e) => set({ verifier_body: e.target.value })} /></Field>
-            <Field label="Accreditation number"><input className="input" value={v.accreditation_no ?? ""} onChange={(e) => set({ accreditation_no: e.target.value })} /></Field>
-            <Field label="Accreditation valid until" hint="Accreditation lasts up to 5 years"><input type="date" className="input" value={v.accreditation_expiry ?? ""} onChange={(e) => set({ accreditation_expiry: e.target.value })} /></Field>
-            <Field label="Report language"><select className="input" value={v.report_language ?? "English"} onChange={(e) => set({ report_language: e.target.value })}>{["English", "Other"].map((x) => <option key={x}>{x}</option>)}</select></Field>
-            <Field label="Lead auditor"><input className="input" value={v.lead_auditor ?? ""} onChange={(e) => set({ lead_auditor: e.target.value })} /></Field>
-            <Field label="Consecutive verifications by this lead auditor" hint="Max 5, then a 3-year break"><input type="number" min={0} className="input" value={v.lead_auditor_consecutive ?? 0} onChange={(e) => set({ lead_auditor_consecutive: +e.target.value })} /></Field>
-            <Field label="Independent reviewer" hint="Must not be the lead auditor"><input className="input" value={v.independent_reviewer ?? ""} onChange={(e) => set({ independent_reviewer: e.target.value })} /></Field>
-            <Field label="First verification of this installation?"><select className="input" value={v.first_year ? "yes" : "no"} onChange={(e) => set({ first_year: e.target.value === "yes" })}><option value="yes">Yes</option><option value="no">No</option></select></Field>
-            <Field label="Site visit"><select className="input" value={site.type ?? "physical"} onChange={(e) => set({ site_visit: { ...site, type: e.target.value  } })}>
-              <option value="physical">Physical</option><option value="virtual">Virtual</option><option value="waived">Waived</option></select></Field>
-            <Field label="Site visit date"><input type="date" className="input" value={site.date ?? ""} onChange={(e) => set({ site_visit: { ...site, date: e.target.value } })} /></Field>
-            {site.type && site.type !== "physical" && (
-              <div className="md:col-span-2"><Field label="Condition relied on" hint="Virtual visits or waivers are only allowed under specific conditions – state which one"><input className="input" value={site.condition ?? ""} onChange={(e) => set({ site_visit: { ...site, condition: e.target.value } })} /></Field></div>
-            )}
-          </div>
-          <ErrorNote error={save.error} />
-        </FormSection>
-        <FormSection title="Checks" subtitle={`Status: ${v.status}`}>
-          <ul className="space-y-2.5">
-            {v.checks.map((c) => (
-              <li key={c.item} className="flex gap-2 text-[13px]">
-                {c.ok ? <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-green-600" /> : <XCircle size={16} className="mt-0.5 shrink-0 text-red-600" />}
-                <span><span className="font-medium">{c.item}</span><span className="block text-xs text-ink-soft">{c.detail}</span></span>
-              </li>
-            ))}
-          </ul>
-        </FormSection>
-      </div>
-      <FormSection title="Invite the verifier" subtitle="They get a read-only link to the report, calculation trace and evidence, and submit their opinion there.">
-        <div className="grid items-end gap-4 md:grid-cols-[1fr_1fr_auto]">
-          <Field label="Verifier e-mail" required icon={<Mail size={15} />}><input className="input" value={invite.email} onChange={(e) => setInvite({ ...invite, email: e.target.value })} /></Field>
-          <Field label="Verification body"><input className="input" value={invite.name} onChange={(e) => setInvite({ ...invite, name: e.target.value })} /></Field>
-          <button className="btn-primary" disabled={!invite.email || inv.isPending} onClick={() => inv.mutate()}><Link2 size={15} /> Create invite</button>
-        </div>
-        <ErrorNote error={inv.error} />
-        {link && <p className="mt-3 break-all rounded-lg bg-mint/60 p-3 text-sm">Share this link: <a className="font-medium text-brand underline" href={link} target="_blank" rel="noreferrer">{link}</a></p>}
-        {v.opinion && (
-          <div className="mt-4 rounded-lg border border-line p-4 text-sm">
-            <div className="flex items-center gap-2"><b>Verifier opinion:</b> <Badge tone={v.opinion.opinion === "negative" ? "red" : "green"}>{v.opinion.opinion.replace(/_/g, " ")}</Badge></div>
-            {v.opinion.comments && <p className="mt-1 text-ink-soft">{v.opinion.comments}</p>}
-            {v.materiality.map((m) => <div key={m.cn_code} className="mt-1 text-xs">{m.cn_code}: SEE {fmt.pct(m.see_rel)} · SEFA {fmt.pct(m.sefa_rel)} {m.material ? <Badge tiny tone="red">material</Badge> : <Badge tiny tone="green">below 5%</Badge>}</div>)}
-          </div>
-        )}
-      </FormSection>
-    </div>
-  );
-}
 
 // ---------------------------------------------------------------- shipments
 export function ShipmentsTab({ inst, toast }) {

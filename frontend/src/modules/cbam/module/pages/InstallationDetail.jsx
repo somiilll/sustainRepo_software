@@ -6,7 +6,8 @@ import { ArrowLeft, Download, Factory, Flame, Layers, Plug, Save, Waves } from "
 import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { api, fmt } from "../api";
 
-import { ShipmentsTab, VerificationTab } from "../components/InstallationExtras";
+import { ShipmentsTab } from "../components/InstallationExtras";
+import { VerificationTab } from "../components/VerificationTab";
 import { ProductsTab } from "../components/ProductsTab";
 import { ProcessesTab } from "../components/ProcessesTab";
 import { ActivityDataTab } from "../components/ActivityDataTab";

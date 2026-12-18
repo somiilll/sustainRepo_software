@@ -32,7 +32,7 @@ export default function Suppliers() {
   });
   const remind = useMutation({
     mutationFn: (id) => api.post(`/supplier-requests/${id}/remind`),
-    onSuccess: (r) => { qc.invalidateQueries(); toast("Reminder logged – opening your mail client"); window.open(r.mailto, "_blank"); },
+    onSuccess: (r) => { qc.invalidateQueries(); if (r.sent) toast("Reminder emailed to the supplier"); else { toast("E-mail could not be sent – opening your mail client"); window.open(r.mailto, "_blank"); } },
     onError: (e) => toast(String((e ).message)),
   });
   const count = (...s) => q.data?.filter((r) => s.includes(r.status)).length ?? 0;

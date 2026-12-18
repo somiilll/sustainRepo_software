@@ -1,4 +1,4 @@
-"""CBAM module runtime configuration (demo data, log-only notifications)."""
+"""CBAM module runtime configuration (demo data)."""
 import os
 from pathlib import Path
 
@@ -10,7 +10,6 @@ class Settings:
     adapter = "mock"
     sustainrepo_api_base = ""
     reference_dir = MODULE_DIR / "reference" / "data"
-    notifier = "log"
 
     @property
     def public_base_url(self) -> str:
