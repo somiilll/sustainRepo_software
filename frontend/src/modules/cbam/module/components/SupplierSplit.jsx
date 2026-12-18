@@ -16,7 +16,7 @@ function useSupplierOptions(cn) {
   });
 }
 
-/** The suppliers a purchased good came from, with the tonnes taken from each. Their verified SEE and SEFA are filled in. */
+/** The suppliers a purchased good came from, with the share of it that each supplied. Their verified SEE and SEFA are filled in. */
 export function SupplierSplit({ io, set, cn, tid }) {
   const options = useSupplierOptions(cn);
   const rows = io.suppliers ?? [];
@@ -25,7 +25,7 @@ export function SupplierSplit({ io, set, cn, tid }) {
     const o = options.find((x) => x.id === requestId);
     put(id, o ? { request_id: o.id, supplier_name: o.supplier_name, cn_code: o.good.cn_code, see_direct: o.good.see_direct, see_indirect: o.good.see_indirect, sefa: o.good.sefa } : { request_id: "" });
   };
-  const sum = rows.reduce((a, r) => a + (Number(r.mass_t) || 0), 0);
+  const sum = rows.reduce((a, r) => a + (Number(r.share_pct) || 0), 0);
   return (
     <div className="w-full space-y-2.5" data-testid={`${tid}-suppliers`}>
       {rows.map((r, n) => (
@@ -34,17 +34,17 @@ export function SupplierSplit({ io, set, cn, tid }) {
             <option value="">Select supplier</option>
             {options.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
           </select>
-          <Num value={r.mass_t} onChange={(mass_t) => put(r.id, { mass_t })} placeholder="Tonnes" w="w-28" testid={`${tid}-supplier-${n}-mass`} />
-          <span className="text-sm text-slate-400">t</span>
+          <Num value={r.share_pct} onChange={(share_pct) => put(r.id, { share_pct })} placeholder="%" w="w-24" testid={`${tid}-supplier-${n}-share`} />
+          <span className="text-sm text-slate-400">% of this input</span>
           {r.request_id && <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs text-emerald-800" data-testid={`${tid}-supplier-${n}-values`}>
             SEE {r.see_direct} + {r.see_indirect || 0} · SEFA {r.sefa} tCO₂e/t · from supplier data</span>}
           <button type="button" className="rounded-lg p-2 text-slate-400 hover:bg-red-50 hover:text-red-600" aria-label="Remove supplier" onClick={() => set({ suppliers: rows.filter((x) => x.id !== r.id) })} data-testid={`${tid}-supplier-${n}-remove`}><Trash2 size={15} /></button>
         </div>
       ))}
       <div className="flex flex-wrap items-center gap-3">
-        <button type="button" className="inline-flex items-center gap-1.5 rounded-full border border-dashed border-slate-300 px-4 py-1.5 text-sm text-slate-700 hover:border-emerald-600 hover:bg-emerald-50/60" onClick={() => set({ suppliers: [...rows, { id: uid(), request_id: "", mass_t: "" }] })} data-testid={`${tid}-supplier-add`}>
+        <button type="button" className="inline-flex items-center gap-1.5 rounded-full border border-dashed border-slate-300 px-4 py-1.5 text-sm text-slate-700 hover:border-emerald-600 hover:bg-emerald-50/60" onClick={() => set({ suppliers: [...rows, { id: uid(), request_id: "", share_pct: rows.length ? "" : 100 }] })} data-testid={`${tid}-supplier-add`}>
           <Plus size={13} />Add supplier</button>
-        {sum > 0 && <span className="text-xs text-slate-500">{sum} t allocated to suppliers. Tonnes not allocated use the CBAM default value.</span>}
+        {sum > 0 && <span className={`text-xs ${sum === 100 ? "text-emerald-700" : "text-amber-700"}`} data-testid={`${tid}-supplier-total`}>{sum}% allocated to suppliers{sum < 100 ? ". The rest uses the CBAM default value." : sum > 100 ? ". This is more than 100%." : "."}</span>}
       </div>
     </div>
   );

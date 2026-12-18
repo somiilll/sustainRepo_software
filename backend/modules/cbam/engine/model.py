@@ -154,19 +154,20 @@ def _purchased_carbon_stream(proc_id: str, i: dict, products: dict) -> dict | No
 
 
 def _supplier_rows(row: dict, i: dict, warns: list[str]) -> list[dict]:
-    """One verified row per supplier the user allocated tonnes to. Tonnes left over use the CBAM default value."""
-    sups = [(n, s) for n, s in enumerate(i.get("suppliers") or []) if _num(s.get("mass_t")) > 0 and s.get("request_id")]
-    rows = [{**row, "id": f"{row['id']}:{s.get('id') or n}", "name": f"{row['name']} - {s.get('supplier_name') or 'supplier'}", "mass_t": _num(s["mass_t"]), "basis": "verified",
-             "see_direct": _num(s.get("see_direct")), "see_indirect": _num(s.get("see_indirect")), "sefa": _num(s.get("sefa"))} for n, s in sups]
-    if not rows:
+    """One verified row per supplier, sized by its share of the quantity bought. The unallocated share uses the CBAM default value."""
+    total = row["mass_t"]
+    sups = [(n, s, _num(s.get("share_pct"))) for n, s in enumerate(i.get("suppliers") or []) if s.get("request_id") and _num(s.get("share_pct")) > 0]
+    if not sups or not total:
         return []
-    given, total = sum(r["mass_t"] for r in rows), row["mass_t"]
-    if total and total - given > 1e-9:
+    rows = [{**row, "id": f"{row['id']}:{s.get('id') or n}", "name": f"{row['name']} - {s.get('supplier_name') or 'supplier'}", "mass_t": total * pct / 100, "basis": "verified",
+             "see_direct": _num(s.get("see_direct")), "see_indirect": _num(s.get("see_indirect")), "sefa": _num(s.get("sefa"))} for n, s, pct in sups]
+    share = sum(pct for _, _, pct in sups)
+    if share < 100 - 1e-9:
         rest = {k: v for k, v in row.items() if k not in ("see_direct", "see_indirect", "sefa")}
-        rows.append({**rest, "id": f"{row['id']}:rest", "name": f"{row['name']} - not allocated to a supplier", "mass_t": total - given, "basis": "default"})
-        warns.append(f"{row['name']}: {total - given:g} t of {total:g} t are not allocated to a supplier. They are counted with the CBAM default value.")
-    elif total and given - total > 1e-9:
-        warns.append(f"{row['name']}: the supplier tonnes ({given:g} t) are more than the quantity bought ({total:g} t). Check the split.")
+        rows.append({**rest, "id": f"{row['id']}:rest", "name": f"{row['name']} - not allocated to a supplier", "mass_t": total * (100 - share) / 100, "basis": "default"})
+        warns.append(f"{row['name']}: {100 - share:g}% is not allocated to a supplier. It is counted with the CBAM default value.")
+    elif share > 100 + 1e-9:
+        warns.append(f"{row['name']}: the supplier shares add up to {share:g}%, which is more than 100%. Check the split.")
     return rows
 
 
