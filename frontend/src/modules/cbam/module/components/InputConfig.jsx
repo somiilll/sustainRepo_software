@@ -59,7 +59,7 @@ function EmissionData({ io, set, tid }) {
 function PrecursorData({ io, set, products, status, tid }) {
   return (
     <ConfigCard icon={PackageCheck} title={rowLabel(io, IN_TYPES, products)} hint="Purchased from a supplier" tid={`${tid}-precursor`}>
-      <TrackingBlock io={io} set={set} status={status} tid={tid} />
+      <TrackingBlock io={io} set={set} status={status} name={rowLabel(io, IN_TYPES, products)} tid={tid} />
       <EmissionData io={io} set={set} tid={tid} />
     </ConfigCard>
   );
@@ -73,7 +73,7 @@ function RawMaterial({ io, set, products, status, tid }) {
   const methods = isCbamGood(cn) ? { ...RAW_MATERIAL_METHODS, cbam: "CBAM Value" } : RAW_MATERIAL_METHODS;
   return (
     <ConfigCard icon={Boxes} title={rowLabel(io, IN_TYPES, products)} hint="Raw material" tid={`${tid}-raw-material`}>
-      <TrackingBlock io={io} set={set} status={status} tid={tid} />
+      <TrackingBlock io={io} set={set} status={status} name={rowLabel(io, IN_TYPES, products)} tid={tid} />
       <ConfigField label="Emissions are worked out from" hint="Leave the value empty if the material has no carbon">
         <Segmented value={method} options={methods} tid={`${tid}-rm-method`} onChange={(rm_method) => set({ rm_method, ...(rm_method === "cbam" && !io.data_basis ? { data_basis: "default" } : {}) })} />
         {method === "cbam" ? null : method === "carbon"
@@ -107,7 +107,7 @@ export function InputConfig({ io, set, products, processes, tid }) {
   if (isPurchasedPrecursor(io)) return <PrecursorData io={io} set={set} products={products} status={status} tid={tid} />;
   return (
     <ConfigCard icon={ICONS[io.type]} title={rowLabel(io, IN_TYPES, products)} hint={io.type === "fuel" ? (io.fuels ?? []).join(", ") : undefined} tid={`${tid}-card`}>
-      <TrackingBlock io={io} set={set} status={status} tid={tid} />
+      <TrackingBlock io={io} set={set} status={status} name={io.type === "fuel" ? (io.fuels ?? []).join(", ") : undefined} tid={tid} />
       {io.type === "electricity" && <ElectricityFactor io={io} set={set} tid={tid} />}
       {io.type === "fuel" && <FuelConfig io={io} set={set} tid={tid} />}
     </ConfigCard>

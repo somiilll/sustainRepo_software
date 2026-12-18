@@ -10,7 +10,8 @@ export const TRACKED = ["electricity", "fuel", "heat"];
 export const METHODS = { submetering: "Process Level Monitoring", allocation: "Installation Level Monitoring" };
 const CATEGORY = { fuel: /stationary/i, electricity: /electric/i, heat: /heat|steam|cool/i };
 const NOUN = { electricity: "Electricity", fuel: "Fuel", heat: "Heat", raw_material: "Raw Material", intermediate_product: "Precursor", precursor_product: "Precursor" };
-export const trackingLabel = (type) => `Method to track ${NOUN[type]} Consumption`;
+/** The label names the item itself: the fuels of a fuel input, the product of a raw material or precursor. */
+export const trackingLabel = (type, name) => `Method to track ${name || NOUN[type]} Consumption`;
 
 /** True when a GHG record's period lies in the calendar year. Fiscal-year periods (FY 26-27) do not. */
 export function inCalendarYear(period, year) {
