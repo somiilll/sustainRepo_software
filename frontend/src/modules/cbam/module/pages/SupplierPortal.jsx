@@ -27,14 +27,14 @@ const FAQ = {
   verification: [["Do I need verification?", "Yes. Actual values must be verified by an accredited verifier; attach the verification report (English)."]],
   review: [["Before you submit", "Check each section. Missing required fields are listed above, and you can jump back with Edit."], ["What happens next?", "Your customer reviews the data. If something is missing they send the request back with a note and you can resubmit using the same link."]],
 };
-const IN = "input rounded-2xl py-3.5 pl-12 text-[16px]";
-const PLAIN = "input rounded-2xl py-3.5 text-[16px]";
+const IN = "input rounded-xl py-2.5 pl-11 text-sm";
+const PLAIN = "input rounded-xl py-2.5 text-sm";
 
 const L = ({ label, required, hint, icon: Icon, children }) => (
   <label className="block">
-    <span className="mb-2 block text-[16px] font-semibold text-slate-900">{label}{required && <span className="ml-2 text-red-500">*</span>}</span>
+    <span className="mb-1.5 block text-sm font-semibold text-slate-900">{label}{required && <span className="ml-2 text-red-500">*</span>}</span>
     <span className="relative block">{Icon && <Icon size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-500" />}{children}</span>
-    {hint && <span className="mt-2 block text-slate-500">{hint}</span>}
+    {hint && <span className="mt-1.5 block text-xs text-slate-500">{hint}</span>}
   </label>
 );
 
@@ -124,11 +124,11 @@ export default function SupplierPortal() {
   const resubmit = d.status === "Needs completion";
   const footer = (last) => (
     <>
-      <button className="px-4 text-lg text-slate-500 hover:text-slate-900 disabled:opacity-40" disabled={step === 0} onClick={() => goTo(step - 1)} data-testid="portal-back">Back</button>
+      <button className="px-4 text-sm text-slate-500 hover:text-slate-900 disabled:opacity-40" disabled={step === 0} onClick={() => goTo(step - 1)} data-testid="portal-back">Back</button>
       <div className="flex items-center gap-3">
         {saved && <span className="text-sm text-emerald-700" data-testid="portal-draft-saved">Draft saved on this device</span>}
-        <button className="rounded-2xl border border-slate-200 bg-white px-6 py-3 text-lg hover:bg-slate-50" onClick={saveDraft} data-testid="portal-save-draft">Save draft</button>
-        {last ?? <button className="rounded-2xl bg-emerald-950 px-7 py-3 text-lg text-white shadow-md transition-colors hover:bg-emerald-900 disabled:opacity-40" disabled={cur === "carbon" && !valid.carbon} onClick={() => goTo(step + 1)} data-testid="portal-next">Next</button>}
+        <button className="rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-sm hover:bg-slate-50" onClick={saveDraft} data-testid="portal-save-draft">Save draft</button>
+        {last ?? <button className="rounded-xl bg-emerald-950 px-6 py-2.5 text-sm text-white shadow-md transition-colors hover:bg-emerald-900 disabled:opacity-40" disabled={cur === "carbon" && !valid.carbon} onClick={() => goTo(step + 1)} data-testid="portal-next">Next</button>}
       </div>
     </>
   );
@@ -142,7 +142,7 @@ export default function SupplierPortal() {
         <div className="inline-flex gap-1 rounded-full border border-slate-200/70 bg-white p-1.5 shadow-sm" data-testid="portal-mode">
           {[["wizard", "Step by step", ListChecks], ["bulk", "Bulk upload (Excel)", Table2]].map(([k, label, Icon]) => (
             <button key={k} type="button" onClick={() => setMode(k)} data-testid={`portal-mode-${k}`}
-              className={`flex items-center gap-2.5 rounded-full px-6 py-2.5 text-lg transition-colors ${mode === k ? "bg-emerald-950 text-white" : "text-slate-700 hover:bg-slate-50"}`}><Icon size={18} />{label}</button>
+              className={`flex items-center gap-2.5 rounded-full px-5 py-2 text-sm transition-colors ${mode === k ? "bg-emerald-950 text-white" : "text-slate-700 hover:bg-slate-50"}`}><Icon size={16} />{label}</button>
           ))}
         </div>
       )}
@@ -152,12 +152,12 @@ export default function SupplierPortal() {
           {mode === "bulk" ? (
             <StepCard icon={Upload} title="Bulk upload" subtitle="For many CN codes: fill the template (one row per CN code) and upload it.">
               <div className="space-y-5">
-                <a className="inline-flex items-center gap-2 rounded-2xl border border-slate-200 px-5 py-3 hover:bg-slate-50" href={`${CBAM_API}/public/supplier/${token}/template.xlsx`}><Download size={16} /> Download template</a>
+                <a className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-4 py-2.5 text-sm hover:bg-slate-50" href={`${CBAM_API}/public/supplier/${token}/template.xlsx`}><Download size={16} /> Download template</a>
                 <div className="grid gap-5 md:grid-cols-2">
                   <L label="Accredited verifier" icon={User}><input className={IN} value={inst.verifier} onChange={(e) => setInst({ ...inst, verifier: e.target.value })} /></L>
                   <L label="Verification report" hint={inst.verification_report || "PDF"}><input type="file" className={PLAIN} onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} /></L>
                 </div>
-                <label className="inline-flex cursor-pointer items-center gap-2 rounded-2xl bg-emerald-950 px-6 py-3 text-white"><FileUp size={16} /> Upload completed template
+                <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-emerald-950 px-5 py-2.5 text-sm text-white"><FileUp size={16} /> Upload completed template
                   <input type="file" accept=".xlsx" hidden onChange={(e) => e.target.files?.[0] && bulkSend(e.target.files[0], false)} /></label>
                 {bulk && (
                   <div className="space-y-3 rounded-2xl border border-slate-200 bg-slate-50/60 p-5">
@@ -177,7 +177,7 @@ export default function SupplierPortal() {
                   <div className="grid gap-6 md:grid-cols-2">
                     <L label="Installation name" required icon={Factory} hint="Use the name from your verified CBAM emissions report."><input className={IN} placeholder="e.g. Baotou smelter" value={inst.installation_name} onChange={(e) => setInst({ ...inst, installation_name: e.target.value })} data-testid="portal-installation-name" /></L>
                     <div><L label="Production route"><input className={PLAIN} placeholder="e.g. (C), (E)" value={inst.route} onChange={(e) => setInst({ ...inst, route: e.target.value })} data-testid="portal-route" /></L>
-                      <div className="mt-3 flex flex-wrap gap-2">{["(C) Blast furnace / basic oxygen", "(E) Scrap electric arc"].map((r) => <button key={r} type="button" className="rounded-full border border-dashed border-slate-300 px-4 py-1.5 text-slate-700 hover:bg-slate-50" onClick={() => setInst({ ...inst, route: r.slice(0, 3) })}>{r}</button>)}</div></div>
+                      <div className="mt-3 flex flex-wrap gap-2">{["(C) Blast furnace / basic oxygen", "(E) Scrap electric arc"].map((r) => <button key={r} type="button" className="rounded-full border border-dashed border-slate-300 px-3.5 py-1 text-sm text-slate-700 hover:bg-slate-50" onClick={() => setInst({ ...inst, route: r.slice(0, 3) })}>{r}</button>)}</div></div>
                   </div>
                 </StepCard>
               )}
@@ -186,7 +186,7 @@ export default function SupplierPortal() {
                   <div className="space-y-4">
                     {goods.map((g, i) => (
                       <div key={g.cn_code} className="rounded-2xl border border-slate-200/80 p-5" data-testid={`portal-good-${i}`}>
-                        <p className="mb-4 text-lg font-semibold">CN {g.cn_code}</p>
+                        <p className="mb-3 text-base font-semibold">CN {g.cn_code}</p>
                         <div className="grid gap-4 md:grid-cols-4">
                           <L label="SEE direct" required><input type="number" step="any" className={PLAIN} value={g.see_direct} onChange={(e) => gset(i, "see_direct", e.target.value)} data-testid={`portal-see-direct-${i}`} /></L>
                           <L label="SEE indirect"><input type="number" step="any" className={PLAIN} value={g.see_indirect} onChange={(e) => gset(i, "see_indirect", e.target.value)} data-testid={`portal-see-indirect-${i}`} /></L>
@@ -200,8 +200,8 @@ export default function SupplierPortal() {
               )}
               {cur === "precursors" && (
                 <StepCard icon={Package} title="Precursors" badge="Optional" subtitle="CBAM goods consumed in your process, e.g. slabs for plate" footer={footer()}>
-                  <button className="mb-4 inline-flex items-center gap-2 rounded-full border border-dashed border-slate-300 px-5 py-2 hover:bg-slate-50" onClick={() => setPrecs([...precs, { name: "", cn_code: "", country: "", mass_t: "", see_direct: "", see_indirect: "" }])} data-testid="portal-add-precursor"><Plus size={14} /> Add precursor</button>
-                  {!precs.length ? <p className="text-slate-500">No precursors – continue.</p> : precs.map((p, i) => (
+                  <button className="mb-4 inline-flex items-center gap-2 rounded-full border border-dashed border-slate-300 px-4 py-1.5 text-sm hover:bg-slate-50" onClick={() => setPrecs([...precs, { name: "", cn_code: "", country: "", mass_t: "", see_direct: "", see_indirect: "" }])} data-testid="portal-add-precursor"><Plus size={14} /> Add precursor</button>
+                  {!precs.length ? <p className="text-sm text-slate-500">No precursors – continue.</p> : precs.map((p, i) => (
                     <div key={i} className="mb-3 grid gap-2 md:grid-cols-7">
                       {["name", "cn_code", "country", "mass_t", "see_direct", "see_indirect"].map((k) => (
                         <input key={k} className={PLAIN} placeholder={{ name: "Name", cn_code: "CN", country: "Country", mass_t: "Tonnes", see_direct: "SEE dir", see_indirect: "SEE ind" }[k]}
@@ -215,8 +215,8 @@ export default function SupplierPortal() {
               {cur === "carbon" && (
                 <StepCard icon={CircleDollarSign} title="Carbon price paid" badge="Optional" subtitle="Only if you paid a carbon tax or ETS allowances for these emissions" footer={footer()}>
                   <label className="mb-4 flex cursor-pointer items-center gap-4 rounded-2xl border border-slate-200 p-5">
-                    <input type="checkbox" className="h-6 w-6 rounded-lg accent-emerald-800" checked={hasCp} onChange={(e) => setHasCp(e.target.checked)} data-testid="portal-has-carbon-price" />
-                    <span><span className="block text-lg font-semibold">A carbon price was paid</span><span className="text-slate-500">Tick this to declare the amount you paid</span></span></label>
+                    <input type="checkbox" className="h-5 w-5 rounded accent-emerald-800" checked={hasCp} onChange={(e) => setHasCp(e.target.checked)} data-testid="portal-has-carbon-price" />
+                    <span><span className="block text-sm font-semibold">A carbon price was paid</span><span className="text-xs text-slate-500">Tick this to declare the amount you paid</span></span></label>
                   {hasCp && <CarbonPriceFields value={cp} onChange={setCp} />}
                 </StepCard>
               )}
@@ -224,11 +224,11 @@ export default function SupplierPortal() {
                 <StepCard icon={ShieldCheck} title="Verification" subtitle="Actual values must be verified by an accredited verifier" footer={footer()}>
                   <div className="space-y-6">
                     <div className="max-w-xl"><L label="Accredited verifier" icon={User}><input className={IN} placeholder="Name of the verification body" value={inst.verifier} onChange={(e) => setInst({ ...inst, verifier: e.target.value })} data-testid="portal-verifier" /></L></div>
-                    <div><span className="mb-2 block text-[16px] font-semibold">Verification report<span className="ml-2 text-red-500">*</span></span>
-                      <label className="flex cursor-pointer flex-col items-center gap-2 rounded-3xl border-2 border-dashed border-slate-200 bg-slate-50/50 px-6 py-12 text-center hover:bg-slate-50">
+                    <div><span className="mb-1.5 block text-sm font-semibold">Verification report<span className="ml-2 text-red-500">*</span></span>
+                      <label className="flex cursor-pointer flex-col items-center gap-2 rounded-3xl border-2 border-dashed border-slate-200 bg-slate-50/50 px-6 py-10 text-center hover:bg-slate-50">
                         <span className="flex h-14 w-14 items-center justify-center rounded-2xl border border-slate-200 bg-white"><Upload size={22} /></span>
-                        <span className="text-xl font-semibold">{inst.verification_report ? `Attached: ${inst.verification_report}` : "Drop the PDF here or click to browse"}</span>
-                        <span className="text-slate-500">PDF, in English</span>
+                        <span className="text-base font-semibold">{inst.verification_report ? `Attached: ${inst.verification_report}` : "Drop the PDF here or click to browse"}</span>
+                        <span className="text-xs text-slate-500">PDF, in English</span>
                         <input type="file" hidden onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} data-testid="portal-report-file" />
                       </label></div>
                   </div>
@@ -236,7 +236,7 @@ export default function SupplierPortal() {
               )}
               {cur === "review" && (
                 <StepCard icon={ListChecks} title="Review & submit" subtitle={`Check your answers before sending them to ${d.org_name}`}
-                  footer={footer(<button className="inline-flex items-center gap-2 rounded-2xl bg-emerald-950 px-7 py-3 text-lg text-white shadow-md hover:bg-emerald-900 disabled:opacity-40" disabled={!!missing.length || !confirmed} onClick={submit} data-testid="portal-submit"><Send size={18} />Submit to {d.org_name}</button>)}>
+                  footer={footer(<button className="inline-flex items-center gap-2 rounded-xl bg-emerald-950 px-6 py-2.5 text-sm text-white shadow-md hover:bg-emerald-900 disabled:opacity-40" disabled={!!missing.length || !confirmed} onClick={submit} data-testid="portal-submit"><Send size={16} />Submit to {d.org_name}</button>)}>
                   <FixBanner items={missing.map((m) => m.label)} />
                   <ReviewBlock tid="review-installation" title="Producing installation" status={valid.installation ? "Complete" : "Needs attention"} onEdit={() => goEdit("installation")}
                     rows={[{ label: "Installation name", required: true, value: inst.installation_name }, { label: "Production route", value: inst.route }]} />
@@ -249,8 +249,8 @@ export default function SupplierPortal() {
                   <ReviewBlock tid="review-verification" title="Verification" status={inst.verification_report ? "Complete" : "Needs attention"} onEdit={() => goEdit("verification")}
                     rows={[{ label: "Accredited verifier", value: inst.verifier }, { label: "Verification report", required: true, value: inst.verification_report }]} />
                   <label className="flex cursor-pointer items-center gap-4 rounded-3xl border border-slate-200/70 p-6">
-                    <input type="checkbox" className="h-7 w-7 rounded-lg accent-emerald-800" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} data-testid="portal-confirm" />
-                    <span><span className="block text-xl font-semibold">I confirm the data is accurate and verified</span><span className="text-slate-500">The values reflect the verified emissions report for reporting period {d.reporting_year}</span></span></label>
+                    <input type="checkbox" className="h-5 w-5 rounded accent-emerald-800" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} data-testid="portal-confirm" />
+                    <span><span className="block text-sm font-semibold">I confirm the data is accurate and verified</span><span className="text-xs text-slate-500">The values reflect the verified emissions report for reporting period {d.reporting_year}</span></span></label>
                   <div className="mt-4"><ErrorNote error={err} /></div>
                 </StepCard>
               )}

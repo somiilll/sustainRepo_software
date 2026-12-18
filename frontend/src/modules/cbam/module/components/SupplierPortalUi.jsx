@@ -19,8 +19,8 @@ function InfoChip({ icon: Icon, label, value, tone }) {
   return (
     <div className="flex items-center gap-3 rounded-2xl border border-slate-200/70 bg-white px-4 py-3">
       <Icon size={20} className="text-emerald-800" />
-      <div><p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">{label}</p>
-        <p className={`text-[17px] font-medium ${tone ?? "text-slate-900"}`}>{value}</p></div>
+      <div><p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-500">{label}</p>
+        <p className={`text-sm font-medium ${tone ?? "text-slate-900"}`}>{value}</p></div>
     </div>
   );
 }
@@ -32,10 +32,10 @@ export function PortalHero({ org, chips, message, note, status }) {
       <div className="space-y-5">
         <div>
           <p className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.16em] text-slate-600"><span className="h-2 w-2 rounded-full bg-emerald-600" />CBAM data request</p>
-          <h1 className="text-4xl font-semibold tracking-tight text-slate-900">CBAM data request from {org}</h1>
+          <h1 className="text-2xl font-semibold text-slate-900">CBAM data request from {org}</h1>
         </div>
         <div className="flex flex-wrap gap-3">{chips.map((c) => <InfoChip key={c.label} {...c} />)}</div>
-        {message && <div className="rounded-2xl border border-slate-200/70 border-l-4 border-l-emerald-700 bg-white px-5 py-4"><p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">Message from {org}</p><p className="mt-1 text-[17px] text-slate-900">{message}</p></div>}
+        {message && <div className="rounded-2xl border border-slate-200/70 border-l-4 border-l-emerald-700 bg-white px-5 py-4"><p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">Message from {org}</p><p className="mt-1 text-sm text-slate-900">{message}</p></div>}
         {note && <p className="rounded-2xl bg-amber-50 p-4 text-sm text-amber-800"><b>Please complete:</b> {note}</p>}
       </div>
       {status}
@@ -47,10 +47,10 @@ export function StatusCard({ label, tone, done, total }) {
   const left = total - done;
   return (
     <aside className="h-fit rounded-3xl border border-slate-200/70 bg-white p-6" data-testid="portal-progress">
-      <span className={`inline-block rounded-full px-4 py-1.5 text-sm font-medium ${tone}`}>{label}</span>
-      <p className="mt-6 text-xl text-slate-800">{done} of {total} required</p>
+      <span className={`inline-block rounded-full px-3.5 py-1 text-xs font-medium ${tone}`}>{label}</span>
+      <p className="mt-5 text-base font-medium text-slate-800">{done} of {total} required</p>
       <div className="mt-4 h-2.5 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-emerald-700 transition-all" style={{ width: `${total ? (done / total) * 100 : 100}%` }} /></div>
-      <p className="mt-4 text-slate-600">{left > 0 ? `${left} required field${left > 1 ? "s" : ""} to go` : "All required fields are filled"}</p>
+      <p className="mt-3 text-sm text-slate-500">{left > 0 ? `${left} required field${left > 1 ? "s" : ""} to go` : "All required fields are filled"}</p>
     </aside>
   );
 }
@@ -66,12 +66,12 @@ export function Stepper({ steps, current, state, onGo }) {
           <div key={s.key} className="flex min-w-[8rem] flex-1 flex-col">
             <div className="flex items-center">
               <button type="button" onClick={() => onGo(i)} data-testid={`portal-step-${s.key}`}
-                className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-2 text-lg font-medium transition-colors ${ring}`}>
+                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 text-sm font-medium transition-colors ${ring}`}>
                 {st === "done" && !on ? <Check size={20} /> : i + 1}</button>
               {i < steps.length - 1 && <span className={`mx-3 h-0.5 flex-1 rounded ${i < current ? "bg-emerald-700" : "bg-slate-200"}`} />}
             </div>
-            <p className={`mt-3 text-lg ${on || st ? "font-semibold text-slate-900" : "text-slate-600"}`}>{s.label}</p>
-            <p className="text-sm text-slate-400">{s.optional ? "Optional" : s.key === "review" ? "" : "Required"}</p>
+            <p className={`mt-2.5 text-sm ${on || st ? "font-semibold text-slate-900" : "text-slate-600"}`}>{s.label}</p>
+            <p className="text-xs text-slate-400">{s.optional ? "Optional" : s.key === "review" ? "" : "Required"}</p>
           </div>
         );
       })}
@@ -85,9 +85,9 @@ export function StepCard({ icon: Icon, title, subtitle, badge, children, footer 
     <section className={`${CARD} overflow-hidden`}>
       <div className="p-8">
         <div className="mb-7 flex items-center gap-5">
-          <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-900"><Icon size={26} /></span>
-          <div><div className="flex items-center gap-3"><h2 className="text-3xl font-semibold text-slate-900">{title}</h2>{badge && <span className="rounded-full bg-slate-100 px-3 py-1 text-sm text-slate-500">{badge}</span>}</div>
-            <p className="mt-1 text-lg text-slate-500">{subtitle}</p></div>
+          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-900"><Icon size={22} /></span>
+          <div><div className="flex items-center gap-3"><h2 className="text-xl font-semibold text-slate-900">{title}</h2>{badge && <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs text-slate-500">{badge}</span>}</div>
+            <p className="mt-0.5 text-sm text-slate-500">{subtitle}</p></div>
         </div>
         {children}
       </div>
@@ -99,7 +99,7 @@ export function StepCard({ icon: Icon, title, subtitle, badge, children, footer 
 export function HelpPanel({ items }) {
   return (
     <aside className={`${CARD} h-fit p-6`} data-testid="portal-help">
-      <div className="mb-4 flex items-center gap-3 text-xl font-semibold"><span className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-50 text-emerald-900"><HelpCircle size={20} /></span>Help</div>
+      <div className="mb-4 flex items-center gap-3 text-base font-semibold"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-900"><HelpCircle size={20} /></span>Help</div>
       {items.map(([q, a]) => <HelpItem key={q} q={q} a={a} />)}
     </aside>
   );
@@ -109,15 +109,15 @@ function HelpItem({ q, a }) {
   const [open, setOpen] = useState(true);
   return (
     <div className="border-t border-slate-100 py-4">
-      <button type="button" className="flex w-full items-center justify-between text-left text-[17px] font-semibold text-slate-900" onClick={() => setOpen(!open)}>{q}
+      <button type="button" className="flex w-full items-center justify-between text-left text-sm font-semibold text-slate-900" onClick={() => setOpen(!open)}>{q}
         <ChevronDown size={18} className={`text-slate-500 transition-transform ${open ? "rotate-180" : ""}`} /></button>
-      {open && <p className="mt-3 text-[15px] leading-relaxed text-slate-600">{a}</p>}
+      {open && <p className="mt-2 text-sm leading-relaxed text-slate-600">{a}</p>}
     </div>
   );
 }
 
 const Row = ({ label, required, value }) => (
-  <div className="grid grid-cols-[13rem_1fr] gap-4 border-t border-slate-100 py-3.5 first:border-t-0 text-[16px]">
+  <div className="grid grid-cols-[13rem_1fr] gap-4 border-t border-slate-100 py-3 first:border-t-0 text-sm">
     <span className="text-slate-500">{label}{required && <span className="ml-1 text-red-500">*</span>}</span>
     <span className={value === "" || value == null ? (required ? "text-amber-700" : "text-slate-400") : "text-slate-900"}>{value === "" || value == null ? (required ? "Missing" : "–") : value}</span>
   </div>
@@ -129,7 +129,7 @@ export function ReviewBlock({ title, status, rows, onEdit, tid }) {
   return (
     <div className="mb-5 overflow-hidden rounded-3xl border border-slate-200/70" data-testid={tid}>
       <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/70 px-6 py-4">
-        <p className="flex items-center gap-3 text-lg font-semibold">{title}<span className={`rounded-full px-3 py-0.5 text-sm font-medium ${tone}`}>{status}</span></p>
+        <p className="flex items-center gap-3 text-base font-semibold">{title}<span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${tone}`}>{status}</span></p>
         <button type="button" className="px-3 text-slate-600 hover:text-slate-900" onClick={onEdit} data-testid={`${tid}-edit`}>Edit</button>
       </div>
       <div className="px-6">{rows.map((r) => <Row key={r.label} {...r} />)}</div>
@@ -141,8 +141,8 @@ export function FixBanner({ items }) {
   if (!items.length) return null;
   return (
     <div className="mb-6 rounded-3xl bg-amber-50 p-6 text-amber-800" data-testid="portal-fix-banner">
-      <p className="flex items-center gap-3 text-lg font-semibold"><AlertTriangle size={22} />{items.length} item{items.length > 1 ? "s" : ""} to fix before you can submit</p>
-      <ul className="mt-3 list-disc space-y-1 pl-12 text-[16px]">{items.map((x) => <li key={x}>{x}</li>)}</ul>
+      <p className="flex items-center gap-3 text-base font-semibold"><AlertTriangle size={20} />{items.length} item{items.length > 1 ? "s" : ""} to fix before you can submit</p>
+      <ul className="mt-3 list-disc space-y-1 pl-12 text-sm">{items.map((x) => <li key={x}>{x}</li>)}</ul>
     </div>
   );
 }
