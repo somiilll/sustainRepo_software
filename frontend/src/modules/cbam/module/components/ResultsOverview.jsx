@@ -3,7 +3,6 @@ import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAx
 import { fmt } from "../api";
 import { ChartCard, KpiCard } from "../../ui";
 import { fmtCn } from "./CnSelect";
-import { EmissionsFlow } from "./EmissionsFlow";
 import { Chip, VerdictStrip } from "./ResultsBits";
 import { compactT, goodsRows, processRows, totals } from "./resultsOverview";
 
@@ -86,7 +85,6 @@ export function ResultsOverview({ inst }) {
         <KpiCard label="SEFA" value={fmt.n(t.sefa, 3)} unit="tCO₂e/t" icon={<Waves size={18} />} accent="teal" delta={`${fmt.n(t.tonnes, 0)} t leaving the route`} />
       </div>
       <VerdictStrip goods={goods.map((g) => ({ ...g }))} />
-      <EmissionsFlow inst={inst} rows={processes} />
       <ProcessChart rows={processes} />
       <ProcessTable rows={processes} />
       <GoodsTable rows={goods} />
