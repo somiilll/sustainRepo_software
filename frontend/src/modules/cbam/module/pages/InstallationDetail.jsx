@@ -2,7 +2,7 @@ import { Fragment, useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
 import { ModulePageHeader } from "../../../../components/ModulePageHeader";
-import { ArrowLeft, Download, Factory, Flame, Layers, Plug, Save, Waves } from "lucide-react";
+import { ArrowLeft, Download, Factory, Flame, LayoutDashboard, Layers, Plug, Save, Waves } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { api, fmt } from "../api";
 
@@ -16,7 +16,9 @@ import { RefreshStructure } from "../components/RefreshStructure";
 import { SteelDataTab } from "../components/SteelDataTab";
 import { GoodsTable } from "../components/GoodsTable";
 import { ResultsOverview } from "../components/ResultsOverview";
+import { compactT } from "../components/resultsOverview";
 import { StepTabs } from "../components/StepTabs";
+import { ActivityRail } from "../components/ActivityRail";
 import { routeProblems } from "../components/routes";
 import { ProductionRouteTab } from "../components/ProductionRouteTab";
 import { Badge, ChartCard, ErrorNote, Field, FormSection, KpiCard, Loading, Modal, Segmented, Trace, useToast } from "../../ui";
@@ -94,9 +96,22 @@ export default function InstallationDetail({ mode = "installation" }) {
   );
 }
 
+const visibleProcesses = (inst) => (inst.results?.processes ?? []).filter((x) => !x.bubbled_into);
+
 function Results({ inst }) {
-  const procs = (inst.results?.processes ?? []).filter((x) => !x.bubbled_into);
+  const procs = visibleProcesses(inst);
   const [pid, setPid] = useState("overview");
+  const nav = procs.map((x) => ({ id: x.process_id, name: [x.name, ...(x.bubbled_from ?? []).map((b) => b.name)].join(" + "), subtitle: x.utility ? "Energy only" : x.error ? "Needs data" : `${fmt.n(x.see, 3)} tCO₂e/t`, done: null }));
+  const overview = { id: "overview", avatar: <LayoutDashboard size={16} />, title: "Overview", subtitle: "All processes compared", tid: "results-nav-overview" };
+  return (
+    <div className="grid gap-5 pt-5 xl:grid-cols-[17rem_minmax(0,1fr)]" data-testid="results-layout">
+      <ActivityRail title="Results" shared={overview} processes={nav} selected={pid} onSelect={setPid} tidPrefix="results-nav" />
+      <div className="min-w-0"><ResultsContent inst={inst} procs={procs} pid={pid} /></div>
+    </div>
+  );
+}
+
+function ResultsContent({ inst, procs, pid }) {
   const overview = pid === "overview";
   const p = overview ? undefined : procs.find((x) => x.process_id === pid) ?? procs[0];
   const waterfall = useMemo(() => {
@@ -107,12 +122,11 @@ function Results({ inst }) {
       { name: "Attributed emissions", base: 0, value: p.attr_direct ?? 0, neg: false, total: true }];
   }, [p]);
   if (!overview && !p) return <FormSection title="No processes" subtitle="Add a production process first."><span /></FormSection>;
-  const tabs = <div className="pt-3"><Segmented value={pid} onChange={setPid} options={[{ value: "overview", label: "Overview" }, ...procs.map((x) => ({ value: x.process_id, label: [x.name, ...(x.bubbled_from ?? []).map((b) => b.name)].join(" + ") }))]} /></div>;
-  if (overview) return <div className="space-y-5">{tabs}<ResultsOverview inst={inst} /></div>;
-  if (p.error) return <div className="space-y-5">{tabs}<ErrorNote error={p.error} /></div>;
+  if (overview) return <div className="space-y-5"><ResultsOverview inst={inst} /></div>;
+  if (p.error) return <div className="space-y-5"><ErrorNote error={p.error} /></div>;
   if (p.utility) return (
     <div className="space-y-5">
-      {tabs}
+      
       <div className="rounded-xl border border-line bg-white p-5" data-testid="results-utility">
         <p className="text-sm font-semibold text-slate-800">{p.name}: makes energy, not a CBAM good</p>
         <p className="mt-1 text-sm text-ink-soft">This process has no CN code, so it has no specific embedded emissions of its own. Other processes take its electricity, heat or waste gas through their own emission factors.</p>
@@ -124,10 +138,10 @@ function Results({ inst }) {
   );
   return (
     <div className="space-y-5">
-      {tabs}
+      
       {!!p.units && <p className="text-sm text-stone-500" data-testid="results-units">Physical units: {p.units}</p>}
       <div className="grid grid-cols-5 gap-4">
-        <KpiCard label="Attributed direct" value={fmt.n(p.attr_direct, 0)} unit="tCO₂e" icon={<Flame size={18} />} accent="slate" />
+        <KpiCard label="Attributed direct" value={compactT(p.attr_direct)} unit="tCO₂e" icon={<Flame size={18} />} accent="slate" delta={`${fmt.n(p.attr_direct, 0)} tCO₂e`} />
         <KpiCard label="SEE total" value={fmt.n(p.see, 3)} unit="tCO₂e/t" icon={<Layers size={18} />} accent="green" delta={<>direct {fmt.n(p.see_direct, 3)} · indirect {fmt.n(p.see_indirect, 3)}</>} />
         <KpiCard label="SEFA" value={fmt.n(p.sefa, 3)} unit="tCO₂e/t" icon={<Waves size={18} />} accent="teal" delta={p.sefa_incomplete ? <span className="text-amber-700" data-testid="results-sefa-incomplete">Incomplete: enter precursor quantities</span> : <>BM* Column A {fmt.n(p.bm_a, 3)}</>} />
         <KpiCard label="Net exposure" value={fmt.n(p.net_per_t, 3)} unit="tCO₂e/t" icon={<Factory size={18} />} accent="purple" delta={<>SEE − SEFA per tonne</>} />

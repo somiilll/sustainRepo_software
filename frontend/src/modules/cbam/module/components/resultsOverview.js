@@ -39,3 +39,6 @@ export function totals(processes, goods) {
     seeDirect: weighted(goods, "seeDirect"), seeIndirect: weighted(goods, "seeIndirect"), sefa: weighted(goods, "sefa"), tonnes: goods.reduce((a, r) => a + r.quantity, 0),
   };
 }
+
+/** A large number of tonnes kept short enough for a KPI card, for example 7.25M. */
+export const compactT = (n) => (Math.abs(n) >= 1e6 ? `${(n / 1e6).toFixed(2)}M` : Math.abs(n) >= 1e4 ? `${(n / 1e3).toFixed(1)}k` : Math.round(n).toLocaleString("en-GB"));

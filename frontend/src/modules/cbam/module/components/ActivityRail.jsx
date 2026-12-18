@@ -12,15 +12,16 @@ function Item({ active, avatar, title, subtitle, done, onClick, tid }) {
 }
 
 /** The processes of the route, in order, with whether each has all its quantities. */
-export function ActivityRail({ shared, processes, selected, onSelect, number = (i) => i + 1 }) {
+export function ActivityRail({ shared, processes, selected, onSelect, title = "Process route", tidPrefix = "activity-nav", number = (i) => i + 1 }) {
+  const first = shared && { id: "shared", avatar: "S", title: "Shared inputs", tid: `${tidPrefix}-shared`, ...shared };
   return (
     <nav className="self-start overflow-y-auto rounded-2xl xl:max-h-full border border-slate-200/80 bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.04)]" data-testid="activity-rail">
-      <h3 className="mb-4 px-1 text-xs font-semibold uppercase tracking-wider text-slate-500">Process route</h3>
+      <h3 className="mb-4 px-1 text-xs font-semibold uppercase tracking-wider text-slate-500">{title}</h3>
       <div className="relative flex flex-col gap-3">
         <span className="absolute bottom-6 left-7 top-6 -z-0 w-px bg-slate-200" aria-hidden />
-        {shared && <Item tid="activity-nav-shared" active={selected === "shared"} avatar="S" title="Shared inputs" subtitle={shared.subtitle} done={shared.done} onClick={() => onSelect("shared")} />}
+        {first && <Item tid={first.tid} active={selected === first.id} avatar={first.avatar} title={first.title} subtitle={first.subtitle} done={first.done} onClick={() => onSelect(first.id)} />}
         {processes.map((p, i) => (
-          <Item key={p.id} tid={`activity-nav-${p.id}`} active={selected === p.id} avatar={number(i)} title={p.name} subtitle={p.subtitle} done={p.done} onClick={() => onSelect(p.id)} />
+          <Item key={p.id} tid={`${tidPrefix}-${p.id}`} active={selected === p.id} avatar={number(i)} title={p.name} subtitle={p.subtitle} done={p.done} onClick={() => onSelect(p.id)} />
         ))}
       </div>
     </nav>
