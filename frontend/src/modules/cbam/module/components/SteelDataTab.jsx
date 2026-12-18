@@ -52,12 +52,20 @@ function SteelCard({ p, t, onChange }) {
   );
 }
 
-/** Extra parameters reported to the importer. Only processes whose CN code needs them are listed. */
+const GOODS = ["intermediate_product", "precursor_product", "final_product"];
+
+/** A good leaves the route when it is final, partly used outside, or no process of the route takes it as an input. */
+const leavesRoute = (o, doc) => o.type === "final_product" || o.use_scope === "partial"
+  || !doc.processes.some((q) => (q.inputs ?? []).some((i) => i.product_id === o.product_id));
+
+/** Extra parameters reported to the importer, once for each good that leaves the route and needs them. */
 export function SteelDataTab({ doc, res, updProc }) {
-  const cards = doc.processes.map((p) => ({ p, t: res?.processes.find((r) => r.process_id === p.id)?.table_3_1 })).filter((x) => x.t);
-  if (!cards.length) return <Empty icon={<Layers size={22} />} title="No steel data needed" body="None of the processes in this run make a good that needs extra steel parameters. If you changed a CN code, save first." />;
+  const seen = new Set();
+  const cards = doc.processes.map((p) => ({ p, t: res?.processes.find((r) => r.process_id === p.id)?.table_3_1, good: (p.outputs ?? []).find((o) => GOODS.includes(o.type)) }))
+    .filter(({ t, good }) => t && good && leavesRoute(good, doc) && !seen.has(good.product_id) && seen.add(good.product_id));
+  if (!cards.length) return <Empty icon={<Layers size={22} />} title="No steel data needed" body="No good leaving this route needs extra steel parameters. Goods used only inside the route are not reported. If you changed a CN code, save first." />;
   return (
-    <div className="space-y-5" data-testid="steel-data-tab">
+    <div className="space-y-5 pt-5" data-testid="steel-data-tab">
       {cards.map(({ p, t }) => <SteelCard key={p.id} p={p} t={t} onChange={(k, v) => updProc(p.id, { table_3_1: { ...(p.table_3_1 ?? {}), [k]: v } })} />)}
     </div>
   );

@@ -1,4 +1,6 @@
-import { Empty } from "../../ui";
+import { useState } from "react";
+import { Empty, Segmented } from "../../ui";
+import { ActivityLogsTab } from "./ActivityLogsTab";
 import { Database } from "lucide-react";
 import { ProcessSection } from "./ProcessSection";
 import { MASS_UNITS } from "./fuelUnits";
@@ -63,7 +65,7 @@ function DataRows({ title, types, isInput, items, products, processes, streams, 
   );
 }
 
-export function ActivityDataTab({ doc, upd }) {
+function ActivityData({ doc, upd }) {
   const ghg = { records: useGhgRecords(doc), year: doc.reporting_year };
   const setProc = (id, patch) => upd({ processes: doc.processes.map((p) => (p.id === id ? { ...p, ...patch } : p)) });
   if (!doc.processes.length) return <Empty icon={<Database size={22} />} title="No processes yet" body="Add processes and choose their inputs and outputs first." />;
@@ -76,4 +78,14 @@ export function ActivityDataTab({ doc, upd }) {
       </div>
     </ProcessSection>
   ))];
+}
+
+export function ActivityDataTab({ doc, upd }) {
+  const [sub, setSub] = useState("Data");
+  return (
+    <div className="space-y-5 pt-5">
+      <Segmented pill value={sub} onChange={setSub} options={["Data", "Logs"].map((t) => ({ value: t, label: t }))} />
+      {sub === "Data" ? <ActivityData doc={doc} upd={upd} /> : <ActivityLogsTab doc={doc} upd={upd} />}
+    </div>
+  );
 }
