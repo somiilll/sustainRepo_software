@@ -491,3 +491,15 @@ def test_quantities_in_other_units_are_converted_before_the_calculation():
 def test_shared_total_in_other_unit_is_split_in_tonnes():
     from modules.cbam.engine import units
     assert units.shared_in_tonnes({"a": 2000, "b": "", "c": 3}, {"a": "kg"}) == {"a": 2.0, "b": "", "c": 3.0}
+
+
+def test_waste_gas_uses_the_factors_the_user_entered_and_warns_without_them():
+    given = {"id": "a", "type": "waste_gas", "quantity": 10, "ef": 60, "corr": 0.5}
+    proc = {"id": "p", "name": "P", "inputs": [], "outputs": [given]}
+    out = model.derive(inst(proc), {})["processes"][0]
+    assert (out["wg_exp_tj"], out["ef_wg_exp"], out["corr_wg_exp"]) == (10.0, 60.0, 0.5)
+    from modules.cbam.engine import calc
+    assert calc.attributed_direct(1000, wg_exp_tj=10, ef_wg_exp=60, corr_wg_exp=0.5).value == pytest.approx(700)
+    bare = {**proc, "outputs": [{"id": "a", "type": "waste_gas", "quantity": 10}]}
+    d = model.derive(inst(bare), {})
+    assert d["processes"][0]["ef_wg_exp"] == 0.0 and any("emission factor and correction factor" in w for w in d["processes"][0]["model_warnings"])

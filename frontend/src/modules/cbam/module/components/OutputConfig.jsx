@@ -14,7 +14,7 @@ export const needsOutputConfig = (o) => o.type === "waste_gas" || isIntermediate
 
 /** What happens to a product made here: whether an intermediate stays in the route, and the carbon that leaves with a product or waste (mass balance). */
 export function OutputConfig({ io, set, products, tid }) {
-  if (io.type === "waste_gas") return <WasteGasConfig io={io} set={set} products={products} tid={tid} />;
+  if (io.type === "waste_gas") return <WasteGasConfig io={io} set={set} products={products} exported tid={tid} />;
   return (
     <ConfigCard icon={Cog} title={rowLabel(io, io.type === "intermediate_product" ? IN_TYPES : OUT_TYPES, products)} hint={OUT_TYPES[io.type]} tone="output" tid={`${tid}-output`}>
       {isIntermediate(io) && (

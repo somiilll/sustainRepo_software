@@ -6,7 +6,7 @@ GOODS = ("intermediate_product", "precursor_product", "final_product")
 PRECURSOR_INPUTS = ("intermediate_product", "precursor_product")
 FLARE_EF = 0.00393  # t CO2 per Nm3 of flared gas, the fallback factor of Guidance 3, section 4.8.5
 OUTPUT_CARBON_TYPES = ("final_product", "by_product", "co_product")
-ENERGY_KEYS = ("heat_imp_tj", "ef_heat_imp", "heat_exp_tj", "ef_heat_exp", "wg_imp_tj", "wg_exp_tj", "el_prod_em", "el_mwh", "ef_el", "other_direct_em")
+ENERGY_KEYS = ("heat_imp_tj", "ef_heat_imp", "heat_exp_tj", "ef_heat_exp", "wg_imp_tj", "wg_exp_tj", "ef_wg_imp", "ef_wg_exp", "corr_wg_exp", "el_prod_em", "el_mwh", "ef_el", "other_direct_em")
 Pairs = list[tuple[float, float]]       # (quantity, emission factor)
 
 
@@ -170,7 +170,20 @@ def _precursor(proc_id: str, i: dict, products: dict, producer: dict, warns: lis
     return row
 
 
-def _energy_fields(proc: dict, grid_ef: dict, country: str | None) -> dict:
+def _waste_gas(rows: list[dict], exported: bool, warns: list[str]) -> tuple[float, float, float]:
+    """Energy (TJ), emission factor (tCO2/TJ) and correction factor of the waste gas on these rows, weighted by energy.
+    The factors are what the user entered. A row without them adds no emissions and a warning asks for them."""
+    tj = ef = corr = 0.0
+    for r in rows:
+        q = _num(r.get("quantity"))
+        f, c = _num_or_none(r.get("ef")), _num_or_none(r.get("corr"))
+        if q and (f is None or (exported and c is None)):
+            warns.append(f"Waste gas: enter its emission factor{' and correction factor' if exported else ''} in Configure data. Until then it adds no emissions.")
+        tj, ef, corr = tj + q, ef + q * (f or 0) * units.EF_PER_ENERGY.get(r.get("ef_unit"), 1.0), corr + q * (c or 0)
+    return tj, (ef / tj if tj else 0.0), (corr / tj if tj else 0.0)
+
+
+def _energy_fields(proc: dict, grid_ef: dict, country: str | None, warns: list[str]) -> dict:
     """Electricity and heat in, heat / waste gas / electricity out, as the totals the calculation reads."""
     inputs, outputs = proc.get("inputs") or [], proc.get("outputs") or []
     elec: Pairs = []
@@ -182,13 +195,13 @@ def _energy_fields(proc: dict, grid_ef: dict, country: str | None) -> dict:
         elec.append((_num(i.get("quantity")), _num(ef)))
     heat_in: Pairs = [(_num(i.get("quantity")), _num(i.get("ef"))) for i in inputs if i.get("type") == "heat"]
     heat_out: Pairs = [(_num(o.get("quantity")), _num(o.get("ef"))) for o in outputs if o.get("type") == "heat"]
+    wg_imp, wg_exp = _waste_gas([i for i in inputs if i.get("type") == "waste_gas"], False, warns), _waste_gas([o for o in outputs if o.get("type") == "waste_gas"], True, warns)
     return {
         "el_mwh": sum(q for q, _ in elec), "ef_el": _weighted(elec), "el_method": "submetering",
         "el_source": next((i.get("source") for i in inputs if i.get("type") == "electricity"), "grid"),
         "heat_imp_tj": sum(q for q, _ in heat_in), "ef_heat_imp": _weighted(heat_in),
         "heat_exp_tj": sum(q for q, _ in heat_out), "ef_heat_exp": _weighted(heat_out),
-        "wg_imp_tj": sum(_num(i.get("quantity")) for i in inputs if i.get("type") == "waste_gas"),
-        "wg_exp_tj": sum(_num(o.get("quantity")) for o in outputs if o.get("type") == "waste_gas"),
+        "wg_imp_tj": wg_imp[0], "ef_wg_imp": wg_imp[1], "wg_exp_tj": wg_exp[0], "ef_wg_exp": wg_exp[1], "corr_wg_exp": wg_exp[2],
         "other_direct_em": sum(_num(o.get("quantity")) for o in outputs if o.get("type") == "process_emissions")
         + sum(_num(i.get("quantity")) * (_num_or_none(i.get("ef")) or FLARE_EF) for i in inputs if i.get("type") == "flaring"),
         "el_prod_em": sum(_num(o.get("quantity")) * (_num_or_none(o.get("ef")) or _num(grid_ef.get(country))) for o in outputs if o.get("type") == "electricity"),
@@ -327,7 +340,7 @@ def derive(inst: dict, grid_ef: dict | None = None) -> dict:
                 streams.extend(filter(None, [_purchased_carbon_stream(proc["id"], i, products)]))
         warns.extend(_carbon_balance_warnings(proc["id"], streams))
         processes.append({**{k: v for k, v in proc.items() if k not in ENERGY_KEYS}, **goods, **({"route": route_of[proc["id"]]} if proc["id"] in route_of else {}),
-                          **_energy_fields(proc, grid_ef or {}, inst.get("country")), "model_warnings": warns})
+                          **_energy_fields(proc, grid_ef or {}, inst.get("country"), warns), "model_warnings": warns})
     return {"processes": processes, "source_streams": streams, "precursors": precursors}
 
 

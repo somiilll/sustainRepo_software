@@ -47,19 +47,19 @@ def source_stream_emissions(kind: str, quantity: float, ncv: float | None = None
 
 def attributed_direct(dir_em: float, heat_imp_tj: float = 0, ef_heat_imp: float = 0, heat_exp_tj: float = 0,
                       ef_heat_exp: float = 0, wg_imp_tj: float = 0, wg_exp_tj: float = 0,
-                      el_prod_em: float = 0) -> Result:
+                      el_prod_em: float = 0, ef_wg_imp: float = EF_NATURAL_GAS, ef_wg_exp: float = EF_NATURAL_GAS, corr_wg_exp: float = WG_CORR) -> Result:
     """Eq. 55: max(0; DirEm* + Em_H,imp - Em_H,exp + WG_corr,imp - WG_corr,exp - Em_el,prod)."""
     h_imp = heat_imp_tj * ef_heat_imp
     h_exp = heat_exp_tj * ef_heat_exp
-    wg_imp = wg_imp_tj * EF_NATURAL_GAS
-    wg_exp = wg_exp_tj * EF_NATURAL_GAS * WG_CORR
+    wg_imp = wg_imp_tj * ef_wg_imp
+    wg_exp = wg_exp_tj * ef_wg_exp * corr_wg_exp
     raw = dir_em + h_imp - h_exp + wg_imp - wg_exp - el_prod_em
     r = Result(max(0.0, raw), [
         Step("Directly attributable emissions", "DirEm*", dir_em, "tCO2e"),
         Step("Heat imported", f"{heat_imp_tj} TJ x {ef_heat_imp}", h_imp, "tCO2e"),
         Step("Heat exported", f"-{heat_exp_tj} TJ x {ef_heat_exp}", -h_exp, "tCO2e"),
-        Step("Waste gas imported", f"{wg_imp_tj} TJ x {EF_NATURAL_GAS}", wg_imp, "tCO2e"),
-        Step("Waste gas exported", f"-{wg_exp_tj} TJ x {EF_NATURAL_GAS} x {WG_CORR}", -wg_exp, "tCO2e"),
+        Step("Waste gas imported", f"{wg_imp_tj} TJ x {ef_wg_imp}", wg_imp, "tCO2e"),
+        Step("Waste gas exported", f"-{wg_exp_tj} TJ x {ef_wg_exp} x {corr_wg_exp}", -wg_exp, "tCO2e"),
         Step("Electricity produced", f"-Em_el,prod", -el_prod_em, "tCO2e"),
         Step("AttrEm_dir", "max(0; sum)", max(0.0, raw), "tCO2e"),
     ])

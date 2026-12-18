@@ -380,7 +380,7 @@ def _utility_result(inst: dict, proc: dict, pr: dict) -> None:
     produced = sum(float(o.get("quantity") or 0) for o in proc.get("outputs") or [] if o.get("type") == "electricity")
     wg_tj = float(proc.get("wg_imp_tj") or 0)
     pr.update(utility=True, stream_emissions=dir_em, el_produced_mwh=produced, waste_gas_tj=wg_tj,
-              el_factor=plant.electricity_factor(dir_em, wg_tj, calc.EF_NATURAL_GAS, produced))
+              el_factor=plant.electricity_factor(dir_em, wg_tj, float(proc.get("ef_wg_imp") or 0), produced))
     pr["warnings"] += [*(proc.get("model_warnings") or []), *_factor_warnings(streams)]
 
 
@@ -421,7 +421,8 @@ def compute_installation(inst: dict, ref: ReferenceData, f: Factors) -> dict:
             dir_em = sum(_stream_emissions(s) for s in streams) + float(proc.get("other_direct_em") or 0)
             pr["warnings"] += _factor_warnings(streams)
             att = calc.attributed_direct(dir_em, *(float(proc.get(k) or 0) for k in
-                                         ("heat_imp_tj", "ef_heat_imp", "heat_exp_tj", "ef_heat_exp", "wg_imp_tj", "wg_exp_tj", "el_prod_em")))
+                                         ("heat_imp_tj", "ef_heat_imp", "heat_exp_tj", "ef_heat_exp", "wg_imp_tj", "wg_exp_tj", "el_prod_em")),
+                                         **{k: float(proc.get(k) or 0) for k in ("ef_wg_imp", "ef_wg_exp", "corr_wg_exp")})
             el_mwh = electricity_mwh(proc)
             indir = calc.attributed_indirect(el_mwh, float(proc.get("ef_el") or 0))
             if el_mwh and not float(proc.get("ef_el") or 0) and indirect_in_scope(sector, cn):

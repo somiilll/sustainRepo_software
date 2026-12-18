@@ -51,3 +51,7 @@ def in_base_unit(io: dict) -> dict:
 def shared_in_tonnes(quantities: dict | None, unit_of: dict | None) -> dict:
     """Run-level totals of shared inputs in tonnes, whatever unit each was entered in."""
     return {k: (float(v) * MASS.get((unit_of or {}).get(k), 1.0) if v not in (None, "") else v) for k, v in (quantities or {}).items()}
+
+
+# Emission factor units on an energy basis -> tCO2/TJ.
+EF_PER_ENERGY = {"tCO2/TJ": 1.0, "kgCO2/GJ": 1.0, "gCO2/MJ": 1.0, "kgCO2/TJ": 1e-3}
