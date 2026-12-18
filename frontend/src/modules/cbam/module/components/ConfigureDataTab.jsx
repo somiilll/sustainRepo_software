@@ -36,6 +36,8 @@ function AllocationPanel({ inputs, doc }) {
 
 const MONITORING = [["Process Level Monitoring", "Measured for one process alone."], ["Installation Level Monitoring", "Measured for the whole installation and split between processes by allocation %."]];
 
+const USE_GUIDE = [["Fully used in this route", "All of it is consumed by other processes of this route. Nothing is sold separately, so its emissions pass on to the products that use it."], ["Partly used outside the route", "Some of it is sold or used outside the route. Enter the quantity used outside and each process's share in Activity Data."]];
+
 /** How each electricity, fuel, heat, raw material, precursor and product is monitored. No quantities here. */
 export function ConfigureDataTab({ doc, upd }) {
   const [selected, setSelected] = useState(null);
@@ -67,6 +69,9 @@ export function ConfigureDataTab({ doc, upd }) {
         <AllocationPanel inputs={inputs} doc={doc} />
         <Panel title="Monitoring levels" tid="configure-guide">
           {MONITORING.map(([name, text]) => <div key={name} className="py-1.5"><p className="text-sm font-medium text-slate-900">{name}</p><p className="text-xs text-slate-500">{text}</p></div>)}
+        </Panel>
+        <Panel title="Where a product is used" tid="configure-use-guide">
+          {USE_GUIDE.map(([name, text]) => <div key={name} className="py-1.5"><p className="text-sm font-medium text-slate-900">{name}</p><p className="text-xs text-slate-500">{text}</p></div>)}
         </Panel>
       </aside>
     </div>

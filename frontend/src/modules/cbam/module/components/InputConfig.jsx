@@ -21,7 +21,7 @@ export const needsConfig = (io, processes) => TRACKED.includes(io.type) || io.ty
 
 function ElectricityFactor({ io, set, tid }) {
   return (
-    <ConfigField label="Emission factor" hint="Default EF is the national grid factor (CEA for India). Custom EF is your supplier's factor, for a directly connected plant or a qualifying PPA">
+    <ConfigField label="Emission factor" hint="Default EF is the national grid factor, custom EF is your supplier's factor">
       <Segmented value={io.ef_source} options={ELECTRICITY_FACTORS} tid={`${tid}-ef-source`} onChange={(ef_source) => set({ ef_source, ef: "" })} />
       {io.ef_source === "own" && (
         <>

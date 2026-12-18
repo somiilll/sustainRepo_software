@@ -18,7 +18,7 @@ export function OutputConfig({ io, set, products, tid }) {
   return (
     <ConfigCard icon={Cog} title={rowLabel(io, io.type === "intermediate_product" ? IN_TYPES : OUT_TYPES, products)} hint={OUT_TYPES[io.type]} tone="output" tid={`${tid}-output`}>
       {isIntermediate(io) && (
-        <ConfigField label="Where it is used" hint="If some leaves the route, the quantity used outside and the quantity each process uses are asked in Activity Data">
+        <ConfigField label="Where it is used">
           <Segmented value={io.use_scope ?? "route"} options={USE_SCOPES} tid={`${tid}-use-scope`} onChange={(use_scope) => set({ use_scope })} />
         </ConfigField>
       )}
