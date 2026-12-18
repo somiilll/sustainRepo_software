@@ -3,6 +3,8 @@ import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAx
 import { fmt } from "../api";
 import { ChartCard, KpiCard } from "../../ui";
 import { fmtCn } from "./CnSelect";
+import { EmissionsFlow } from "./EmissionsFlow";
+import { Chip, VerdictStrip } from "./ResultsBits";
 import { compactT, goodsRows, processRows, totals } from "./resultsOverview";
 
 const Th = ({ children, right }) => <th className={`th ${right ? "text-right" : ""}`}>{children}</th>;
@@ -77,12 +79,14 @@ export function ResultsOverview({ inst }) {
   return (
     <div className="space-y-5" data-testid="results-overview">
       <div className="grid grid-cols-5 gap-4">
-        <KpiCard label="Total direct" value={compactT(t.direct)} unit="tCO₂e" icon={<Flame size={18} />} accent="slate" delta={`${fmt.n(t.direct, 0)} tCO₂e`} />
-        <KpiCard label="Total indirect" value={compactT(t.indirect)} unit="tCO₂e" icon={<Plug size={18} />} accent="amber" delta={`${fmt.n(t.indirect, 0)} tCO₂e counted in SEE`} />
+        <KpiCard label="Total direct" value={compactT(t.direct)} unit="tCO₂e" icon={<Flame size={18} />} accent="slate" delta={<Chip tone="slate">{fmt.n(t.direct, 0)} tCO₂e</Chip>} />
+        <KpiCard label="Total indirect" value={compactT(t.indirect)} unit="tCO₂e" icon={<Plug size={18} />} accent="amber" delta={<Chip tone="amber">{fmt.n(t.indirect, 0)} tCO₂e in SEE</Chip>} />
         <KpiCard label="SEE direct" value={fmt.n(t.seeDirect, 3)} unit="tCO₂e/t" icon={<Cloud size={18} />} accent="green" delta="Average of products leaving" />
         <KpiCard label="SEE indirect" value={fmt.n(t.seeIndirect, 3)} unit="tCO₂e/t" icon={<Layers size={18} />} accent="purple" delta="Average of products leaving" />
         <KpiCard label="SEFA" value={fmt.n(t.sefa, 3)} unit="tCO₂e/t" icon={<Waves size={18} />} accent="teal" delta={`${fmt.n(t.tonnes, 0)} t leaving the route`} />
       </div>
+      <VerdictStrip goods={goods.map((g) => ({ ...g }))} />
+      <EmissionsFlow inst={inst} rows={processes} />
       <ProcessChart rows={processes} />
       <ProcessTable rows={processes} />
       <GoodsTable rows={goods} />
