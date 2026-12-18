@@ -4,6 +4,7 @@ import { Bar, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, T
 import { Coins, Copy, Download, Info, Plus, RotateCcw, Save, Scale, Trash2, TrendingDown, TrendingUp } from "lucide-react";
 import { api, fmt } from "../api";
 import { DashboardFrame, useDashboard } from "../dashboard";
+import { useRunRows } from "../runData";
 
 import { Badge, ChartCard, Empty, ErrorNote, KpiCard, Segmented, useToast } from "../../ui";
 
@@ -41,13 +42,12 @@ export default function Simulator() {
   const [vg, setVg] = useState(0);
   const [name, setName] = useState("");
   const [mode, setMode] = useState("annual");
-  const imports = useQuery({ queryKey: ["imports", d.year], queryFn: () => api.get(`/imports?year=${d.year}`) });
+  const { q: runsQ, goods } = useRunRows(d.year);
   const scenarios = useQuery({ queryKey: ["scenarios"], queryFn: () => api.get("/scenarios") });
   const countries = useQuery({ queryKey: ["countries"], queryFn: () => api.get("/reference/countries"), staleTime: Infinity });
-  const loadImports = () => setRows((imports.data ?? []).filter((l) => !l.calc.error).map((l) => ({
-    cn_code: l.cn_code, country_of_origin: l.country_of_origin ?? "", net_mass: l.net_mass, basis: l.basis,
-    see_direct: l.see_direct, see_indirect: l.see_indirect, sefa: l.sefa })));
-  useEffect(() => { if (imports.data && rows.length === 0) loadImports(); }, [imports.data]); // eslint-disable-line react-hooks/exhaustive-deps
+  const loadRuns = () => setRows(goods.map((g) => ({ cn_code: g.cn, country_of_origin: g.country === "–" ? "" : g.country, net_mass: g.quantity, basis: "actual",
+    see_direct: g.seeDirect, see_indirect: g.seeIndirect, sefa: g.sefa })));
+  useEffect(() => { if (runsQ.data && rows.length === 0) loadRuns(); }, [runsQ.data, d.year]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const input = useDebounced({ rows, price_eur: price, price_growth: pg, volume_growth: vg });
   const sim = useQuery({ queryKey: ["simulate", input], queryFn: () => api.post("/simulate", input),
@@ -98,7 +98,7 @@ export default function Simulator() {
   };
 
   return (
-    <DashboardFrame title="Org1 · CBAM cost simulator" d={d} hideFilters>
+    <DashboardFrame title="CBAM · Cost simulator" d={d} hideFilters subtitle={`Certificate cost of your CBAM runs, reporting year ${d.year}`}>
       {node}
       <datalist id="sim-countries">{(countries.data?.countries ?? []).map((c) => <option key={c} value={c} />)}</datalist>
       <div className="space-y-5 p-6">
@@ -149,7 +149,7 @@ export default function Simulator() {
               </div>
             )}
             <div className="mt-4 flex gap-2 border-t border-line pt-4">
-              <button className="btn-outline flex-1 justify-center py-1.5 text-xs" onClick={() => { loadImports(); setPrice(80); setPg(0.05); setVg(0); }}><RotateCcw size={13} /> Reset</button>
+              <button className="btn-outline flex-1 justify-center py-1.5 text-xs" onClick={() => { loadRuns(); setPrice(80); setPg(0.05); setVg(0); }}><RotateCcw size={13} /> Reset</button>
               <button className="btn-outline flex-1 justify-center py-1.5 text-xs" disabled={!r} onClick={exportCsv}><Download size={13} /> Export CSV</button>
             </div>
           </ChartCard>
@@ -218,10 +218,10 @@ export default function Simulator() {
       </div>
       <ChartCard title="Goods in the scenario" subtitle="Edit tonnes, or switch a row to verified actual data to see the effect" accent="blue"
         right={<div className="flex gap-2">
-          <button className="btn-outline py-1.5 text-xs" onClick={loadImports}>Load {d.year} imports</button>
+          <button className="btn-outline py-1.5 text-xs" onClick={loadRuns}>Load {d.year} runs</button>
           <button className="btn-outline py-1.5 text-xs" onClick={() => setRows([...rows, { ...BLANK }])}><Plus size={13} /> Add row</button></div>}>
         {rows.length === 0 ? (
-          <Empty icon={<Coins size={22} />} title="No goods yet" body="Load your imports or add a row with a CN code, country of origin and tonnes." />
+          <Empty icon={<Coins size={22} />} title="No goods yet" body="Load your CBAM runs or add a row with a CN code, country of origin and tonnes." />
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[980px]">
