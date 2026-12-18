@@ -21,6 +21,7 @@ from ..engine.status import installation_status, run_status
 from ..reference.loader import OTHER, SECTORS, digits, load_reference
 from ..reports import builders, xml_export
 from .common import _404, _safe, _store
+from ..reference.countries import iso_of
 from .deps import analytics, computed_lines, filter_lines, get_factors, get_grid_ef, save_factors, summarise
 
 REQUEST_STATUSES = ("Sent", "Opened", "Submitted", "Needs completion", "Verified", "Rejected")
@@ -310,7 +311,7 @@ async def runs_dashboard(user: User = Depends(current_user)):
     for r in await db.list_docs("installations", user.org_id):
         if r.get("run_of"):
             res = compute_installation(r, ref, f)
-            out.append({**_listed(r, res), "results": res})
+            out.append({**_listed(r, res), "results": res, **iso_of(r.get("country"))})
     return out
 
 
