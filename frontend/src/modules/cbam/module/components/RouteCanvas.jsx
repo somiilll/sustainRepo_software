@@ -9,6 +9,15 @@ const curve = (a, b) => `M${a[0]},${a[1]} C${a[0] + 70},${a[1]} ${b[0] - 70},${b
 /** Where to draw: a link runs from the right dot of one card to the left dot of another. */
 const port = (n, side) => [n.x + (side === "out" ? NODE.w : 0), n.y + NODE.h / 2];
 
+function routeChips(route, processes, products) {
+  const made = (pid) => route.nodes.some((n) => (processes.find((p) => p.id === n.process_id)?.outputs ?? []).some((o) => o.product_id === pid));
+  const finals = route.final_product_ids.map((id) => products.find((p) => p.id === id)).filter(Boolean);
+  const linked = (n) => route.links.some((l) => l.from === n.id || l.to === n.id);
+  const chips = finals.map((p) => ({ ok: made(p.id), label: made(p.id) ? `${p.name} is produced in this route` : `${p.name} is not produced in this route` }));
+  if (route.nodes.length) chips.push({ ok: route.nodes.length < 2 || route.nodes.every(linked), label: route.nodes.every(linked) || route.nodes.length < 2 ? "All processes connected" : "Some processes are not connected" });
+  return chips;
+}
+
 export function RouteCanvas({ route, processes, products, onChange, newId }) {
   const box = useRef(null);
   const [wire, setWire] = useState(null);
@@ -49,8 +58,17 @@ export function RouteCanvas({ route, processes, products, onChange, newId }) {
   };
   return (
     <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-testid="route-canvas">
-      <h3 className="text-lg font-semibold text-slate-800">Build the route</h3>
-      <p className="mb-3 text-xs text-slate-500">Add processes from the list, move them around, then drag from the green dot on one process to the process that uses its output.</p>
+      <div className="mb-4 flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h3 className="text-2xl font-semibold text-slate-900">Build the route</h3>
+          <p className="mt-1.5 max-w-lg text-[15px] text-slate-500">Add processes from the list, move them around, then drag from the green dot on one process to the process that uses its output.</p>
+        </div>
+        <div className="flex flex-wrap gap-2" data-testid="route-status-chips">
+          {routeChips(route, processes, products).map((c) => (
+            <span key={c.label} className={`rounded-full px-3.5 py-1.5 text-sm ring-1 ${c.ok ? "bg-emerald-50 text-emerald-800 ring-emerald-100" : "bg-amber-50 text-amber-800 ring-amber-100"}`}>{c.ok ? "✓" : "!"} {c.label}</span>
+          ))}
+        </div>
+      </div>
       {(msg || armed) && <p className={`mb-3 rounded-lg px-3 py-2 text-sm ${msg ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-800"}`} data-testid="canvas-message">{msg || "Now click the process that uses this output."}</p>}
       <div className="overflow-auto rounded-xl border border-slate-100 bg-slate-50/50" style={{ maxHeight: 640 }}>
         <div ref={box} className="relative" style={{ width, height }} onDragOver={(e) => e.preventDefault()} onDrop={drop} data-testid="canvas-area">

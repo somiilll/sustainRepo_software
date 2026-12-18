@@ -6,8 +6,8 @@ import { BenchmarkRouteField } from "./BenchmarkRouteField";
 export function RouteHeader({ route, products, processes, onChange, onDelete }) {
   const finals = products.filter((p) => p.type === "final");
   return (
-    <div className="flex flex-wrap items-end gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-testid="route-header">
-      <Field label="Route name"><input className="input w-64" value={route.name} onChange={(e) => onChange({ name: e.target.value })} data-testid="route-name" /></Field>
+    <div className="flex flex-wrap items-end gap-6 rounded-2xl border border-slate-200/70 bg-white p-6 shadow-[0_1px_3px_rgba(15,23,42,0.04)]" data-testid="route-header">
+      <Field label="Route name"><input className="input w-72 py-2.5" value={route.name} onChange={(e) => onChange({ name: e.target.value })} data-testid="route-name" /></Field>
       <Field label="Final products">
         <div className="flex max-w-xl flex-wrap gap-2" data-testid="route-final-products">
           {finals.map((p) => {

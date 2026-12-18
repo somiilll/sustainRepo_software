@@ -20,9 +20,10 @@ import { compactT, processRows } from "../components/resultsOverview";
 import { Chip, Collapsible, VerdictStrip } from "../components/ResultsBits";
 import { StepTabs } from "../components/StepTabs";
 import { ActivityRail } from "../components/ActivityRail";
-import { routeProblems } from "../components/routes";
+import { routeProblems, routesOf } from "../components/routes";
+import { InstallTabs } from "../components/InstallationUi";
 import { ProductionRouteTab } from "../components/ProductionRouteTab";
-import { Badge, ChartCard, ErrorNote, Field, FormSection, KpiCard, Loading, Modal, Segmented, Trace, useToast } from "../../ui";
+import { Badge, ChartCard, ErrorNote, Field, FormSection, KpiCard, Loading, Modal, Trace, useToast } from "../../ui";
 
 const TABS = { installation: ["Products", "Processes", "Production route", "Shipments"], run: ["Configure data", "Activity Data", "Steel data", "Results", "Verification", "Report"] };
 
@@ -64,7 +65,7 @@ export default function InstallationDetail({ mode = "installation" }) {
         </>} />
 
       <div className="space-y-5 pt-6">
-        {mode === "run" ? <StepTabs steps={TABS.run} value={tab} onChange={setTab} /> : <div className="overflow-x-auto"><Segmented pill value={tab} onChange={setTab} options={TABS[mode].map((t) => ({ value: t, label: t }))} /></div>}
+        {mode === "run" ? <StepTabs steps={TABS.run} value={tab} onChange={setTab} /> : <InstallTabs tabs={TABS[mode]} value={tab} onChange={setTab} counts={{ Products: doc.products.length, Processes: doc.processes.length, "Production route": routesOf(doc).length }} />}
 
         {tab === "Products" && <ProductsTab doc={doc} upd={upd} />}
         {tab === "Processes" && <ProcessesTab doc={doc} upd={upd} setTab={setTab} />}

@@ -23,16 +23,16 @@ export function ProductionRouteTab({ doc, upd, dirty }) {
       <div className="flex flex-wrap items-center gap-2" data-testid="route-pills">
         {routes.map((r) => (
           <button key={r.id} onClick={() => setActiveId(r.id)} data-testid={`route-pill-${r.id}`}
-            className={`rounded-full border px-4 py-1.5 text-sm transition ${r.id === route.id ? "border-emerald-900 bg-emerald-900 text-white" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"}`}>{r.name || "Untitled route"}</button>
+            className={`rounded-full border px-6 py-3 text-[15px] font-medium transition-colors ${r.id === route.id ? "border-emerald-950 bg-emerald-950 text-white" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"}`}>{r.name || "Untitled route"}</button>
         ))}
-        <button className="btn-outline rounded-full" onClick={add} data-testid="add-route-btn"><Plus size={14} />Add production route</button>
+        <button className="inline-flex items-center gap-2 rounded-full border border-dashed border-slate-300 bg-white px-6 py-3 text-[15px] text-slate-700 transition-colors hover:border-emerald-600 hover:bg-emerald-50/60" onClick={add} data-testid="add-route-btn"><Plus size={14} />Add production route</button>
       </div>
       {!route ? <Empty icon={<Workflow size={22} />} title="No production routes yet" body="A production route shows how your processes lead to one final product. Add one to start." />
         : (
           <>
             <RouteHeader route={route} products={doc.products} processes={doc.processes} onChange={setRoute} onDelete={() => { setRoutes(routes.filter((r) => r.id !== route.id)); setActiveId(null); }} />
             <div className="flex items-center gap-3">
-              <Segmented pill value={view} onChange={setView} options={[{ value: "build", label: "Build route" }, { value: "diagram", label: "Diagram" }]} />
+              <Segmented soft value={view} onChange={setView} options={[{ value: "build", label: "Build route" }, { value: "diagram", label: "Diagram" }]} />
               {view === "diagram" && dirty && <span className="text-xs text-amber-600" data-testid="diagram-unsaved">Showing unsaved changes. Press Save to keep them.</span>}
             </div>
             {view === "build" ? (
