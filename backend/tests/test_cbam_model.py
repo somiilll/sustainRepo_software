@@ -523,8 +523,8 @@ def test_route_can_have_several_final_products_and_old_routes_still_read():
 
 
 def test_purchased_precursor_can_be_split_between_suppliers():
-    sups = [{"id": "a", "supplier_name": "A", "mass_t": 15, "see_direct": 1.0, "see_indirect": 0.1, "sefa": 0.2},
-            {"id": "b", "supplier_name": "B", "mass_t": 50, "see_direct": 2.0, "see_indirect": 0.0, "sefa": 0.3}]
+    sups = [{"id": "a", "request_id": "r1", "supplier_name": "A", "mass_t": 15, "see_direct": 1.0, "see_indirect": 0.1, "sefa": 0.2},
+            {"id": "b", "request_id": "r2", "supplier_name": "B", "mass_t": 50, "see_direct": 2.0, "see_indirect": 0.0, "sefa": 0.3}]
     buy = {"sources": ["purchased"], "data_basis": "verified", "suppliers": sups}
     one = _eaf_with(i4={**buy})
     rows = one["precursors"]

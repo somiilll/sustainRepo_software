@@ -155,7 +155,7 @@ def _purchased_carbon_stream(proc_id: str, i: dict, products: dict) -> dict | No
 
 def _supplier_rows(row: dict, i: dict, warns: list[str]) -> list[dict]:
     """One verified row per supplier the user allocated tonnes to. Tonnes left over use the CBAM default value."""
-    sups = [(n, s) for n, s in enumerate(i.get("suppliers") or []) if _num(s.get("mass_t")) > 0]
+    sups = [(n, s) for n, s in enumerate(i.get("suppliers") or []) if _num(s.get("mass_t")) > 0 and s.get("request_id")]
     rows = [{**row, "id": f"{row['id']}:{s.get('id') or n}", "name": f"{row['name']} - {s.get('supplier_name') or 'supplier'}", "mass_t": _num(s["mass_t"]), "basis": "verified",
              "see_direct": _num(s.get("see_direct")), "see_indirect": _num(s.get("see_indirect")), "sefa": _num(s.get("sefa"))} for n, s in sups]
     if not rows:

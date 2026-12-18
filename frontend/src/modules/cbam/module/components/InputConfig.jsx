@@ -37,7 +37,7 @@ function ElectricityFactor({ io, set, tid }) {
 }
 
 function EmissionData({ io, set, tid, cn }) {
-  const split = (io.suppliers ?? []).length > 0;
+  const split = (io.suppliers ?? []).some((s) => s.request_id);
   return (
     <>
       <ConfigField label="Source of emission data" hint="Where the embedded emissions come from">

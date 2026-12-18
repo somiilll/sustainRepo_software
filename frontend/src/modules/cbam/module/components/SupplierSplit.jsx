@@ -30,7 +30,7 @@ export function SupplierSplit({ io, set, cn, tid }) {
     <div className="w-full space-y-2.5" data-testid={`${tid}-suppliers`}>
       {rows.map((r, n) => (
         <div key={r.id} className="flex flex-wrap items-center gap-2.5" data-testid={`${tid}-supplier-${n}`}>
-          <select className="input w-72" value={r.request_id ?? ""} onChange={(e) => pick(r.id, e.target.value)} data-testid={`${tid}-supplier-${n}-select`}>
+          <select className="input w-96 max-w-full" value={r.request_id ?? ""} onChange={(e) => pick(r.id, e.target.value)} data-testid={`${tid}-supplier-${n}-select`}>
             <option value="">Select supplier</option>
             {options.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
           </select>
