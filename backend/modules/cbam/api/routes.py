@@ -21,6 +21,7 @@ from ..engine.status import installation_status, run_status
 from ..reference.loader import OTHER, SECTORS, digits, load_reference
 from ..reports import builders, xml_export
 from .common import _404, _safe, _store
+from ..engine.exposure import certificates_owed
 from ..reference.countries import iso_of
 from .deps import analytics, computed_lines, filter_lines, get_factors, get_grid_ef, save_factors, summarise
 
@@ -510,18 +511,21 @@ async def del_cert(cid: str, user: User = Depends(require_role("importer"))):
 
 @router.get("/certificates/position")
 async def position(year: int = 2026, user: User = Depends(current_user)):
-    lines, f = await computed_lines(user.org_id, year)
+    f = await get_factors(user.org_id)
+    ref = load_reference()
+    owed = sum(certificates_owed(r, compute_installation(r, ref, f)) for r in await db.list_docs("installations", user.org_id)
+               if r.get("run_of") and str(r.get("reporting_year")) == str(year))
     led = await db.list_docs("certificates", user.org_id, {"obligation_year": year}, sort="date")
     held = sum(c["quantity"] * (1 if c["kind"] == "purchase" else -1) for c in led if c["kind"] != "surrender")
     surrendered = sum(c["quantity"] for c in led if c["kind"] == "surrender")
-    quarters, cum = [], 0.0
+    quarters = []
     for q in range(1, 5):
-        cum += sum(l["calc"]["certificates"] for l in lines if not l["calc"]["error"] and l["calc"]["quarter"] == q)
+        cum = owed * q / 4
         held_q = sum(c["quantity"] * (1 if c["kind"] == "purchase" else -1) for c in led
                      if c["kind"] != "surrender" and c["date"] <= f"{year}-{q * 3:02d}-31")
         required = f.holding_pct * cum if year >= 2027 else 0.0
         quarters.append({"quarter": f"Q{q}", "cumulative_net": cum, "required": required, "held": held_q, "gap": max(0.0, required - held_q)})
-    total = sum(l["calc"]["certificates"] for l in lines if not l["calc"]["error"])
+    total = owed
     need = int(-(-total // 1))
     return {"year": year, "holding_rule_applies": year >= 2027, "holding_pct": f.holding_pct, "quarters": quarters,
             "obligation": total, "obligation_whole": need, "held": held, "surrendered": surrendered,
