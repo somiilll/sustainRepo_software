@@ -14,9 +14,9 @@ export const needsOutputConfig = (o) => isIntermediate(o) || (CARBON_OUTPUTS.inc
 /** What happens to a product made here: whether an intermediate stays in the route, and the carbon that leaves with a product or waste (mass balance). */
 export function OutputConfig({ io, set, products, tid }) {
   return (
-    <ConfigCard icon={Cog} title={rowLabel(io, io.type === "intermediate_product" ? IN_TYPES : OUT_TYPES, products)} hint={OUT_TYPES[io.type]} tid={`${tid}-output`}>
+    <ConfigCard icon={Cog} title={rowLabel(io, io.type === "intermediate_product" ? IN_TYPES : OUT_TYPES, products)} hint={OUT_TYPES[io.type]} tone="output" tid={`${tid}-output`}>
       {isIntermediate(io) && (
-        <ConfigField label="Use of this product" hint="If some leaves the route, the quantity used outside and the quantity each process uses are asked in Activity Data">
+        <ConfigField label="Where it is used" hint="If some leaves the route, the quantity used outside and the quantity each process uses are asked in Activity Data">
           <Segmented value={io.use_scope ?? "route"} options={USE_SCOPES} tid={`${tid}-use-scope`} onChange={(use_scope) => set({ use_scope })} />
         </ConfigField>
       )}

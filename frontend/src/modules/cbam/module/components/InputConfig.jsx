@@ -37,7 +37,7 @@ function ElectricityFactor({ io, set, tid }) {
 function EmissionData({ io, set, tid }) {
   return (
     <>
-      <ConfigField label="Emission data" hint="Where the embedded emissions come from">
+      <ConfigField label="Source of emission data" hint="Where the embedded emissions come from">
         <Segmented value={io.data_basis} options={PRECURSOR_DATA} tid={`${tid}-data-basis`} onChange={(data_basis) => set({ data_basis })} />
         {io.data_basis === "verified" && (
           <>
@@ -58,7 +58,7 @@ function EmissionData({ io, set, tid }) {
 
 function PrecursorData({ io, set, products, status, tid }) {
   return (
-    <ConfigCard icon={PackageCheck} title={rowLabel(io, IN_TYPES, products)} hint="Purchased from a supplier" tid={`${tid}-precursor`}>
+    <ConfigCard icon={PackageCheck} title={rowLabel(io, IN_TYPES, products)} hint="Purchased precursor" tone="precursor" tid={`${tid}-precursor`}>
       <TrackingBlock io={io} set={set} status={status} name={rowLabel(io, IN_TYPES, products)} tid={tid} />
       <EmissionData io={io} set={set} tid={tid} />
     </ConfigCard>
@@ -72,9 +72,9 @@ function RawMaterial({ io, set, products, status, tid }) {
   const cn = products.find((p) => p.id === io.product_id)?.cn_code;
   const methods = isCbamGood(cn) ? { ...RAW_MATERIAL_METHODS, cbam: "CBAM Value" } : RAW_MATERIAL_METHODS;
   return (
-    <ConfigCard icon={Boxes} title={rowLabel(io, IN_TYPES, products)} hint="Raw material" tid={`${tid}-raw-material`}>
+    <ConfigCard icon={Boxes} title={rowLabel(io, IN_TYPES, products)} hint="Raw material" tone="raw" tid={`${tid}-raw-material`}>
       <TrackingBlock io={io} set={set} status={status} name={rowLabel(io, IN_TYPES, products)} tid={tid} />
-      <ConfigField label="Emissions are worked out from" hint="Leave the value empty if the material has no carbon">
+      <ConfigField label="Emissions based on" hint="Leave empty if the material has no carbon">
         <Segmented value={method} options={methods} tid={`${tid}-rm-method`} onChange={(rm_method) => set({ rm_method, ...(rm_method === "cbam" && !io.data_basis ? { data_basis: "default" } : {}) })} />
         {method === "cbam" ? null : method === "carbon"
           ? <PercentInput value={percentOf(io)} onChange={(carbon_pct) => set({ carbon_pct, carbon_content: "" })} tid={`${tid}-carbon`} />
@@ -98,7 +98,7 @@ export function InputConfig({ io, set, products, processes, tid }) {
   const status = io.tracking === "allocation" || shared ? allocationStatus(io, processes, products) : [];
   if (shared) {
     return (
-      <ConfigCard icon={PackageCheck} title={rowLabel(io, IN_TYPES, products)} hint="Made in this route and used by several processes" tid={`${tid}-shared`}>
+      <ConfigCard icon={PackageCheck} title={rowLabel(io, IN_TYPES, products)} hint="Shared intermediate" tone="shared" tid={`${tid}-shared`}>
         <TrackingBlock io={io} set={set} status={status} allocationOnly tid={tid} />
       </ConfigCard>
     );
@@ -106,7 +106,7 @@ export function InputConfig({ io, set, products, processes, tid }) {
   if (io.type === "raw_material") return <RawMaterial io={io} set={set} products={products} status={status} tid={tid} />;
   if (isPurchasedPrecursor(io)) return <PrecursorData io={io} set={set} products={products} status={status} tid={tid} />;
   return (
-    <ConfigCard icon={ICONS[io.type]} title={rowLabel(io, IN_TYPES, products)} hint={io.type === "fuel" ? (io.fuels ?? []).join(", ") : undefined} tid={`${tid}-card`}>
+    <ConfigCard icon={ICONS[io.type]} title={rowLabel(io, IN_TYPES, products)} hint={io.type === "fuel" ? "Fuel" : IN_TYPES[io.type]} tone={io.type} tid={`${tid}-card`}>
       <TrackingBlock io={io} set={set} status={status} name={io.type === "fuel" ? (io.fuels ?? []).join(", ") : undefined} tid={tid} />
       {io.type === "electricity" && <ElectricityFactor io={io} set={set} tid={tid} />}
       {io.type === "fuel" && <FuelConfig io={io} set={set} tid={tid} />}

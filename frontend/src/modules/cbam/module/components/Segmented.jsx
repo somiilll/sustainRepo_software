@@ -23,7 +23,7 @@ export function OptionCards({ value, options, onChange, tid }) {
         const on = value === key;
         return (
           <button key={key} type="button" role="radio" aria-checked={on} onClick={() => onChange(key)} data-testid={`${tid}-${key}`}
-            className={`flex items-start gap-3 rounded-xl border p-3 text-left transition-colors ${on ? "border-brand-600 bg-brand-50 ring-1 ring-brand-600" : "border-line bg-white hover:border-slate-300 hover:bg-slate-50"}`}>
+            className={`flex items-start gap-3 rounded-xl border p-3 text-left transition-colors ${on ? "border-brand-600 bg-brand-50 shadow-sm" : "border-line bg-white hover:border-slate-300 hover:bg-slate-50"}`}>
             <span className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${on ? "border-brand bg-brand" : "border-slate-300"}`}>{on && <span className="h-1.5 w-1.5 rounded-full bg-white" />}</span>
             <span><span className="block text-sm font-semibold text-slate-800">{label}</span><span className="mt-0.5 block text-xs text-ink-soft">{description}</span></span>
           </button>
@@ -33,25 +33,32 @@ export function OptionCards({ value, options, onChange, tid }) {
   );
 }
 
+const TONES = {
+  electricity: "bg-amber-50 text-amber-600 ring-amber-200", fuel: "bg-rose-50 text-rose-600 ring-rose-200", heat: "bg-orange-50 text-orange-600 ring-orange-200",
+  raw: "bg-sky-50 text-sky-600 ring-sky-200", precursor: "bg-violet-50 text-violet-600 ring-violet-200", shared: "bg-emerald-50 text-emerald-700 ring-emerald-200",
+  output: "bg-teal-50 text-teal-700 ring-teal-200",
+};
+
 /** A label with its control, lined up in two columns. */
 export function ConfigField({ label, hint, children }) {
   return (
-    <div className="grid gap-1.5 py-2.5 sm:grid-cols-[17rem_1fr] sm:items-start sm:gap-4">
-      <div><p className="text-sm font-medium text-slate-700">{label}</p>{hint && <p className="text-xs text-ink-soft">{hint}</p>}</div>
-      <div className="flex flex-wrap items-center gap-2">{children}</div>
+    <div className="grid gap-2 py-4 sm:grid-cols-[15rem_1fr] sm:items-start sm:gap-8">
+      <div><p className="text-sm font-medium text-slate-800">{label}</p>{hint && <p className="mt-0.5 text-xs leading-relaxed text-slate-500">{hint}</p>}</div>
+      <div className="flex flex-wrap items-center gap-2.5">{children}</div>
     </div>
   );
 }
 
-/** One input's settings: an icon, its name, and its fields. */
-export function ConfigCard({ icon: Icon, title, hint, tid, children }) {
+/** One input's settings: a coloured icon, its name and kind, and its fields. */
+export function ConfigCard({ icon: Icon, title, hint, tone = "output", tid, children }) {
   return (
-    <div className="mb-3 rounded-xl border border-line bg-white p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)] last:mb-0" data-testid={tid}>
-      <div className="mb-1 flex items-center gap-3">
-        <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-mint text-brand"><Icon size={18} /></span>
-        <div><p className="text-sm font-semibold text-slate-800">{title}</p>{hint && <p className="text-xs text-ink-soft">{hint}</p>}</div>
+    <div className="mb-4 overflow-hidden rounded-xl border border-slate-200/80 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)] transition-colors last:mb-0 hover:border-slate-300" data-testid={tid}>
+      <div className="flex items-center gap-3 border-b border-slate-100 bg-slate-50/60 px-5 py-3">
+        <span className={`flex h-9 w-9 items-center justify-center rounded-lg ring-1 ${TONES[tone]}`}><Icon size={17} /></span>
+        <p className="min-w-0 truncate text-sm font-semibold text-slate-900">{title}</p>
+        {hint && <span className="ml-auto max-w-[50%] truncate rounded-full bg-white px-2.5 py-0.5 text-[11px] font-medium text-slate-500 ring-1 ring-slate-200">{hint}</span>}
       </div>
-      <div className="divide-y divide-line/70">{children}</div>
+      <div className="divide-y divide-slate-100 px-5">{children}</div>
     </div>
   );
 }
