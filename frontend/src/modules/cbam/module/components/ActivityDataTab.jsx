@@ -26,7 +26,7 @@ const Row = ({ label, kind, tid, children }) => (
 
 const GroupLabel = ({ children, tone }) => (
   <div className="mb-3 mt-1 flex items-center gap-3">
-    <span className={`rounded-md border px-2.5 py-1 text-xs font-semibold uppercase tracking-wider ${tone}`}>{children}</span>
+    <span className={`rounded-[6px] border px-2.5 py-1 text-xs font-semibold uppercase tracking-wider ${tone}`}>{children}</span>
     <span className="h-px flex-1 bg-slate-200/80" />
   </div>
 );
@@ -102,12 +102,12 @@ function ActivityData({ doc, upd }) {
       <div data-testid="activity-main">
         {current === "shared" ? (
           <>
-            <ProcessHeader tid="activity-header" avatar="S" title="Shared inputs" subtitle="Asked once for the run and split between processes by their allocation %" year={doc.reporting_year} />
+            <ProcessHeader tid="activity-header" avatar="S" title="Shared inputs" year={doc.reporting_year} />
             <div className="mt-5 overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)]" data-testid="activity-shared"><SharedInputs doc={doc} upd={upd} groups={shared} /></div>
           </>
         ) : (
           <>
-            <ProcessHeader tid="activity-header" avatar={index + 1} title={p.name} subtitle={`Quantity consumed in CY ${doc.reporting_year}. The finished or intermediate product quantity is the activity level.`} year={doc.reporting_year} />
+            <ProcessHeader tid="activity-header" avatar={index + 1} title={p.name} year={doc.reporting_year} />
             <div className="mt-5" data-testid={`activity-${index}`}>
               <DataRows title="Inputs" tone="border-emerald-200 bg-emerald-50 text-emerald-900" types={IN_TYPES} isInput items={p.inputs ?? []} shown={shownRows(p, doc).inputs} products={doc.products} streams={doc.source_streams ?? []} onChange={(patch) => setProc(p.id, patch)} index={index} ghg={ghg} />
               <DataRows title="Outputs" tone="border-teal-200 bg-teal-50 text-teal-900" types={OUT_TYPES} items={p.outputs ?? []} shown={shownRows(p, doc).outputs} products={doc.products} streams={[]} onChange={(patch) => setProc(p.id, patch)} index={index} ghg={ghg} />

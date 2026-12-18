@@ -120,7 +120,7 @@ function Ledger({ frequency, rows, groups, filter, setFilter, onOpen }) {
               <td className="px-5 py-4 text-sm text-slate-700">{r.log.unit ?? r.item.unit}</td>
               <td className="px-5 py-4 text-sm text-slate-600">{r.log.created_by || "–"}</td>
               <td className="px-5 py-4 text-sm text-slate-500">{fmt.dateTime(r.log.updated_at)}</td>
-              <td className="px-5 py-4 text-right"><button className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-emerald-900" aria-label="Edit log" onClick={(e) => { e.stopPropagation(); onOpen(r.log.key, r.order === "~" ? null : r.order); }} data-testid={`log-edit-${r.id}`}><Pencil size={16} /></button></td>
+              <td className="px-5 py-4 text-right"><button className="rounded-[10px] p-1.5 text-slate-400 hover:bg-slate-100 hover:text-emerald-900" aria-label="Edit log" onClick={(e) => { e.stopPropagation(); onOpen(r.log.key, r.order === "~" ? null : r.order); }} data-testid={`log-edit-${r.id}`}><Pencil size={16} /></button></td>
             </tr>
           ))}
         </tbody>

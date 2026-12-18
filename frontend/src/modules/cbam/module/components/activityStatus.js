@@ -1,4 +1,4 @@
-import { isDerivedInput, isSharedInput } from "./allocation";
+import { isDerivedInput, isSharedInput, isSharedIntermediate } from "./allocation";
 import { QTY_UNITS, unitsOf } from "./processIo";
 
 const MASS_FACTOR = { t: 1, kg: 1e-3, g: 1e-6 };
@@ -32,7 +32,7 @@ function inputTonnes(io, doc) {
   if (isSharedInput(io)) return (Number(doc.shared_quantities?.[io.product_id]) || 0) * (MASS_FACTOR[doc.shared_units?.[io.product_id]] ?? 1) * share(io);
   if (isDerivedInput(io, doc.processes)) {
     const made = doc.processes.flatMap((q) => q.outputs ?? []).filter((o) => o.product_id === io.product_id && GOODS.includes(o.type));
-    return made.reduce((a, o) => a + tonnes(o), 0) * share(io);
+    return made.reduce((a, o) => a + tonnes(o), 0) * (isSharedIntermediate(io, doc.processes) ? share(io) : 1);
   }
   return tonnes(io);
 }
