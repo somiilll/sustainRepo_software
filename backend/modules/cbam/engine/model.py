@@ -4,6 +4,7 @@ from . import units
 
 GOODS = ("intermediate_product", "precursor_product", "final_product")
 PRECURSOR_INPUTS = ("intermediate_product", "precursor_product")
+FLARE_EF = 0.00393  # t CO2 per Nm3 of flared gas, the fallback factor of Guidance 3, section 4.8.5
 OUTPUT_CARBON_TYPES = ("final_product", "by_product", "co_product")
 ENERGY_KEYS = ("heat_imp_tj", "ef_heat_imp", "heat_exp_tj", "ef_heat_exp", "wg_imp_tj", "wg_exp_tj", "el_prod_em", "el_mwh", "ef_el", "other_direct_em")
 Pairs = list[tuple[float, float]]       # (quantity, emission factor)
@@ -127,6 +128,15 @@ def _output_carbon_stream(proc_id: str, o: dict, products: dict) -> dict | None:
             "carbon_content": carbon / 100, "derived": True, "months": [{"month": "annual", "qty": -_num(leaves)}]}
 
 
+def _carbon_balance_warnings(proc_id: str, streams: list[dict]) -> list[str]:
+    """Carbon cannot leave in products and wastes by more than what enters the process."""
+    carbon = [sum(m["qty"] for m in s["months"]) * s["carbon_content"] for s in streams if s["process_id"] == proc_id and s.get("carbon_content")]
+    entering, leaving = sum(c for c in carbon if c > 0), -sum(c for c in carbon if c < 0)
+    if leaving > entering * 1.0001 and leaving > 0:
+        return [f"More carbon leaves in outputs ({leaving:,.1f} t C) than enters the process ({entering:,.1f} t C). Check the carbon contents and quantities."]
+    return []
+
+
 def _purchased_carbon_stream(proc_id: str, i: dict, products: dict) -> dict | None:
     """Carbon that comes in with a bought precursor whose supplier gave verified data counts in the mass balance as well as its embedded emissions."""
     carbon = _num_or_none(i.get("carbon_pct"))
@@ -173,8 +183,9 @@ def _energy_fields(proc: dict, grid_ef: dict, country: str | None) -> dict:
         "heat_exp_tj": sum(q for q, _ in heat_out), "ef_heat_exp": _weighted(heat_out),
         "wg_imp_tj": sum(_num(i.get("quantity")) for i in inputs if i.get("type") == "waste_gas"),
         "wg_exp_tj": sum(_num(o.get("quantity")) for o in outputs if o.get("type") == "waste_gas"),
-        "other_direct_em": sum(_num(o.get("quantity")) for o in outputs if o.get("type") == "process_emissions"),
-        "el_prod_em": sum(_num(o.get("quantity")) * _num(o.get("ef")) for o in outputs if o.get("type") == "electricity"),
+        "other_direct_em": sum(_num(o.get("quantity")) for o in outputs if o.get("type") == "process_emissions")
+        + sum(_num(i.get("quantity")) * (_num_or_none(i.get("ef")) or FLARE_EF) for i in inputs if i.get("type") == "flaring"),
+        "el_prod_em": sum(_num(o.get("quantity")) * (_num_or_none(o.get("ef")) or _num(grid_ef.get(country))) for o in outputs if o.get("type") == "electricity"),
     }
 
 
@@ -301,6 +312,7 @@ def derive(inst: dict, grid_ef: dict | None = None) -> dict:
                 if row:
                     precursors.append(row)
                 streams.extend(filter(None, [_purchased_carbon_stream(proc["id"], i, products)]))
+        warns.extend(_carbon_balance_warnings(proc["id"], streams))
         processes.append({**{k: v for k, v in proc.items() if k not in ENERGY_KEYS}, **goods, **({"route": route_of[proc["id"]]} if proc["id"] in route_of else {}),
                           **_energy_fields(proc, grid_ef or {}, inst.get("country")), "model_warnings": warns})
     return {"processes": processes, "source_streams": streams, "precursors": precursors}

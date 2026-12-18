@@ -435,3 +435,34 @@ def test_precursor_and_allocation_checks():
     assert _category_warnings(steel, {"precursors": [{"process_id": "y", "cn_code": "72011011"}]}) == []
     shared = {"id": "a", "name": "A", "inputs": [{"id": "e", "type": "electricity", "tracking": "allocation", "allocation_pct": 40}]}
     assert any("only 40%" in w for w in model._allocation_warnings([shared], {}).get("a", []))
+
+
+def test_flared_gas_and_exported_electricity_without_a_factor():
+    proc = {**MILL, "inputs": [{"id": "fl", "type": "flaring", "quantity": 1000}],
+            "outputs": [{"id": "g1", "type": "final_product", "product_id": "coil", "quantity": 10}, {"id": "e1", "type": "electricity", "quantity": 100}]}
+    p = model.derive(_mill_inst(proc), {"India": 0.7})["processes"][0]
+    assert p["other_direct_em"] == pytest.approx(1000 * 0.00393) and p["el_prod_em"] == pytest.approx(70.0)
+    assert model.derive({**_mill_inst(proc), "country": "India"}, {"India": 0.7})["processes"][0]["el_prod_em"] == pytest.approx(70.0)
+
+
+def test_more_carbon_leaving_than_entering_is_flagged():
+    slag = {"id": "s1", "type": "by_product", "product_id": "scrap", "quantity": 100, "carbon_pct": 50}
+    d = model.derive(_mill_inst({**MILL, "outputs": [slag]}), {})
+    assert any("leaves in outputs" in w for w in d["processes"][0]["model_warnings"])
+
+
+def test_benchmark_of_a_cn_made_by_several_routes_is_weighted_by_tonnes():
+    from modules.cbam.engine.pipeline import _good_benchmarks
+    ref = load_reference()
+    c, _, _ = _good_benchmarks(ref, "72071111", "(C)", [], 2026)
+    e, _, _ = _good_benchmarks(ref, "72071111", "(E)", [], 2026)
+    mixed, label, _ = _good_benchmarks(ref, "72071111", "(C)", [{"route": "(C)", "quantity": 75}, {"route": "(E)", "quantity": 25}], 2026)
+    assert mixed == pytest.approx(0.75 * c + 0.25 * e) and label.startswith("weighted")
+
+
+def test_joint_process_is_blocked_by_a_product_used_outside_the_route():
+    from modules.cbam.engine.joint import joint_status
+    part = {"id": "o", "type": "intermediate_product", "product_id": "slab", "use_scope": "partial"}
+    d = {"joint_process": True, "products": PRODUCTS, "processes": [{"outputs": [part]}]}
+    assert joint_status(d)["active"] is False and joint_status(d)["blockers"]
+    assert joint_status({**d, "processes": [{"outputs": [{**part, "use_scope": "route"}]}]})["active"] is True

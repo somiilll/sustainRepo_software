@@ -34,6 +34,8 @@ function ProcessCard({ proc, index, products, onChange, onDelete, onAddProduct }
         <button className="btn-ghost text-red-600" aria-label="Delete process" onClick={onDelete} data-testid={`process-delete-${index}`}><Trash2 size={15} /></button>
       </div>}>
       <div className="grid gap-6">
+        <label className="block max-w-xl"><span className="mb-1.5 block text-xs font-medium uppercase tracking-wide text-stone-500">Physical units (optional)</span>
+          <input className="input" value={proc.units ?? ""} placeholder="e.g. hot rolling, cold rolling, rail mill" onChange={(e) => onChange({ units: e.target.value })} data-testid={`process-units-${index}`} /></label>
         <IoSection title="Process Inputs" types={IN_TYPES} isInput items={proc.inputs ?? []} products={products} onChange={onChange} onAddProduct={onAddProduct} index={index} />
         <IoSection title="Process Outputs" types={OUT_TYPES} items={proc.outputs ?? []} products={products} onChange={onChange} onAddProduct={onAddProduct} index={index} />
       </div>

@@ -1,4 +1,7 @@
+import { useQuery } from "@tanstack/react-query";
 import { CheckCircle2, CircleAlert, Layers } from "lucide-react";
+import { api } from "../api";
+import { RouteMixField } from "./RouteMixField";
 import { Badge, Empty } from "../../ui";
 import { fmtCn } from "./CnSelect";
 
@@ -31,9 +34,10 @@ function SteelField({ k, cn, values, hint, onChange }) {
   );
 }
 
-function SteelCard({ g, process, onChange }) {
+function SteelCard({ g, process, mix, onChange, onMix }) {
   const t = g.table_3_1;
   const cn = g.cn_code.replace(/\D/g, "");
+  const routes = useQuery({ queryKey: ["benchmark-routes", cn], queryFn: () => api.get(`/reference/benchmark-routes?cn=${cn}`), staleTime: Infinity });
   const optional = (k) => k === "reducing_agent" && ["Crude steel", "Iron or steel products"].includes(t.category);
   return (
     <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm" data-testid={`steel-data-${cn}`}>
@@ -50,6 +54,7 @@ function SteelCard({ g, process, onChange }) {
       <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
         {t.fields.map((k) => <SteelField key={k} k={k} cn={cn} values={t.values} hint={optional(k) ? "Report it if known" : undefined} onChange={(key, v) => onChange(cn, { ...t.values, [key]: v })} />)}
       </div>
+      {!!routes.data?.[cn]?.length && <RouteMixField options={routes.data[cn]} mix={mix} onChange={onMix} />}
     </section>
   );
 }
@@ -70,7 +75,8 @@ export function SteelDataTab({ doc, res, upd }) {
   if (!cards.length) return <Empty icon={<Layers size={22} />} title="No steel data needed" body="No good leaving this route needs extra steel parameters. Goods used only inside the route are not reported. If you changed a CN code, save first." />;
   return (
     <div className="flex flex-col gap-5 pt-5" data-testid="steel-data-tab">
-      {cards.map(({ g, p }) => <SteelCard key={g.cn_code} g={g} process={p} onChange={(cn, values) => upd({ steel_data: { ...doc.steel_data, [cn]: values } })} />)}
+      {cards.map(({ g, p }) => <SteelCard key={g.cn_code} g={g} process={p} mix={doc.route_mix?.[g.cn_code.replace(/\D/g, "")]} onChange={(cn, values) => upd({ steel_data: { ...doc.steel_data, [cn]: values } })}
+        onMix={(rows) => upd({ route_mix: { ...doc.route_mix, [g.cn_code.replace(/\D/g, "")]: rows } })} />)}
     </div>
   );
 }

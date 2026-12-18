@@ -2,7 +2,7 @@
 from datetime import date
 
 from ..reference.loader import ANNEX_II_SECTORS, ReferenceData, digits
-from . import calc, plant
+from . import calc, joint, plant
 from .carbon_price import carbon_price_eur_per_t
 from .factors import Factors
 from .guards import CbamError, bm_scale_warnings
@@ -201,20 +201,36 @@ def good_sefa(result: dict, cn: str | None) -> float:
     return match["sefa"] if match else result["sefa"]
 
 
-def _goods_rows(proc: dict, steel_data: dict, ref: ReferenceData, f: Factors, year: int, see_value: float, al: float, p_inputs: list) -> list[dict]:
+def _benchmark_pair(ref: ReferenceData, cn: str, route: str | None, year: int) -> tuple[float, str, float | None]:
+    bm_a, indicator = lookup_benchmark(ref, cn, "A", route, year)
+    try:
+        bm_b, _ = lookup_benchmark(ref, cn, "B", route, year)
+    except CbamError:
+        bm_b = None
+    return bm_a, indicator, bm_b
+
+
+def _good_benchmarks(ref: ReferenceData, cn: str, route: str | None, mix: list[dict], year: int) -> tuple[float, str, float | None]:
+    """Benchmark of a CN code. Made by several routes: the average of their benchmarks weighted by tonnes (Guidance 5d, section 2.2)."""
+    mix = [m for m in mix if m.get("route") and float(m.get("quantity") or 0) > 0]
+    if len(mix) < 2:
+        return _benchmark_pair(ref, cn, route, year)
+    total = sum(float(m["quantity"]) for m in mix)
+    pairs = [(float(m["quantity"]) / total, _benchmark_pair(ref, cn, m["route"], year)) for m in mix]
+    bm_b = None if any(p[2] is None for _, p in pairs) else sum(w * p[2] for w, p in pairs)
+    label = "weighted: " + ", ".join(f"{m['route']} {float(m['quantity']) / total:.0%}" for m in mix)
+    return sum(w * p[0] for w, p in pairs), label, bm_b
+
+
+def _goods_rows(proc: dict, inst: dict, ref: ReferenceData, f: Factors, year: int, see_value: float, al: float, p_inputs: list) -> list[dict]:
     """Every good of the process shares one SEE (Guidance 5d, Table 4-5). Each has the free allocation of its own CN code (Table 4-6)."""
     goods = proc.get("goods") or [{"name": proc.get("name"), "cn_code": proc["cn_code"], "quantity": al}]
     calc.check_pairing("actual", "A", True)
-    rows = []
+    steel_data, rows = inst.get("steel_data") or {}, []
     for g in goods:
         if not g.get("cn_code"):
             raise CbamError(f"'{g.get('name')}' has no CN code.")
-        route = proc.get("route") or None
-        bm_a, bm_ind = lookup_benchmark(ref, g["cn_code"], "A", route, year)
-        try:
-            bm_b, _ = lookup_benchmark(ref, g["cn_code"], "B", route, year)
-        except CbamError:
-            bm_b = None
+        bm_a, bm_ind, bm_b = _good_benchmarks(ref, g["cn_code"], proc.get("route") or None, (inst.get("route_mix") or {}).get(digits(g["cn_code"])) or [], year)
         sefa = calc.sefa_actual(bm_a, f.factor(year), f.cscf_for(year), al, p_inputs)
         values = steel_data.get(digits(g["cn_code"])) or (proc.get("table_3_1") if len(goods) == 1 else None) or {}
         rows.append({"product_id": g.get("product_id"), "name": g.get("name"), "cn_code": g["cn_code"], "quantity": g.get("quantity"), "table_3_1": table_3_1(values, g["cn_code"]), "bm_a": bm_a, "bm_indicator": bm_ind, "bm_b": bm_b,
@@ -387,7 +403,7 @@ def compute_installation(inst: dict, ref: ReferenceData, f: Factors) -> dict:
     for proc in _process_order(inst):
         if suppliers.get(proc["id"]) in plant_ef and plant.takes_plant_electricity(proc):
             proc = {**proc, "ef_el": plant_ef[suppliers[proc["id"]]]}
-        pr: dict = {"process_id": proc["id"], "name": proc.get("name"), "cn_code": proc.get("cn_code"),
+        pr: dict = {"process_id": proc["id"], "name": proc.get("name"), "units": proc.get("units") or "", "cn_code": proc.get("cn_code"),
                     "warnings": [], "error": None}
         try:
             if not proc.get("cn_code") and proc.get("energy_only"):
@@ -413,7 +429,7 @@ def compute_installation(inst: dict, ref: ReferenceData, f: Factors) -> dict:
             precs = [p for p in inst.get("precursors", []) if p.get("process_id") == proc["id"]]
             p_inputs, p_rows, _ = _precursor_inputs(precs, year, ref, f, done)
             see = calc.specific_embedded_emissions(att.value, indir, al, indirect_in_scope(sector, cn), p_inputs)
-            goods = _goods_rows(proc, inst.get("steel_data") or {}, ref, f, year, see.value, al, p_inputs)
+            goods = _goods_rows(proc, inst, ref, f, year, see.value, al, p_inputs)
             first = goods[0]
             pr.update(
                 sector=sector, activity_level_t=al, stream_emissions=dir_em, attr_direct=att.value,
@@ -441,4 +457,4 @@ def compute_installation(inst: dict, ref: ReferenceData, f: Factors) -> dict:
         done[proc["id"]] = pr
     by_id = {r["process_id"]: r for r in results}
     _mark_bubbled(by_id)
-    return {"reporting_year": year, "processes": [by_id[p["id"]] for p in inst.get("processes", [])]}
+    return {"reporting_year": year, "processes": [by_id[p["id"]] for p in inst.get("processes", [])], "joint": joint.joint_status(inst)}

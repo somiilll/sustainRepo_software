@@ -1,4 +1,5 @@
 import { Badge } from "../../ui";
+import { StockCalc } from "./StockCalc";
 import { TIER_TONE, UNITS } from "./processIo";
 
 export const GhgTag = ({ source }) => (source === "ghg" ? <Badge tone="blue" tiny>GHG Data</Badge> : null);
@@ -33,11 +34,12 @@ function WithFactor({ io, set, unit, efPlaceholder, tid }) {
   );
 }
 
-function Tonnes({ io, set, optional, tid }) {
+function Tonnes({ io, set, optional, stock, tid }) {
   return (
     <>
       <Num value={io.quantity} onChange={(quantity) => set({ quantity })} placeholder={optional ? "For free allocation" : "Tonnes"} testid={`${tid}-qty`} /><Unit>t</Unit>
       {optional && (io.quantity === "" || io.quantity == null) && <span className="text-xs text-amber-700" data-testid={`${tid}-sefa-hint`}>Needed for free allocation (SEFA), not for SEE</span>}
+      {stock && <StockCalc io={io} set={set} tid={tid} />}
       {io.use_scope === "partial" && (
         <>
           <Num value={io.outside_quantity} onChange={(outside_quantity) => set({ outside_quantity })} placeholder="Used outside the route" w="w-52" testid={`${tid}-outside-qty`} /><Unit>t outside the route</Unit>
@@ -63,12 +65,13 @@ function WasteGas({ io, set, tid }) {
 }
 
 /** The numbers for one chosen input or output, shown by type. */
-export function QuantityFields({ io, set, optional = false, tid }) {
+export function QuantityFields({ io, set, optional = false, stock = false, tid }) {
   switch (io.type) {
     case "electricity": return <><Num value={io.quantity} onChange={(quantity) => set({ quantity, quantity_source: "" })} placeholder="MWh" testid={`${tid}-qty`} /><Unit>MWh</Unit><GhgTag source={io.quantity_source} /></>;
     case "heat": return <WithFactor io={io} set={set} unit="TJ" efPlaceholder="EF tCO₂/TJ" tid={tid} />;
     case "waste_gas": return <WasteGas io={io} set={set} tid={tid} />;
+    case "flaring": return <><Num value={io.quantity} onChange={(quantity) => set({ quantity })} placeholder="Volume" w="w-32" testid={`${tid}-qty`} /><Unit>Nm³</Unit><Num value={io.ef} onChange={(ef) => set({ ef })} placeholder="0.00393" w="w-28" testid={`${tid}-ef`} /><Unit>tCO₂/Nm³ (optional)</Unit></>;
     case "process_emissions": return <><Num value={io.quantity} onChange={(quantity) => set({ quantity })} placeholder="tCO₂e" testid={`${tid}-qty`} /><Unit>tCO₂e</Unit></>;
-    default: return <Tonnes io={io} set={set} optional={optional} tid={tid} />;
+    default: return <Tonnes io={io} set={set} optional={optional} stock={stock} tid={tid} />;
   }
 }

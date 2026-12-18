@@ -3,7 +3,7 @@ import { isDerivedInput, isSharedInput } from "./allocation";
 
 export const FREQUENCIES = { monthly: "Monthly", quarterly: "Quarterly", annual: "Annual" };
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const UNIT_OF = { electricity: "MWh", heat: "TJ", waste_gas: "TJ", process_emissions: "tCO₂e" };
+const UNIT_OF = { electricity: "MWh", heat: "TJ", waste_gas: "TJ", flaring: "Nm³", process_emissions: "tCO₂e" };
 
 export function periodsOf(frequency, year) {
   if (frequency === "monthly") return MONTHS.map((label, i) => ({ key: `${year}-${String(i + 1).padStart(2, "0")}`, label }));

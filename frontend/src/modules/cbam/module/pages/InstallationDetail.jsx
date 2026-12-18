@@ -35,7 +35,7 @@ export default function InstallationDetail({ mode = "installation" }) {
   const save = useMutation({
     mutationFn: (d) => api.put(`/installations/${id}`, {
       name: d.name, country: d.country, reporting_year: d.reporting_year, verification_status: d.verification_status, verifier: d.verifier,
-      carbon_price_paid: d.carbon_price_paid, products: d.products, processes: d.processes, routes: d.routes, shared_quantities: d.shared_quantities, activity_logs: d.activity_logs, steel_data: d.steel_data,
+      carbon_price_paid: d.carbon_price_paid, products: d.products, processes: d.processes, routes: d.routes, shared_quantities: d.shared_quantities, activity_logs: d.activity_logs, steel_data: d.steel_data, route_mix: d.route_mix, joint_process: d.joint_process,
     }),
     onSuccess: (r) => { qc.setQueryData(["installation", id], r); qc.invalidateQueries({ queryKey: [isRun ? "runs" : "installations"] }); toast("Saved"); },
     onError: (e) => toast(String((e ).message)),
@@ -63,7 +63,7 @@ export default function InstallationDetail({ mode = "installation" }) {
         {tab === "Products" && <ProductsTab doc={doc} upd={upd} />}
         {tab === "Processes" && <ProcessesTab doc={doc} upd={upd} setTab={setTab} />}
         {tab === "Production route" && <ProductionRouteTab doc={doc} upd={upd} dirty={dirty} />}
-        {tab === "Configure data" && <ConfigureDataTab doc={doc} upd={upd} />}
+        {tab === "Configure data" && <ConfigureDataTab doc={doc} upd={upd} joint={q.data?.results?.joint} />}
         {tab === "Activity Data" && <ActivityDataTab doc={doc} upd={upd} />}
 
         {tab === "Steel data" && <SteelDataTab doc={doc} res={res} upd={upd} />}
@@ -105,6 +105,7 @@ function Results({ inst }) {
       { name: "Attributed emissions", base: 0, value: p.attr_direct ?? 0, neg: false, total: true }];
   }, [p]);
   if (!p) return <FormSection title="No processes" subtitle="Add a production process first."><span /></FormSection>;
+  const jointBanner = inst.results?.joint?.active && <div className="rounded-lg bg-teal-50 px-4 py-2.5 text-sm text-teal-800" data-testid="results-joint">Joint production process: the emissions of the whole route are attributed to the goods that leave it.</div>;
   const tabs = procs.length > 1 && <Segmented value={pid} onChange={setPid} options={procs.map((x) => ({ value: x.process_id, label: [x.name, ...(x.bubbled_from ?? []).map((b) => b.name)].join(" + ") }))} />;
   if (p.error) return <div className="space-y-5">{tabs}<ErrorNote error={p.error} /></div>;
   if (p.utility) return (
@@ -122,6 +123,8 @@ function Results({ inst }) {
   return (
     <div className="space-y-5">
       {tabs}
+      {jointBanner}
+      {!!p.units && <p className="text-sm text-stone-500" data-testid="results-units">Physical units: {p.units}</p>}
       <div className="grid grid-cols-5 gap-4">
         <KpiCard label="Attributed direct" value={fmt.n(p.attr_direct, 0)} unit="tCO₂e" icon={<Flame size={18} />} accent="slate" />
         <KpiCard label="SEE total" value={fmt.n(p.see, 3)} unit="tCO₂e/t" icon={<Layers size={18} />} accent="green" delta={<>direct {fmt.n(p.see_direct, 3)} · indirect {fmt.n(p.see_indirect, 3)}</>} />
