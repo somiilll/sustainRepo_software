@@ -12,19 +12,13 @@ import { ProcessesTab } from "../components/ProcessesTab";
 import { ActivityDataTab } from "../components/ActivityDataTab";
 import { ConfigureDataTab } from "../components/ConfigureDataTab";
 import { RefreshStructure } from "../components/RefreshStructure";
+import { SteelDataTab } from "../components/SteelDataTab";
 import { routeProblems } from "../components/routes";
 import { ProductionRouteTab } from "../components/ProductionRouteTab";
 import { fmtCn } from "../components/CnSelect";
 import { Badge, ChartCard, ErrorNote, Field, FormSection, KpiCard, Loading, Modal, Segmented, Trace, statusTone, useToast } from "../../ui";
 
 const TABS = { installation: ["Products", "Processes", "Production route", "Shipments"], run: ["Configure data", "Activity Data", "Steel data", "Results", "Verification", "Report"] };
-
-const STEEL_LABELS = {
-  reducing_agent: "Main reducing agent", mn_pct: "Mass % manganese (Mn)", cr_pct: "Mass % chromium (Cr)", ni_pct: "Mass % nickel (Ni)",
-  other_alloys_pct: "Mass % other alloy elements (total)", carbon_pct: "Mass % carbon", scrap_t_per_t: "Scrap used (t per t of product)",
-  preconsumer_scrap_pct: "Pre-consumer scrap (% of the scrap)",
-};
-const REDUCING_AGENTS = ["Coke / coal", "Natural gas", "Hydrogen", "Charcoal / biomass", "Electricity (electric arc furnace)", "Other"];
 
 export default function InstallationDetail({ mode = "installation" }) {
   const isRun = mode === "run";
@@ -54,8 +48,8 @@ export default function InstallationDetail({ mode = "installation" }) {
   return (
     <div>
       <ModulePageHeader testId="cbam-detail" icon={<Factory className="h-6 w-6" />} iconClassName="border-teal-200 bg-teal-50 text-teal-700"
-        title={<span className="inline-flex items-center gap-3"><Link to={base} className="rounded p-1 text-stone-500 hover:bg-stone-100" aria-label="Back"><ArrowLeft size={20} /></Link>{isRun ? `${doc.name} · ${doc.reporting_year}${doc.route_name ? ` · ${doc.route_name}` : ""}` : doc.name}</span>}
-        subtitle={<>{isRun && "CBAM Run · "}{doc.country} · {(doc.cn_codes ?? []).map(fmtCn).join(", ") || "No CN codes"} · <Badge tone={statusTone(doc.status)} tiny>{doc.status}</Badge></>}
+        title={<span className="inline-flex items-center gap-3"><Link to={base} className="rounded p-1 text-stone-500 hover:bg-stone-100" aria-label="Back"><ArrowLeft size={20} /></Link>{isRun ? (doc.route_name || doc.name) : doc.name}</span>}
+        subtitle={isRun ? undefined : <>{doc.country} · {(doc.cn_codes ?? []).map(fmtCn).join(", ") || "No CN codes"} · <Badge tone={statusTone(doc.status)} tiny>{doc.status}</Badge></>}
         aside={<>
           {isRun && <RefreshStructure runId={id} disabled={dirty} onDone={(r) => { qc.setQueryData(["installation", id], r); qc.invalidateQueries({ queryKey: ["runs"] }); toast("Structure refreshed"); }} />}
           {dirty && <span className="text-xs text-amber-600">Unsaved changes</span>}
@@ -71,31 +65,7 @@ export default function InstallationDetail({ mode = "installation" }) {
         {tab === "Configure data" && <ConfigureDataTab doc={doc} upd={upd} />}
         {tab === "Activity Data" && <ActivityDataTab doc={doc} upd={upd} />}
 
-        {tab === "Steel data" && doc.processes.map((p) => {
-          const t = res?.processes.find((r) => r.process_id === p.id)?.table_3_1;
-          const setVal = (k, v) => updProc(p.id, { table_3_1: { ...(p.table_3_1 ?? {}), [k]: v } });
-          return (
-            <FormSection key={p.id} title={`Steel data (Table 3-1) · ${p.name}`} subtitle="Extra parameters that you report to the importer (Guidance 5d, Table 3-1). They do not change the embedded emissions.">
-              {!t ? <p className="text-sm text-ink-soft" data-testid={`steel-data-none-${p.id}`}>No extra steel data is needed for this CN code. If you changed the CN code, save first.</p> : (
-                <div data-testid={`steel-data-${p.id}`}>
-                  <p className="mb-3 text-xs text-ink-soft">Category: <b>{t.category}</b>{t.missing.length > 0 && <span className="ml-2 text-amber-600">{t.missing.length} missing</span>}</p>
-                  <div className="grid grid-cols-3 gap-4">
-                    {t.fields.map((k) => (
-                      <Field key={k} label={STEEL_LABELS[k]} hint={k === "reducing_agent" && ["Crude steel", "Iron or steel products"].includes(t.category) ? "Report it if known" : undefined}>
-                        {k === "reducing_agent" ? (
-                          <select className="input" data-testid={`steel-${k}-${p.id}`} value={p.table_3_1?.[k] ?? ""} onChange={(e) => setVal(k, e.target.value)}>
-                            <option value="">Not set</option>{REDUCING_AGENTS.map((a) => <option key={a}>{a}</option>)}</select>
-                        ) : (
-                          <input type="number" step="any" min={0} className="input" data-testid={`steel-${k}-${p.id}`} value={p.table_3_1?.[k] ?? ""} onChange={(e) => setVal(k, e.target.value === "" ? "" : Number(e.target.value))} />
-                        )}
-                      </Field>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </FormSection>
-          );
-        })}
+        {tab === "Steel data" && <SteelDataTab doc={doc} res={res} updProc={updProc} />}
 
         {tab === "Results" && <Results inst={q.data} />}
         {tab === "Verification" && <VerificationTab instId={id} onChanged={() => qc.invalidateQueries({ queryKey: ["installation", id] })} toast={toast} />}
