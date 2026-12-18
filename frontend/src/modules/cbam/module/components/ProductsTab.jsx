@@ -21,7 +21,7 @@ export function ProductsTab({ doc, upd }) {
             <div key={p.id} className="grid grid-cols-[1.2fr_1.8fr_1fr_auto] items-end gap-4 rounded-lg border border-line p-4" data-testid={`product-row-${i}`}>
               <Field label="Product name" required><input className="input" value={p.name} onChange={(e) => set(p.id, { name: e.target.value })} data-testid={`product-name-${i}`} /></Field>
               <Field label="CN code">
-                <CnSelect value={p.cn_code} pinned={doc.cn_codes} onChange={(cn_code) => set(p.id, { cn_code })} testid={`product-cn-${i}`} />
+                <CnSelect scrap value={p.cn_code} pinned={doc.cn_codes} onChange={(cn_code) => set(p.id, { cn_code })} testid={`product-cn-${i}`} />
               </Field>
               <Field label="Type"><select className="input" value={p.type} onChange={(e) => set(p.id, { type: e.target.value })} data-testid={`product-type-${i}`}>
                 {Object.entries(PRODUCT_TYPES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>

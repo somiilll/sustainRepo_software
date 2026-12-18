@@ -466,3 +466,9 @@ def test_raw_material_reported_as_cbam_good_becomes_precursor_with_country():
                            "outputs": [{"id": "o1", "type": "final_product", "product_id": "pi", "quantity": "90"}]}]}
     out = model.derive(inst)
     assert out["precursors"][0]["cn_code"] == "26011200" and out["precursors"][0]["country"] == "India" and out["source_streams"] == []
+
+
+def test_single_user_intermediate_ignores_stale_allocation():
+    inst = {"products": [{"id": "cs", "name": "Crude steel", "cn_code": "72071111"}],
+            "processes": [{"id": "p1", "name": "Rolling", "inputs": [{"id": "i1", "type": "intermediate_product", "product_id": "cs", "tracking": "allocation", "allocation_pct": 30}]}]}
+    assert model._allocation_warnings(inst["processes"], {p["id"]: p for p in inst["products"]}) == {}

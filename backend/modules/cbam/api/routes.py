@@ -408,9 +408,16 @@ async def ef_fuels(q: str = "", stationary: bool = False, limit: int = 30, libra
     return await ef_resolver.list_fuels(user.org_id, q, min(limit, 500), stationary, library_only)
 
 
+SCRAP_CN_CODES = [{"code": c, "description": f"Ferrous waste and scrap: {d} (not a CBAM good, zero embedded emissions)", "sector": "Scrap"} for c, d in (
+    ("72041000", "cast iron"), ("72042110", "stainless steel, 8% or more nickel"), ("72042190", "stainless steel, other"), ("72042900", "other alloy steel"),
+    ("72043000", "tinned iron or steel"), ("72044100", "turnings, shavings, chips and similar"), ("72044910", "other, fragmentised"),
+    ("72044990", "other"), ("72045000", "remelting scrap ingots"))]
+
+
 @router.get("/reference/cn-codes")
-async def cn_codes(user: User = Depends(current_user)):
-    return [{"code": c, "description": r.description, "sector": r.sector} for c, r in sorted(load_reference().bm.items())]
+async def cn_codes(scrap: bool = False, user: User = Depends(current_user)):
+    codes = [{"code": c, "description": r.description, "sector": r.sector} for c, r in sorted(load_reference().bm.items())]
+    return sorted(codes + SCRAP_CN_CODES, key=lambda o: o["code"]) if scrap else codes
 
 
 @router.get("/ef/resolve")

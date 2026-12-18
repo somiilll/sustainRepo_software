@@ -212,9 +212,14 @@ def _allocation_names(i: dict, products: dict) -> list[tuple[str, str]]:
 def _allocation_warnings(processes: list[dict], products: dict) -> dict[str, list[str]]:
     """A warning for each process that shares something allocated above, or well below, 100% across processes."""
     shares: dict = {}
+    users: dict = {}
     for proc in processes:
         for i in proc.get("inputs") or []:
-            if i.get("tracking") == "allocation":
+            if i.get("type") == "intermediate_product" and i.get("product_id"):
+                users[i["product_id"]] = users.get(i["product_id"], 0) + 1
+    for proc in processes:
+        for i in proc.get("inputs") or []:
+            if i.get("tracking") == "allocation" and users.get(i.get("product_id"), 2) > 1:
                 for key, label in _allocation_names(i, products):
                     shares.setdefault(key, (label, []))[1].append((proc.get("name") or proc["id"], proc["id"], _num(i.get("allocation_pct"))))
     out: dict[str, list[str]] = {}

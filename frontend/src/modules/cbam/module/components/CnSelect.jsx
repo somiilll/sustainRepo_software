@@ -5,8 +5,8 @@ import { api } from "../api";
 
 export const fmtCn = (c) => (c || "").replace(/^(\d{4})(\d{2})(\d{2})$/, "$1 $2 $3").replace(/^(\d{4})(\d{2})$/, "$1 $2");
 
-export function CnSelect({ value, onChange, multiple = false, pinned = [], placeholder = "Search CN code", testid = "cn-select" }) {
-  const q = useQuery({ queryKey: ["cn-codes"], queryFn: () => api.get("/reference/cn-codes"), staleTime: Infinity });
+export function CnSelect({ value, onChange, multiple = false, pinned = [], scrap = false, placeholder = "Search CN code", testid = "cn-select" }) {
+  const q = useQuery({ queryKey: ["cn-codes", scrap], queryFn: () => api.get(`/reference/cn-codes${scrap ? "?scrap=true" : ""}`), staleTime: Infinity });
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
   const box = useRef(null);
