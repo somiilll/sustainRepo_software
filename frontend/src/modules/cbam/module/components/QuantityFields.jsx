@@ -1,8 +1,9 @@
 import { Badge } from "../../ui";
 import { StockCalc } from "./StockCalc";
-import { TIER_TONE, UNITS } from "./processIo";
+import { QTY_UNITS, TIER_TONE, UNITS } from "./processIo";
 
-export const GhgTag = ({ source }) => (source === "ghg" ? <Badge tone="blue" tiny>GHG Data</Badge> : null);
+const TAGS = { ghg: ["blue", "GHG Data"], log: ["green", "Activity Log"] };
+export const GhgTag = ({ source }) => (TAGS[source] ? <Badge tone={TAGS[source][0]} tiny>{TAGS[source][1]}</Badge> : null);
 
 export function Num({ value, onChange, placeholder, testid, w = "w-28" }) {
   return (
@@ -12,6 +13,11 @@ export function Num({ value, onChange, placeholder, testid, w = "w-28" }) {
 }
 
 const Unit = ({ children }) => <span className="text-xs text-ink-soft">{children}</span>;
+
+/** A small unit dropdown. A missing value means the first option. */
+export function UnitSelect({ value, options, onChange, tid }) {
+  return <select className="input w-24" value={value ?? options[0]} onChange={(e) => onChange(e.target.value)} data-testid={tid}>{options.map((u) => <option key={u}>{u}</option>)}</select>;
+}
 
 /** Quantity and unit of one chosen fuel. The factor source is chosen in Configure data. */
 export function FuelQuantity({ datum = {}, units = UNITS, set, stream, tid }) {
@@ -25,10 +31,11 @@ export function FuelQuantity({ datum = {}, units = UNITS, set, stream, tid }) {
   );
 }
 
-function WithFactor({ io, set, unit, efPlaceholder, tid }) {
+function WithFactor({ io, set, units, efPlaceholder, tid }) {
   return (
     <>
-      <Num value={io.quantity} onChange={(quantity) => set({ quantity, quantity_source: "" })} placeholder={unit} testid={`${tid}-qty`} /><Unit>{unit}</Unit><GhgTag source={io.quantity_source} />
+      <Num value={io.quantity} onChange={(quantity) => set({ quantity, quantity_source: "" })} placeholder={io.unit ?? units[0]} testid={`${tid}-qty`} />
+      <UnitSelect value={io.unit} options={units} onChange={(unit) => set({ unit })} tid={`${tid}-unit`} /><GhgTag source={io.quantity_source} />
       <Num value={io.ef} onChange={(ef) => set({ ef })} placeholder={efPlaceholder} w="w-40" />
     </>
   );
@@ -37,29 +44,47 @@ function WithFactor({ io, set, unit, efPlaceholder, tid }) {
 function Tonnes({ io, set, optional, stock, tid }) {
   return (
     <>
-      <Num value={io.quantity} onChange={(quantity) => set({ quantity })} placeholder={optional ? "For free allocation" : "Tonnes"} testid={`${tid}-qty`} /><Unit>t</Unit>
+      <Num value={io.quantity} onChange={(quantity) => set({ quantity, quantity_source: "" })} placeholder={optional ? "For free allocation" : "Quantity"} testid={`${tid}-qty`} />
+      <UnitSelect value={io.unit} options={QTY_UNITS.mass} onChange={(unit) => set({ unit })} tid={`${tid}-unit`} /><GhgTag source={io.quantity_source} />
       {optional && (io.quantity === "" || io.quantity == null) && <span className="text-xs text-amber-700" data-testid={`${tid}-sefa-hint`}>Needed for free allocation (SEFA), not for SEE</span>}
       {stock && <StockCalc io={io} set={set} tid={tid} />}
       {io.use_scope === "partial" && (
         <>
-          <Num value={io.outside_quantity} onChange={(outside_quantity) => set({ outside_quantity })} placeholder="Used outside the route" w="w-52" testid={`${tid}-outside-qty`} /><Unit>t outside the route</Unit>
+          <Num value={io.outside_quantity} onChange={(outside_quantity) => set({ outside_quantity })} placeholder="Used outside the route" w="w-52" testid={`${tid}-outside-qty`} /><Unit>{io.unit ?? "t"} outside the route</Unit>
         </>
       )}
     </>
   );
 }
 
-/** Waste gas energy: from volume and net calorific value (Guidance 3, section 4.8.5), or typed in directly as TJ. */
+const TJ_PER = { TJ: 1, GJ: 1e-3, MWh: 0.0036 };
+const filled = (v) => v !== "" && v != null;
+
+/** Waste gas energy in TJ: from volume (Nm³) and net calorific value (Guidance 3, section 4.8.5), or typed in as TJ, GJ or MWh. */
 function WasteGas({ io, set, tid }) {
+  const mode = io.wg_unit ?? (io.volume_nm3 == null && filled(io.quantity) ? "TJ" : "Nm3");
+  const energyValue = io.energy_value ?? (mode === "TJ" ? io.quantity : "");
   const fromVolume = (patch) => {
     const next = { ...io, ...patch };
-    set({ ...patch, ...(next.volume_nm3 !== "" && next.volume_nm3 != null && next.ncv_mj_nm3 !== "" && next.ncv_mj_nm3 != null ? { quantity: (next.volume_nm3 * next.ncv_mj_nm3) / 1e6 } : {}) });
+    set({ ...patch, quantity_source: "", quantity: filled(next.volume_nm3) && filled(next.ncv_mj_nm3) ? (next.volume_nm3 * next.ncv_mj_nm3) / 1e6 : "" });
   };
+  const fromEnergy = (value, unit) => set({ wg_unit: unit, energy_value: value, quantity_source: "", quantity: filled(value) ? value * TJ_PER[unit] : "" });
+  const pick = (unit) => (unit === "Nm3" ? fromVolume({ wg_unit: "Nm3" }) : fromEnergy(energyValue, unit));
+  const modeSelect = <select className="input w-24" value={mode} onChange={(e) => pick(e.target.value)} data-testid={`${tid}-unit`}><option value="Nm3">Nm³</option><option>TJ</option><option>GJ</option><option>MWh</option></select>;
+  if (mode === "Nm3") {
+    return (
+      <>
+        <Num value={io.volume_nm3} onChange={(volume_nm3) => fromVolume({ volume_nm3 })} placeholder="Volume" w="w-32" testid={`${tid}-volume`} />{modeSelect}<Unit>×</Unit>
+        <Num value={io.ncv_mj_nm3} onChange={(ncv_mj_nm3) => fromVolume({ ncv_mj_nm3 })} placeholder="NCV" w="w-24" testid={`${tid}-ncv`} /><Unit>MJ/Nm³ =</Unit>
+        <span className="text-sm font-medium tabular-nums text-slate-700" data-testid={`${tid}-qty`}>{filled(io.quantity) ? Number(io.quantity).toLocaleString("en-GB", { maximumFractionDigits: 6 }) : "–"}</span><Unit>TJ</Unit><GhgTag source={io.quantity_source} />
+      </>
+    );
+  }
   return (
     <>
-      <Num value={io.volume_nm3} onChange={(volume_nm3) => fromVolume({ volume_nm3 })} placeholder="Volume" w="w-32" testid={`${tid}-volume`} /><Unit>Nm³ ×</Unit>
-      <Num value={io.ncv_mj_nm3} onChange={(ncv_mj_nm3) => fromVolume({ ncv_mj_nm3 })} placeholder="NCV" w="w-24" testid={`${tid}-ncv`} /><Unit>MJ/Nm³ =</Unit>
-      <Num value={io.quantity} onChange={(quantity) => set({ quantity })} placeholder="TJ" testid={`${tid}-qty`} /><Unit>TJ</Unit>
+      <Num value={energyValue} onChange={(v) => fromEnergy(v, mode)} placeholder="Energy" w="w-32" testid={`${tid}-energy`} />{modeSelect}
+      {mode !== "TJ" && <Unit>= <span data-testid={`${tid}-qty`}>{filled(io.quantity) ? Number(io.quantity).toLocaleString("en-GB", { maximumFractionDigits: 6 }) : "–"}</span> TJ</Unit>}
+      <GhgTag source={io.quantity_source} />
     </>
   );
 }
@@ -67,8 +92,8 @@ function WasteGas({ io, set, tid }) {
 /** The numbers for one chosen input or output, shown by type. */
 export function QuantityFields({ io, set, optional = false, stock = false, tid }) {
   switch (io.type) {
-    case "electricity": return <><Num value={io.quantity} onChange={(quantity) => set({ quantity, quantity_source: "" })} placeholder="MWh" testid={`${tid}-qty`} /><Unit>MWh</Unit><GhgTag source={io.quantity_source} /></>;
-    case "heat": return <WithFactor io={io} set={set} unit="TJ" efPlaceholder="EF tCO₂/TJ" tid={tid} />;
+    case "electricity": return <><Num value={io.quantity} onChange={(quantity) => set({ quantity, quantity_source: "" })} placeholder={io.unit ?? "MWh"} testid={`${tid}-qty`} /><UnitSelect value={io.unit} options={QTY_UNITS.electricity} onChange={(unit) => set({ unit })} tid={`${tid}-unit`} /><GhgTag source={io.quantity_source} /></>;
+    case "heat": return <WithFactor io={io} set={set} units={QTY_UNITS.heat} efPlaceholder="EF tCO₂/TJ" tid={tid} />;
     case "waste_gas": return <WasteGas io={io} set={set} tid={tid} />;
     case "flaring": return <><Num value={io.quantity} onChange={(quantity) => set({ quantity })} placeholder="Volume" w="w-32" testid={`${tid}-qty`} /><Unit>Nm³</Unit><Num value={io.ef} onChange={(ef) => set({ ef })} placeholder="0.00393" w="w-28" testid={`${tid}-ef`} /><Unit>tCO₂/Nm³ (optional)</Unit></>;
     case "process_emissions": return <><Num value={io.quantity} onChange={(quantity) => set({ quantity })} placeholder="tCO₂e" testid={`${tid}-qty`} /><Unit>tCO₂e</Unit></>;

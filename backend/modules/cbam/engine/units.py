@@ -24,3 +24,25 @@ def per_activity_unit(value: float, table: dict, unit: str | None, activity_unit
 
 # unit of an own electricity emission factor -> factor to tCO2 per MWh
 EF_ELECTRICITY = {"tCO2/MWh": 1.0, "kgCO2/MWh": 1e-3, "kgCO2/kWh": 1.0, "gCO2/kWh": 1e-3}
+
+
+# Units a quantity may be entered in -> factor to the unit the calculation uses (t, MWh, TJ).
+MASS = {"t": 1.0, "kg": 1e-3, "g": 1e-6}
+ELECTRICITY = {"MWh": 1.0, "kWh": 1e-3, "GWh": 1e3}
+HEAT = {"TJ": 1.0, "GJ": 1e-3, "MJ": 1e-6, "MWh": 0.0036}
+MASS_TYPES = ("raw_material", "intermediate_product", "precursor_product", "final_product", "co_product", "by_product")
+
+
+def quantity_table(io_type: str) -> dict | None:
+    """The unit table of an input or output type. None when the quantity has one fixed unit."""
+    return MASS if io_type in MASS_TYPES else ELECTRICITY if io_type == "electricity" else HEAT if io_type == "heat" else None
+
+
+def in_base_unit(io: dict) -> dict:
+    """The row with its quantity (and any quantity used outside the route) in the unit the calculation uses."""
+    table = quantity_table(io.get("type"))
+    factor = table.get(io.get("unit"), 1.0) if table else 1.0
+    if factor == 1.0:
+        return io
+    scaled = {k: float(io[k]) * factor for k in ("quantity", "outside_quantity") if io.get(k) not in (None, "")}
+    return {**io, **scaled, "unit": next(iter(table))}

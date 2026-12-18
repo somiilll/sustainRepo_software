@@ -52,7 +52,7 @@ function DataRows({ title, types, isInput, items, products, processes, streams, 
           : (
             <Row label={rowLabel(io, types, products)} kind={types[io.type]} tid={tid}>
               <QuantityFields io={io} set={setRow(io)} optional={!isInput && io.type === "intermediate_product" && io.use_scope !== "partial"} stock={isInput} tid={tid} />
-              <UseGhgQuantity group={groups[0]} pct={io.allocation_pct} units={[io.type === "heat" ? "TJ" : "MWh"]} onUse={({ quantity, quantity_source }) => setRow(io)({ quantity, quantity_source })} tid={tid} />
+              <UseGhgQuantity group={groups[0]} pct={io.allocation_pct} units={[io.type === "heat" ? "TJ" : "MWh"]} onUse={({ quantity, quantity_source }) => setRow(io)({ quantity, quantity_source, unit: io.type === "heat" ? "TJ" : "MWh" })} tid={tid} />
             </Row>
           );
         return (

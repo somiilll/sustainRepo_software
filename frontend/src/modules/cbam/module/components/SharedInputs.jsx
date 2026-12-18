@@ -1,7 +1,10 @@
 import { fmt } from "../api";
 import { isSharedInput } from "./allocation";
-import { Num } from "./QuantityFields";
+import { GhgTag, Num } from "./QuantityFields";
+import { totalOf } from "./logItems";
 import { ProcessSection } from "./ProcessSection";
+
+const fromLog = (doc, id, total) => (doc.activity_logs ?? []).some((l) => l.key === `shared:${id}` && totalOf(l.values) != null && totalOf(l.values) === Number(total));
 
 /** Raw materials and bought precursors with an allocation are asked once for the run. Each process gets its allocation % of the total. */
 export function SharedInputs({ doc, upd }) {
@@ -24,6 +27,7 @@ export function SharedInputs({ doc, upd }) {
             <span className="w-56 truncate text-sm font-medium">{g.name}</span>
             <Num value={total} onChange={(v) => setTotal(g.id, v)} placeholder="Total" testid={`shared-${g.id}-total`} />
             <span className="text-xs text-ink-soft">t</span>
+            <GhgTag source={fromLog(doc, g.id, total) ? "log" : ""} />
             <span className="text-xs text-slate-500">{g.parts.map((x) => `${x.process} ${x.pct}%${total ? ` = ${fmt.n((total * x.pct) / 100, 3)} t` : ""}`).join(" · ")}</span>
           </div>
         );

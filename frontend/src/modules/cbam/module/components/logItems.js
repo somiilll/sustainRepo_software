@@ -1,9 +1,10 @@
-import { IN_TYPES, OUT_TYPES, rowLabel } from "./processIo";
+import { IN_TYPES, OUT_TYPES, UNITS, rowLabel, unitsOf, QTY_UNITS } from "./processIo";
 import { isDerivedInput, isSharedInput } from "./allocation";
 
 export const FREQUENCIES = { monthly: "Monthly", quarterly: "Quarterly", annual: "Annual" };
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const UNIT_OF = { electricity: "MWh", heat: "TJ", waste_gas: "TJ", flaring: "Nm³", process_emissions: "tCO₂e" };
+const TJ_PER = { TJ: 1, GJ: 1e-3, MWh: 0.0036 };
 
 export function periodsOf(frequency, year) {
   if (frequency === "monthly") return MONTHS.map((label, i) => ({ key: `${year}-${String(i + 1).padStart(2, "0")}`, label }));
@@ -35,11 +36,16 @@ export function logItems(doc) {
         } else if (io.type === "fuel") {
           for (const fuel of io.fuels ?? []) {
             items.push({ key: `fuel:${io.id}:${fuel}`, label: fuel, group: p.name, unit: io.data?.[fuel]?.unit ?? "t",
-              apply: (d, total) => setRow(d, p.id, key, io.id, { data: { ...io.data, [fuel]: { ...io.data?.[fuel], quantity: total, quantity_source: "" } } }) });
+              units: UNITS, apply: (d, total, unit) => setRow(d, p.id, key, io.id, { data: { ...io.data, [fuel]: { ...io.data?.[fuel], quantity: total, unit: unit ?? io.data?.[fuel]?.unit, quantity_source: "log" } } }) });
           }
         } else {
-          items.push({ key: `row:${io.id}`, label: `${rowLabel(io, types, doc.products)}${isInput ? "" : " (output)"}`, group: p.name, unit: UNIT_OF[io.type] ?? "t",
-            apply: (d, total) => setRow(d, p.id, key, io.id, { quantity: total, quantity_source: "", stock: undefined }) });
+          const wasteGas = io.type === "waste_gas";
+          const units = wasteGas ? QTY_UNITS.wasteGas : unitsOf(io.type);
+          const patch = (total, unit) => (wasteGas
+            ? { quantity: total === "" ? "" : total * TJ_PER[unit ?? "TJ"], energy_value: total, wg_unit: unit ?? "TJ", volume_nm3: undefined, ncv_mj_nm3: undefined }
+            : { quantity: total, ...(units ? { unit: unit ?? units[0] } : {}) });
+          items.push({ key: `row:${io.id}`, label: `${rowLabel(io, types, doc.products)}${isInput ? "" : " (output)"}`, group: p.name, unit: (wasteGas ? io.wg_unit : io.unit) ?? UNIT_OF[io.type] ?? "t", units,
+            apply: (d, total, unit) => setRow(d, p.id, key, io.id, { ...patch(total, unit), quantity_source: "log", stock: undefined }) });
         }
       }
     }

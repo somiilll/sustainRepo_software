@@ -472,3 +472,17 @@ def test_single_user_intermediate_ignores_stale_allocation():
     inst = {"products": [{"id": "cs", "name": "Crude steel", "cn_code": "72071111"}],
             "processes": [{"id": "p1", "name": "Rolling", "inputs": [{"id": "i1", "type": "intermediate_product", "product_id": "cs", "tracking": "allocation", "allocation_pct": 30}]}]}
     assert model._allocation_warnings(inst["processes"], {p["id"]: p for p in inst["products"]}) == {}
+
+
+def test_quantities_in_other_units_are_converted_before_the_calculation():
+    inst = {"country": "India", "products": [{"id": "ore", "name": "Ore", "cn_code": ""}, {"id": "st", "name": "Steel", "cn_code": "72071111"}],
+            "processes": [{"id": "p1", "name": "BF", "inputs": [
+                {"id": "i1", "type": "raw_material", "product_id": "ore", "carbon_pct": 100, "quantity": "2000", "unit": "kg"},
+                {"id": "i2", "type": "electricity", "quantity": "5000", "unit": "kWh", "source": "private", "ef": 1, "ef_source": "own"},
+                {"id": "i3", "type": "heat", "quantity": "2000", "unit": "GJ", "ef": 10}],
+                "outputs": [{"id": "o1", "type": "final_product", "product_id": "st", "quantity": "500", "unit": "kg"}]}]}
+    out = model.derive(inst)
+    assert out["source_streams"][0]["months"][0]["qty"] == pytest.approx(2.0) and out["source_streams"][0]["unit"] == "t"
+    proc = out["processes"][0]
+    assert proc["el_mwh"] == pytest.approx(5.0) and proc["activity_level_t"] == pytest.approx(0.5)
+    assert inst["processes"][0]["inputs"][0]["quantity"] == "2000"

@@ -12,7 +12,11 @@ export const PRECURSOR_SOURCES = {
   self_route: "Self produced within this production route", self_separate: "Self produced using separate production route", purchased: "Purchased from a supplier",
 };
 export const ELECTRICITY_SOURCES = { grid: "Grid (Received from Grid)", private: "Private Supplier (Provided by directly connected installation)" };
-export const UNITS = ["t", "kg", "L", "kl", "m3", "Nm3"];
+export const UNITS = ["t", "kg", "g", "L", "kl", "m3", "Nm3"];
+export const QTY_UNITS = { mass: ["t", "kg", "g"], electricity: ["MWh", "kWh", "GWh"], heat: ["TJ", "GJ", "MJ", "MWh"], wasteGas: ["TJ", "GJ", "MWh"] };
+const MASS_TYPES = ["raw_material", "intermediate_product", "precursor_product", "final_product", "co_product", "by_product"];
+/** Units a quantity of this input or output may be entered in. The first is the one the calculation uses. */
+export const unitsOf = (type) => (MASS_TYPES.includes(type) ? QTY_UNITS.mass : QTY_UNITS[type] ?? null);
 export const TIER_TONE = { none: "amber", custom: "purple", user: "gray", library: "blue" };
 export const newRow = (type, uid) => ({ id: uid(), type });
 
