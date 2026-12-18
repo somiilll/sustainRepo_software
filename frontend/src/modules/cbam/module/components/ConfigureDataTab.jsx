@@ -18,7 +18,6 @@ export function ConfigureDataTab({ doc, upd }) {
   );
   const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
   return [
-    <p key="intro" className="mb-5 mt-4 text-sm text-slate-500" data-testid="configure-intro">Choose how each input is measured and where its emission data comes from. Quantities are entered in Activity Data.</p>,
     ...configurable.map(({ p, index, inputs, outputs }) => (
     <ProcessSection key={p.id} title={p.name} index={index} tid={`configure-${index}`}
       subtitle={[inputs.length && plural(inputs.length, "input"), outputs.length && plural(outputs.length, "output")].filter(Boolean).join(" · ")}>

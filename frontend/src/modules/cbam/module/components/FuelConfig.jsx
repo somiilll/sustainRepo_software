@@ -58,7 +58,7 @@ function OwnParameters({ d, method, set, tid }) {
 
 function FuelParameters({ fuel, d, own, custom, method, set, tid }) {
   return (
-    <ConfigField label={fuel} hint={custom ? "Custom fuel: enter its own parameters" : own ? "Own parameters" : "Factor from IPCC / DEFRA"}>
+    <ConfigField label={fuel} hint={custom ? "Custom fuel: enter its own parameters" : own ? "Own parameters" : undefined}>
       <div className="flex flex-wrap items-end gap-x-5 gap-y-3" data-testid={`${tid}-fuel-${fuel}`}>
         {(own || custom) && <OwnParameters d={d} method={method} set={set} tid={`${tid}-${fuel}`} />}
         {(own || custom) && (
