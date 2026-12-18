@@ -101,7 +101,7 @@ export function ProductsTab({ doc, upd }) {
     && (!q || p.name.toLowerCase().replace(/\s/g, "").includes(q) || (p.cn_code || "").includes(q))), [doc.products, kind, q]);
   return (
     <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_21rem]">
-      <section className={`${CARD} overflow-hidden`} data-testid="products-card">
+      <section className={CARD} data-testid="products-card">
         <div className="flex items-start justify-between gap-4 p-7 pb-5">
           <div>
             <h3 className="text-2xl font-semibold text-slate-900">Products</h3>

@@ -10,7 +10,7 @@ import { routesOf } from "./routes";
 function IoSection({ title, types, isInput, items, products, onChange, onAddProduct, index }) {
   const key = isInput ? "inputs" : "outputs";
   return (
-    <section className={`${CARD} overflow-hidden`} data-testid={`${key}-section-${index}`}>
+    <section className={CARD} data-testid={`${key}-section-${index}`}>
       <div className="p-6 pb-5">
         <h4 className="mb-4 text-xl font-semibold text-slate-900">{title}</h4>
         <div className="flex flex-wrap gap-2.5">
@@ -21,7 +21,7 @@ function IoSection({ title, types, isInput, items, products, onChange, onAddProd
         </div>
       </div>
       {!!items.length && (
-        <div className="divide-y divide-slate-100 border-t border-slate-100 bg-slate-50/50 px-6">
+        <div className="divide-y divide-slate-100 rounded-b-2xl border-t border-slate-100 bg-slate-50/50 px-6">
           {items.map((io, i) => (
             <ProcessIoRow key={io.id} io={io} label={types[io.type]} isInput={isInput} products={products} tid={`${key}-${index}-${i}`} onAddProduct={onAddProduct}
               onChange={(row) => onChange({ [key]: items.map((x) => (x.id === io.id ? row : x)) })} onDelete={() => onChange({ [key]: items.filter((x) => x.id !== io.id) })} />
