@@ -466,3 +466,11 @@ def test_joint_process_is_blocked_by_a_product_used_outside_the_route():
     d = {"joint_process": True, "products": PRODUCTS, "processes": [{"outputs": [part]}]}
     assert joint_status(d)["active"] is False and joint_status(d)["blockers"]
     assert joint_status({**d, "processes": [{"outputs": [{**part, "use_scope": "route"}]}]})["active"] is True
+
+
+def test_raw_material_reported_as_cbam_good_becomes_precursor_with_country():
+    inst = {"country": "India", "products": [{"id": "ore", "name": "Ore", "cn_code": "26011200"}, {"id": "pi", "name": "Pig", "cn_code": "72011011"}],
+            "processes": [{"id": "p1", "name": "BF", "inputs": [{"id": "i1", "type": "raw_material", "product_id": "ore", "rm_method": "cbam", "data_basis": "default", "quantity": "100"}],
+                           "outputs": [{"id": "o1", "type": "final_product", "product_id": "pi", "quantity": "90"}]}]}
+    out = model.derive(inst)
+    assert out["precursors"][0]["cn_code"] == "26011200" and out["precursors"][0]["country"] == "India" and out["source_streams"] == []

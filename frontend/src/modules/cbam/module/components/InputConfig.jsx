@@ -10,16 +10,17 @@ import { allocationStatus, isSharedIntermediate } from "./allocation";
 
 const PRECURSORS = ["intermediate_product", "precursor_product"];
 const ELECTRICITY_EF_UNITS = { "tCO2/MWh": "tCO₂e/MWh", "kgCO2/MWh": "kgCO₂e/MWh", "kgCO2/kWh": "kgCO₂e/kWh", "gCO2/kWh": "gCO₂e/kWh" };
-const ELECTRICITY_FACTORS = { cea: "CEA", own: "Own" };
+const ELECTRICITY_FACTORS = { cea: "Default EF", own: "Custom EF" };
 const RAW_MATERIAL_METHODS = { carbon: "Carbon content", ef: "Emission factor" };
-const PRECURSOR_DATA = { verified: "Supplier's verified data", default: "Default value" };
+const PRECURSOR_DATA = { verified: "Supplier's Verified Data", default: "CBAM Default Value" };
+const isCbamGood = (cn) => Boolean(cn) && !String(cn).replace(/\D/g, "").startsWith("7204");
 
 export const isPurchasedPrecursor = (io) => PRECURSORS.includes(io.type) && (io.sources ?? []).includes("purchased");
 export const needsConfig = (io, processes) => TRACKED.includes(io.type) || io.type === "raw_material" || isPurchasedPrecursor(io) || isSharedIntermediate(io, processes);
 
 function ElectricityFactor({ io, set, tid }) {
   return (
-    <ConfigField label="Emission factor" hint="Used to convert consumption to emissions">
+    <ConfigField label="Emission factor" hint="Default EF is the national grid factor (CEA for India). Custom EF is your supplier's factor, for a directly connected plant or a qualifying PPA">
       <Segmented value={io.ef_source} options={ELECTRICITY_FACTORS} tid={`${tid}-ef-source`} onChange={(ef_source) => set({ ef_source, ef: "" })} />
       {io.ef_source === "own" && (
         <>
@@ -33,10 +34,9 @@ function ElectricityFactor({ io, set, tid }) {
   );
 }
 
-function PrecursorData({ io, set, products, status, tid }) {
+function EmissionData({ io, set, cn, tid }) {
   return (
-    <ConfigCard icon={PackageCheck} title={rowLabel(io, IN_TYPES, products)} hint="Purchased from a supplier" tid={`${tid}-precursor`}>
-      <TrackingBlock io={io} set={set} status={status} tid={tid} />
+    <>
       <ConfigField label="Emission data" hint="Where the embedded emissions come from">
         <Segmented value={io.data_basis} options={PRECURSOR_DATA} tid={`${tid}-data-basis`} onChange={(data_basis) => set({ data_basis })} />
         {io.data_basis === "verified" && (
@@ -46,12 +46,22 @@ function PrecursorData({ io, set, products, status, tid }) {
             <Num value={io.sefa} onChange={(sefa) => set({ sefa })} placeholder="SEFA tCO₂e/t" w="w-36" testid={`${tid}-sefa`} />
           </>
         )}
+        {io.data_basis !== "verified" && cn && <span className="text-sm text-slate-500" data-testid={`${tid}-default-hint`}>Default value for CN {cn}, supplier in the installation's country</span>}
       </ConfigField>
       {io.data_basis === "verified" && (
-        <ConfigField label="Carbon content (optional)" hint="Carbon that comes in with this precursor counts in the direct emissions mass balance">
+        <ConfigField label="Carbon content (optional)" hint="Carbon that comes in with this material counts in the direct emissions mass balance">
           <PercentInput value={io.carbon_pct} onChange={(carbon_pct) => set({ carbon_pct })} tid={`${tid}-carbon`} />
         </ConfigField>
       )}
+    </>
+  );
+}
+
+function PrecursorData({ io, set, products, status, tid }) {
+  return (
+    <ConfigCard icon={PackageCheck} title={rowLabel(io, IN_TYPES, products)} hint="Purchased from a supplier" tid={`${tid}-precursor`}>
+      <TrackingBlock io={io} set={set} status={status} tid={tid} />
+      <EmissionData io={io} set={set} cn={products.find((p) => p.id === io.product_id)?.cn_code} tid={tid} />
     </ConfigCard>
   );
 }
@@ -60,12 +70,14 @@ const percentOf = (io) => io.carbon_pct ?? (io.carbon_content === undefined || i
 
 function RawMaterial({ io, set, products, status, tid }) {
   const method = io.rm_method ?? "carbon";
+  const cn = products.find((p) => p.id === io.product_id)?.cn_code;
+  const methods = isCbamGood(cn) ? { ...RAW_MATERIAL_METHODS, cbam: "CBAM good" } : RAW_MATERIAL_METHODS;
   return (
     <ConfigCard icon={Boxes} title={rowLabel(io, IN_TYPES, products)} hint="Raw material" tid={`${tid}-raw-material`}>
       <TrackingBlock io={io} set={set} status={status} tid={tid} />
       <ConfigField label="Emissions are worked out from" hint="Leave the value empty if the material has no carbon">
-        <Segmented value={method} options={RAW_MATERIAL_METHODS} tid={`${tid}-rm-method`} onChange={(rm_method) => set({ rm_method })} />
-        {method === "carbon"
+        <Segmented value={method} options={methods} tid={`${tid}-rm-method`} onChange={(rm_method) => set({ rm_method, ...(rm_method === "cbam" && !io.data_basis ? { data_basis: "default" } : {}) })} />
+        {method === "cbam" ? null : method === "carbon"
           ? <PercentInput value={percentOf(io)} onChange={(carbon_pct) => set({ carbon_pct, carbon_content: "" })} tid={`${tid}-carbon`} />
           : (
             <>
@@ -74,6 +86,7 @@ function RawMaterial({ io, set, products, status, tid }) {
             </>
           )}
       </ConfigField>
+      {method === "cbam" && <EmissionData io={io} set={set} cn={cn} tid={tid} />}
     </ConfigCard>
   );
 }

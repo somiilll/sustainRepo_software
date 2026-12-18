@@ -137,29 +137,35 @@ def _carbon_balance_warnings(proc_id: str, streams: list[dict]) -> list[str]:
     return []
 
 
+def _cbam_raw(i: dict) -> bool:
+    """A raw material the user reports as a CBAM good (for example iron ore agglomerates): it follows the bought-precursor rules."""
+    return i.get("type") == "raw_material" and i.get("rm_method") == "cbam"
+
+
 def _purchased_carbon_stream(proc_id: str, i: dict, products: dict) -> dict | None:
     """Carbon that comes in with a bought precursor whose supplier gave verified data counts in the mass balance as well as its embedded emissions."""
     carbon = _num_or_none(i.get("carbon_pct"))
-    if carbon is None or "purchased" not in (i.get("sources") or []) or i.get("data_basis") != "verified":
+    if carbon is None or ("purchased" not in (i.get("sources") or []) and not _cbam_raw(i)) or i.get("data_basis") != "verified":
         return None
     name = (products.get(i.get("product_id")) or {}).get("name") or "Precursor"
     return {"id": f"{i['id']}:carbon", "process_id": proc_id, "name": f"{name} (carbon)", "kind": "mass_balance", "unit": "t", "carbon_content": carbon / 100,
             "derived": True, "months": [{"month": "annual", "qty": _num(i.get("quantity"))}]}
 
 
-def _precursor(proc_id: str, i: dict, products: dict, producer: dict, warns: list[str]) -> dict | None:
+def _precursor(proc_id: str, i: dict, products: dict, producer: dict, warns: list[str], country: str = "") -> dict | None:
     """A product used as input. One made by another process of this installation links to that process, unless the user says it is bought; any other uses the default value."""
     prod = products[i["product_id"]]
     if not prod.get("cn_code"):
         warns.append(f"Product '{prod.get('name')}' has no CN code. It is counted as 0.")
         return None
     row = {"id": i["id"], "process_id": proc_id, "name": prod.get("name"), "cn_code": prod["cn_code"], "mass_t": _num(i.get("quantity")),
-           "basis": "default", "country": "", "derived": True, "bubble": bool(i.get("bubble"))}
+           "basis": "default", "country": country or "", "derived": True, "bubble": bool(i.get("bubble"))}
     sources = i.get("sources") or []
+    bought = "purchased" in sources or _cbam_raw(i)
     made_here = not sources or any(x.startswith("self") for x in sources)
     if made_here and producer.get(prod["id"]) not in (None, proc_id):
         row["internal_from"] = producer[prod["id"]]
-    elif "purchased" in sources and i.get("data_basis") == "verified":
+    elif bought and i.get("data_basis") == "verified":
         row.update(basis="verified", see_direct=_num(i.get("see_direct")), see_indirect=_num(i.get("see_indirect")), sefa=_num(i.get("sefa")))
     return row
 
@@ -305,10 +311,10 @@ def derive(inst: dict, grid_ef: dict | None = None) -> dict:
             kind = i.get("type")
             if kind == "fuel":
                 streams.extend(_fuel_streams(proc["id"], i, warns))
-            elif kind == "raw_material":
+            elif kind == "raw_material" and not _cbam_raw(i):
                 streams.extend(filter(None, [_raw_material_stream(proc["id"], i, products)]))
-            elif kind in PRECURSOR_INPUTS and i.get("product_id") in products:
-                row = _precursor(proc["id"], i, products, producer, warns)
+            elif (kind in PRECURSOR_INPUTS or _cbam_raw(i)) and i.get("product_id") in products:
+                row = _precursor(proc["id"], i, products, producer, warns, inst.get("country"))
                 if row:
                     precursors.append(row)
                 streams.extend(filter(None, [_purchased_carbon_stream(proc["id"], i, products)]))
