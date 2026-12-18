@@ -15,6 +15,7 @@ import { RefreshStructure } from "../components/RefreshStructure";
 import { SteelDataTab } from "../components/SteelDataTab";
 import { GoodsTable } from "../components/GoodsTable";
 import { ResultsOverview } from "../components/ResultsOverview";
+import { StepTabs } from "../components/StepTabs";
 import { routeProblems } from "../components/routes";
 import { ProductionRouteTab } from "../components/ProductionRouteTab";
 import { Badge, ChartCard, ErrorNote, Field, FormSection, KpiCard, Loading, Modal, Segmented, Trace, useToast } from "../../ui";
@@ -57,7 +58,7 @@ export default function InstallationDetail({ mode = "installation" }) {
         </>} />
 
       <div className="space-y-5 pt-6">
-        <div className="overflow-x-auto"><Segmented pill value={tab} onChange={setTab} options={TABS[mode].map((t) => ({ value: t, label: t }))} /></div>
+        {mode === "run" ? <StepTabs steps={TABS.run} value={tab} onChange={setTab} /> : <div className="overflow-x-auto"><Segmented pill value={tab} onChange={setTab} options={TABS[mode].map((t) => ({ value: t, label: t }))} /></div>}
 
         {tab === "Products" && <ProductsTab doc={doc} upd={upd} />}
         {tab === "Processes" && <ProcessesTab doc={doc} upd={upd} setTab={setTab} />}
