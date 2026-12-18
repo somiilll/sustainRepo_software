@@ -184,7 +184,7 @@ function RequestDrawer({ r, link, onClose, onReview, onRemind, busy }
               <div className="space-y-3 border-t border-line pt-4">
                 <Field label="Review note" hint="Sent to the supplier when you ask for completion or reject"><textarea className="input h-16" value={note} onChange={(e) => setNote(e.target.value)} /></Field>
                 <div className="flex flex-wrap gap-2">
-                  <button className="btn-primary" disabled={busy} onClick={() => onReview("accept", note)}>Accept & apply to {r.import_line_ids.length} line(s)</button>
+                  <button className="btn-primary" disabled={busy} onClick={() => onReview("accept", note)}>Accept Data</button>
                   <button className="btn-outline rounded-full" disabled={busy} onClick={() => onReview("complete", note)}><RotateCcw size={14} /> Needs completion</button>
                   <button className="btn-outline rounded-full text-red-600" disabled={busy} onClick={() => onReview("reject", note)}>Reject</button>
                 </div>
