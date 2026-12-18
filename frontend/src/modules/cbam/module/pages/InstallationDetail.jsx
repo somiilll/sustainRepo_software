@@ -14,6 +14,7 @@ import { ConfigureDataTab } from "../components/ConfigureDataTab";
 import { RefreshStructure } from "../components/RefreshStructure";
 import { SteelDataTab } from "../components/SteelDataTab";
 import { GoodsTable } from "../components/GoodsTable";
+import { ResultsOverview } from "../components/ResultsOverview";
 import { routeProblems } from "../components/routes";
 import { ProductionRouteTab } from "../components/ProductionRouteTab";
 import { Badge, ChartCard, ErrorNote, Field, FormSection, KpiCard, Loading, Modal, Segmented, Trace, useToast } from "../../ui";
@@ -93,8 +94,9 @@ export default function InstallationDetail({ mode = "installation" }) {
 
 function Results({ inst }) {
   const procs = (inst.results?.processes ?? []).filter((x) => !x.bubbled_into);
-  const [pid, setPid] = useState(procs[0]?.process_id);
-  const p = procs.find((x) => x.process_id === pid) ?? procs[0];
+  const [pid, setPid] = useState("overview");
+  const overview = pid === "overview";
+  const p = overview ? undefined : procs.find((x) => x.process_id === pid) ?? procs[0];
   const waterfall = useMemo(() => {
     if (!p?.attribution_steps) return [];
     const steps = p.attribution_steps.slice(0, -1).filter((s) => Math.abs(s.value) > 0.001);
@@ -102,8 +104,9 @@ function Results({ inst }) {
     return [...steps.map((s) => { const start = acc; acc += s.value; return { name: s.label.replace("Directly attributable emissions", "Direct emissions"), base: Math.min(start, acc), value: Math.abs(s.value), neg: s.value < 0 }; }),
       { name: "Attributed emissions", base: 0, value: p.attr_direct ?? 0, neg: false, total: true }];
   }, [p]);
-  if (!p) return <FormSection title="No processes" subtitle="Add a production process first."><span /></FormSection>;
-  const tabs = procs.length > 1 && <Segmented value={pid} onChange={setPid} options={procs.map((x) => ({ value: x.process_id, label: [x.name, ...(x.bubbled_from ?? []).map((b) => b.name)].join(" + ") }))} />;
+  if (!overview && !p) return <FormSection title="No processes" subtitle="Add a production process first."><span /></FormSection>;
+  const tabs = <div className="pt-3"><Segmented value={pid} onChange={setPid} options={[{ value: "overview", label: "Overview" }, ...procs.map((x) => ({ value: x.process_id, label: [x.name, ...(x.bubbled_from ?? []).map((b) => b.name)].join(" + ") }))]} /></div>;
+  if (overview) return <div className="space-y-5">{tabs}<ResultsOverview inst={inst} /></div>;
   if (p.error) return <div className="space-y-5">{tabs}<ErrorNote error={p.error} /></div>;
   if (p.utility) return (
     <div className="space-y-5">
