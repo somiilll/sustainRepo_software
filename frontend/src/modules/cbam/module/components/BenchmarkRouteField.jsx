@@ -32,7 +32,7 @@ export function BenchmarkRouteField({ route, processes, products, onChange }) {
   if (!options.length) return null;
   return (
     <Field label={<LabelWithInfo text="Benchmark route" info="Used to pick the benchmark for your free allocation" />}>
-      <select className="input w-80" value={route.benchmark_route ?? ""} onChange={(e) => onChange({ benchmark_route: e.target.value })} data-testid="route-benchmark-route">
+      <select className="input w-72" value={route.benchmark_route ?? ""} onChange={(e) => onChange({ benchmark_route: e.target.value })} data-testid="route-benchmark-route">
         <option value="">Select how this route is made</option>
         {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
       </select>

@@ -15,11 +15,11 @@ import { ConfigureDataTab } from "../components/ConfigureDataTab";
 import { RefreshStructure } from "../components/RefreshStructure";
 import { SteelDataTab } from "../components/SteelDataTab";
 import { GoodsTable } from "../components/GoodsTable";
+import { ResultsNav } from "../components/ResultsNav";
 import { ResultsOverview } from "../components/ResultsOverview";
 import { compactT, processRows } from "../components/resultsOverview";
 import { Chip, Collapsible, VerdictStrip } from "../components/ResultsBits";
 import { StepTabs } from "../components/StepTabs";
-import { ActivityRail } from "../components/ActivityRail";
 import { routeProblems, routesOf } from "../components/routes";
 import { InstallTabs } from "../components/InstallationUi";
 import { ProductionRouteTab } from "../components/ProductionRouteTab";
@@ -110,8 +110,8 @@ function Results({ inst }) {
   const nav = procs.map((x) => ({ id: x.process_id, name: [x.name, ...(x.bubbled_from ?? []).map((b) => b.name)].join(" + "), subtitle: x.utility ? "Energy only" : x.error ? "Needs data" : `${fmt.n(x.see, 3)} tCO₂e/t`, done: null, badge: statusBadge(x) }));
   const overview = { id: "overview", avatar: <LayoutDashboard size={16} />, title: "Overview", subtitle: "All processes compared", tid: "results-nav-overview" };
   return (
-    <div className="grid gap-5 pt-5 xl:grid-cols-[17rem_minmax(0,1fr)]" data-testid="results-layout">
-      <ActivityRail title="Results" shared={overview} processes={nav} selected={pid} onSelect={setPid} tidPrefix="results-nav" />
+    <div className="space-y-5 pt-5" data-testid="results-layout">
+      <ResultsNav overview={overview} processes={nav} selected={pid} onSelect={setPid} />
       <div className="min-w-0"><ResultsContent inst={inst} procs={procs} pid={pid} /></div>
     </div>
   );
