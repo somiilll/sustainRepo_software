@@ -296,7 +296,8 @@ def _derived_quantities(inst: dict) -> tuple[dict[str, float], dict[str, list[st
 
 def derive(inst: dict, grid_ef: dict | None = None) -> dict:
     """Return the processes, source_streams and precursors built from the product and input/output data."""
-    inst = {**inst, "processes": [{**p, **{k: [units.in_base_unit(x) for x in p[k]] for k in ("inputs", "outputs") if k in p}} for p in inst.get("processes", [])]}
+    inst = {**inst, "processes": [{**p, **{k: [units.in_base_unit(x) for x in p[k]] for k in ("inputs", "outputs") if k in p}} for p in inst.get("processes", [])],
+            "shared_quantities": units.shared_in_tonnes(inst.get("shared_quantities"), inst.get("shared_units"))}
     products = {p["id"]: p for p in inst.get("products", []) if p.get("id")}
     producer = {o["product_id"]: p["id"] for p in reversed(inst.get("processes", [])) for o in p.get("outputs") or []
                 if o.get("product_id") and o.get("type") in GOODS}

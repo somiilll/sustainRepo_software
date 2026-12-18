@@ -7,6 +7,7 @@ import { IN_TYPES, rowLabel } from "./processIo";
 import { TRACKED } from "./ghgMatch";
 import { TrackingBlock } from "./TrackingBlock";
 import { allocationStatus, isSharedIntermediate } from "./allocation";
+import { WasteGasConfig } from "./WasteGasConfig";
 
 const PRECURSORS = ["intermediate_product", "precursor_product"];
 const ELECTRICITY_EF_UNITS = { "tCO2/MWh": "tCO₂e/MWh", "kgCO2/MWh": "kgCO₂e/MWh", "kgCO2/kWh": "kgCO₂e/kWh", "gCO2/kWh": "gCO₂e/kWh" };
@@ -16,7 +17,7 @@ const PRECURSOR_DATA = { verified: "Supplier's Verified Data", default: "CBAM De
 const isCbamGood = (cn) => Boolean(cn) && !String(cn).replace(/\D/g, "").startsWith("7204");
 
 export const isPurchasedPrecursor = (io) => PRECURSORS.includes(io.type) && (io.sources ?? []).includes("purchased");
-export const needsConfig = (io, processes) => TRACKED.includes(io.type) || io.type === "raw_material" || isPurchasedPrecursor(io) || isSharedIntermediate(io, processes);
+export const needsConfig = (io, processes) => TRACKED.includes(io.type) || io.type === "waste_gas" || io.type === "raw_material" || isPurchasedPrecursor(io) || isSharedIntermediate(io, processes);
 
 function ElectricityFactor({ io, set, tid }) {
   return (
@@ -103,6 +104,7 @@ export function InputConfig({ io, set, products, processes, tid }) {
       </ConfigCard>
     );
   }
+  if (io.type === "waste_gas") return <WasteGasConfig io={io} set={set} products={products} tid={tid} />;
   if (io.type === "raw_material") return <RawMaterial io={io} set={set} products={products} status={status} tid={tid} />;
   if (isPurchasedPrecursor(io)) return <PrecursorData io={io} set={set} products={products} status={status} tid={tid} />;
   return (

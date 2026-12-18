@@ -31,8 +31,8 @@ export function logItems(doc) {
         if (isInput && (isDerivedInput(io, doc.processes) || (isSharedInput(io) && sharedSeen.has(io.product_id)))) continue;
         if (isInput && isSharedInput(io)) {
           sharedSeen.add(io.product_id);
-          items.push({ key: `shared:${io.product_id}`, label: rowLabel(io, types, doc.products), group: "Shared inputs", unit: "t",
-            apply: (d, total) => ({ shared_quantities: { ...d.shared_quantities, [io.product_id]: total } }) });
+          items.push({ key: `shared:${io.product_id}`, label: rowLabel(io, types, doc.products), group: "Shared inputs", unit: doc.shared_units?.[io.product_id] ?? "t", units: QTY_UNITS.mass,
+            apply: (d, total, unit) => ({ shared_quantities: { ...d.shared_quantities, [io.product_id]: total }, shared_units: { ...d.shared_units, [io.product_id]: unit ?? "t" } }) });
         } else if (io.type === "fuel") {
           for (const fuel of io.fuels ?? []) {
             items.push({ key: `fuel:${io.id}:${fuel}`, label: fuel, group: p.name, unit: io.data?.[fuel]?.unit ?? "t",

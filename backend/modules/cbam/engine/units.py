@@ -46,3 +46,8 @@ def in_base_unit(io: dict) -> dict:
         return io
     scaled = {k: float(io[k]) * factor for k in ("quantity", "outside_quantity") if io.get(k) not in (None, "")}
     return {**io, **scaled, "unit": next(iter(table))}
+
+
+def shared_in_tonnes(quantities: dict | None, unit_of: dict | None) -> dict:
+    """Run-level totals of shared inputs in tonnes, whatever unit each was entered in."""
+    return {k: (float(v) * MASS.get((unit_of or {}).get(k), 1.0) if v not in (None, "") else v) for k, v in (quantities or {}).items()}

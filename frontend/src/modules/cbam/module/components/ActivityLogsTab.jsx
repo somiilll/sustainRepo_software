@@ -9,28 +9,60 @@ import { FREQUENCIES, logItems, periodsOf, totalOf } from "./logItems";
 const LABEL = "mb-1.5 block text-xs font-medium uppercase tracking-wide text-stone-500";
 const GRID = { monthly: "grid-cols-3 sm:grid-cols-4", quarterly: "grid-cols-2 sm:grid-cols-4", annual: "grid-cols-1" };
 
-function AddLogModal({ free, onClose, onAdd }) {
+/** The unit, the period boxes and the total of one log. `period` limits it to a single period. */
+function LogGrid({ frequency, year, item, values, setValues, unit, setUnit, period }) {
+  const periods = periodsOf(frequency, year).filter((p) => !period || p.key === period);
+  const total = totalOf(values);
+  const single = periods.length === 1 && !!period;
+  return (
+    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-testid="log-grid">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <span className="text-sm text-stone-500">{item.group} · {year}</span>
+        <span className="flex items-center gap-3">
+          {item.units && <UnitSelect value={unit} options={item.units} onChange={setUnit} tid="log-unit" />}
+          {!single && <span className="text-sm text-stone-500">Total <b className="text-lg text-emerald-950" data-testid="log-entry-total">{total == null ? "–" : total.toLocaleString("en-GB", { maximumFractionDigits: 4 })}</b> {unit}</span>}
+        </span>
+      </div>
+      <div className={`grid gap-3 ${single ? "grid-cols-1" : GRID[frequency]}`}>
+        {periods.map((pd) => (
+          <label key={pd.key} className="block">
+            <span className={LABEL}>{single ? `Quantity (${unit})` : pd.label}</span>
+            <Num w="w-full" value={values[pd.key]} onChange={(v) => setValues({ ...values, [pd.key]: v })} placeholder={unit} testid={`log-${pd.key}`} />
+          </label>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** One form to start a log: the frequency and item, then the period data. Nothing is created until Save. */
+function NewLogModal({ free, year, onClose, onSave }) {
   const [frequency, setFrequency] = useState("monthly");
   const [pick, setPick] = useState("");
+  const [values, setValues] = useState({});
+  const item = free.find((i) => i.key === pick);
+  const [unit, setUnit] = useState("");
   const groups = [...new Set(free.map((i) => i.group))];
+  const choose = (key) => { setPick(key); setUnit(free.find((i) => i.key === key)?.unit ?? ""); setValues({}); };
   return (
     <Modal title="Add data log" onClose={onClose} wide={false}>
       <div className="space-y-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <div>
           <span className={LABEL}>Reporting frequency</span>
-          <Segmented pill value={frequency} onChange={setFrequency} options={Object.entries(FREQUENCIES).map(([value, label]) => ({ value, label }))} />
+          <Segmented pill value={frequency} onChange={(f) => { setFrequency(f); setValues({}); }} options={Object.entries(FREQUENCIES).map(([value, label]) => ({ value, label }))} />
         </div>
         <label className="block">
           <span className={LABEL}>Item</span>
-          <select className="input" value={pick} onChange={(e) => setPick(e.target.value)} data-testid="log-item-select">
+          <select className="input" value={pick} onChange={(e) => choose(e.target.value)} data-testid="log-item-select">
             <option value="">Select electricity, fuel, raw material…</option>
-            {groups.map((g) => <optgroup key={g} label={g}>{free.filter((i) => i.group === g).map((i) => <option key={i.key} value={i.key}>{i.label} ({i.unit})</option>)}</optgroup>)}
+            {groups.map((g) => <optgroup key={g} label={g}>{free.filter((i) => i.group === g).map((i) => <option key={i.key} value={i.key}>{i.label}</option>)}</optgroup>)}
           </select>
         </label>
       </div>
+      {item && <LogGrid frequency={frequency} year={year} item={item} values={values} setValues={setValues} unit={unit} setUnit={setUnit} />}
       <div className="flex justify-end gap-3">
         <button className="btn-outline rounded-full" onClick={onClose}>Cancel</button>
-        <button className="btn-primary" disabled={!pick} onClick={() => onAdd(pick, frequency)} data-testid="log-add-btn">Add log</button>
+        <button className="btn-primary" disabled={!item || totalOf(values) == null} onClick={() => onSave(pick, frequency, values, unit)} data-testid="log-add-btn">Save</button>
       </div>
     </Modal>
   );
@@ -40,31 +72,11 @@ function EntryModal({ log, item, year, period, onClose, onSave, onRemove }) {
   const [values, setValues] = useState(log.values ?? {});
   const [unit, setUnit] = useState(log.unit ?? item.unit);
   const periods = periodsOf(log.frequency, year).filter((p) => !period || p.key === period);
-  const total = totalOf(values);
   const single = periods.length === 1 && !!period;
   const subtitle = single ? `${periods[0].label}${log.frequency === "annual" ? "" : ` ${year}`}` : FREQUENCIES[log.frequency];
   return (
     <Modal title={`${item.label} · ${subtitle}`} onClose={onClose} wide={false}>
-      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <div className="mb-4 flex items-baseline justify-between">
-          <span className="text-sm text-stone-500">{item.group} · {year}</span>
-          {!single && <span className="text-sm text-stone-500">Total <b className="text-lg text-emerald-950" data-testid="log-entry-total">{total == null ? "–" : total.toLocaleString("en-GB", { maximumFractionDigits: 4 })}</b> {unit}</span>}
-        </div>
-        {item.units && (
-          <label className="mb-4 flex items-center gap-3" data-testid="log-unit-field">
-            <span className={`${LABEL} mb-0`}>Unit</span>
-            <UnitSelect value={unit} options={item.units} onChange={setUnit} tid="log-unit" />
-          </label>
-        )}
-        <div className={`grid gap-3 ${single ? "grid-cols-1" : GRID[log.frequency]}`}>
-          {periods.map((pd) => (
-            <label key={pd.key} className="block">
-              <span className={LABEL}>{single ? `Quantity (${unit})` : pd.label}</span>
-              <Num w="w-full" value={values[pd.key]} onChange={(v) => setValues({ ...values, [pd.key]: v })} placeholder={unit} testid={`log-${pd.key}`} />
-            </label>
-          ))}
-        </div>
-      </div>
+      <LogGrid frequency={log.frequency} year={year} item={item} values={values} setValues={setValues} unit={unit} setUnit={setUnit} period={period} />
       <div className="flex items-center justify-end gap-3">
         {single
           ? <button className="mr-auto text-sm text-red-600 hover:underline" onClick={() => onSave({ ...values, [period]: "" }, unit)} data-testid="log-entry-clear">Clear entry</button>
@@ -129,11 +141,11 @@ export function ActivityLogsTab({ doc, upd, adding, setAdding }) {
   const free = items.filter((i) => !logs.some((l) => l.key === i.key));
   const open = logs.find((l) => l.key === openKey);
   const itemOf = (l) => items.find((i) => i.key === l.key);
-  const add = (key, frequency) => {
+  const create = (key, frequency, values, unit) => {
     const stamp = new Date().toISOString();
-    upd({ activity_logs: [...all, { key, frequency, values: {}, created_by: who, created_at: stamp, updated_by: who, updated_at: stamp }] });
+    const item = items.find((i) => i.key === key);
+    upd({ activity_logs: [...all, { key, frequency, values, unit, created_by: who, created_at: stamp, updated_by: who, updated_at: stamp }], ...item.apply(doc, totalOf(values) ?? "", unit) });
     setAdding(false);
-    setOpened({ key, period: null });
   };
   const save = (values, unit) => {
     const total = totalOf(values);
@@ -144,7 +156,7 @@ export function ActivityLogsTab({ doc, upd, adding, setAdding }) {
     <div className="flex flex-col gap-5" data-testid="activity-logs-tab">
       {!logs.length ? <Empty icon={<CalendarRange size={22} />} title="No data logs yet" body="Add a log to record electricity, fuel or raw material data period by period." />
         : Object.keys(FREQUENCIES).filter((f) => logs.some((l) => l.frequency === f)).map((f) => <Ledger key={f} frequency={f} rows={ledgerRows(logs, f, items, doc.reporting_year)} onOpen={(key, period) => setOpened({ key, period })} />)}
-      {adding && <AddLogModal free={free} onClose={() => setAdding(false)} onAdd={add} />}
+      {adding && <NewLogModal free={free} year={doc.reporting_year} onClose={() => setAdding(false)} onSave={create} />}
       {open && <EntryModal key={`${open.key}|${opened.period}`} log={open} item={itemOf(open)} year={doc.reporting_year} period={opened.period} onClose={() => setOpened(null)} onSave={save} onRemove={() => { upd({ activity_logs: all.filter((x) => x.key !== openKey) }); setOpened(null); }} />}
     </div>
   );

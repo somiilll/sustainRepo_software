@@ -35,7 +35,7 @@ export default function InstallationDetail({ mode = "installation" }) {
   const save = useMutation({
     mutationFn: (d) => api.put(`/installations/${id}`, {
       name: d.name, country: d.country, reporting_year: d.reporting_year, verification_status: d.verification_status, verifier: d.verifier,
-      carbon_price_paid: d.carbon_price_paid, products: d.products, processes: d.processes, routes: d.routes, shared_quantities: d.shared_quantities, activity_logs: d.activity_logs, steel_data: d.steel_data, route_mix: d.route_mix,
+      carbon_price_paid: d.carbon_price_paid, products: d.products, processes: d.processes, routes: d.routes, shared_quantities: d.shared_quantities, shared_units: d.shared_units, activity_logs: d.activity_logs, steel_data: d.steel_data, route_mix: d.route_mix,
     }),
     onSuccess: (r) => { qc.setQueryData(["installation", id], r); qc.invalidateQueries({ queryKey: [isRun ? "runs" : "installations"] }); toast("Saved"); },
     onError: (e) => toast(String((e ).message)),

@@ -1,6 +1,7 @@
 import { fmt } from "../api";
 import { isSharedInput } from "./allocation";
-import { GhgTag, Num } from "./QuantityFields";
+import { GhgTag, Num, UnitSelect } from "./QuantityFields";
+import { QTY_UNITS } from "./processIo";
 import { totalOf } from "./logItems";
 import { ProcessSection } from "./ProcessSection";
 
@@ -18,17 +19,19 @@ export function SharedInputs({ doc, upd }) {
   const shared = Object.values(groups);
   if (!shared.length) return null;
   const setTotal = (id, v) => upd({ shared_quantities: { ...doc.shared_quantities, [id]: v } });
+  const setUnit = (id, unit) => upd({ shared_units: { ...doc.shared_units, [id]: unit } });
   return (
     <ProcessSection title="Shared inputs" subtitle="Asked once for the run and split between processes by their allocation %" tid="activity-shared">
       {shared.map((g) => {
         const total = doc.shared_quantities?.[g.id];
+        const unit = doc.shared_units?.[g.id] ?? "t";
         return (
           <div key={g.id} className="flex flex-wrap items-center gap-3 border-t border-line py-2 first:border-t-0" data-testid={`shared-${g.id}`}>
             <span className="w-56 truncate text-sm font-medium">{g.name}</span>
             <Num value={total} onChange={(v) => setTotal(g.id, v)} placeholder="Total" testid={`shared-${g.id}-total`} />
-            <span className="text-xs text-ink-soft">t</span>
+            <UnitSelect value={unit} options={QTY_UNITS.mass} onChange={(u) => setUnit(g.id, u)} tid={`shared-${g.id}-unit`} />
             <GhgTag source={fromLog(doc, g.id, total) ? "log" : ""} />
-            <span className="text-xs text-slate-500">{g.parts.map((x) => `${x.process} ${x.pct}%${total ? ` = ${fmt.n((total * x.pct) / 100, 3)} t` : ""}`).join(" · ")}</span>
+            <span className="text-xs text-slate-500">{g.parts.map((x) => `${x.process} ${x.pct}%${total ? ` = ${fmt.n((total * x.pct) / 100, 3)} ${unit}` : ""}`).join(" · ")}</span>
           </div>
         );
       })}

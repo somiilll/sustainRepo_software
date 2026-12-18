@@ -1,6 +1,7 @@
 import { Badge } from "../../ui";
 import { StockCalc } from "./StockCalc";
 import { QTY_UNITS, TIER_TONE, UNITS } from "./processIo";
+import { tjFromVolume } from "./wasteGas";
 
 const TAGS = { ghg: ["blue", "GHG Data"], log: ["green", "Activity Log"] };
 export const GhgTag = ({ source }) => (TAGS[source] ? <Badge tone={TAGS[source][0]} tiny>{TAGS[source][1]}</Badge> : null);
@@ -59,31 +60,29 @@ function Tonnes({ io, set, optional, stock, tid }) {
 
 const TJ_PER = { TJ: 1, GJ: 1e-3, MWh: 0.0036 };
 const filled = (v) => v !== "" && v != null;
+const tj = (v) => (filled(v) ? Number(v).toLocaleString("en-GB", { maximumFractionDigits: 6 }) : "–");
 
-/** Waste gas energy in TJ: from volume (Nm³) and net calorific value (Guidance 3, section 4.8.5), or typed in as TJ, GJ or MWh. */
+/** Waste gas energy in TJ: a volume in Nm³ (its NCV is set in Configure data), or the energy typed in as TJ, GJ or MWh (Guidance 3, section 4.8.5). */
 function WasteGas({ io, set, tid }) {
   const mode = io.wg_unit ?? (io.volume_nm3 == null && filled(io.quantity) ? "TJ" : "Nm3");
   const energyValue = io.energy_value ?? (mode === "TJ" ? io.quantity : "");
-  const fromVolume = (patch) => {
-    const next = { ...io, ...patch };
-    set({ ...patch, quantity_source: "", quantity: filled(next.volume_nm3) && filled(next.ncv_mj_nm3) ? (next.volume_nm3 * next.ncv_mj_nm3) / 1e6 : "" });
-  };
+  const fromVolume = (patch) => set({ ...patch, quantity_source: "", quantity: tjFromVolume(io, patch) });
   const fromEnergy = (value, unit) => set({ wg_unit: unit, energy_value: value, quantity_source: "", quantity: filled(value) ? value * TJ_PER[unit] : "" });
   const pick = (unit) => (unit === "Nm3" ? fromVolume({ wg_unit: "Nm3" }) : fromEnergy(energyValue, unit));
   const modeSelect = <select className="input w-24" value={mode} onChange={(e) => pick(e.target.value)} data-testid={`${tid}-unit`}><option value="Nm3">Nm³</option><option>TJ</option><option>GJ</option><option>MWh</option></select>;
   if (mode === "Nm3") {
     return (
       <>
-        <Num value={io.volume_nm3} onChange={(volume_nm3) => fromVolume({ volume_nm3 })} placeholder="Volume" w="w-32" testid={`${tid}-volume`} />{modeSelect}<Unit>×</Unit>
-        <Num value={io.ncv_mj_nm3} onChange={(ncv_mj_nm3) => fromVolume({ ncv_mj_nm3 })} placeholder="NCV" w="w-24" testid={`${tid}-ncv`} /><Unit>MJ/Nm³ =</Unit>
-        <span className="text-sm font-medium tabular-nums text-slate-700" data-testid={`${tid}-qty`}>{filled(io.quantity) ? Number(io.quantity).toLocaleString("en-GB", { maximumFractionDigits: 6 }) : "–"}</span><Unit>TJ</Unit><GhgTag source={io.quantity_source} />
+        <Num value={io.volume_nm3} onChange={(volume_nm3) => fromVolume({ volume_nm3 })} placeholder="Volume" w="w-32" testid={`${tid}-volume`} />{modeSelect}
+        <Unit>=</Unit><span className="text-sm font-medium tabular-nums text-slate-700" data-testid={`${tid}-qty`}>{tj(io.quantity)}</span><Unit>TJ</Unit><GhgTag source={io.quantity_source} />
+        {filled(io.volume_nm3) && !filled(io.quantity) && <span className="text-xs text-amber-700" data-testid={`${tid}-ncv-missing`}>Set the net calorific value in Configure data</span>}
       </>
     );
   }
   return (
     <>
       <Num value={energyValue} onChange={(v) => fromEnergy(v, mode)} placeholder="Energy" w="w-32" testid={`${tid}-energy`} />{modeSelect}
-      {mode !== "TJ" && <Unit>= <span data-testid={`${tid}-qty`}>{filled(io.quantity) ? Number(io.quantity).toLocaleString("en-GB", { maximumFractionDigits: 6 }) : "–"}</span> TJ</Unit>}
+      {mode !== "TJ" && <Unit>= <span data-testid={`${tid}-qty`}>{tj(io.quantity)}</span> TJ</Unit>}
       <GhgTag source={io.quantity_source} />
     </>
   );

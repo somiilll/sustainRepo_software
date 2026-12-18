@@ -486,3 +486,8 @@ def test_quantities_in_other_units_are_converted_before_the_calculation():
     proc = out["processes"][0]
     assert proc["el_mwh"] == pytest.approx(5.0) and proc["activity_level_t"] == pytest.approx(0.5)
     assert inst["processes"][0]["inputs"][0]["quantity"] == "2000"
+
+
+def test_shared_total_in_other_unit_is_split_in_tonnes():
+    from modules.cbam.engine import units
+    assert units.shared_in_tonnes({"a": 2000, "b": "", "c": 3}, {"a": "kg"}) == {"a": 2.0, "b": "", "c": 3.0}
