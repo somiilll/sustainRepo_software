@@ -13,6 +13,7 @@ import { ActivityDataTab } from "../components/ActivityDataTab";
 import { ConfigureDataTab } from "../components/ConfigureDataTab";
 import { RefreshStructure } from "../components/RefreshStructure";
 import { SteelDataTab } from "../components/SteelDataTab";
+import { GoodsTable } from "../components/GoodsTable";
 import { routeProblems } from "../components/routes";
 import { ProductionRouteTab } from "../components/ProductionRouteTab";
 import { fmtCn } from "../components/CnSelect";
@@ -113,6 +114,7 @@ function Results({ inst }) {
         <p className="text-sm font-semibold text-slate-800">{p.name}: makes energy, not a CBAM good</p>
         <p className="mt-1 text-sm text-ink-soft">This process has no CN code, so it has no specific embedded emissions of its own. Other processes take its electricity, heat or waste gas through their own emission factors.</p>
         <p className="mt-3 text-2xl font-semibold" data-testid="results-utility-emissions">{fmt.n(p.stream_emissions, 0)} <span className="text-sm font-normal text-ink-soft">tCO₂e from its fuels</span></p>
+        {p.el_factor != null && <p className="mt-2 text-sm text-ink-soft" data-testid="results-utility-factor">Emission factor of its electricity: <b className="text-slate-800">{fmt.n(p.el_factor, 3)} tCO₂e/MWh</b>. Enter it as the own emission factor where this electricity is used.</p>}
       </div>
       {!!p.warnings?.length && <div className="space-y-1">{p.warnings.map((w) => <p key={w} className="text-xs text-amber-700">{w}</p>)}</div>}
     </div>
@@ -128,6 +130,7 @@ function Results({ inst }) {
         <KpiCard label="Indirect in scope" value={p.indirect_in_scope ? "Yes" : "No"} icon={<Plug size={18} />} accent="amber" delta={<>{fmt.n(p.attr_indirect_monitored, 0)} tCO₂e monitored</>} />
       </div>
       {p.warnings.map((w) => <div key={w} className="rounded-lg bg-amber-50 px-4 py-2.5 text-sm text-amber-800">{w}</div>)}
+      <GoodsTable goods={p.goods} see={p.see} />
       <div className="grid grid-cols-2 gap-5">
         <ChartCard title="Attribution waterfall" accent="slate">
           <ResponsiveContainer width="100%" height={260}>

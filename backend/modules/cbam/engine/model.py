@@ -4,6 +4,7 @@ from . import units
 
 GOODS = ("intermediate_product", "precursor_product", "final_product")
 PRECURSOR_INPUTS = ("intermediate_product", "precursor_product")
+OUTPUT_CARBON_TYPES = ("final_product", "by_product", "co_product")
 ENERGY_KEYS = ("heat_imp_tj", "ef_heat_imp", "heat_exp_tj", "ef_heat_exp", "wg_imp_tj", "wg_exp_tj", "el_prod_em", "el_mwh", "ef_el", "other_direct_em")
 Pairs = list[tuple[float, float]]       # (quantity, emission factor)
 
@@ -30,16 +31,14 @@ def assign_ids(body: dict, new_id) -> None:
 
 
 def _goods_fields(proc: dict, products: dict) -> tuple[dict, list[str]]:
-    """CN code and activity level come from the first goods output of the process."""
+    """CN code of the first good, and the activity level and goods list of all goods made in the process (one aggregated goods category)."""
     goods = [o for o in proc.get("outputs") or [] if o.get("type") in GOODS and o.get("product_id") in products]
     if not goods:
         energy_only = any(o.get("type") in ("electricity", "heat", "waste_gas") for o in proc.get("outputs") or [])
         return {"cn_code": "", "activity_level_t": 0.0, "energy_only": energy_only}, []
-    first = products[goods[0]["product_id"]]
-    warns = []
-    if len({products[g["product_id"]].get("cn_code") for g in goods}) > 1:
-        warns.append(f"This process has several goods outputs. Only '{first.get('name')}' is calculated. Make one process for each good.")
-    return {"cn_code": first.get("cn_code") or "", "activity_level_t": _num(goods[0].get("quantity"))}, warns
+    rows = [{"product_id": g["product_id"], "name": products[g["product_id"]].get("name"), "cn_code": products[g["product_id"]].get("cn_code") or "",
+             "quantity": _num(g.get("quantity"))} for g in goods]
+    return {"cn_code": rows[0]["cn_code"], "activity_level_t": sum(r["quantity"] for r in rows), "goods": rows}, []
 
 
 def _num_or_none(v) -> float | None:
@@ -110,6 +109,22 @@ def _raw_material_stream(proc_id: str, i: dict, products: dict) -> dict | None:
         return None if ef is None else {**base, "kind": "process", "ef": ef}
     carbon = _carbon_fraction(i)
     return None if carbon is None else {**base, "kind": "mass_balance", "carbon_content": carbon}
+
+
+def _output_carbon_stream(proc_id: str, o: dict, products: dict) -> dict | None:
+    """Carbon that leaves the process in a product, by-product or waste is not emitted, so it counts as a negative mass-balance stream.
+    Carbon in an intermediate product used inside the route passes to the next process and is left out on both sides."""
+    kind = o.get("type")
+    if kind in PRECURSOR_INPUTS:
+        leaves = o.get("outside_quantity") if o.get("use_scope") == "partial" else None
+    else:
+        leaves = o.get("quantity") if kind in OUTPUT_CARBON_TYPES else None
+    carbon = _num_or_none(o.get("carbon_pct"))
+    if not carbon or not _num(leaves):
+        return None
+    name = (products.get(o.get("product_id")) or {}).get("name") or o.get("name") or "Output"
+    return {"id": f"{o['id']}:carbon-out", "process_id": proc_id, "name": f"{name} (carbon leaving)", "kind": "mass_balance", "unit": "t",
+            "carbon_content": carbon / 100, "derived": True, "months": [{"month": "annual", "qty": -_num(leaves)}]}
 
 
 def _purchased_carbon_stream(proc_id: str, i: dict, products: dict) -> dict | None:
@@ -271,6 +286,8 @@ def derive(inst: dict, grid_ef: dict | None = None) -> dict:
         proc = {**proc, "inputs": [{**i, "quantity": quantities.get(i.get("id"), i.get("quantity")), **({"bubble": True} if i.get("id") in bubbled else {})} for i in proc.get("inputs") or []]}
         goods, warns = _goods_fields({**proc, "outputs": [{**o, "quantity": placeholders.get(o.get("id"), o.get("quantity"))} for o in proc.get("outputs") or []]}, products)
         warns.extend([*over_allocated.get(proc["id"], []), *split_warnings.get(proc["id"], [])])
+        for o in proc.get("outputs") or []:
+            streams.extend(filter(None, [_output_carbon_stream(proc["id"], o, products)]))
         for i in proc.get("inputs") or []:
             kind = i.get("type")
             if kind == "fuel":

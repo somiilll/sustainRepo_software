@@ -3,7 +3,7 @@ import pytest
 
 from modules.cbam.engine import ef_resolver, model
 from modules.cbam.engine.factors import Factors
-from modules.cbam.engine.pipeline import _process_order, compute_installation, steel_category
+from modules.cbam.engine.pipeline import _category_warnings, _process_order, compute_installation, good_sefa, steel_category
 from modules.cbam.reference.loader import load_reference
 
 PRODUCTS = [
@@ -325,6 +325,7 @@ def test_energy_only_process_is_reported_without_an_error():
     d["source_streams"] = [{"process_id": "pp", "kind": "combustion", "months": [{"qty": 100}], "ncv": 40, "ef": 0.05}]
     res = compute_installation(d, load_reference(), Factors())["processes"][0]
     assert res["error"] is None and res["utility"] is True and res["stream_emissions"] > 0
+    assert res["el_factor"] == pytest.approx(res["stream_emissions"] / 500)
 
 
 def test_benchmark_route_of_the_production_route_reaches_its_processes():
@@ -360,3 +361,43 @@ def test_installation_and_run_status():
     assert run_status({"verification_status": "Draft", "processes": [{"inputs": [{"quantity": ""}]}]}) == "Not Started"
     assert run_status({"verification_status": "Not started", "processes": [{"inputs": [{"data": {"Diesel": {"quantity": 5}}}]}]}) == "In Progress"
     assert run_status({"verification_status": "Ready for verification", "processes": []}) == "Ready for verification"
+
+
+MILL = {"id": "mill", "name": "Rolling", "inputs": [{"id": "r1", "type": "raw_material", "product_id": "scrap", "quantity": 120, "carbon_content": 0.004}],
+        "outputs": [{"id": "g1", "type": "final_product", "product_id": "coil", "quantity": 60}, {"id": "g2", "type": "final_product", "product_id": "bar", "quantity": 40}]}
+
+
+def _mill_inst(*procs):
+    d = inst(*procs)
+    d["products"] = [*PRODUCTS, {"id": "bar", "name": "Bars", "cn_code": "72131000", "type": "final"}]
+    return d
+
+
+def test_goods_of_one_process_share_see_and_have_their_own_sefa():
+    d = model.derive(_mill_inst(MILL), {})
+    assert d["processes"][0]["activity_level_t"] == 100.0 and len(d["processes"][0]["goods"]) == 2
+    res = compute_installation(d, load_reference(), Factors())["processes"][0]
+    assert res["error"] is None and [g["cn_code"] for g in res["goods"]] == ["72189980", "72131000"]
+    assert res["goods"][0]["bm_a"] != res["goods"][1]["bm_a"]
+
+
+def test_carbon_leaving_in_an_output_is_a_negative_mass_balance_stream():
+    slag = {"id": "s1", "type": "by_product", "product_id": "scrap", "quantity": 10, "carbon_pct": 3}
+    used_inside = {"id": "s2", "type": "intermediate_product", "product_id": "slab", "quantity": 50, "carbon_pct": 4, "use_scope": "route"}
+    partly_out = {"id": "s3", "type": "intermediate_product", "product_id": "fecr", "quantity": 50, "carbon_pct": 5, "use_scope": "partial", "outside_quantity": 8}
+    d = model.derive(_mill_inst({**MILL, "outputs": [slag, used_inside, partly_out]}), {})
+    out = {s["id"]: s for s in d["source_streams"] if s["id"].endswith(":carbon-out")}
+    assert set(out) == {"s1:carbon-out", "s3:carbon-out"}
+    assert (out["s1:carbon-out"]["months"][0]["qty"], out["s1:carbon-out"]["carbon_content"]) == (-10.0, 0.03)
+    assert out["s3:carbon-out"]["months"][0]["qty"] == -8.0
+
+
+def test_forming_process_that_makes_crude_steel_from_crude_steel_is_flagged():
+    proc = {"id": "x", "goods": [{"cn_code": "72189110"}]}
+    assert "from crude steel" in _category_warnings(proc, {"precursors": [{"process_id": "x", "cn_code": "72071111"}]})[0]
+    assert _category_warnings({"id": "x", "goods": [{"cn_code": "72081000"}]}, {"precursors": [{"process_id": "x", "cn_code": "72071111"}]}) == []
+
+
+def test_good_sefa_picks_the_cn_code_of_the_good():
+    result = {"sefa": 1.0, "goods": [{"cn_code": "72081000", "sefa": 2.0}]}
+    assert good_sefa(result, "7208 10 00") == 2.0 and good_sefa(result, "7213 10 00") == 1.0

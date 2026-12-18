@@ -34,6 +34,9 @@ TABLE_3_1 = {
 OPTIONAL_3_1 = ("reducing_agent",)      # for steel goods the guidance says "if known"
 
 
+PRECURSOR_CATEGORIES = ("Pig iron", "DRI", "Crude steel")
+
+
 def steel_category(cn: str) -> str | None:
     c = digits(cn)
     if c.startswith(SINTERED_ORE) or c[:2] not in ("72", "73"):
@@ -192,6 +195,46 @@ def _factor_warnings(streams: list[dict]) -> list[str]:
     return out
 
 
+def good_sefa(result: dict, cn: str | None) -> float:
+    """SEFA of one good of a process. A process with one good, or an unknown CN code, gives the process SEFA."""
+    match = next((g for g in result.get("goods") or [] if digits(g["cn_code"]) == digits(cn or "")), None)
+    return match["sefa"] if match else result["sefa"]
+
+
+def _goods_rows(proc: dict, ref: ReferenceData, f: Factors, year: int, see_value: float, al: float, p_inputs: list) -> list[dict]:
+    """Every good of the process shares one SEE (Guidance 5d, Table 4-5). Each has the free allocation of its own CN code (Table 4-6)."""
+    goods = proc.get("goods") or [{"name": proc.get("name"), "cn_code": proc["cn_code"], "quantity": al}]
+    calc.check_pairing("actual", "A", True)
+    rows = []
+    for g in goods:
+        if not g.get("cn_code"):
+            raise CbamError(f"'{g.get('name')}' has no CN code.")
+        route = proc.get("route") or None
+        bm_a, bm_ind = lookup_benchmark(ref, g["cn_code"], "A", route, year)
+        try:
+            bm_b, _ = lookup_benchmark(ref, g["cn_code"], "B", route, year)
+        except CbamError:
+            bm_b = None
+        sefa = calc.sefa_actual(bm_a, f.factor(year), f.cscf_for(year), al, p_inputs)
+        rows.append({"name": g.get("name"), "cn_code": g["cn_code"], "quantity": g.get("quantity"), "bm_a": bm_a, "bm_indicator": bm_ind, "bm_b": bm_b,
+                     "sefa": sefa.value, "net_per_t": max(0.0, see_value - sefa.value), "sefa_result": sefa})
+    return rows
+
+
+def _category_warnings(proc: dict, inst: dict) -> list[str]:
+    """Checks of the CN codes against the aggregated goods categories of Guidance 5d, Table 2-1."""
+    cats = [steel_category(g["cn_code"]) for g in proc.get("goods") or []]
+    out = []
+    if len(set(cats)) > 1:
+        out.append("The goods of this process belong to different aggregated goods categories. Guidance 5d uses one production process for each category.")
+    own = cats[0] if cats else None
+    inputs = {steel_category(p["cn_code"]) for p in inst.get("precursors", []) if p.get("process_id") == proc["id"] and p.get("cn_code")}
+    if own in PRECURSOR_CATEGORIES and own in inputs:
+        out.append(f"This process makes {own.lower()} from {own.lower()}. A forming process (rolling, forging) makes 'iron or steel products' "
+                   "with a CN code such as 7208, 7213 or 7302 10. Check the CN code of its output.")
+    return out
+
+
 def _precursor_inputs(precs: list[dict], year: int, ref: ReferenceData, f: Factors, done: dict | None = None) -> tuple[list, list, list]:
     inputs, rows, warnings = [], [], []
     for p in precs:
@@ -202,7 +245,7 @@ def _precursor_inputs(precs: list[dict], year: int, ref: ReferenceData, f: Facto
             up = (done or {}).get(p["internal_from"])
             if not up or up.get("error"):
                 raise CbamError(f"The process that makes '{p.get('name')}' has an error or is part of a loop. Fix it first.")
-            see_dir, see_indir, sefa = up["see_direct"], up["see_indirect"], up["sefa"]
+            see_dir, see_indir, sefa = up["see_direct"], up["see_indirect"], good_sefa(up, p.get("cn_code"))
             row["note"] = "Made in this installation: SEE and SEFA of the upstream process"
             if p.get("bubble"):
                 sefa = 0.0
@@ -298,7 +341,8 @@ def _utility_result(inst: dict, proc: dict, pr: dict) -> None:
     """A process that only makes electricity, heat or waste gas has no CBAM good, so no SEE. Its own emissions are reported."""
     streams = [s for s in inst.get("source_streams", []) if s.get("process_id") == proc["id"]]
     dir_em = sum(_stream_emissions(s) for s in streams) + float(proc.get("other_direct_em") or 0)
-    pr.update(utility=True, stream_emissions=dir_em, el_produced_mwh=float(proc.get("el_produced_mwh") or 0))
+    produced = sum(float(o.get("quantity") or 0) for o in proc.get("outputs") or [] if o.get("type") == "electricity")
+    pr.update(utility=True, stream_emissions=dir_em, el_produced_mwh=produced, el_factor=dir_em / produced if produced else None)
     pr["warnings"] += [*(proc.get("model_warnings") or []), *_factor_warnings(streams)]
 
 
@@ -332,31 +376,27 @@ def compute_installation(inst: dict, ref: ReferenceData, f: Factors) -> dict:
             precs = [p for p in inst.get("precursors", []) if p.get("process_id") == proc["id"]]
             p_inputs, p_rows, _ = _precursor_inputs(precs, year, ref, f, done)
             see = calc.specific_embedded_emissions(att.value, indir, al, indirect_in_scope(sector, cn), p_inputs)
-            bm_a, bm_ind = lookup_benchmark(ref, cn, "A", proc.get("route") or None, year)
-            try:
-                bm_b, _ = lookup_benchmark(ref, cn, "B", proc.get("route") or None, year)
-            except CbamError:
-                bm_b = None
-            calc.check_pairing("actual", "A", True)
-            sefa = calc.sefa_actual(bm_a, f.factor(year), f.cscf_for(year), al, p_inputs)
-            net = max(0.0, see.value - sefa.value)
+            goods = _goods_rows(proc, ref, f, year, see.value, al, p_inputs)
+            first = goods[0]
             pr.update(
                 sector=sector, activity_level_t=al, stream_emissions=dir_em, attr_direct=att.value,
                 attr_indirect_monitored=indir, indirect_in_scope=indirect_in_scope(sector, cn), el_mwh=el_mwh,
                 el_method=proc.get("el_method") or "submetering",
                 see_direct=see.see_dir, see_indirect=see.see_indir, see=see.value,
-                bm_a=bm_a, bm_indicator=bm_ind, bm_b=bm_b, sefa=sefa.value, net_per_t=net,
+                bm_a=first["bm_a"], bm_indicator=first["bm_indicator"], bm_b=first["bm_b"], sefa=first["sefa"], net_per_t=first["net_per_t"],
+                goods=[{k: v for k, v in g.items() if k != "sefa_result"} for g in goods],
                 attribution_steps=[s.as_dict() for s in att.steps],
-                see_steps=[s.as_dict() for s in see.steps], sefa_steps=[s.as_dict() for s in sefa.steps],
+                see_steps=[s.as_dict() for s in see.steps], sefa_steps=[x.as_dict() for x in first["sefa_result"].steps],
                 precursors=p_rows,
                 streams=[{"id": s["id"], "name": s.get("name"), "emissions": _stream_emissions(s), "ef_source": s.get("ef_source") or ("SustainRepo GHG logs" if s.get("source") == "sustainrepo-ghg" else "Entered by user")} for s in streams],
             )
-            pr["warnings"] += att.warnings + see.warnings + bm_scale_warnings(bm_a, bm_b)
+            pr["warnings"] += att.warnings + see.warnings + bm_scale_warnings(first["bm_a"], first["bm_b"]) + _category_warnings(proc, inst)
+            if any(r.get("bubble") for r in p_rows):
+                pr["sefa_incomplete"] = True
+                pr["warnings"].append("Free allocation (SEFA) is understated: a precursor made here has no quantity, so its SEFA is left out. Enter the quantity produced to include it.")
             t31 = table_3_1(proc, cn)
             if t31:
                 pr["table_3_1"] = t31
-                if t31["missing"]:
-                    pr["warnings"].append(f"Table 3-1 data missing for {t31['category']}: {', '.join(t31['missing'])}. Report it to the importer.")
             if year > BM_LAST_YEAR:
                 pr["warnings"].append(BM_AFTER_2030)
         except (CbamError, KeyError, ValueError, ZeroDivisionError) as e:

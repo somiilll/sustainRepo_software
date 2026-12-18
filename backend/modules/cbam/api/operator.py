@@ -8,7 +8,7 @@ from ..core import db
 from ..core.auth import User, current_user, require_role
 from ..core.config import settings
 from ..core.notifier import Message, get_notifier
-from ..engine.pipeline import compute_installation
+from ..engine.pipeline import compute_installation, good_sefa
 from ..reference.loader import load_reference
 from ..reports import builders, mmd
 from .common import DOCX, XLSX, _404, download
@@ -182,8 +182,8 @@ def _enrich(s: dict, runs: dict[int, list[tuple[dict, dict]]], inst: dict) -> di
     p = next((p for p in res["processes"] if p["process_id"] == s.get("process_id")), None) or {}
     q = float(s.get("quantity_t") or 0)
     see = p.get("see") or 0
-    return {**s, "year": year, "process_name": p.get("name"), "cn_code": p.get("cn_code"), "route": p.get("route", ""),
-            "see_direct": p.get("see_direct"), "see_indirect": p.get("see_indirect"), "see": p.get("see"), "sefa": p.get("sefa"),
+    return {**s, "year": year, "process_name": p.get("name"), "cn_code": s.get("cn_code") or p.get("cn_code"), "route": p.get("route", ""),
+            "see_direct": p.get("see_direct"), "see_indirect": p.get("see_indirect"), "see": p.get("see"), "sefa": good_sefa(p, s.get("cn_code")) if p.get("goods") else p.get("sefa"),
             "indirect_in_scope": p.get("indirect_in_scope"), "embedded": see * q,
             "carbon_price_eur_per_t": run.get("carbon_price_paid") or 0,
             "verification": run.get("verification_status"), "error": p.get("error") if p else "Unknown process"}

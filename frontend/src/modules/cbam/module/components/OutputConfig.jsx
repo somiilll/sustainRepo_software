@@ -1,18 +1,30 @@
 import { Cog } from "lucide-react";
 import { ConfigCard, ConfigField, Segmented } from "./Segmented";
-import { IN_TYPES, rowLabel } from "./processIo";
+import { PercentInput } from "./PercentInput";
+import { IN_TYPES, OUT_TYPES, rowLabel } from "./processIo";
 
 const USE_SCOPES = { route: "Fully used in this route", partial: "Partly used outside the route" };
+const CARBON_OUTPUTS = ["final_product", "by_product", "co_product"];
 
-export const needsOutputConfig = (o) => o.type === "intermediate_product" && !!o.product_id;
+const isIntermediate = (o) => o.type === "intermediate_product" && !!o.product_id;
+const leavesWithCarbon = (o) => CARBON_OUTPUTS.includes(o.type) || (isIntermediate(o) && o.use_scope === "partial");
 
-/** Whether an intermediate product made here stays inside the system boundary. Partly outside means the quantities used must be entered. */
+export const needsOutputConfig = (o) => isIntermediate(o) || (CARBON_OUTPUTS.includes(o.type) && !!o.product_id);
+
+/** What happens to a product made here: whether an intermediate stays in the route, and the carbon that leaves with a product or waste (mass balance). */
 export function OutputConfig({ io, set, products, tid }) {
   return (
-    <ConfigCard icon={Cog} title={rowLabel(io, IN_TYPES, products)} hint="Intermediate product made in this process" tid={`${tid}-output`}>
-      <ConfigField label="Use of this product" hint="If some leaves the route, the quantity used outside and the quantity each process uses are asked in Activity Data">
-        <Segmented value={io.use_scope ?? "route"} options={USE_SCOPES} tid={`${tid}-use-scope`} onChange={(use_scope) => set({ use_scope })} />
-      </ConfigField>
+    <ConfigCard icon={Cog} title={rowLabel(io, io.type === "intermediate_product" ? IN_TYPES : OUT_TYPES, products)} hint={OUT_TYPES[io.type]} tid={`${tid}-output`}>
+      {isIntermediate(io) && (
+        <ConfigField label="Use of this product" hint="If some leaves the route, the quantity used outside and the quantity each process uses are asked in Activity Data">
+          <Segmented value={io.use_scope ?? "route"} options={USE_SCOPES} tid={`${tid}-use-scope`} onChange={(use_scope) => set({ use_scope })} />
+        </ConfigField>
+      )}
+      {leavesWithCarbon(io) && (
+        <ConfigField label="Carbon content (optional)" hint="Carbon that leaves with this product is not emitted, so it is taken off the direct emissions of this process">
+          <PercentInput value={io.carbon_pct} onChange={(carbon_pct) => set({ carbon_pct })} tid={`${tid}-carbon`} />
+        </ConfigField>
+      )}
     </ConfigCard>
   );
 }

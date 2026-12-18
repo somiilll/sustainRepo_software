@@ -9,7 +9,7 @@ export function ConfigureDataTab({ doc, upd }) {
   const setInput = (proc, id) => (patch) => upd({ processes: doc.processes.map((p) => (p.id !== proc.id ? p : { ...p, inputs: p.inputs.map((x) => (x.id === id ? { ...x, ...patch } : x)) })) });
   const setOutput = (proc, id) => (patch) => upd({ processes: doc.processes.map((p) => (p.id !== proc.id ? p : { ...p, outputs: p.outputs.map((x) => (x.id === id ? { ...x, ...patch } : x)) })) });
   const configurable = doc.processes.map((p, index) => ({ p, index, inputs: (p.inputs ?? []).filter((io) => needsConfig(io, doc.processes)), outputs: (p.outputs ?? []).filter(needsOutputConfig) })).filter((x) => x.inputs.length || x.outputs.length);
-  if (!configurable.length) return <Empty icon={<Settings2 size={22} />} title="Nothing to configure" body="Add processes with electricity, fuel, heat, raw material, purchased precursor inputs or intermediate product outputs first." />;
+  if (!configurable.length) return <Empty icon={<Settings2 size={22} />} title="Nothing to configure" body="Add processes with electricity, fuel, heat, raw material, purchased precursor inputs, or product outputs first." />;
   const heading = (text) => <h4 className="mb-3 text-xs font-semibold uppercase tracking-wider text-ink-soft">{text}</h4>;
   return configurable.map(({ p, index, inputs, outputs }) => (
     <ProcessSection key={p.id} title={p.name} tid={`configure-${index}`}>

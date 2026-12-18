@@ -1,5 +1,6 @@
 import { Boxes, Flame, PackageCheck, Thermometer, Zap } from "lucide-react";
 import { Num } from "./QuantityFields";
+import { PercentInput } from "./PercentInput";
 import { FuelConfig } from "./FuelConfig";
 import { ConfigCard, ConfigField, Segmented } from "./Segmented";
 import { IN_TYPES, rowLabel } from "./processIo";
@@ -15,15 +16,6 @@ const PRECURSOR_DATA = { verified: "Supplier's verified data", default: "Default
 
 export const isPurchasedPrecursor = (io) => PRECURSORS.includes(io.type) && (io.sources ?? []).includes("purchased");
 export const needsConfig = (io, processes) => TRACKED.includes(io.type) || io.type === "raw_material" || isPurchasedPrecursor(io) || isSharedIntermediate(io, processes);
-
-function Percent({ value, onChange, tid }) {
-  return (
-    <>
-      <Num value={value} onChange={(v) => onChange(v === "" ? "" : Math.min(100, v))} placeholder="Carbon" w="w-28" testid={tid} />
-      <span className="text-sm text-slate-400">%</span>
-    </>
-  );
-}
 
 function ElectricityFactor({ io, set, tid }) {
   return (
@@ -57,7 +49,7 @@ function PrecursorData({ io, set, products, status, tid }) {
       </ConfigField>
       {io.data_basis === "verified" && (
         <ConfigField label="Carbon content (optional)" hint="Carbon that comes in with this precursor counts in the direct emissions mass balance">
-          <Percent value={io.carbon_pct} onChange={(carbon_pct) => set({ carbon_pct })} tid={`${tid}-carbon`} />
+          <PercentInput value={io.carbon_pct} onChange={(carbon_pct) => set({ carbon_pct })} tid={`${tid}-carbon`} />
         </ConfigField>
       )}
     </ConfigCard>
@@ -74,7 +66,7 @@ function RawMaterial({ io, set, products, status, tid }) {
       <ConfigField label="Emissions are worked out from" hint="Leave the value empty if the material has no carbon">
         <Segmented value={method} options={RAW_MATERIAL_METHODS} tid={`${tid}-rm-method`} onChange={(rm_method) => set({ rm_method })} />
         {method === "carbon"
-          ? <Percent value={percentOf(io)} onChange={(carbon_pct) => set({ carbon_pct, carbon_content: "" })} tid={`${tid}-carbon`} />
+          ? <PercentInput value={percentOf(io)} onChange={(carbon_pct) => set({ carbon_pct, carbon_content: "" })} tid={`${tid}-carbon`} />
           : (
             <>
               <Num value={io.ef} onChange={(ef) => set({ ef })} placeholder="EF" w="w-28" testid={`${tid}-rm-ef`} />

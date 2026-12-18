@@ -1,4 +1,5 @@
 /** Installation tabs: verification / assurance and the per-shipment ledger. */
+import { shipmentGoods } from "./shipmentGoods";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Download, Link2, Mail, Plus, Save, Trash2, XCircle } from "lucide-react";
@@ -83,7 +84,8 @@ export function ShipmentsTab({ inst, toast }) {
   const qc = useQueryClient();
   const key = ["shipments", inst.id];
   const q = useQuery({ queryKey: key, queryFn: () => api.get(`/installations/${inst.id}/shipments`) });
-  const blank = { ref: "", date: "", buyer: "", process_id: inst.processes[0]?.id ?? "", quantity_t: "" };
+  const goods = shipmentGoods(inst.processes);
+  const blank = { ref: "", date: "", buyer: "", process_id: goods[0]?.process_id ?? "", cn_code: goods[0]?.cn_code ?? "", quantity_t: "" };
   const [f, setF] = useState(blank);
   const [buyer, setBuyer] = useState("");
   const [period, setPeriod] = useState(String(new Date().getFullYear()));
@@ -105,7 +107,7 @@ export function ShipmentsTab({ inst, toast }) {
           <Field label="Invoice / shipment no." required><input className="input" value={f.ref} onChange={(e) => setF({ ...f, ref: e.target.value })} /></Field>
           <Field label="Date" required><input type="date" className="input" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></Field>
           <Field label="Buyer (EU importer)" required><input className="input" list="buyers" value={f.buyer} onChange={(e) => setF({ ...f, buyer: e.target.value })} /><datalist id="buyers">{buyers.map((b) => <option key={b} value={b} />)}</datalist></Field>
-          <Field label="Product" required><select className="input" value={f.process_id} onChange={(e) => setF({ ...f, process_id: e.target.value })}>{inst.processes.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.cn_code})</option>)}</select></Field>
+          <Field label="Product" required><select className="input" value={`${f.process_id}|${f.cn_code}`} onChange={(e) => { const g = goods.find((x) => x.key === e.target.value); setF({ ...f, process_id: g.process_id, cn_code: g.cn_code }); }}>{goods.map((g) => <option key={g.key} value={g.key}>{g.label}</option>)}</select></Field>
           <Field label="Tonnes" required><input type="number" className="input" value={f.quantity_t} onChange={(e) => setF({ ...f, quantity_t: e.target.value })} /></Field>
           <button className="btn-primary" disabled={!f.ref || !f.date || !f.buyer || !f.quantity_t || add.isPending} onClick={() => add.mutate()}><Plus size={15} /> Add</button>
         </div>
