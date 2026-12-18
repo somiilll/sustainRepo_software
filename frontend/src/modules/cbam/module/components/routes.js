@@ -10,7 +10,7 @@ export const newRoute = (uid, n) => ({ id: uid(), name: `Production route ${n}`,
 /** Links that no longer join an output to an input, for example after a process was edited. */
 export function routeProblems(doc) {
   const procOf = (route) => (nodeId) => doc.processes.find((p) => p.id === route.nodes.find((n) => n.id === nodeId)?.process_id);
-  return routesOf(doc).flatMap((r) => r.links.flatMap((l) => {
+  return routesOf(doc).flatMap((r) => (r.links ?? []).flatMap((l) => {
     const a = procOf(r)(l.from), b = procOf(r)(l.to);
     return a && b && !sharedProducts(a, b).length ? [`${r.name}: ${a.name} → ${b.name}. ${a.name} makes nothing that ${b.name} uses. Remove the link or fix the products.`] : [];
   }));

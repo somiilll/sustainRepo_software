@@ -54,7 +54,7 @@ export default function InstallationDetail({ mode = "installation" }) {
         aside={<>
           {isRun && <RefreshStructure runId={id} disabled={dirty} onDone={(r) => { qc.setQueryData(["installation", id], r); qc.invalidateQueries({ queryKey: ["runs"] }); toast("Structure refreshed"); }} />}
           {dirty && <span className="text-xs text-amber-600">Unsaved changes</span>}
-          <button className="btn-primary" disabled={!dirty || save.isPending} onClick={() => { const problems = routeProblems(doc); if (problems.length) toast(problems[0]); else save.mutate(doc); }}><Save size={15} /> Save</button>
+          <button className="btn-primary" data-testid="run-save-btn" disabled={!dirty || save.isPending} onClick={() => { const problems = routeProblems(doc); if (problems.length) toast(problems[0]); else save.mutate(doc); }}><Save size={15} /> Save</button>
         </>} />
 
       <div className="space-y-5 pt-6">

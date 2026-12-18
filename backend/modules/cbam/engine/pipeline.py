@@ -308,7 +308,7 @@ def _precursor_inputs(precs: list[dict], year: int, ref: ReferenceData, f: Facto
         row.update(see_direct_used=see_dir, see_indirect_used=see_indir, sefa_used=sefa)
         rows.append(row)
         inputs.append(calc.PrecursorInput(p.get("name", cn), float(p.get("mass_t") or 0), see_dir, see_indir,
-                                          psector in ANNEX_II_SECTORS and not digits(cn).startswith(SINTERED_ORE), sefa))
+                                          psector in ANNEX_II_SECTORS and not digits(cn).startswith(SINTERED_ORE), sefa, bool(p.get("bubble"))))
     _weighted_averages(rows)
     return inputs, rows, warnings
 

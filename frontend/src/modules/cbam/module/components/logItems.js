@@ -39,7 +39,7 @@ export function logItems(doc) {
           }
         } else {
           items.push({ key: `row:${io.id}`, label: `${rowLabel(io, types, doc.products)}${isInput ? "" : " (output)"}`, group: p.name, unit: UNIT_OF[io.type] ?? "t",
-            apply: (d, total) => setRow(d, p.id, key, io.id, { quantity: total, quantity_source: "" }) });
+            apply: (d, total) => setRow(d, p.id, key, io.id, { quantity: total, quantity_source: "", stock: undefined }) });
         }
       }
     }

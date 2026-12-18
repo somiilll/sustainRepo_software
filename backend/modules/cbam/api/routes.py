@@ -289,7 +289,7 @@ def _status(doc: dict) -> str:
 
 def _listed(inst: dict, res: dict) -> dict:
     return {**{k: inst[k] for k in inst if k not in ("source_streams", "precursors")}, "status": _status(inst),
-            "summary": [{k: p.get(k) for k in ("name", "cn_code", "see", "sefa", "net_per_t", "error")} for p in res["processes"]]}
+            "summary": [{k: p.get(k) for k in ("name", "cn_code", "see", "sefa", "net_per_t", "error")} for p in res["processes"] if not p.get("bubbled_into")]}
 
 
 # A CBAM run is a copy of an installation's structure for one reporting year. It holds the quantities, steel data, results, report and verification.

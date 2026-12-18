@@ -296,7 +296,7 @@ def derive(inst: dict, grid_ef: dict | None = None) -> dict:
         if "inputs" not in proc and "outputs" not in proc:
             processes.append(proc)
             continue
-        proc = {**proc, "inputs": [{**i, "quantity": quantities.get(i.get("id"), i.get("quantity")), **({"bubble": True} if i.get("id") in bubbled else {})} for i in proc.get("inputs") or []]}
+        proc = {**proc, "inputs": [{**{k: v for k, v in i.items() if k != "bubble"}, "quantity": quantities.get(i.get("id"), "" if i.get("bubble") else i.get("quantity")), **({"bubble": True} if i.get("id") in bubbled else {})} for i in proc.get("inputs") or []]}
         goods, warns = _goods_fields({**proc, "outputs": [{**o, "quantity": placeholders.get(o.get("id"), o.get("quantity"))} for o in proc.get("outputs") or []]}, products)
         warns.extend([*over_allocated.get(proc["id"], []), *split_warnings.get(proc["id"], [])])
         for o in proc.get("outputs") or []:

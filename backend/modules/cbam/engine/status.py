@@ -20,6 +20,8 @@ def installation_status(inst: dict) -> str:
 
 def _has_quantity(proc: dict) -> bool:
     for row in (proc.get("inputs") or []) + (proc.get("outputs") or []):
+        if row.get("bubble"):
+            continue
         if not _blank(row.get("quantity")) or any(not _blank(d.get("quantity")) for d in (row.get("data") or {}).values() if isinstance(d, dict)):
             return True
     return False

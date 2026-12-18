@@ -9,7 +9,7 @@ from ..core.auth import User, current_user, require_role
 from ..core.config import settings
 from ..core.notifier import Message, get_notifier
 from ..engine.pipeline import compute_installation, good_sefa
-from ..reference.loader import load_reference
+from ..reference.loader import digits, load_reference
 from ..reports import builders, mmd
 from .common import DOCX, XLSX, _404, download
 from .deps import get_factors
@@ -161,7 +161,7 @@ async def verifier_opinion(token: str, body: dict):
 
 
 # ---------------------------------------------------------------- shipments and communication
-S_FIELDS = ("ref", "date", "buyer", "buyer_email", "process_id", "quantity_t", "note")
+S_FIELDS = ("ref", "date", "buyer", "buyer_email", "process_id", "cn_code", "quantity_t", "note")
 
 
 async def _runs_by_year(org_id: str, inst_id: str) -> dict[int, list[tuple[dict, dict]]]:
@@ -204,8 +204,12 @@ async def add_shipment(inst_id: str, body: dict, user: User = Depends(require_ro
         raise HTTPException(422, "Shipment / invoice number, date and product (process) are required")
     if float(data.get("quantity_t") or 0) <= 0:
         raise HTTPException(422, "Quantity must be > 0 tonnes")
-    if not any(p["id"] == data["process_id"] for p in inst.get("processes", [])):
+    proc = next((p for p in inst.get("processes", []) if p["id"] == data["process_id"]), None)
+    if proc is None:
         raise HTTPException(422, "Unknown process for this installation")
+    goods = {digits(g["cn_code"]) for g in proc.get("goods") or []}
+    if data.get("cn_code") and goods and digits(data["cn_code"]) not in goods:
+        raise HTTPException(422, "This CN code is not a good of the selected process")
     data["quantity_t"] = float(data["quantity_t"])
     doc = await db.insert_doc("shipments", user.org_id, {**data, "installation_id": inst_id}, user.email)
     return _enrich(doc, await _runs_by_year(user.org_id, inst_id), inst)

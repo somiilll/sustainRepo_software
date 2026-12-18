@@ -130,7 +130,7 @@ export function ActivityLogsTab({ doc, upd, adding, setAdding }) {
   };
   const save = (values) => {
     const total = totalOf(values);
-    upd({ activity_logs: all.map((l) => (l.key === openKey ? { ...l, values, updated_by: who, updated_at: new Date().toISOString() } : l)), ...(total == null ? {} : itemOf(open).apply(doc, total)) });
+    upd({ activity_logs: all.map((l) => (l.key === openKey ? { ...l, values, updated_by: who, updated_at: new Date().toISOString() } : l)), ...itemOf(open).apply(doc, total ?? "") });
     setOpened(null);
   };
   return (

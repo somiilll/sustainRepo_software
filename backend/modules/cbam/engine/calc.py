@@ -81,6 +81,7 @@ class PrecursorInput:
     see_indir: float = 0.0
     annex_ii: bool = False  # iron & steel, aluminium, hydrogen precursor -> its indirect never counts
     sefa: float = 0.0
+    placeholder: bool = False  # the quantity is a 1 t stand-in (bubble approach), not a real mass
 
 
 def specific_embedded_emissions(attr_dir: float, attr_indir: float, activity_level_t: float,
@@ -108,7 +109,8 @@ def specific_embedded_emissions(attr_dir: float, attr_indir: float, activity_lev
         Step("SEE indirect", f"{ee_indir:,.1f} / {activity_level_t:,.0f}", see_indir, "tCO2e/t"),
         Step("SEE total", "SEE_dir + SEE_indir", see_dir + see_indir, "tCO2e/t"),
     ])
-    r.warnings += precursor_mass_hint(sum(p.mass_t for p in precursors), activity_level_t)
+    if not any(p.placeholder for p in precursors):
+        r.warnings += precursor_mass_hint(sum(p.mass_t for p in precursors), activity_level_t)
     r.see_dir, r.see_indir = see_dir, see_indir  # type: ignore[attr-defined]
     return r
 

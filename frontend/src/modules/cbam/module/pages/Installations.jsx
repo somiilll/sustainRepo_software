@@ -30,7 +30,7 @@ export default function Installations() {
                   <tr key={i.id} className="cursor-pointer hover:bg-gray-50/70" onClick={() => nav(`/cbam/installations/${i.id}`)}>
                     <td className="td font-semibold">{i.name}</td>
                     <td className="td">{i.country}</td>
-                    <td className="td">{i.cn_codes?.map(fmtCn).join(", ") || "–"}</td>
+                    <td className="td">{[...new Set((i.products ?? []).filter((x) => x.cn_code && x.type !== "raw").map((x) => fmtCn(x.cn_code)))].join(", ") || i.cn_codes?.map(fmtCn).join(", ") || "–"}</td>
                     <td className="td" data-testid={`installation-routes-${i.id}`}>{i.routes?.map((r) => r.name).join(", ") || "–"}</td>
                     <td className="td"><Badge tone={statusTone(i.status)}>{i.status}</Badge></td>
                     <td className="td text-xs text-ink-soft">{fmt.dateTime(i.updated_at)}</td>
