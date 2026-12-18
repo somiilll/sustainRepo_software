@@ -57,7 +57,7 @@ export function StatusCard({ label, tone, done, total }) {
 /** Numbered steps. Done steps are green, steps left with missing required data are amber. */
 export function Stepper({ steps, current, state, onGo }) {
   return (
-    <nav className={`${CARD} flex items-start gap-1 overflow-x-auto p-6`} data-testid="portal-steps">
+    <nav className={`${CARD} mb-6 flex items-start gap-1 overflow-x-auto p-6`} data-testid="portal-steps">
       {steps.map((s, i) => {
         const on = i === current, st = state[s.key];
         const ring = on ? "bg-emerald-950 text-white ring-4 ring-emerald-100" : st === "done" ? "border-emerald-700 bg-emerald-50 text-emerald-800" : st === "attention" ? "border-amber-400 text-amber-700" : "border-slate-200 text-slate-500";
