@@ -36,7 +36,8 @@ function WithFactor({ io, set, unit, efPlaceholder, tid }) {
 function Tonnes({ io, set, optional, tid }) {
   return (
     <>
-      <Num value={io.quantity} onChange={(quantity) => set({ quantity })} placeholder={optional ? "Optional" : "Tonnes"} testid={`${tid}-qty`} /><Unit>t</Unit>
+      <Num value={io.quantity} onChange={(quantity) => set({ quantity })} placeholder={optional ? "For free allocation" : "Tonnes"} testid={`${tid}-qty`} /><Unit>t</Unit>
+      {optional && (io.quantity === "" || io.quantity == null) && <span className="text-xs text-amber-700" data-testid={`${tid}-sefa-hint`}>Needed for free allocation (SEFA), not for SEE</span>}
       {io.use_scope === "partial" && (
         <>
           <Num value={io.outside_quantity} onChange={(outside_quantity) => set({ outside_quantity })} placeholder="Used outside the route" w="w-52" testid={`${tid}-outside-qty`} /><Unit>t outside the route</Unit>
@@ -46,12 +47,27 @@ function Tonnes({ io, set, optional, tid }) {
   );
 }
 
+/** Waste gas energy: from volume and net calorific value (Guidance 3, section 4.8.5), or typed in directly as TJ. */
+function WasteGas({ io, set, tid }) {
+  const fromVolume = (patch) => {
+    const next = { ...io, ...patch };
+    set({ ...patch, ...(next.volume_nm3 !== "" && next.volume_nm3 != null && next.ncv_mj_nm3 !== "" && next.ncv_mj_nm3 != null ? { quantity: (next.volume_nm3 * next.ncv_mj_nm3) / 1e6 } : {}) });
+  };
+  return (
+    <>
+      <Num value={io.volume_nm3} onChange={(volume_nm3) => fromVolume({ volume_nm3 })} placeholder="Volume" w="w-32" testid={`${tid}-volume`} /><Unit>Nm³ ×</Unit>
+      <Num value={io.ncv_mj_nm3} onChange={(ncv_mj_nm3) => fromVolume({ ncv_mj_nm3 })} placeholder="NCV" w="w-24" testid={`${tid}-ncv`} /><Unit>MJ/Nm³ =</Unit>
+      <Num value={io.quantity} onChange={(quantity) => set({ quantity })} placeholder="TJ" testid={`${tid}-qty`} /><Unit>TJ</Unit>
+    </>
+  );
+}
+
 /** The numbers for one chosen input or output, shown by type. */
 export function QuantityFields({ io, set, optional = false, tid }) {
   switch (io.type) {
     case "electricity": return <><Num value={io.quantity} onChange={(quantity) => set({ quantity, quantity_source: "" })} placeholder="MWh" testid={`${tid}-qty`} /><Unit>MWh</Unit><GhgTag source={io.quantity_source} /></>;
     case "heat": return <WithFactor io={io} set={set} unit="TJ" efPlaceholder="EF tCO₂/TJ" tid={tid} />;
-    case "waste_gas": return <><Num value={io.quantity} onChange={(quantity) => set({ quantity })} placeholder="TJ" testid={`${tid}-qty`} /><Unit>TJ</Unit></>;
+    case "waste_gas": return <WasteGas io={io} set={set} tid={tid} />;
     case "process_emissions": return <><Num value={io.quantity} onChange={(quantity) => set({ quantity })} placeholder="tCO₂e" testid={`${tid}-qty`} /><Unit>tCO₂e</Unit></>;
     default: return <Tonnes io={io} set={set} optional={optional} tid={tid} />;
   }

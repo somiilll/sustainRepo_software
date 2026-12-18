@@ -193,7 +193,7 @@ def _allocation_names(i: dict, products: dict) -> list[tuple[str, str]]:
 
 
 def _allocation_warnings(processes: list[dict], products: dict) -> dict[str, list[str]]:
-    """A warning for each process that shares something allocated above 100% across processes."""
+    """A warning for each process that shares something allocated above, or well below, 100% across processes."""
     shares: dict = {}
     for proc in processes:
         for i in proc.get("inputs") or []:
@@ -203,8 +203,10 @@ def _allocation_warnings(processes: list[dict], products: dict) -> dict[str, lis
     out: dict[str, list[str]] = {}
     for label, parts in shares.values():
         total = round(sum(p[2] for p in parts), 6)
-        if total > 100:
-            text = f"{label} is allocated {total:g}% across {', '.join(f'{n} {pct:g}%' for n, _, pct in parts)}. The total cannot exceed 100%."
+        split = ', '.join(f'{n} {pct:g}%' for n, _, pct in parts)
+        text = (f"{label} is allocated {total:g}% across {split}. The total cannot exceed 100%." if total > 100
+                else f"{label} is allocated only {total:g}% across {split}. Guidance 3 expects all of it in production processes. Ignore this if the rest goes to goods outside CBAM." if 0 < total < 100 else "")
+        if text:
             for _, pid, _ in parts:
                 out.setdefault(pid, []).append(text)
     return out

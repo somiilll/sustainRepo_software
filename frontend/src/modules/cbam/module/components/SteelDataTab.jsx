@@ -10,19 +10,19 @@ const FIELDS = {
 };
 const REDUCING_AGENTS = ["Coke / coal", "Natural gas", "Hydrogen", "Charcoal / biomass", "Electricity (electric arc furnace)", "Other"];
 
-function SteelField({ k, p, hint, onChange }) {
+function SteelField({ k, cn, values, hint, onChange }) {
   const { label, unit } = FIELDS[k];
-  const value = p.table_3_1?.[k] ?? "";
+  const value = values?.[k] ?? "";
   return (
-    <label className="block" data-testid={`steel-field-${k}-${p.id}`}>
+    <label className="block" data-testid={`steel-field-${k}-${cn}`}>
       <span className="mb-1.5 block text-xs font-medium uppercase tracking-wide text-stone-500">{label}</span>
       {k === "reducing_agent" ? (
-        <select className="input" data-testid={`steel-${k}-${p.id}`} value={value} onChange={(e) => onChange(k, e.target.value)}>
+        <select className="input" data-testid={`steel-${k}-${cn}`} value={value} onChange={(e) => onChange(k, e.target.value)}>
           <option value="">Not set</option>{REDUCING_AGENTS.map((a) => <option key={a}>{a}</option>)}
         </select>
       ) : (
         <div className="relative">
-          <input type="number" step="any" min={0} className="input pr-28" data-testid={`steel-${k}-${p.id}`} value={value} onChange={(e) => onChange(k, e.target.value === "" ? "" : Number(e.target.value))} />
+          <input type="number" step="any" min={0} className="input pr-28" data-testid={`steel-${k}-${cn}`} value={value} onChange={(e) => onChange(k, e.target.value === "" ? "" : Number(e.target.value))} />
           <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-stone-400">{unit}</span>
         </div>
       )}
@@ -31,22 +31,24 @@ function SteelField({ k, p, hint, onChange }) {
   );
 }
 
-function SteelCard({ p, t, onChange }) {
-  const optional = k => k === "reducing_agent" && ["Crude steel", "Iron or steel products"].includes(t.category);
+function SteelCard({ g, process, onChange }) {
+  const t = g.table_3_1;
+  const cn = g.cn_code.replace(/\D/g, "");
+  const optional = (k) => k === "reducing_agent" && ["Crude steel", "Iron or steel products"].includes(t.category);
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm" data-testid={`steel-data-${p.id}`}>
+    <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm" data-testid={`steel-data-${cn}`}>
       <div className="mb-5 flex flex-wrap items-center gap-3">
         <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-teal-200 bg-teal-50 text-teal-700"><Layers size={18} /></span>
         <div className="min-w-0">
-          <h3 className="text-lg font-semibold text-emerald-950">{p.name}</h3>
-          <p className="text-xs text-stone-500">{t.category}{p.cn_code ? ` · CN ${fmtCn(p.cn_code)}` : ""}</p>
+          <h3 className="text-lg font-semibold text-emerald-950">{g.name}</h3>
+          <p className="text-xs text-stone-500">{process.name} · {t.category} · CN {fmtCn(g.cn_code)}</p>
         </div>
-        <span className="ml-auto" data-testid={`steel-status-${p.id}`}>
+        <span className="ml-auto" data-testid={`steel-status-${cn}`}>
           {t.missing.length ? <Badge tone="amber"><CircleAlert size={12} className="mr-1 inline" />{t.missing.length} missing</Badge> : <Badge tone="green"><CheckCircle2 size={12} className="mr-1 inline" />Complete</Badge>}
         </span>
       </div>
       <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-        {t.fields.map((k) => <SteelField key={k} k={k} p={p} hint={optional(k) ? "Report it if known" : undefined} onChange={onChange} />)}
+        {t.fields.map((k) => <SteelField key={k} k={k} cn={cn} values={t.values} hint={optional(k) ? "Report it if known" : undefined} onChange={(key, v) => onChange(cn, { ...t.values, [key]: v })} />)}
       </div>
     </section>
   );
@@ -58,15 +60,17 @@ const GOODS = ["intermediate_product", "precursor_product", "final_product"];
 const leavesRoute = (o, doc) => o.type === "final_product" || o.use_scope === "partial"
   || !doc.processes.some((q) => (q.inputs ?? []).some((i) => i.product_id === o.product_id));
 
-/** Extra parameters reported to the importer, once for each good that leaves the route and needs them. */
-export function SteelDataTab({ doc, res, updProc }) {
+/** Extra parameters reported to the importer, once for each CN code that leaves the route and needs them (Guidance 3, section 4.9.1.2). */
+export function SteelDataTab({ doc, res, upd }) {
   const seen = new Set();
-  const cards = doc.processes.map((p) => ({ p, t: res?.processes.find((r) => r.process_id === p.id)?.table_3_1, good: (p.outputs ?? []).find((o) => GOODS.includes(o.type)) }))
-    .filter(({ t, good }) => t && good && leavesRoute(good, doc) && !seen.has(good.product_id) && seen.add(good.product_id));
+  const cards = doc.processes.flatMap((p) => (res?.processes.find((r) => r.process_id === p.id)?.goods ?? [])
+    .filter((g) => g.table_3_1 && (p.outputs ?? []).some((o) => o.product_id === g.product_id && GOODS.includes(o.type) && leavesRoute(o, doc)))
+    .map((g) => ({ g, p })))
+    .filter(({ g }) => !seen.has(g.cn_code) && seen.add(g.cn_code));
   if (!cards.length) return <Empty icon={<Layers size={22} />} title="No steel data needed" body="No good leaving this route needs extra steel parameters. Goods used only inside the route are not reported. If you changed a CN code, save first." />;
   return (
-    <div className="space-y-5 pt-5" data-testid="steel-data-tab">
-      {cards.map(({ p, t }) => <SteelCard key={p.id} p={p} t={t} onChange={(k, v) => updProc(p.id, { table_3_1: { ...(p.table_3_1 ?? {}), [k]: v } })} />)}
+    <div className="flex flex-col gap-5 pt-5" data-testid="steel-data-tab">
+      {cards.map(({ g, p }) => <SteelCard key={g.cn_code} g={g} process={p} onChange={(cn, values) => upd({ steel_data: { ...doc.steel_data, [cn]: values } })} />)}
     </div>
   );
 }

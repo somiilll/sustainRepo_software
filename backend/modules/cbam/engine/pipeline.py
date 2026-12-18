@@ -2,7 +2,7 @@
 from datetime import date
 
 from ..reference.loader import ANNEX_II_SECTORS, ReferenceData, digits
-from . import calc
+from . import calc, plant
 from .carbon_price import carbon_price_eur_per_t
 from .factors import Factors
 from .guards import CbamError, bm_scale_warnings
@@ -49,12 +49,12 @@ def steel_category(cn: str) -> str | None:
     return None if c.startswith("7202") or c.startswith("7204") else "Iron or steel products"
 
 
-def table_3_1(proc: dict, cn: str) -> dict | None:
+def table_3_1(data: dict, cn: str) -> dict | None:
+    """Table 3-1 parameters of one CN code: the values entered, and the ones still missing."""
     cat = steel_category(cn)
     if not cat:
         return None
     fields = TABLE_3_1[cat]
-    data = proc.get("table_3_1") or {}
     return {"category": cat, "fields": list(fields), "values": data,
             "missing": [k for k in fields if data.get(k) in (None, "") and not (k in OPTIONAL_3_1 and cat in ("Crude steel", "Iron or steel products"))]}
 SINTERED_ORE = "260112"      # iron and steel, but not in Annex II: its indirect emissions count (Guidance 5d, section 2.2.1)
@@ -201,7 +201,7 @@ def good_sefa(result: dict, cn: str | None) -> float:
     return match["sefa"] if match else result["sefa"]
 
 
-def _goods_rows(proc: dict, ref: ReferenceData, f: Factors, year: int, see_value: float, al: float, p_inputs: list) -> list[dict]:
+def _goods_rows(proc: dict, steel_data: dict, ref: ReferenceData, f: Factors, year: int, see_value: float, al: float, p_inputs: list) -> list[dict]:
     """Every good of the process shares one SEE (Guidance 5d, Table 4-5). Each has the free allocation of its own CN code (Table 4-6)."""
     goods = proc.get("goods") or [{"name": proc.get("name"), "cn_code": proc["cn_code"], "quantity": al}]
     calc.check_pairing("actual", "A", True)
@@ -216,22 +216,42 @@ def _goods_rows(proc: dict, ref: ReferenceData, f: Factors, year: int, see_value
         except CbamError:
             bm_b = None
         sefa = calc.sefa_actual(bm_a, f.factor(year), f.cscf_for(year), al, p_inputs)
-        rows.append({"name": g.get("name"), "cn_code": g["cn_code"], "quantity": g.get("quantity"), "bm_a": bm_a, "bm_indicator": bm_ind, "bm_b": bm_b,
+        values = steel_data.get(digits(g["cn_code"])) or (proc.get("table_3_1") if len(goods) == 1 else None) or {}
+        rows.append({"product_id": g.get("product_id"), "name": g.get("name"), "cn_code": g["cn_code"], "quantity": g.get("quantity"), "table_3_1": table_3_1(values, g["cn_code"]), "bm_a": bm_a, "bm_indicator": bm_ind, "bm_b": bm_b,
                      "sefa": sefa.value, "net_per_t": max(0.0, see_value - sefa.value), "sefa_result": sefa})
     return rows
 
 
+# Table 4-2 of Guidance 3: the precursors typical for each aggregated goods category.
+ALLOWED_PRECURSORS = {
+    "Sintered ore": (),
+    "Pig iron": ("Sintered ore", "Ferro-alloys", "Pig iron", "DRI"),
+    "Crude steel": ("Ferro-alloys", "Pig iron", "DRI", "Crude steel"),
+    "Iron or steel products": ("Ferro-alloys", "Pig iron", "DRI", "Crude steel", "Iron or steel products"),
+}
+
+
+def _goods_category(cn: str) -> str | None:
+    """Aggregated goods category of a CN code, with sintered ore and the ferro-alloys grouped for the precursor rules."""
+    if digits(cn).startswith(SINTERED_ORE):
+        return "Sintered ore"
+    cat = steel_category(cn)
+    return "Ferro-alloys" if cat and cat.startswith("Ferro") else cat
+
+
 def _category_warnings(proc: dict, inst: dict) -> list[str]:
-    """Checks of the CN codes against the aggregated goods categories of Guidance 5d, Table 2-1."""
-    cats = [steel_category(g["cn_code"]) for g in proc.get("goods") or []]
+    """Checks of the CN codes against the aggregated goods categories of Guidance 5d, Table 2-1, and Guidance 3, Table 4-2."""
+    cats = [_goods_category(g["cn_code"]) for g in proc.get("goods") or []]
     out = []
     if len(set(cats)) > 1:
         out.append("The goods of this process belong to different aggregated goods categories. Guidance 5d uses one production process for each category.")
     own = cats[0] if cats else None
-    inputs = {steel_category(p["cn_code"]) for p in inst.get("precursors", []) if p.get("process_id") == proc["id"] and p.get("cn_code")}
+    inputs = {_goods_category(p["cn_code"]) for p in inst.get("precursors", []) if p.get("process_id") == proc["id"] and p.get("cn_code")} - {None}
     if own in PRECURSOR_CATEGORIES and own in inputs:
         out.append(f"This process makes {own.lower()} from {own.lower()}. A forming process (rolling, forging) makes 'iron or steel products' "
                    "with a CN code such as 7208, 7213 or 7302 10. Check the CN code of its output.")
+    if own in ALLOWED_PRECURSORS and (odd := sorted(inputs - set(ALLOWED_PRECURSORS[own]))):
+        out.append(f"{', '.join(odd)} is not a typical precursor of {own.lower()} (Guidance 3, Table 4-2). Check the inputs of this process.")
     return out
 
 
@@ -342,14 +362,31 @@ def _utility_result(inst: dict, proc: dict, pr: dict) -> None:
     streams = [s for s in inst.get("source_streams", []) if s.get("process_id") == proc["id"]]
     dir_em = sum(_stream_emissions(s) for s in streams) + float(proc.get("other_direct_em") or 0)
     produced = sum(float(o.get("quantity") or 0) for o in proc.get("outputs") or [] if o.get("type") == "electricity")
-    pr.update(utility=True, stream_emissions=dir_em, el_produced_mwh=produced, el_factor=dir_em / produced if produced else None)
+    wg_tj = float(proc.get("wg_imp_tj") or 0)
+    pr.update(utility=True, stream_emissions=dir_em, el_produced_mwh=produced, waste_gas_tj=wg_tj,
+              el_factor=plant.electricity_factor(dir_em, wg_tj, calc.EF_NATURAL_GAS, produced))
     pr["warnings"] += [*(proc.get("model_warnings") or []), *_factor_warnings(streams)]
+
+
+def _plant_electricity(inst: dict) -> dict[str, float]:
+    """Emission factor of the electricity of each power plant that has one, by process id."""
+    out = {}
+    for proc in inst.get("processes", []):
+        if proc.get("energy_only") and not proc.get("cn_code"):
+            pr = {"warnings": []}
+            _utility_result(inst, proc, pr)
+            if pr["el_factor"] is not None:
+                out[proc["id"]] = pr["el_factor"]
+    return out
 
 
 def compute_installation(inst: dict, ref: ReferenceData, f: Factors) -> dict:
     year = int(inst.get("reporting_year", 2026))
     results, done = [], {}
+    plant_ef, suppliers = _plant_electricity(inst), plant.supplier_by_consumer(inst)
     for proc in _process_order(inst):
+        if suppliers.get(proc["id"]) in plant_ef and plant.takes_plant_electricity(proc):
+            proc = {**proc, "ef_el": plant_ef[suppliers[proc["id"]]]}
         pr: dict = {"process_id": proc["id"], "name": proc.get("name"), "cn_code": proc.get("cn_code"),
                     "warnings": [], "error": None}
         try:
@@ -376,7 +413,7 @@ def compute_installation(inst: dict, ref: ReferenceData, f: Factors) -> dict:
             precs = [p for p in inst.get("precursors", []) if p.get("process_id") == proc["id"]]
             p_inputs, p_rows, _ = _precursor_inputs(precs, year, ref, f, done)
             see = calc.specific_embedded_emissions(att.value, indir, al, indirect_in_scope(sector, cn), p_inputs)
-            goods = _goods_rows(proc, ref, f, year, see.value, al, p_inputs)
+            goods = _goods_rows(proc, inst.get("steel_data") or {}, ref, f, year, see.value, al, p_inputs)
             first = goods[0]
             pr.update(
                 sector=sector, activity_level_t=al, stream_emissions=dir_em, attr_direct=att.value,
@@ -394,9 +431,6 @@ def compute_installation(inst: dict, ref: ReferenceData, f: Factors) -> dict:
             if any(r.get("bubble") for r in p_rows):
                 pr["sefa_incomplete"] = True
                 pr["warnings"].append("Free allocation (SEFA) is understated: a precursor made here has no quantity, so its SEFA is left out. Enter the quantity produced to include it.")
-            t31 = table_3_1(proc, cn)
-            if t31:
-                pr["table_3_1"] = t31
             if year > BM_LAST_YEAR:
                 pr["warnings"].append(BM_AFTER_2030)
         except (CbamError, KeyError, ValueError, ZeroDivisionError) as e:

@@ -35,7 +35,7 @@ export default function InstallationDetail({ mode = "installation" }) {
   const save = useMutation({
     mutationFn: (d) => api.put(`/installations/${id}`, {
       name: d.name, country: d.country, reporting_year: d.reporting_year, verification_status: d.verification_status, verifier: d.verifier,
-      carbon_price_paid: d.carbon_price_paid, products: d.products, processes: d.processes, routes: d.routes, shared_quantities: d.shared_quantities, activity_logs: d.activity_logs,
+      carbon_price_paid: d.carbon_price_paid, products: d.products, processes: d.processes, routes: d.routes, shared_quantities: d.shared_quantities, activity_logs: d.activity_logs, steel_data: d.steel_data,
     }),
     onSuccess: (r) => { qc.setQueryData(["installation", id], r); qc.invalidateQueries({ queryKey: [isRun ? "runs" : "installations"] }); toast("Saved"); },
     onError: (e) => toast(String((e ).message)),
@@ -66,7 +66,7 @@ export default function InstallationDetail({ mode = "installation" }) {
         {tab === "Configure data" && <ConfigureDataTab doc={doc} upd={upd} />}
         {tab === "Activity Data" && <ActivityDataTab doc={doc} upd={upd} />}
 
-        {tab === "Steel data" && <SteelDataTab doc={doc} res={res} updProc={updProc} />}
+        {tab === "Steel data" && <SteelDataTab doc={doc} res={res} upd={upd} />}
 
         {tab === "Results" && <Results inst={q.data} />}
         {tab === "Verification" && <VerificationTab instId={id} onChanged={() => qc.invalidateQueries({ queryKey: ["installation", id] })} toast={toast} />}
@@ -125,7 +125,7 @@ function Results({ inst }) {
       <div className="grid grid-cols-5 gap-4">
         <KpiCard label="Attributed direct" value={fmt.n(p.attr_direct, 0)} unit="tCO₂e" icon={<Flame size={18} />} accent="slate" />
         <KpiCard label="SEE total" value={fmt.n(p.see, 3)} unit="tCO₂e/t" icon={<Layers size={18} />} accent="green" delta={<>direct {fmt.n(p.see_direct, 3)} · indirect {fmt.n(p.see_indirect, 3)}</>} />
-        <KpiCard label="SEFA" value={fmt.n(p.sefa, 3)} unit="tCO₂e/t" icon={<Waves size={18} />} accent="teal" delta={<>BM* Column A {fmt.n(p.bm_a, 3)}</>} />
+        <KpiCard label="SEFA" value={fmt.n(p.sefa, 3)} unit="tCO₂e/t" icon={<Waves size={18} />} accent="teal" delta={p.sefa_incomplete ? <span className="text-amber-700" data-testid="results-sefa-incomplete">Incomplete: enter precursor quantities</span> : <>BM* Column A {fmt.n(p.bm_a, 3)}</>} />
         <KpiCard label="Net exposure" value={fmt.n(p.net_per_t, 3)} unit="tCO₂e/t" icon={<Factory size={18} />} accent="purple" delta={<>SEE − SEFA per tonne</>} />
         <KpiCard label="Indirect in scope" value={p.indirect_in_scope ? "Yes" : "No"} icon={<Plug size={18} />} accent="amber" delta={<>{fmt.n(p.attr_indirect_monitored, 0)} tCO₂e monitored</>} />
       </div>

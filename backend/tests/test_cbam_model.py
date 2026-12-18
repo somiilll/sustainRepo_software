@@ -401,3 +401,37 @@ def test_forming_process_that_makes_crude_steel_from_crude_steel_is_flagged():
 def test_good_sefa_picks_the_cn_code_of_the_good():
     result = {"sefa": 1.0, "goods": [{"cn_code": "72081000", "sefa": 2.0}]}
     assert good_sefa(result, "7208 10 00") == 2.0 and good_sefa(result, "7213 10 00") == 1.0
+
+
+def test_plant_electricity_factor_counts_imported_waste_gas_at_the_natural_gas_factor():
+    from modules.cbam.engine import plant
+    assert plant.electricity_factor(100.0, 10.0, 56.1, 500.0) == pytest.approx((100 + 561) / 500)
+    assert plant.electricity_factor(100.0, 0.0, 56.1, 0.0) is None
+
+
+def test_consumers_of_plant_electricity_follow_the_route_links():
+    from modules.cbam.engine import plant
+    inst_ = {"processes": [{"id": "pp", "energy_only": True}, {"id": "sp"}],
+             "routes": [{"nodes": [{"id": "n1", "process_id": "pp"}, {"id": "n2", "process_id": "sp"}], "links": [{"from": "n1", "to": "n2"}]}]}
+    assert plant.supplier_by_consumer(inst_) == {"sp": "pp"}
+    private = {"inputs": [{"type": "electricity", "source": "private"}]}
+    assert plant.takes_plant_electricity(private)
+    assert not plant.takes_plant_electricity({"inputs": [{"type": "electricity", "source": "private", "ef": 0.4}]})
+    assert not plant.takes_plant_electricity({"inputs": [{"type": "electricity", "source": "grid"}]})
+
+
+def test_table_3_1_is_kept_for_each_cn_code():
+    d = model.derive(_mill_inst(MILL), {})
+    d["steel_data"] = {"72189980": {"mn_pct": 1.0, "cr_pct": 0, "ni_pct": 0, "other_alloys_pct": 0, "scrap_t_per_t": 0.2, "preconsumer_scrap_pct": 50}}
+    goods = {g["cn_code"]: g for g in compute_installation(d, load_reference(), Factors())["processes"][0]["goods"]}
+    assert goods["72189980"]["table_3_1"]["missing"] == []
+    assert "mn_pct" in goods["72131000"]["table_3_1"]["missing"]
+
+
+def test_precursor_and_allocation_checks():
+    sinter_from_steel = {"id": "x", "goods": [{"cn_code": "26011200"}]}
+    assert "not a typical precursor of sintered ore" in _category_warnings(sinter_from_steel, {"precursors": [{"process_id": "x", "cn_code": "72071111"}]})[0]
+    steel = {"id": "y", "goods": [{"cn_code": "72071111"}]}
+    assert _category_warnings(steel, {"precursors": [{"process_id": "y", "cn_code": "72011011"}]}) == []
+    shared = {"id": "a", "name": "A", "inputs": [{"id": "e", "type": "electricity", "tracking": "allocation", "allocation_pct": 40}]}
+    assert any("only 40%" in w for w in model._allocation_warnings([shared], {}).get("a", []))

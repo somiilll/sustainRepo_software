@@ -872,3 +872,6 @@
 - Checked: library/suggestion counts via API; one screenshot of the Analysis page. The other pages were not opened after the heading change.
 - Materiality page headings now copy the Reports page header (`ModulePageHeader`): tinted icon tile, `text-3xl font-bold text-emerald-950` title, `text-sm text-stone-500` subtitle, bottom border. Applied to the shared `PageHeader` (Assessments, Workspace) and the Analysis bar. Public survey and scoring-panel pages keep their own look. NOT TESTED (user said don't test): lint only.
 - Materiality spacing now matches /reports: the page header has no extra margin (the app's own page padding applies), page content starts 28px below the header line (`space-y-7 pt-7`), and the "Every materiality assessment and its status" subtitle is removed. Measured in the browser: the title sits at the same x/y with the same font (Manrope 30px bold, rgb(2,44,34)) on /reports and /materiality/assessments.
+
+## 2026-12 CBAM iron and steel alignment
+Run per production route, route edit, statuses, multi-good processes, output carbon, plant electricity factor, waste gas from volume x NCV, Table 3-1 per CN, Logs ledger, precursor and allocation checks, SEFA incomplete flag, recalculation on read. See PRD.md section "CBAM guidance alignment: iron and steel".

@@ -344,6 +344,13 @@ async def create_installation(body: dict, user: User = Depends(require_role("ope
     return await db.insert_doc("installations", user.org_id, data, user.email)
 
 
+async def _calculated(user: User, doc: dict) -> dict:
+    """The document with its derived fields worked out again now, so results never rest on numbers saved by older logic."""
+    derived = model.derive(doc, await get_grid_ef(user.org_id))
+    await ef_resolver.fill_streams(user.org_id, doc.get("country"), derived["source_streams"])
+    return {**doc, **derived}
+
+
 async def _refreshed(user: User, run_id: str, route_id: str | None | bool = False, year: int | None = None) -> dict:
     """Pull the installation's latest structure into a run, for a new production route or reporting year when given. Quantities stay."""
     run = _404(await db.get_doc("installations", user.org_id, run_id))
@@ -392,7 +399,7 @@ async def change_run_details(run_id: str, body: dict, user: User = Depends(requi
 
 @router.get("/installations/{inst_id}")
 async def get_installation(inst_id: str, user: User = Depends(current_user)):
-    inst = _404(await db.get_doc("installations", user.org_id, inst_id))
+    inst = await _calculated(user, _404(await db.get_doc("installations", user.org_id, inst_id)))
     return {**inst, "status": _status(inst), "results": compute_installation(inst, load_reference(), await get_factors(user.org_id))}
 
 

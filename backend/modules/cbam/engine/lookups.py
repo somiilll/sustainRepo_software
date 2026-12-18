@@ -109,11 +109,11 @@ def _pick(options: list[BMOption], route: str | None, year: int) -> BMOption:
     raise CbamError(f"Benchmark needs a production route; options: {[o.indicator for o in options]}, given {route!r}")
 
 
-ROUTE_LABELS = {
-    "(C)": "Carbon steel: blast furnace + basic oxygen furnace", "(D)": "Carbon steel: direct reduced iron + electric arc furnace",
-    "(E)": "Carbon steel: electric arc furnace, scrap-based", "(F)": "Low alloy steel: blast furnace + basic oxygen furnace",
-    "(G)": "Low alloy steel: direct reduced iron + electric arc furnace", "(H)": "Low alloy steel: electric arc furnace, scrap-based",
-    "(J)": "High alloy steel: electric arc furnace", "(K)": "Primary aluminium (electrolysis)", "(L)": "Secondary aluminium (remelted scrap)",
+ROUTE_LABELS = {  # wording of Implementing Regulation (EU) 2026/1740, Annexes I and IV
+    "(A)": "Grey clinker / cement", "(B)": "White clinker / cement",
+    "(C)": "Carbon steel based on BF/BOF", "(D)": "Carbon steel based on DRI/EAF", "(E)": "Carbon steel based on scrap/EAF",
+    "(F)": "Low alloy steel based on BF/BOF", "(G)": "Low alloy steel based on DRI/EAF", "(H)": "Low alloy steel based on scrap/EAF",
+    "(J)": "High alloy steel (based on EAF)", "(K)": "Primary aluminium", "(L)": "Secondary aluminium",
 }
 
 
