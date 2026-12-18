@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { CalendarRange, Pencil, Plus } from "lucide-react";
+import { CalendarRange, Pencil } from "lucide-react";
 import { useAuth } from "../../../../contexts/AuthContext";
 import { fmt } from "../api";
 import { Empty, Modal, Segmented } from "../../ui";
@@ -111,10 +111,9 @@ function ledgerRows(logs, frequency, items, year) {
 }
 
 /** Period data (monthly, quarterly or annual) as a ledger. The total of each log fills that quantity in the Data tab. */
-export function ActivityLogsTab({ doc, upd }) {
+export function ActivityLogsTab({ doc, upd, adding, setAdding }) {
   const { user } = useAuth();
   const who = user?.name || user?.full_name || user?.email || "User";
-  const [adding, setAdding] = useState(false);
   const [opened, setOpened] = useState(null);
   const openKey = opened?.key;
   const items = logItems(doc);
@@ -135,13 +134,7 @@ export function ActivityLogsTab({ doc, upd }) {
     setOpened(null);
   };
   return (
-    <div className="flex flex-col gap-5 pt-3" data-testid="activity-logs-tab">
-      <div className="flex items-end justify-between gap-4">
-        <div>
-          <h3 className="text-lg font-semibold text-emerald-950">Data logs</h3>
-        </div>
-        <button className="btn-primary" disabled={!free.length} onClick={() => setAdding(true)} data-testid="log-new-btn"><Plus size={16} /> Add log</button>
-      </div>
+    <div className="flex flex-col gap-5" data-testid="activity-logs-tab">
       {!logs.length ? <Empty icon={<CalendarRange size={22} />} title="No data logs yet" body="Add a log to record electricity, fuel or raw material data period by period." />
         : Object.keys(FREQUENCIES).filter((f) => logs.some((l) => l.frequency === f)).map((f) => <Ledger key={f} frequency={f} rows={ledgerRows(logs, f, items, doc.reporting_year)} onOpen={(key, period) => setOpened({ key, period })} />)}
       {adding && <AddLogModal free={free} onClose={() => setAdding(false)} onAdd={add} />}

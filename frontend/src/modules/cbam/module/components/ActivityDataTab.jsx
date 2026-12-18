@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { Empty, Segmented } from "../../ui";
 import { ActivityLogsTab } from "./ActivityLogsTab";
-import { Database } from "lucide-react";
+import { logItems } from "./logItems";
+import { Database, Plus } from "lucide-react";
 import { ProcessSection } from "./ProcessSection";
 import { MASS_UNITS } from "./fuelUnits";
 import { IN_TYPES, OUT_TYPES, UNITS, rowLabel } from "./processIo";
@@ -82,10 +83,15 @@ function ActivityData({ doc, upd }) {
 
 export function ActivityDataTab({ doc, upd }) {
   const [sub, setSub] = useState("Data");
+  const [adding, setAdding] = useState(false);
+  const noneLeft = logItems(doc).every((i) => (doc.activity_logs ?? []).some((l) => l.key === i.key));
   return (
-    <div className="space-y-5 pt-5">
-      <Segmented pill value={sub} onChange={setSub} options={["Data", "Logs"].map((t) => ({ value: t, label: t }))} />
-      {sub === "Data" ? <ActivityData doc={doc} upd={upd} /> : <ActivityLogsTab doc={doc} upd={upd} />}
+    <div className="flex flex-col gap-5 pt-5">
+      <div className="flex items-center justify-between gap-4">
+        <Segmented pill value={sub} onChange={setSub} options={["Data", "Logs"].map((t) => ({ value: t, label: t }))} />
+        {sub === "Logs" && <button className="btn-primary" disabled={noneLeft} onClick={() => setAdding(true)} data-testid="log-new-btn"><Plus size={16} /> Add log</button>}
+      </div>
+      {sub === "Data" ? <ActivityData doc={doc} upd={upd} /> : <ActivityLogsTab doc={doc} upd={upd} adding={adding} setAdding={setAdding} />}
     </div>
   );
 }
