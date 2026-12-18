@@ -34,7 +34,7 @@ function ElectricityFactor({ io, set, tid }) {
   );
 }
 
-function EmissionData({ io, set, cn, tid }) {
+function EmissionData({ io, set, tid }) {
   return (
     <>
       <ConfigField label="Emission data" hint="Where the embedded emissions come from">
@@ -46,7 +46,6 @@ function EmissionData({ io, set, cn, tid }) {
             <Num value={io.sefa} onChange={(sefa) => set({ sefa })} placeholder="SEFA tCO₂e/t" w="w-36" testid={`${tid}-sefa`} />
           </>
         )}
-        {io.data_basis !== "verified" && cn && <span className="text-sm text-slate-500" data-testid={`${tid}-default-hint`}>Default value for CN {cn}, supplier in the installation's country</span>}
       </ConfigField>
       {io.data_basis === "verified" && (
         <ConfigField label="Carbon content (optional)" hint="Carbon that comes in with this material counts in the direct emissions mass balance">
@@ -61,7 +60,7 @@ function PrecursorData({ io, set, products, status, tid }) {
   return (
     <ConfigCard icon={PackageCheck} title={rowLabel(io, IN_TYPES, products)} hint="Purchased from a supplier" tid={`${tid}-precursor`}>
       <TrackingBlock io={io} set={set} status={status} tid={tid} />
-      <EmissionData io={io} set={set} cn={products.find((p) => p.id === io.product_id)?.cn_code} tid={tid} />
+      <EmissionData io={io} set={set} tid={tid} />
     </ConfigCard>
   );
 }
@@ -71,7 +70,7 @@ const percentOf = (io) => io.carbon_pct ?? (io.carbon_content === undefined || i
 function RawMaterial({ io, set, products, status, tid }) {
   const method = io.rm_method ?? "carbon";
   const cn = products.find((p) => p.id === io.product_id)?.cn_code;
-  const methods = isCbamGood(cn) ? { ...RAW_MATERIAL_METHODS, cbam: "CBAM good" } : RAW_MATERIAL_METHODS;
+  const methods = isCbamGood(cn) ? { ...RAW_MATERIAL_METHODS, cbam: "CBAM Value" } : RAW_MATERIAL_METHODS;
   return (
     <ConfigCard icon={Boxes} title={rowLabel(io, IN_TYPES, products)} hint="Raw material" tid={`${tid}-raw-material`}>
       <TrackingBlock io={io} set={set} status={status} tid={tid} />
@@ -86,7 +85,7 @@ function RawMaterial({ io, set, products, status, tid }) {
             </>
           )}
       </ConfigField>
-      {method === "cbam" && <EmissionData io={io} set={set} cn={cn} tid={tid} />}
+      {method === "cbam" && <EmissionData io={io} set={set} tid={tid} />}
     </ConfigCard>
   );
 }

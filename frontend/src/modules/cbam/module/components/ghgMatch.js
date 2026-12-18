@@ -7,7 +7,7 @@ const near = (a, b) => {
 };
 
 export const TRACKED = ["electricity", "fuel", "heat"];
-export const METHODS = { submetering: "Process sub-metering", allocation: "Allocation method" };
+export const METHODS = { submetering: "Process Level Monitoring", allocation: "Installation Level Monitoring" };
 const CATEGORY = { fuel: /stationary/i, electricity: /electric/i, heat: /heat|steam|cool/i };
 const NOUN = { electricity: "Electricity", fuel: "Fuel", heat: "Heat", raw_material: "Raw Material", intermediate_product: "Precursor", precursor_product: "Precursor" };
 export const trackingLabel = (type) => `Method to track ${NOUN[type]} Consumption`;

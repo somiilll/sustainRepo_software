@@ -1,4 +1,5 @@
-import { Workflow } from "lucide-react";
+import { Info, Workflow } from "lucide-react";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Segmented } from "./Segmented";
 
 const MODES = { separate: "Separate processes", joint: "Joint production process" };
@@ -11,7 +12,17 @@ export function JointProcessCard({ doc, joint, upd }) {
       <div className="flex flex-wrap items-center gap-4">
         <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-teal-200 bg-teal-50 text-teal-700"><Workflow size={18} /></span>
         <div className="min-w-0 flex-1">
-          <h3 className="text-base font-semibold text-emerald-950">Production process mode</h3>
+          <h3 className="inline-flex items-center gap-1.5 text-base font-semibold text-emerald-950">Production process mode
+            <TooltipProvider delayDuration={100}>
+              <Tooltip>
+                <TooltipTrigger asChild><span className="cursor-help text-slate-400" data-testid="joint-process-info"><Info size={14} /></span></TooltipTrigger>
+                <TooltipContent className="max-w-sm space-y-2 text-xs font-normal">
+                  <p><b>Separate processes:</b> each process of the route is calculated on its own. Emissions of a precursor pass on to the process that uses it. Use this when some intermediate goods are sold or used outside the route.</p>
+                  <p><b>Joint production process:</b> the whole route is one calculation. All emissions of the route are attributed to the goods that leave it. It is allowed only when no precursor is sold or used separately.</p>
+                </TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+          </h3>
           <p className="text-xs text-stone-500">A joint process attributes all emissions of the route to the goods that leave it. Free allocation still needs the precursor quantities.</p>
         </div>
         <Segmented value={doc.joint_process && !blockers.length ? "joint" : "separate"} options={MODES} tid="joint-process-mode"
