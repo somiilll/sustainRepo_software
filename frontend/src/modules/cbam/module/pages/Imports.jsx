@@ -43,7 +43,7 @@ export default function Imports() {
         <button className="btn-primary" onClick={() => setOpen("new")}><Plus size={16} /> Add Import Line</button>
       </>} />
 
-      <div className="space-y-4 p-6">
+      <div className="space-y-4 pt-6">
         <div className="overflow-x-auto"><Segmented pill value={sector} onChange={setSector} options={SECTORS.map((s) => ({ value: s, label: s === "Iron and steel" ? "Iron & Steel" : s }))} /></div>
         <div className="card overflow-x-auto">
           {q.isLoading ? <Loading /> : q.error ? <div className="p-5"><ErrorNote error={q.error} /></div> : rows.length === 0 ? (

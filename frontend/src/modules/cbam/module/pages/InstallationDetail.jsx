@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
+import { ModulePageHeader } from "../../../../components/ModulePageHeader";
 import { ArrowLeft, Download, Factory, Flame, Layers, Plug, Save, Waves } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { api, fmt } from "../api";
@@ -52,23 +53,16 @@ export default function InstallationDetail({ mode = "installation" }) {
 
   return (
     <div>
-      <div className="flex items-center justify-between border-b border-stone-200 bg-white px-6 pb-4 pt-3">
-        <div className="flex items-center gap-4">
-          <Link to={base} className="rounded p-1.5 hover:bg-gray-100"><ArrowLeft size={18} /></Link>
-          <span className="inline-flex h-12 w-12 items-center justify-center rounded-lg border border-teal-200 bg-teal-50 text-teal-700 shadow-sm"><Factory size={24} /></span>
-          <div>
-            <h1 className="text-3xl font-bold leading-9 text-emerald-950">{isRun ? `${doc.name} · ${doc.reporting_year}${doc.route_name ? ` · ${doc.route_name}` : ""}` : doc.name}</h1>
-            <p className="text-xs text-stone-500">{isRun && "CBAM Run · "}{doc.country} · {(doc.cn_codes ?? []).map(fmtCn).join(", ") || "No CN codes"} · <Badge tone={statusTone(doc.status)} tiny>{doc.status}</Badge></p>
-          </div>
-        </div>
-        <div className="flex items-center gap-3">
+      <ModulePageHeader testId="cbam-detail" icon={<Factory className="h-6 w-6" />} iconClassName="border-teal-200 bg-teal-50 text-teal-700"
+        title={<span className="inline-flex items-center gap-3"><Link to={base} className="rounded p-1 text-stone-500 hover:bg-stone-100" aria-label="Back"><ArrowLeft size={20} /></Link>{isRun ? `${doc.name} · ${doc.reporting_year}${doc.route_name ? ` · ${doc.route_name}` : ""}` : doc.name}</span>}
+        subtitle={<>{isRun && "CBAM Run · "}{doc.country} · {(doc.cn_codes ?? []).map(fmtCn).join(", ") || "No CN codes"} · <Badge tone={statusTone(doc.status)} tiny>{doc.status}</Badge></>}
+        aside={<>
           {isRun && <RefreshStructure runId={id} disabled={dirty} onDone={(r) => { qc.setQueryData(["installation", id], r); qc.invalidateQueries({ queryKey: ["runs"] }); toast("Structure refreshed"); }} />}
           {dirty && <span className="text-xs text-amber-600">Unsaved changes</span>}
           <button className="btn-primary" disabled={!dirty || save.isPending} onClick={() => { const problems = routeProblems(doc); if (problems.length) toast(problems[0]); else save.mutate(doc); }}><Save size={15} /> Save</button>
-        </div>
-      </div>
+        </>} />
 
-      <div className="space-y-5 p-6">
+      <div className="space-y-5 pt-6">
         <div className="overflow-x-auto"><Segmented pill value={tab} onChange={setTab} options={TABS[mode].map((t) => ({ value: t, label: t }))} /></div>
 
         {tab === "Products" && <ProductsTab doc={doc} upd={upd} />}

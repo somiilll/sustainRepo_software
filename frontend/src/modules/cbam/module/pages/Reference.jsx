@@ -12,7 +12,7 @@ export default function Reference() {
   return (
     <div>
       <PageHeader icon={<BookOpen size={22} />} title="CBAM Reference Data" subtitle={f.data ? `${f.data.versions.default_values} · ${f.data.versions.benchmarks}` : undefined} />
-      <div className="space-y-5 p-6">
+      <div className="space-y-5 pt-6">
         <Segmented pill value={tab} onChange={setTab} options={(["Default values", "Benchmarks", "Factors & prices"] ).map((t) => ({ value: t, label: t }))} />
         {tab === "Default values" && <DVSearch />}
         {tab === "Benchmarks" && <BMSearch />}

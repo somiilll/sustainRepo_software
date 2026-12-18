@@ -2,6 +2,7 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import { ChevronDown, FileDown, Loader2, SlidersHorizontal, X } from "lucide-react";
 import NotificationBell from "../../../components/NotificationBell";
+import { ModulePageHeader } from "../../../components/ModulePageHeader";
 
 export const ReadOnlyContext = createContext(false);
 const ReadOnlyPill = () => (useContext(ReadOnlyContext)
@@ -64,18 +65,7 @@ export function DashboardHeader({ title, subtitle, onExport, right, onFilters, a
 /** List/CRUD page header: tinted icon tile + large title + actions on the right. */
 export function PageHeader({ icon, title, actions, subtitle }) {
   return (
-    <header className="flex flex-wrap items-start justify-between gap-4 border-b border-stone-200 px-6 pb-4 pt-3" data-testid="cbam-page-header">
-      <div className="min-w-0 flex-1 basis-64">
-        <div className="flex items-center gap-3">
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg border border-teal-200 bg-teal-50 text-teal-700 shadow-sm [&>svg]:h-6 [&>svg]:w-6">{icon}</div>
-          <div className="min-w-0">
-            <h1 className="flex items-center text-3xl font-bold leading-9 text-emerald-950">{title}<ReadOnlyPill /></h1>
-            {subtitle && <p className="text-xs text-stone-500">{subtitle}</p>}
-          </div>
-        </div>
-      </div>
-      {actions && <div className="flex flex-wrap items-center justify-end gap-2">{actions}</div>}
-    </header>
+    <ModulePageHeader title={<>{title}<ReadOnlyPill /></>} icon={icon} iconClassName="border-teal-200 bg-teal-50 text-teal-700" aside={actions} subtitle={subtitle} testId="cbam-page" />
   );
 }
 

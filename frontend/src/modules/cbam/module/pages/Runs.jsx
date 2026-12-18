@@ -53,7 +53,7 @@ export default function Runs() {
     <div>
       <PageHeader icon={<Play size={22} />} title="CBAM Run"
         actions={<button className="btn-primary" onClick={() => setOpen(true)} data-testid="new-run-btn"><Plus size={16} /> New Run</button>} />
-      <div className="p-6">
+      <div className="pt-6">
         <div className="card overflow-x-auto">
           {q.isLoading ? <Loading /> : q.error ? <div className="p-5"><ErrorNote error={q.error} /></div> : !q.data?.length ? (
             <Empty icon={<Play size={22} />} title="No runs yet" body="Create a run to enter a reporting period's quantities and calculate emissions." />

@@ -40,7 +40,7 @@ export default function Declarations() {
             </div>
           </div>
         </>} />
-      <div className="space-y-5 p-6">
+      <div className="space-y-5 pt-6">
         <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
       <ChartCard title="Declaration summary" subtitle="Articles 6, 7, 9 and 31 of the CBAM Regulation" accent="green">
         <div className="grid grid-cols-3 gap-px overflow-hidden rounded-lg border border-line bg-line">

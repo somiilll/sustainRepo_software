@@ -44,7 +44,7 @@ export default function Suppliers() {
     <div>
       <PageHeader icon={<Truck size={22} />} title="Supplier Data Requests" subtitle="Collect verified SEE / SEFA from producers to replace marked-up default values"
         actions={<button className="btn-primary" onClick={() => setOpen(true)}><Plus size={16} /> New Request</button>} />
-      <div className="space-y-5 p-6">
+      <div className="space-y-5 pt-6">
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
           <KpiCard label="Sent / opened" value={count("Sent", "Opened")} icon={<Send size={18} />} accent="amber" />
           <KpiCard label="Awaiting review" value={count("Submitted")} icon={<Mail size={18} />} accent="blue" />

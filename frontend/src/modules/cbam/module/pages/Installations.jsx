@@ -18,7 +18,7 @@ export default function Installations() {
     <div>
       <PageHeader icon={<Factory size={22} />} title="CBAM Installations"
         actions={<button className="btn-primary" onClick={() => setOpen(true)}><Plus size={16} /> Add Installation</button>} />
-      <div className="p-6">
+      <div className="pt-6">
         <div className="card overflow-x-auto">
           {q.isLoading ? <Loading /> : q.error ? <div className="p-5"><ErrorNote error={q.error} /></div> : !q.data?.length ? (
             <Empty icon={<Factory size={22} />} title="No installations" body="Add an installation: choose the facility and the CBAM goods (CN codes) it makes." />
