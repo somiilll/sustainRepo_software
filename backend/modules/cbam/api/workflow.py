@@ -5,6 +5,8 @@ from datetime import date, datetime, timedelta
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 
+from r2_storage import get_r2_storage
+
 from ..adapters.base import get_adapter
 from ..core import db
 from ..core.auth import User, current_user, require_role
@@ -76,6 +78,18 @@ async def put_workflow_settings(body: dict, user: User = Depends(require_role("a
 @router.get("/supplier-requests")
 async def list_requests(user: User = Depends(current_user)):
     return [{**r, "link": _link(r["token"])} for r in await db.list_docs("supplier_requests", user.org_id)]
+
+
+@router.get("/supplier-requests/{req_id}/report")
+async def supplier_report(req_id: str, user: User = Depends(current_user)):
+    req = _404(await db.get_doc("supplier_requests", user.org_id, req_id))
+    name = (req.get("submission") or {}).get("verification_report") or ""
+    key = f"cbam/{name}"
+    if not name or not await get_r2_storage().file_exists("esg_reporting_evidence", key):
+        raise HTTPException(404, "No verification report file was uploaded for this request")
+    shown = name.split("_", 1)[1] if "_" in name else name
+    url = get_r2_storage().generate_presigned_url("esg_reporting_evidence", key, 600, f'inline; filename="{shown}"')
+    return {"url": url, "name": shown}
 
 
 def _message(wf: dict, org: dict, req: dict, reminder: bool = False) -> Message:

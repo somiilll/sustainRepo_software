@@ -136,6 +136,15 @@ function RequestDrawer({ r, link, onClose, onReview, onRemind, busy }
   const [note, setNote] = useState("");
   const sub = r.submission;
   const cp = sub?.carbon_price;
+  const ReportLink = ({ reqId, file }) => {
+    const [msg, setMsg] = useState("");
+    const open = async () => {
+      setMsg("");
+      try { window.open((await api.get(`/supplier-requests/${reqId}/report`)).url, "_blank", "noopener"); } catch (e) { setMsg(e.message || "File not available"); }
+    };
+    return <><button type="button" className="break-all text-left font-medium text-blue-600 hover:underline" onClick={open} data-testid="open-verification-report">{file.includes("_") ? file.split("_").slice(1).join("_") : file}</button>
+      {msg && <div className="text-xs text-red-600" data-testid="verification-report-error">{msg}</div>}</>;
+  };
   return (
     <Drawer title={<>Request · {r.supplier_name}</>} onClose={onClose}>
       <div className="space-y-5 text-sm">
@@ -148,9 +157,12 @@ function RequestDrawer({ r, link, onClose, onReview, onRemind, busy }
         {sub ? (
           <>
             <div className="grid grid-cols-2 gap-2">
-              {[["Installation", sub.installation_name], ["Route", sub.route || "–"], ["Verifier", sub.verifier || "–"], ["Verification report", sub.verification_report || "– missing"],
+              {[["Installation", sub.installation_name], ["Verifier", sub.verifier || "–"], ["Verification report", sub.verification_report || "– missing"],
                 ["Submitted", fmt.dateTime(sub.submitted_at)]].map(([k, v]) => (
-                <div key={k} className="rounded-lg border border-line px-3 py-2"><div className="text-xs text-ink-soft">{k}</div><div className="font-medium">{v}</div></div>
+                <div key={k} className="rounded-lg border border-line px-3 py-2"><div className="text-xs text-ink-soft">{k}</div>
+                  {k === "Verification report" && sub.verification_report
+                    ? <ReportLink reqId={r.id} file={sub.verification_report} />
+                    : <div className="font-medium">{v}</div>}</div>
               ))}
             </div>
             <div>
