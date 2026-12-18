@@ -44,7 +44,6 @@ function ProcessTable({ rows }) {
           ))}
         </tbody>
       </table>
-      <p className="mt-3 text-xs text-slate-500">Direct and indirect are the emissions of the process itself. SEE and SEFA are per tonne of its product and also carry the precursors from earlier processes. Indirect counts only where it is in scope. A dash means the process has no quantity of its own: all its emissions pass to the process that uses it (bubble approach).</p>
     </ChartCard>
   );
 }
