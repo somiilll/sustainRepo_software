@@ -437,6 +437,8 @@ async def update_installation(inst_id: str, body: dict, user: User = Depends(req
         body.update(name=fac["name"], country=fac.get("country", ""))
     if "cn_codes" in body:
         body["cn_codes"] = [digits(c) for c in body["cn_codes"]]
+    if "processes" in body:
+        body["processes"] = model.drop_stale_allocation(body["processes"])
     merged = {**cur, **body}
     derived = model.derive(merged, await get_grid_ef(user.org_id))
     await ef_resolver.fill_streams(user.org_id, merged.get("country"), derived["source_streams"])

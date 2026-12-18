@@ -375,6 +375,26 @@ def route_scope(products: list[dict], processes: list[dict], routes: list[dict],
     return [x for x in products if x["id"] in used], procs, [route]
 
 
+def drop_stale_allocation(processes: list[dict]) -> list[dict]:
+    """Takes the monitoring level and allocation % off an in-route product that only one process uses. Nothing is shared, so no allocation applies."""
+    users: dict = {}
+    for p in processes:
+        for i in p.get("inputs") or []:
+            if i.get("type") == "intermediate_product" and i.get("product_id"):
+                users[i["product_id"]] = users.get(i["product_id"], 0) + 1
+    made = {o["product_id"]: o for p in processes for o in p.get("outputs") or [] if o.get("product_id") and o.get("type") in GOODS}
+
+    def stale(i: dict) -> bool:
+        return (i.get("type") == "intermediate_product" and users.get(i.get("product_id")) == 1 and i.get("product_id") in made
+                and "purchased" not in (i.get("sources") or []) and made[i["product_id"]].get("use_scope") != "partial"
+                and ("tracking" in i or "allocation_pct" in i))
+
+    def cleaned(i: dict) -> dict:
+        return {k: v for k, v in i.items() if k not in ("tracking", "allocation_pct")} if stale(i) else i
+
+    return [{**p, "inputs": [cleaned(i) for i in p["inputs"]]} if p.get("inputs") else p for p in processes]
+
+
 def refresh_structure(run: dict, inst: dict) -> dict:
     """The installation's latest products, processes and route for a run. Quantities and steel data of unchanged processes and rows are kept."""
     old = {p["id"]: p for p in run.get("processes", [])}
@@ -388,4 +408,4 @@ def refresh_structure(run: dict, inst: dict) -> dict:
                       "inputs": _refresh_rows(p.get("inputs", []), o.get("inputs", [])),
                       "outputs": _refresh_rows(p.get("outputs", []), o.get("outputs", []))})
     return {"name": inst["name"], "country": inst.get("country", ""), "facility_id": inst.get("facility_id"), "cn_codes": inst.get("cn_codes", []),
-            "products": products, "routes": routes, "processes": procs}
+            "products": products, "routes": routes, "processes": drop_stale_allocation(procs)}

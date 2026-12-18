@@ -503,3 +503,13 @@ def test_waste_gas_uses_the_factors_the_user_entered_and_warns_without_them():
     bare = {**proc, "outputs": [{"id": "a", "type": "waste_gas", "quantity": 10}]}
     d = model.derive(inst(bare), {})
     assert d["processes"][0]["ef_wg_exp"] == 0.0 and any("emission factor and correction factor" in w for w in d["processes"][0]["model_warnings"])
+
+
+def test_stale_allocation_is_dropped_from_unshared_intermediates_only():
+    def rows(users):
+        return [{"id": f"p{n}", "inputs": [{"id": f"i{n}", "type": "intermediate_product", "product_id": "cs", "tracking": "allocation", "allocation_pct": 30}], "outputs": []} for n in range(users)] + [
+            {"id": "mk", "inputs": [], "outputs": [{"id": "o", "type": "intermediate_product", "product_id": "cs"}]}]
+    single = model.drop_stale_allocation(rows(1))
+    assert "tracking" not in single[0]["inputs"][0] and "allocation_pct" not in single[0]["inputs"][0]
+    shared = model.drop_stale_allocation(rows(2))
+    assert shared[0]["inputs"][0]["allocation_pct"] == 30
