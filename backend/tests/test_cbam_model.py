@@ -513,3 +513,10 @@ def test_stale_allocation_is_dropped_from_unshared_intermediates_only():
     assert "tracking" not in single[0]["inputs"][0] and "allocation_pct" not in single[0]["inputs"][0]
     shared = model.drop_stale_allocation(rows(2))
     assert shared[0]["inputs"][0]["allocation_pct"] == 30
+
+
+def test_route_can_have_several_final_products_and_old_routes_still_read():
+    from modules.cbam.engine.status import final_product_ids
+    assert final_product_ids({"final_product_ids": ["a", "b"]}) == ["a", "b"]
+    assert final_product_ids({"final_product_id": "a"}) == ["a"]
+    assert final_product_ids({"final_product_id": ""}) == []

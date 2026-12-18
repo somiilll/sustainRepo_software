@@ -17,7 +17,7 @@ export function ProductionRouteTab({ doc, upd, dirty }) {
   const setRoutes = (next) => upd({ routes: next });
   const setRoute = (patch) => setRoutes(routes.map((r) => (r.id === route.id ? { ...r, ...patch } : r)));
   const add = () => { const r = newRoute(uid, routes.length + 1); setRoutes([...routes, r]); setActiveId(r.id); setView("build"); };
-  const finalName = doc.products.find((p) => p.id === route?.final_product_id)?.name;
+  const finalName = doc.products.filter((p) => route?.final_product_ids.includes(p.id)).map((p) => p.name).join(", ");
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2" data-testid="route-pills">

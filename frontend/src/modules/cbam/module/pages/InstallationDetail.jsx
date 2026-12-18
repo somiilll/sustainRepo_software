@@ -151,7 +151,7 @@ function ResultsContent({ inst, procs, pid }) {
         <KpiCard label="Attributed direct" value={compactT(p.attr_direct)} unit="tCO₂e" icon={<Flame size={18} />} accent="slate" delta={<Chip tone="slate">{fmt.n(routeShare, 0)}% of route direct</Chip>} />
         <KpiCard label="SEE total" value={fmt.n(p.see, 3)} unit="tCO₂e/t" icon={<Layers size={18} />} accent="green" delta={<Chip tone="green">direct {fmt.n(p.see ? (p.see_direct / p.see) * 100 : 0, 0)}% · indirect {fmt.n(p.see ? (p.see_indirect / p.see) * 100 : 0, 0)}%</Chip>} />
         <KpiCard label="SEFA" value={fmt.n(p.sefa, 3)} unit="tCO₂e/t" icon={<Waves size={18} />} accent="teal" delta={p.sefa_incomplete ? <span className="text-amber-700" data-testid="results-sefa-incomplete">Incomplete: enter precursor quantities</span> : <>BM* Column A {fmt.n(p.bm_a, 3)}</>} />
-        <KpiCard label="Net exposure" value={fmt.n(p.net_per_t, 3)} unit="tCO₂e/t" icon={<Factory size={18} />} accent="purple" delta={<Chip tone={p.net_per_t > 0 ? "amber" : "green"}>{p.net_per_t > 0 ? "Certificates due" : "Covered by free allocation"}</Chip>} />
+        <KpiCard label="Net exposure" value={fmt.n(p.net_per_t, 3)} unit="tCO₂e/t" icon={<Factory size={18} />} accent="purple" delta={<Chip tone={p.net_per_t > 0 ? "red" : "green"}>{p.net_per_t > 0 ? "Certificates due" : "Covered by free allocation"}</Chip>} />
         <KpiCard label="Indirect in scope" value={p.indirect_in_scope ? "Yes" : "No"} icon={<Plug size={18} />} accent="amber" delta={<Chip tone="amber">{fmt.n(p.attr_indirect_monitored, 0)} tCO₂e monitored</Chip>} />
       </div>
       {p.warnings.map((w) => <div key={w} className="rounded-lg bg-amber-50 px-4 py-2.5 text-sm text-amber-800">{w}</div>)}

@@ -15,8 +15,8 @@ export function VerdictStrip({ goods }) {
         const covered = g.net <= 0;
         return (
           <div key={g.id} className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.04)]" data-testid={`verdict-${g.id}`}>
-            <div className="flex items-center justify-between gap-2"><p className="truncate text-sm font-semibold text-slate-900">{g.name}</p><Chip tone={covered ? "green" : "amber"}>{covered ? "Covered by free allocation" : "Certificates due"}</Chip></div>
-            <p className="mt-2 text-sm text-slate-500">SEE <b className="text-slate-800">{fmt.n(g.see, 3)}</b> · SEFA <b className="text-slate-800">{fmt.n(g.sefa, 3)}</b> · Net <b className={covered ? "text-emerald-700" : "text-amber-700"}>{fmt.n(g.net, 3)}</b> tCO₂e/t</p>
+            <div className="flex items-center justify-between gap-2"><p className="truncate text-sm font-semibold text-slate-900">{g.name}</p><Chip tone={covered ? "green" : "red"}>{covered ? "Covered by free allocation" : "Certificates due"}</Chip></div>
+            <p className="mt-2 text-sm text-slate-500">SEE <b className="text-slate-800">{fmt.n(g.see, 3)}</b> · SEFA <b className="text-slate-800">{fmt.n(g.sefa, 3)}</b> · Net <b className={covered ? "text-emerald-700" : "text-red-600"}>{fmt.n(g.net, 3)}</b> tCO₂e/t</p>
           </div>
         );
       })}

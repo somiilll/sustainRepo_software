@@ -1,4 +1,10 @@
 """Progress status of an installation and of a CBAM run, shown in the lists and headers."""
+
+
+def final_product_ids(route: dict) -> list[str]:
+    """The final products of a route. Routes saved before there could be several hold one in final_product_id."""
+    return route.get("final_product_ids") or ([route["final_product_id"]] if route.get("final_product_id") else [])
+
 NOT_STARTED, IN_PROGRESS, COMPLETED = "Not Started", "In Progress", "Completed"
 VERIFICATION_STAGES = ("Verifier invited", "Ready for verification", "Verified", "Negative opinion", "Rejected")
 NEEDS_CN = ("intermediate", "precursor", "final")
@@ -14,7 +20,7 @@ def installation_status(inst: dict) -> str:
         return NOT_STARTED
     products_ok = bool(products) and all(p.get("name") and (p.get("type") not in NEEDS_CN or p.get("cn_code")) for p in products)
     processes_ok = bool(processes) and all(p.get("name") and p.get("outputs") for p in processes)
-    routes_ok = bool(routes) and all(r.get("nodes") and r.get("final_product_id") for r in routes)
+    routes_ok = bool(routes) and all(r.get("nodes") and final_product_ids(r) for r in routes)
     return COMPLETED if products_ok and processes_ok and routes_ok else IN_PROGRESS
 
 

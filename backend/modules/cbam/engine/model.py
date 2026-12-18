@@ -1,6 +1,7 @@
 """Products + process inputs/outputs -> the fields the calculation reads (source streams, precursors, heat, electricity, CN code, activity level)."""
 
 from . import units
+from .status import final_product_ids
 
 GOODS = ("intermediate_product", "precursor_product", "final_product")
 PRECURSOR_INPUTS = ("intermediate_product", "precursor_product")
@@ -371,7 +372,7 @@ def route_scope(products: list[dict], processes: list[dict], routes: list[dict],
         raise ValueError("The production route of this run no longer exists in the installation")
     ids = {n.get("process_id") for n in route.get("nodes") or []}
     procs = [p for p in processes if p["id"] in ids]
-    used = {route.get("final_product_id")} | {io.get("product_id") for p in procs for io in [*p.get("inputs", []), *p.get("outputs", [])]}
+    used = set(final_product_ids(route)) | {io.get("product_id") for p in procs for io in [*p.get("inputs", []), *p.get("outputs", [])]}
     return [x for x in products if x["id"] in used], procs, [route]
 
 
