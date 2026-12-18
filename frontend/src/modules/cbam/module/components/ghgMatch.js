@@ -7,7 +7,10 @@ const near = (a, b) => {
 };
 
 export const TRACKED = ["electricity", "fuel", "heat"];
-export const METHODS = { submetering: "Process Level Monitoring", allocation: "Installation Level Monitoring" };
+export const METHODS = {
+  submetering: { label: "Process Level Monitoring", description: "Measured for this process alone" },
+  allocation: { label: "Installation Level Monitoring", description: "Measured for the whole installation and split between processes by allocation %" },
+};
 const CATEGORY = { fuel: /stationary/i, electricity: /electric/i, heat: /heat|steam|cool/i };
 const NOUN = { electricity: "Electricity", fuel: "Fuel", heat: "Heat", raw_material: "Raw Material", intermediate_product: "Precursor", precursor_product: "Precursor" };
 /** The label names the item itself: the fuels of a fuel input, the product of a raw material or precursor. */

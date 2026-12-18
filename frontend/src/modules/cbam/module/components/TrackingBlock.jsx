@@ -1,4 +1,4 @@
-import { ConfigField, Segmented } from "./Segmented";
+import { ConfigField, OptionCards } from "./Segmented";
 import { METHODS, trackingLabel } from "./ghgMatch";
 
 /** How the consumption of an electricity, fuel or heat input is tracked. Allocation asks for this process's share. */
@@ -7,7 +7,7 @@ export function TrackingBlock({ io, set, status = [], allocationOnly = false, na
     <>
       {!allocationOnly && (
         <ConfigField label={trackingLabel(io.type, name)}>
-          <Segmented value={io.tracking} options={METHODS} onChange={(tracking) => set({ tracking })} tid={`${tid}-tracking-select`} />
+          <OptionCards value={io.tracking} options={METHODS} onChange={(tracking) => set({ tracking })} tid={`${tid}-tracking-select`} />
         </ConfigField>
       )}
       {(allocationOnly || io.tracking === "allocation") && (

@@ -15,6 +15,24 @@ export function Segmented({ value, options, onChange, tid }) {
   );
 }
 
+/** Selectable cards for choices that need a short explanation. options: { key: { label, description } }. */
+export function OptionCards({ value, options, onChange, tid }) {
+  return (
+    <div role="radiogroup" className="grid w-full gap-2 sm:grid-cols-2" data-testid={tid}>
+      {Object.entries(options).map(([key, { label, description }]) => {
+        const on = value === key;
+        return (
+          <button key={key} type="button" role="radio" aria-checked={on} onClick={() => onChange(key)} data-testid={`${tid}-${key}`}
+            className={`flex items-start gap-3 rounded-xl border p-3 text-left transition-colors ${on ? "border-brand-600 bg-brand-50 ring-1 ring-brand-600" : "border-line bg-white hover:border-slate-300 hover:bg-slate-50"}`}>
+            <span className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${on ? "border-brand bg-brand" : "border-slate-300"}`}>{on && <span className="h-1.5 w-1.5 rounded-full bg-white" />}</span>
+            <span><span className="block text-sm font-semibold text-slate-800">{label}</span><span className="mt-0.5 block text-xs text-ink-soft">{description}</span></span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 /** A label with its control, lined up in two columns. */
 export function ConfigField({ label, hint, children }) {
   return (
