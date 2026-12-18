@@ -210,3 +210,44 @@ class TestNewRunStatus:
         CREATED["runs"].append(r.json()["id"])
         listed = {x["id"]: x for x in s.get(f"{API}/runs").json()}
         assert listed[r.json()["id"]]["status"] == "Not Started"
+
+
+class TestRetestIteration2:
+    # Shipments: a cn_code that is not a good of the process -> 422
+    def test_shipment_bad_cn_422(self, s, inst):
+        r = s.post(f"{API}/installations/{inst['id']}/shipments", json={"ref": "TEST_SH_BAD", "date": "2026-05-01", "process_id": "qa_roll", "cn_code": "72071111", "quantity_t": 5})
+        assert r.status_code == 422, r.text
+
+    # New run: consumer input carries no phantom 1 t and no bubble flag persisted as quantity
+    def test_new_run_no_phantom_quantity(self, s):
+        rid = CREATED["runs"][-1]
+        run = s.get(f"{API}/installations/{rid}").json()
+        roll = next(p for p in run["processes"] if p["id"] == "qa_roll")
+        crude = next(i for i in roll["inputs"] if i["id"] == "qa_roll_crude")
+        # while bubbled the derived 1 t stand-in is flagged bubble=True (not a real quantity)
+        assert crude.get("quantity") in (None, "") or crude.get("bubble") is True, crude
+
+    # Switching the intermediate to partly used clears bubble/sefa_incomplete
+    def test_partial_scope_clears_bubble(self, s):
+        rid = CREATED["runs"][-1]
+        run = s.get(f"{API}/installations/{rid}").json()
+        procs = [{k: v for k, v in p.items() if k in ("id", "name", "inputs", "outputs")} for p in run["processes"]]
+        for p in procs:
+            for o in p["outputs"]:
+                if o["id"] == "qa_roll_sheet": o["quantity"] = 600
+                if o["id"] == "qa_roll_bar": o["quantity"] = 400
+            for i in p["inputs"]:
+                if i["id"] == "qa_eaf_scrap": i["quantity"] = 1100
+        doc = s.put(f"{API}/installations/{rid}", json={"processes": procs}).json()
+        roll = next(p for p in doc["results"]["processes"] if p["name"] == "TEST_Rolling")
+        assert roll.get("sefa_incomplete") is True
+        procs = [{k: v for k, v in p.items() if k in ("id", "name", "inputs", "outputs")} for p in doc["processes"]]
+        for p in procs:
+            for o in p["outputs"]:
+                if o["id"] == "qa_eaf_out": o.update(use_scope="partial", quantity=1000, outside_quantity=100)
+        doc = s.put(f"{API}/installations/{rid}", json={"processes": procs}).json()
+        res = {p["name"]: p for p in doc["results"]["processes"]}
+        assert not res["TEST_Rolling"].get("sefa_incomplete")
+        assert not res["TEST_EAF"].get("bubbled_into")
+        listed = next(x for x in s.get(f"{API}/runs").json() if x["id"] == rid)
+        assert any(x["name"] == "TEST_EAF" for x in listed["summary"])
