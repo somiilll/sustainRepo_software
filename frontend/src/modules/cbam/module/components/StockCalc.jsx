@@ -7,7 +7,7 @@ const FIELDS = [["purchased", "Purchased / received"], ["exported", "Sold / sent
 export const consumption = (s = {}) => (Number(s.purchased) || 0) - (Number(s.exported) || 0) + (Number(s.opening) || 0) - (Number(s.closing) || 0);
 
 export function StockCalc({ io, set, tid }) {
-  if (!io.stock) return <button className="inline-flex items-center gap-2 rounded-full bg-emerald-50 px-4 py-2 text-sm font-medium text-emerald-800 transition-colors hover:bg-emerald-100" onClick={() => set({ stock: {} })} data-testid={`${tid}-stock-open`}><Link2 size={15} />Purchases and stock</button>;
+  if (!io.stock) return <button className="inline-flex items-center gap-2 rounded-full bg-emerald-50 px-3.5 py-1.5 text-sm font-medium text-emerald-800 transition-colors hover:bg-emerald-100" onClick={() => set({ stock: {} })} data-testid={`${tid}-stock-open`}><Link2 size={15} />Purchases and stock</button>;
   const change = (key, v) => { const stock = { ...io.stock, [key]: v }; set({ stock, quantity: consumption(stock), quantity_source: "" }); };
   return (
     <div className="mt-2 flex w-full flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-slate-50/60 p-3" data-testid={`${tid}-stock`}>

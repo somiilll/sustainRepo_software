@@ -6,7 +6,7 @@ export function StepTabs({ steps, value, onChange }) {
         const on = label === value;
         return (
           <button key={label} type="button" role="tab" aria-selected={on} onClick={() => onChange(label)} data-testid={`run-step-${i + 1}`}
-            className={`flex flex-1 items-center gap-3 whitespace-nowrap rounded-xl border px-4 py-3 text-left text-[15px] font-medium transition-colors ${on ? "border-emerald-700 bg-emerald-50/70 text-slate-900 ring-1 ring-emerald-700/20" : "border-transparent text-slate-600 hover:bg-slate-50"}`}>
+            className={`flex flex-1 items-center gap-3 whitespace-nowrap rounded-xl border px-4 py-3 text-left text-sm font-medium transition-colors ${on ? "border-emerald-700 bg-emerald-50/70 text-slate-900 ring-1 ring-emerald-700/20" : "border-transparent text-slate-600 hover:bg-slate-50"}`}>
             <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border text-xs font-semibold ${on ? "border-emerald-900 bg-emerald-900 text-white" : "border-slate-300 text-slate-500"}`}>{i + 1}</span>
             {label}
           </button>

@@ -27,7 +27,7 @@ export function SharedInputs({ doc, upd, groups }) {
     const unit = doc.shared_units?.[g.id] ?? "t";
     return (
       <div key={g.id} className="flex flex-wrap items-center gap-4 border-t border-slate-100 px-6 py-4 first:border-t-0" data-testid={`shared-${g.id}`}>
-        <span className="w-64 truncate text-[15px] font-semibold text-slate-900">{g.name}</span>
+        <span className="w-64 truncate text-sm font-semibold text-slate-900">{g.name}</span>
         <Num value={total} onChange={(v) => setTotal(g.id, v)} placeholder="Total" testid={`shared-${g.id}-total`} />
         <UnitSelect value={unit} options={QTY_UNITS.mass} onChange={(u) => setUnit(g.id, u)} tid={`shared-${g.id}-unit`} />
         <GhgTag source={fromLog(doc, g.id, total) ? "log" : ""} />

@@ -2,17 +2,17 @@ import { massCheck } from "./activityStatus";
 
 const fmtT = (n) => Math.round(n).toLocaleString("en-IN");
 
-const Panel = ({ title, tid, children }) => (
+export const Panel = ({ title, tid, children }) => (
   <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)]" data-testid={tid}>
-    <h3 className="mb-3 text-[11px] font-bold uppercase tracking-[0.14em] text-slate-500">{title}</h3>
+    <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-500">{title}</h3>
     {children}
   </section>
 );
 
-const Line = ({ label, value, big, tid }) => (
+export const Line = ({ label, value, big, tid }) => (
   <div className="flex items-baseline justify-between gap-4 py-1.5 text-sm">
     <span className="text-slate-500">{label}</span>
-    <span className={`text-right tabular-nums ${big ? "text-2xl font-semibold text-emerald-900" : "font-medium text-slate-900"}`} data-testid={tid}>{value}</span>
+    <span className={`text-right tabular-nums ${big ? "text-xl font-semibold text-emerald-900" : "font-medium text-slate-900"}`} data-testid={tid}>{value}</span>
   </div>
 );
 
@@ -23,7 +23,7 @@ export function ActivityPanels({ doc, process, progress, subject }) {
   return (
     <aside className="flex flex-col gap-4" data-testid="activity-panels">
       <Panel title="Data entry" tid="activity-progress">
-        <p className="mb-3"><span className="text-3xl font-semibold text-slate-900" data-testid="activity-progress-count">{progress.done} of {progress.total}</span> <span className="text-sm text-slate-500">quantities entered</span></p>
+        <p className="mb-3"><span className="text-2xl font-semibold text-slate-900" data-testid="activity-progress-count">{progress.done} of {progress.total}</span> <span className="text-sm text-slate-500">quantities entered</span></p>
         <div className="h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-2 rounded-full bg-emerald-700 transition-all duration-300" style={{ width: `${pct}%` }} /></div>
         <p className="mt-3 text-sm text-slate-500">{progress.done >= progress.total ? `All quantities entered for ${subject}.` : `${progress.total - progress.done} still to enter for ${subject}.`}</p>
       </Panel>

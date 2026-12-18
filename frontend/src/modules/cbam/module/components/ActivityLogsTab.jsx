@@ -90,32 +90,65 @@ function EntryModal({ log, item, year, period, onClose, onSave, onRemove }) {
 
 const HEADS = [["Reporting period", "w-56"], ["Item", "w-64"], ["Quantity", "w-32"], ["Unit", "w-24"], ["Created by", "w-40"], ["Updated at", "w-44"], ["", "w-16"]];
 
-function Ledger({ frequency, rows, onOpen }) {
+const HEAD_CELL = "px-5 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500";
+
+function Ledger({ frequency, rows, groups, filter, setFilter, onOpen }) {
   return (
-    <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm" data-testid={`ledger-${frequency}`}>
-      <div className="flex items-center gap-3 border-b border-slate-100 px-5 py-3.5">
-        <h4 className="text-sm font-semibold text-emerald-950">{FREQUENCIES[frequency]} ledger</h4>
-        <span className="rounded-full bg-teal-50 px-2 py-0.5 text-[11px] font-medium text-teal-700">{rows.length} {rows.length === 1 ? "entry" : "entries"}</span>
+    <section className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)]" data-testid={`ledger-${frequency}`}>
+      <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+        <div>
+          <h4 className="text-base font-semibold text-slate-900">{FREQUENCIES[frequency]} ledger</h4>
+          <p className="text-sm text-slate-500" data-testid={`ledger-${frequency}-count`}>{rows.length} {rows.length === 1 ? "entry" : "entries"}</p>
+        </div>
+        <div className="flex flex-wrap gap-2" data-testid={`ledger-${frequency}-filter`}>
+          {["All", ...groups].map((g) => (
+            <button key={g} type="button" onClick={() => setFilter(g)} data-testid={`ledger-filter-${g.toLowerCase().replace(/\s+/g, "-")}`}
+              className={`rounded-full border px-3.5 py-1 text-sm transition-colors ${filter === g ? "border-emerald-700 bg-emerald-50 font-medium text-emerald-900" : "border-slate-200 text-slate-600 hover:bg-slate-50"}`}>{g}</button>
+          ))}
+        </div>
       </div>
       <table className="w-full table-fixed text-left">
-        <thead className="bg-stone-50/80">
-          <tr>{HEADS.map(([h, w]) => <th key={h || "actions"} className={`${w} px-5 py-3 text-xs font-semibold uppercase tracking-wide text-stone-500 ${h === "Quantity" ? "text-right" : ""}`}>{h}</th>)}</tr>
+        <thead className="bg-emerald-50/50">
+          <tr>{HEADS.map(([h, w]) => <th key={h || "actions"} className={`${w} ${HEAD_CELL} ${h === "Quantity" ? "text-right" : ""}`}>{h}</th>)}</tr>
         </thead>
         <tbody className="divide-y divide-slate-100">
           {rows.map((r) => (
             <tr key={r.id} className="cursor-pointer transition-colors hover:bg-emerald-50/40" onClick={() => onOpen(r.log.key, r.order === "~" ? null : r.order)} data-testid={`log-row-${r.id}`}>
-              <td className="px-5 py-3 text-sm font-medium text-slate-700">{r.period}</td>
-              <td className="px-5 py-3"><div className="text-sm font-semibold text-emerald-950">{r.item.label}</div><div className="text-xs text-stone-500">{r.item.group}</div></td>
-              <td className="px-5 py-3 text-right text-sm font-semibold tabular-nums text-slate-800" data-testid={`log-qty-${r.id}`}>{r.qty == null ? <span className="font-normal text-stone-400">Not entered</span> : Number(r.qty).toLocaleString("en-GB", { maximumFractionDigits: 4 })}</td>
-              <td className="px-5 py-3 text-sm text-stone-500">{r.log.unit ?? r.item.unit}</td>
-              <td className="px-5 py-3 text-sm text-stone-600">{r.log.created_by || "–"}</td>
-              <td className="px-5 py-3 text-xs text-stone-500">{fmt.dateTime(r.log.updated_at)}</td>
-              <td className="px-5 py-3 text-right"><button className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-emerald-900" aria-label="Edit log" onClick={(e) => { e.stopPropagation(); onOpen(r.log.key, r.order === "~" ? null : r.order); }} data-testid={`log-edit-${r.id}`}><Pencil size={15} /></button></td>
+              <td className="px-5 py-4 text-sm font-medium text-slate-700">{r.period}</td>
+              <td className="px-5 py-4"><div className="text-sm font-semibold text-slate-900">{r.item.label}</div><div className="text-xs text-slate-500">{r.item.group}</div></td>
+              <td className="px-5 py-4 text-right text-sm font-semibold tabular-nums text-slate-800" data-testid={`log-qty-${r.id}`}>{r.qty == null ? <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-medium text-amber-700">Not entered</span> : Number(r.qty).toLocaleString("en-GB", { maximumFractionDigits: 4 })}</td>
+              <td className="px-5 py-4 text-sm text-slate-700">{r.log.unit ?? r.item.unit}</td>
+              <td className="px-5 py-4 text-sm text-slate-600">{r.log.created_by || "–"}</td>
+              <td className="px-5 py-4 text-sm text-slate-500">{fmt.dateTime(r.log.updated_at)}</td>
+              <td className="px-5 py-4 text-right"><button className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-emerald-900" aria-label="Edit log" onClick={(e) => { e.stopPropagation(); onOpen(r.log.key, r.order === "~" ? null : r.order); }} data-testid={`log-edit-${r.id}`}><Pencil size={16} /></button></td>
             </tr>
           ))}
         </tbody>
       </table>
     </section>
+  );
+}
+
+const Stat = ({ label, value, note, tid }) => (
+  <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)]" data-testid={tid}>
+    <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">{label}</p>
+    <p className="mt-2 text-2xl font-semibold text-slate-900">{value}</p>
+    <p className="mt-1 truncate text-sm text-slate-500">{note}</p>
+  </div>
+);
+
+/** Entries, last update, how much of the data is covered and what is still empty. */
+function LedgerSummary({ logs, rows, itemCount }) {
+  const latest = [...logs].sort((a, b) => String(b.updated_at).localeCompare(String(a.updated_at)))[0];
+  const empty = rows.filter((r) => r.qty == null).length;
+  const people = new Set(logs.map((l) => l.created_by).filter(Boolean)).size;
+  return (
+    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" data-testid="ledger-summary">
+      <Stat tid="ledger-stat-entries" label="Entries" value={rows.length} note={`${logs.length} ${logs.length === 1 ? "log" : "logs"} across all frequencies`} />
+      <Stat tid="ledger-stat-updated" label="Last update" value={latest ? fmt.dateTime(latest.updated_at).split(" ").slice(0, 3).join(" ") : "–"} note={latest ? `${latest.updated_by || latest.created_by || "–"} · ${latest.updated_at ? fmt.dateTime(latest.updated_at).split(" ").pop() : ""}` : "No entries yet"} />
+      <Stat tid="ledger-stat-items" label="Items logged" value={`${logs.length} of ${itemCount}`} note="Items that can have period data" />
+      <Stat tid="ledger-stat-empty" label="Not entered" value={empty} note={empty ? "Entries waiting for a quantity" : `${people} ${people === 1 ? "contributor" : "contributors"}`} />
+    </div>
   );
 }
 
@@ -134,6 +167,7 @@ export function ActivityLogsTab({ doc, upd, adding, setAdding }) {
   const { user } = useAuth();
   const who = user?.name || user?.full_name || user?.email || "User";
   const [opened, setOpened] = useState(null);
+  const [filter, setFilter] = useState("All");
   const openKey = opened?.key;
   const items = logItems(doc);
   const all = doc.activity_logs ?? [];
@@ -155,7 +189,17 @@ export function ActivityLogsTab({ doc, upd, adding, setAdding }) {
   return (
     <div className="flex flex-col gap-5" data-testid="activity-logs-tab">
       {!logs.length ? <Empty icon={<CalendarRange size={22} />} title="No data logs yet" body="Add a log to record electricity, fuel or raw material data period by period." />
-        : Object.keys(FREQUENCIES).filter((f) => logs.some((l) => l.frequency === f)).map((f) => <Ledger key={f} frequency={f} rows={ledgerRows(logs, f, items, doc.reporting_year)} onOpen={(key, period) => setOpened({ key, period })} />)}
+        : (
+          <>
+            <LedgerSummary logs={logs} itemCount={items.length} rows={Object.keys(FREQUENCIES).flatMap((f) => ledgerRows(logs, f, items, doc.reporting_year))} />
+            {Object.keys(FREQUENCIES).filter((f) => logs.some((l) => l.frequency === f)).map((f) => {
+              const all = ledgerRows(logs, f, items, doc.reporting_year);
+              const groups = [...new Set(all.map((r) => r.item.group))];
+              const active = groups.includes(filter) ? filter : "All";
+              return <Ledger key={f} frequency={f} groups={groups} filter={active} setFilter={setFilter} rows={all.filter((r) => active === "All" || r.item.group === active)} onOpen={(key, period) => setOpened({ key, period })} />;
+            })}
+          </>
+        )}
       {adding && <NewLogModal free={free} year={doc.reporting_year} onClose={() => setAdding(false)} onSave={create} />}
       {open && <EntryModal key={`${open.key}|${opened.period}`} log={open} item={itemOf(open)} year={doc.reporting_year} period={opened.period} onClose={() => setOpened(null)} onSave={save} onRemove={() => { upd({ activity_logs: all.filter((x) => x.key !== openKey) }); setOpened(null); }} />}
     </div>

@@ -4,6 +4,7 @@ import { ActivityLogsTab } from "./ActivityLogsTab";
 import { logItems } from "./logItems";
 import { Database, Plus } from "lucide-react";
 import { ActivityPanels } from "./ActivityPanels";
+import { ProcessHeader } from "./ProcessHeader";
 import { ActivityRail } from "./ActivityRail";
 import { entryProgress } from "./activityStatus";
 import { MASS_UNITS } from "./fuelUnits";
@@ -18,14 +19,14 @@ import { SharedInputs, sharedGroups } from "./SharedInputs";
 import { useGhgRecords } from "./useGhgRecords";
 
 const Row = ({ label, kind, tid, children }) => (
-  <div className="flex flex-wrap items-center gap-x-4 gap-y-3 border-t border-slate-100 px-6 py-4 first:border-t-0 [&_.input]:h-11 [&_.input]:rounded-xl" data-testid={tid}>
-    <span className="flex w-64 flex-wrap items-center gap-2"><span className="text-[15px] font-semibold text-slate-900">{label}</span>{kind && <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-xs text-slate-500">{kind}</span>}</span>{children}
+  <div className="flex flex-wrap items-center gap-x-4 gap-y-3 border-t border-slate-100 px-6 py-4 first:border-t-0 [&_.input]:h-10 [&_.input]:rounded-xl" data-testid={tid}>
+    <span className="flex w-64 flex-wrap items-center gap-2"><span className="text-sm font-semibold text-slate-900">{label}</span>{kind && <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-xs text-slate-500">{kind}</span>}</span>{children}
   </div>
 );
 
 const GroupLabel = ({ children, tone }) => (
   <div className="mb-3 mt-1 flex items-center gap-3">
-    <span className={`rounded-md border px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider ${tone}`}>{children}</span>
+    <span className={`rounded-md border px-2.5 py-1 text-xs font-semibold uppercase tracking-wider ${tone}`}>{children}</span>
     <span className="h-px flex-1 bg-slate-200/80" />
   </div>
 );
@@ -77,14 +78,6 @@ function DataRows({ title, tone, types, isInput, items, shown, products, streams
   );
 }
 
-const Header = ({ avatar, title, subtitle, year }) => (
-  <header className="flex items-center gap-5 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-[0_1px_3px_rgba(15,23,42,0.04)]" data-testid="activity-header">
-    <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-lg font-semibold text-emerald-800 ring-1 ring-emerald-100">{avatar}</span>
-    <div className="min-w-0 flex-1"><h2 className="text-2xl font-semibold text-slate-900">{title}</h2><p className="mt-1 text-[15px] text-slate-500">{subtitle}</p></div>
-    <span className="rounded-full bg-emerald-50 px-4 py-1.5 text-sm font-semibold text-emerald-900">CY {year}</span>
-  </header>
-);
-
 const countFilled = (groups, doc) => groups.filter((g) => doc.shared_quantities?.[g.id] !== "" && doc.shared_quantities?.[g.id] != null).length;
 
 function ActivityData({ doc, upd }) {
@@ -109,12 +102,12 @@ function ActivityData({ doc, upd }) {
       <div data-testid="activity-main">
         {current === "shared" ? (
           <>
-            <Header avatar="S" title="Shared inputs" subtitle="Asked once for the run and split between processes by their allocation %" year={doc.reporting_year} />
+            <ProcessHeader tid="activity-header" avatar="S" title="Shared inputs" subtitle="Asked once for the run and split between processes by their allocation %" year={doc.reporting_year} />
             <div className="mt-5 overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)]" data-testid="activity-shared"><SharedInputs doc={doc} upd={upd} groups={shared} /></div>
           </>
         ) : (
           <>
-            <Header avatar={index + 1} title={p.name} subtitle={`Quantity consumed in CY ${doc.reporting_year}. The finished or intermediate product quantity is the activity level.`} year={doc.reporting_year} />
+            <ProcessHeader tid="activity-header" avatar={index + 1} title={p.name} subtitle={`Quantity consumed in CY ${doc.reporting_year}. The finished or intermediate product quantity is the activity level.`} year={doc.reporting_year} />
             <div className="mt-5" data-testid={`activity-${index}`}>
               <DataRows title="Inputs" tone="border-emerald-200 bg-emerald-50 text-emerald-900" types={IN_TYPES} isInput items={p.inputs ?? []} shown={shownRows(p, doc).inputs} products={doc.products} streams={doc.source_streams ?? []} onChange={(patch) => setProc(p.id, patch)} index={index} ghg={ghg} />
               <DataRows title="Outputs" tone="border-teal-200 bg-teal-50 text-teal-900" types={OUT_TYPES} items={p.outputs ?? []} shown={shownRows(p, doc).outputs} products={doc.products} streams={[]} onChange={(patch) => setProc(p.id, patch)} index={index} ghg={ghg} />
@@ -135,8 +128,8 @@ export function ActivityDataTab({ doc, upd }) {
   return (
     <div className="flex flex-col gap-5 pt-5">
       <div className="flex items-center justify-between gap-4">
-        <Segmented pill value={sub} onChange={setSub} options={["Data", "Logs"].map((t) => ({ value: t, label: t }))} />
-        {sub === "Logs" && <button className="btn-primary" disabled={noneLeft} onClick={() => setAdding(true)} data-testid="log-new-btn"><Plus size={16} /> Add log</button>}
+        <Segmented soft value={sub} onChange={setSub} options={["Data", "Logs"].map((t) => ({ value: t, label: t }))} />
+        {sub === "Logs" && <button className="btn-primary !rounded-xl" disabled={noneLeft} onClick={() => setAdding(true)} data-testid="log-new-btn"><Plus size={16} /> Add log</button>}
       </div>
       {sub === "Data" ? <ActivityData doc={doc} upd={upd} /> : <ActivityLogsTab doc={doc} upd={upd} adding={adding} setAdding={setAdding} />}
     </div>

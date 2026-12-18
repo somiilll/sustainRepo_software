@@ -110,9 +110,20 @@ export function ChartCard({ title, subtitle, accent = "green", right, children, 
   );
 }
 
-export function Segmented({ options, value, onChange, pill = false }
+export function Segmented({ options, value, onChange, pill = false, soft = false }
 
 ) {
+  if (soft)
+    return (
+      <div className="inline-flex rounded-xl border border-slate-200/80 bg-white p-1 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+        {options.map((o) => (
+          <button key={o.value} onClick={() => onChange(o.value)} data-testid={`segmented-${String(o.value).toLowerCase().replace(/\s+/g, "-")}`}
+            className={`whitespace-nowrap rounded-lg px-5 py-1.5 text-sm font-medium transition-colors ${value === o.value ? "bg-brand text-white" : "text-ink hover:bg-slate-50"}`}>
+            {o.label}
+          </button>
+        ))}
+      </div>
+    );
   if (pill)
     return (
       <div className="inline-flex rounded-full border border-line bg-white p-1">

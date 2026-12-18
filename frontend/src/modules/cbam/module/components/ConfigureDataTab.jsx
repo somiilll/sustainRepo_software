@@ -1,31 +1,74 @@
+import { useState } from "react";
 import { Settings2 } from "lucide-react";
 import { Empty } from "../../ui";
-import { ProcessSection } from "./ProcessSection";
+import { ActivityRail } from "./ActivityRail";
+import { Line, Panel } from "./ActivityPanels";
+import { ProcessHeader } from "./ProcessHeader";
 import { InputConfig, needsConfig } from "./InputConfig";
 import { OutputConfig, needsOutputConfig } from "./OutputConfig";
+import { allocationStatus } from "./allocation";
 
-/** How each electricity, fuel and heat input is tracked. No quantities here. */
+const GroupLabel = ({ children, tone }) => (
+  <div className="mb-3 mt-1 flex items-center gap-3">
+    <span className={`rounded-md border px-2.5 py-1 text-xs font-semibold uppercase tracking-wider ${tone}`}>{children}</span>
+    <span className="h-px flex-1 bg-slate-200/80" />
+  </div>
+);
+
+const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+/** Whether the allocations of an input add up to 100% across the processes. */
+function AllocationPanel({ inputs, doc }) {
+  const rows = inputs.filter((io) => io.tracking === "allocation").flatMap((io) => allocationStatus(io, doc.processes, doc.products));
+  const seen = new Set();
+  const unique = rows.filter((r) => !seen.has(r.label) && seen.add(r.label));
+  if (!unique.length) return null;
+  return (
+    <Panel title="Allocation check" tid="configure-allocation">
+      {unique.map((r) => (
+        <Line key={r.label} label={r.label} tid={`configure-allocation-${r.label}`}
+          value={<span className={r.over ? "text-red-600" : r.total === 100 ? "text-emerald-700" : "text-amber-600"}>{r.total}%</span>} />
+      ))}
+      <p className="mt-2 text-xs text-slate-500">Each shared item should add up to 100% across the processes.</p>
+    </Panel>
+  );
+}
+
+const MONITORING = [["Process Level Monitoring", "Measured for one process alone."], ["Installation Level Monitoring", "Measured for the whole installation and split between processes by allocation %."]];
+
+/** How each electricity, fuel, heat, raw material, precursor and product is monitored. No quantities here. */
 export function ConfigureDataTab({ doc, upd }) {
+  const [selected, setSelected] = useState(null);
   const setInput = (proc, id) => (patch) => upd({ processes: doc.processes.map((p) => (p.id !== proc.id ? p : { ...p, inputs: p.inputs.map((x) => (x.id === id ? { ...x, ...patch } : x)) })) });
   const setOutput = (proc, id) => (patch) => upd({ processes: doc.processes.map((p) => (p.id !== proc.id ? p : { ...p, outputs: p.outputs.map((x) => (x.id === id ? { ...x, ...patch } : x)) })) });
   const configurable = doc.processes.map((p, index) => ({ p, index, inputs: (p.inputs ?? []).filter((io) => needsConfig(io, doc.processes)), outputs: (p.outputs ?? []).filter(needsOutputConfig) })).filter((x) => x.inputs.length || x.outputs.length);
   if (!configurable.length) return <Empty icon={<Settings2 size={22} />} title="Nothing to configure" body="Add processes with electricity, fuel, heat, raw material, purchased precursor inputs, or product outputs first." />;
-  const heading = (text, tone) => (
-    <div className="mb-3 mt-1 flex items-center gap-3">
-      <span className={`rounded-md border px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider ${tone}`}>{text}</span>
-      <span className="h-px flex-1 bg-slate-200/80" />
+  const current = configurable.find((x) => x.p.id === selected) ?? configurable[0];
+  const { p, index, inputs, outputs } = current;
+  const nav = configurable.map((x) => ({ id: x.p.id, name: x.p.name, done: null, subtitle: [x.inputs.length && plural(x.inputs.length, "input"), x.outputs.length && plural(x.outputs.length, "output")].filter(Boolean).join(" · ") }));
+  return (
+    <div className="grid gap-5 pt-5 xl:grid-cols-[17rem_minmax(0,1fr)_19rem]" data-testid="configure-data">
+      <ActivityRail processes={nav} selected={current.p.id} onSelect={setSelected} number={(i) => configurable[i].index + 1} />
+      <div data-testid={`configure-${index}`}>
+        <ProcessHeader tid="configure-header" avatar={index + 1} title={p.name} subtitle={nav.find((x) => x.id === p.id).subtitle} year={doc.reporting_year} />
+        <div className="mt-5">
+          {!!inputs.length && <GroupLabel tone="border-emerald-200 bg-emerald-50 text-emerald-900">Inputs</GroupLabel>}
+          {inputs.map((io, j) => <InputConfig key={io.id} io={io} set={setInput(p, io.id)} products={doc.products} processes={doc.processes} tid={`configure-${index}-${j}`} />)}
+          {!!outputs.length && <GroupLabel tone="border-teal-200 bg-teal-50 text-teal-900">Outputs</GroupLabel>}
+          {outputs.map((io, j) => <OutputConfig key={io.id} io={io} set={setOutput(p, io.id)} products={doc.products} tid={`configure-${index}-out-${j}`} />)}
+        </div>
+      </div>
+      <aside className="flex flex-col gap-4" data-testid="configure-panels">
+        <Panel title="Setup" tid="configure-setup">
+          <Line label="Processes to configure" value={configurable.length} />
+          <Line label="Inputs in this process" value={inputs.length} />
+          <Line label="Outputs in this process" value={outputs.length} />
+        </Panel>
+        <AllocationPanel inputs={inputs} doc={doc} />
+        <Panel title="Monitoring levels" tid="configure-guide">
+          {MONITORING.map(([name, text]) => <div key={name} className="py-1.5"><p className="text-sm font-medium text-slate-900">{name}</p><p className="text-xs text-slate-500">{text}</p></div>)}
+        </Panel>
+      </aside>
     </div>
   );
-  const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
-  return [
-    ...configurable.map(({ p, index, inputs, outputs }) => (
-    <ProcessSection key={p.id} title={p.name} index={index} tid={`configure-${index}`}
-      subtitle={[inputs.length && plural(inputs.length, "input"), outputs.length && plural(outputs.length, "output")].filter(Boolean).join(" · ")}>
-      {!!inputs.length && heading("Inputs", "border-emerald-200 bg-emerald-50 text-emerald-900")}
-      {inputs.map((io, j) => <InputConfig key={io.id} io={io} set={setInput(p, io.id)} products={doc.products} processes={doc.processes} tid={`configure-${index}-${j}`} />)}
-      {!!outputs.length && heading("Outputs", "border-teal-200 bg-teal-50 text-teal-900")}
-      {outputs.map((io, j) => <OutputConfig key={io.id} io={io} set={setOutput(p, io.id)} products={doc.products} tid={`configure-${index}-out-${j}`} />)}
-    </ProcessSection>
-    )),
-  ];
 }
