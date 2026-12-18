@@ -344,26 +344,28 @@ async def create_installation(body: dict, user: User = Depends(require_role("ope
     return await db.insert_doc("installations", user.org_id, data, user.email)
 
 
-async def _refreshed(user: User, run_id: str, route_id: str | None | bool = False) -> dict:
-    """Pull the installation's latest structure into a run, for a new production route when route_id is given. Quantities stay."""
+async def _refreshed(user: User, run_id: str, route_id: str | None | bool = False, year: int | None = None) -> dict:
+    """Pull the installation's latest structure into a run, for a new production route or reporting year when given. Quantities stay."""
     run = _404(await db.get_doc("installations", user.org_id, run_id))
     if not run.get("run_of"):
         raise HTTPException(422, "Only a CBAM run can be refreshed")
     inst = await db.get_doc("installations", user.org_id, run["run_of"])
     if not inst:
         raise HTTPException(404, "The installation of this run no longer exists")
-    if route_id is not False:
+    if route_id is not False or year is not None:
+        route_id = run.get("route_id") if route_id is False else route_id
+        year = year or run.get("reporting_year")
         if route_id is None and inst.get("routes"):
             raise HTTPException(422, "Select a production route")
         others = await db.list_docs("installations", user.org_id, {"run_of": run["run_of"]})
-        if any(d["id"] != run_id and d.get("reporting_year") == run.get("reporting_year") and d.get("route_id") == route_id for d in others):
-            raise HTTPException(409, f"A run for {run.get('reporting_year')} already exists for this production route")
-        run = {**run, "route_id": route_id}
+        if any(d["id"] != run_id and d.get("reporting_year") == year and d.get("route_id") == route_id for d in others):
+            raise HTTPException(409, f"A run for {year} already exists for this production route")
+        run = {**run, "route_id": route_id, "reporting_year": year}
     try:
         body = model.refresh_structure(run, inst)
     except ValueError as e:
         raise HTTPException(422, str(e)) from e
-    body.update(route_id=run.get("route_id"), route_name=body["routes"][0].get("name", "") if run.get("route_id") else "")
+    body.update(route_id=run.get("route_id"), reporting_year=run.get("reporting_year"), route_name=body["routes"][0].get("name", "") if run.get("route_id") else "")
     derived = model.derive({**run, **body}, await get_grid_ef(user.org_id))
     await ef_resolver.fill_streams(user.org_id, body.get("country"), derived["source_streams"])
     updated = _404(await db.update_doc("installations", user.org_id, run_id, {**body, **derived}, user.email))
@@ -376,10 +378,16 @@ async def refresh_run(run_id: str, user: User = Depends(require_role("operator")
     return await _refreshed(user, run_id)
 
 
-@router.put("/runs/{run_id}/route")
-async def change_run_route(run_id: str, body: dict, user: User = Depends(require_role("operator"))):
-    """Move a run to another production route of its installation. Quantities of processes that stay are kept."""
-    return await _refreshed(user, run_id, body.get("route_id") or None)
+@router.put("/runs/{run_id}/details")
+async def change_run_details(run_id: str, body: dict, user: User = Depends(require_role("operator"))):
+    """Change the production route and reporting year of a run. Quantities of processes that stay are kept."""
+    try:
+        year = int(body.get("reporting_year"))
+    except (TypeError, ValueError):
+        year = 0
+    if not 2023 <= year <= 2100:
+        raise HTTPException(422, "Enter a valid reporting year")
+    return await _refreshed(user, run_id, body.get("route_id") or None, year)
 
 
 @router.get("/installations/{inst_id}")

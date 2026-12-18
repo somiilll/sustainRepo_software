@@ -1,21 +1,22 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
-import { Play, Plus } from "lucide-react";
+import { Pencil, Play, Plus } from "lucide-react";
 import { api, fmt } from "../api";
 import { Badge, Empty, ErrorNote, Field, FormSection, Loading, Modal, PageHeader, statusTone } from "../../ui";
 
-function NewRun({ onClose, onCreated }) {
+function RunForm({ initial, onClose, onSaved }) {
   const inst = useQuery({ queryKey: ["installations"], queryFn: () => api.get("/installations") });
-  const [f, setF] = useState({ installation_id: "", route_id: "", reporting_year: new Date().getFullYear() });
+  const edit = !!initial;
+  const [f, setF] = useState({ installation_id: initial?.run_of ?? "", route_id: initial?.route_id ?? "", reporting_year: initial?.reporting_year ?? new Date().getFullYear() });
   const routes = inst.data?.find((i) => i.id === f.installation_id)?.routes ?? [];
-  const m = useMutation({ mutationFn: () => api.post("/runs", f), onSuccess: onCreated });
+  const m = useMutation({ mutationFn: () => (edit ? api.put(`/runs/${initial.id}/details`, f) : api.post("/runs", f)), onSuccess: onSaved });
   return (
-    <Modal title="New CBAM Run" onClose={onClose} wide={false}>
-      <FormSection title="Run details" subtitle="A run copies the installation's products, processes and route for one reporting period. Quantities, steel data, results, report and verification belong to the run.">
+    <Modal title={edit ? "Edit CBAM Run" : "New CBAM Run"} onClose={onClose} wide={false}>
+      <FormSection title="Run details" subtitle={edit ? "Changing the route or year keeps quantities and steel data of processes that stay in the run. Processes only in the old route are dropped." : "A run copies the installation's products, processes and route for one reporting period. Quantities, steel data, results, report and verification belong to the run."}>
         <div className="space-y-4">
           <Field label="Installation" required>
-            <select className="input" value={f.installation_id} onChange={(e) => setF({ ...f, installation_id: e.target.value, route_id: "" })} data-testid="run-installation-select">
+            <select className="input" disabled={edit} value={f.installation_id} onChange={(e) => setF({ ...f, installation_id: e.target.value, route_id: "" })} data-testid="run-installation-select">
               <option value="">Select installation</option>
               {inst.data?.map((i) => <option key={i.id} value={i.id}>{i.name} ({i.country})</option>)}
             </select>
@@ -36,7 +37,7 @@ function NewRun({ onClose, onCreated }) {
       <ErrorNote error={m.error} />
       <div className="flex justify-end gap-3">
         <button className="btn-outline rounded-full" onClick={onClose}>Cancel</button>
-        <button className="btn-primary" disabled={!f.installation_id || (routes.length > 0 && !f.route_id) || !f.reporting_year || m.isPending} onClick={() => m.mutate()} data-testid="run-form-submit">Create run</button>
+        <button className="btn-primary" disabled={!f.installation_id || (routes.length > 0 && !f.route_id) || !f.reporting_year || m.isPending} onClick={() => m.mutate()} data-testid="run-form-submit">{edit ? "Save run" : "Create run"}</button>
       </div>
     </Modal>
   );
@@ -46,10 +47,11 @@ export default function Runs() {
   const nav = useNavigate();
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState(null);
   const q = useQuery({ queryKey: ["runs"], queryFn: () => api.get("/runs") });
   return (
     <div>
-      <PageHeader icon={<Play size={22} />} title="CBAM Run" subtitle="One run per installation and reporting period · activity data, steel data, results, report and verification"
+      <PageHeader icon={<Play size={22} />} title="CBAM Run"
         actions={<button className="btn-primary" onClick={() => setOpen(true)} data-testid="new-run-btn"><Plus size={16} /> New Run</button>} />
       <div className="p-6">
         <div className="card overflow-x-auto">
@@ -57,7 +59,7 @@ export default function Runs() {
             <Empty icon={<Play size={22} />} title="No runs yet" body="Create a run to enter a reporting period's quantities and calculate emissions." />
           ) : (
             <table className="w-full">
-              <thead><tr>{["Installation", "Production route", "Reporting year", "Status", "SEE (tCO₂e/t)", "Net / t", "Updated"].map((h) => <th key={h} className="th">{h}</th>)}</tr></thead>
+              <thead><tr>{["Installation", "Production route", "Reporting year", "Status", "SEE (tCO₂e/t)", "Net / t", "Updated", ""].map((h) => <th key={h} className="th">{h}</th>)}</tr></thead>
               <tbody>
                 {q.data.map((r) => (
                   <tr key={r.id} className="cursor-pointer hover:bg-gray-50/70" onClick={() => nav(`/cbam/runs/${r.id}`)} data-testid={`run-row-${r.id}`}>
@@ -68,6 +70,7 @@ export default function Runs() {
                     <td className="td tabular-nums">{r.summary?.map((s) => fmt.n(s.see, 3)).join(", ")}</td>
                     <td className="td font-semibold tabular-nums">{r.summary?.map((s) => fmt.n(s.net_per_t, 3)).join(", ")}</td>
                     <td className="td text-xs text-ink-soft">{fmt.dateTime(r.updated_at)}</td>
+                    <td className="td w-10"><button className="rounded p-1.5 text-slate-500 hover:bg-slate-100 hover:text-emerald-900" aria-label="Edit run" onClick={(e) => { e.stopPropagation(); setEditing(r); }} data-testid={`run-edit-${r.id}`}><Pencil size={15} /></button></td>
                   </tr>
                 ))}
               </tbody>
@@ -75,7 +78,8 @@ export default function Runs() {
           )}
         </div>
       </div>
-      {open && <NewRun onClose={() => setOpen(false)} onCreated={(r) => { qc.invalidateQueries({ queryKey: ["runs"] }); nav(`/cbam/runs/${r.id}`); }} />}
+      {open && <RunForm onClose={() => setOpen(false)} onSaved={(r) => { qc.invalidateQueries({ queryKey: ["runs"] }); nav(`/cbam/runs/${r.id}`); }} />}
+      {editing && <RunForm initial={editing} onClose={() => setEditing(null)} onSaved={() => { qc.invalidateQueries(); setEditing(null); }} />}
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
-import { Factory, Plus } from "lucide-react";
+import { Factory, Pencil, Plus } from "lucide-react";
 import { api, fmt } from "../api";
 
 import { Badge, Empty, ErrorNote, Loading, PageHeader, statusTone } from "../../ui";
@@ -12,10 +12,11 @@ export default function Installations() {
   const nav = useNavigate();
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState(null);
   const q = useQuery({ queryKey: ["installations"], queryFn: () => api.get("/installations") });
   return (
     <div>
-      <PageHeader icon={<Factory size={22} />} title="CBAM Installations" subtitle="Operator side · monitor, attribute and report embedded emissions (SEE) and free allocation (SEFA)"
+      <PageHeader icon={<Factory size={22} />} title="CBAM Installations"
         actions={<button className="btn-primary" onClick={() => setOpen(true)}><Plus size={16} /> Add Installation</button>} />
       <div className="p-6">
         <div className="card overflow-x-auto">
@@ -23,7 +24,7 @@ export default function Installations() {
             <Empty icon={<Factory size={22} />} title="No installations" body="Add an installation: choose the facility and the CBAM goods (CN codes) it makes." />
           ) : (
             <table className="w-full">
-              <thead><tr>{["Installation", "Country", "Goods (CN)", "Production route(s)", "Status", "Updated"].map((h) => <th key={h} className="th">{h}</th>)}</tr></thead>
+              <thead><tr>{["Installation", "Country", "Goods (CN)", "Production route(s)", "Status", "Updated", ""].map((h) => <th key={h} className="th">{h}</th>)}</tr></thead>
               <tbody>
                 {q.data.map((i) => (
                   <tr key={i.id} className="cursor-pointer hover:bg-gray-50/70" onClick={() => nav(`/cbam/installations/${i.id}`)}>
@@ -33,6 +34,7 @@ export default function Installations() {
                     <td className="td" data-testid={`installation-routes-${i.id}`}>{i.routes?.map((r) => r.name).join(", ") || "–"}</td>
                     <td className="td"><Badge tone={statusTone(i.status)}>{i.status}</Badge></td>
                     <td className="td text-xs text-ink-soft">{fmt.dateTime(i.updated_at)}</td>
+                    <td className="td w-10"><button className="rounded p-1.5 text-slate-500 hover:bg-slate-100 hover:text-emerald-900" aria-label="Edit installation" onClick={(e) => { e.stopPropagation(); setEditing(i); }} data-testid={`installation-edit-${i.id}`}><Pencil size={15} /></button></td>
                   </tr>
                 ))}
               </tbody>
@@ -40,6 +42,8 @@ export default function Installations() {
           )}
         </div>
       </div>
+      {editing && <InstallationForm title="Edit installation details" submitLabel="Save details" initial={editing} onClose={() => setEditing(null)}
+        onSave={async (f) => { await api.put(`/installations/${editing.id}`, f); qc.invalidateQueries(); setEditing(null); }} />}
       {open && <InstallationForm title="Add Installation" submitLabel="Create installation" onClose={() => setOpen(false)}
         onSave={async (f) => { const r = await api.post("/installations", f); qc.invalidateQueries(); nav(`/cbam/installations/${r.id}`); }} />}
     </div>

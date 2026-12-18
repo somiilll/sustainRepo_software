@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
-import { ArrowLeft, Download, Factory, Flame, Layers, Pencil, Plug, Save, Waves } from "lucide-react";
+import { ArrowLeft, Download, Factory, Flame, Layers, Plug, Save, Waves } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { api, fmt } from "../api";
 
@@ -11,10 +11,8 @@ import { ProcessesTab } from "../components/ProcessesTab";
 import { ActivityDataTab } from "../components/ActivityDataTab";
 import { ConfigureDataTab } from "../components/ConfigureDataTab";
 import { RefreshStructure } from "../components/RefreshStructure";
-import { ChangeRunRoute } from "../components/ChangeRunRoute";
 import { routeProblems } from "../components/routes";
 import { ProductionRouteTab } from "../components/ProductionRouteTab";
-import { InstallationForm } from "../components/InstallationForm";
 import { fmtCn } from "../components/CnSelect";
 import { Badge, ChartCard, ErrorNote, Field, FormSection, KpiCard, Loading, Modal, Segmented, Trace, statusTone, useToast } from "../../ui";
 
@@ -37,7 +35,6 @@ export default function InstallationDetail({ mode = "installation" }) {
   const q = useQuery({ queryKey: ["installation", id], queryFn: () => api.get(`/installations/${id}`) });
   const [doc, setDoc] = useState(null);
   const [dirty, setDirty] = useState(false);
-  const [editing, setEditing] = useState(false);
   useEffect(() => { if (q.data) { setDoc(q.data); setDirty(false); } }, [q.data]);
   const save = useMutation({
     mutationFn: (d) => api.put(`/installations/${id}`, {
@@ -65,8 +62,6 @@ export default function InstallationDetail({ mode = "installation" }) {
           </div>
         </div>
         <div className="flex items-center gap-3">
-          {!isRun && <button className="btn-outline rounded-full" onClick={() => setEditing(true)} data-testid="edit-installation-btn"><Pencil size={14} />Edit details</button>}
-          {isRun && <ChangeRunRoute run={doc} disabled={dirty} onDone={(r) => { qc.setQueryData(["installation", id], r); qc.invalidateQueries({ queryKey: ["runs"] }); toast("Production route changed"); }} />}
           {isRun && <RefreshStructure runId={id} disabled={dirty} onDone={(r) => { qc.setQueryData(["installation", id], r); qc.invalidateQueries({ queryKey: ["runs"] }); toast("Structure refreshed"); }} />}
           {dirty && <span className="text-xs text-amber-600">Unsaved changes</span>}
           <button className="btn-primary" disabled={!dirty || save.isPending} onClick={() => { const problems = routeProblems(doc); if (problems.length) toast(problems[0]); else save.mutate(doc); }}><Save size={15} /> Save</button>
@@ -128,8 +123,6 @@ export default function InstallationDetail({ mode = "installation" }) {
           </FormSection>
         )}
       </div>
-      {editing && <InstallationForm title="Edit installation details" submitLabel="Save details" initial={doc} onClose={() => setEditing(false)}
-        onSave={async (f) => { const r = await api.put(`/installations/${id}`, f); qc.setQueryData(["installation", id], r); qc.invalidateQueries({ queryKey: ["installations"] }); setEditing(false); toast("Installation details saved"); }} />}
       {node}
     </div>
   );
