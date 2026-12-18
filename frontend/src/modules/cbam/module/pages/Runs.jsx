@@ -57,16 +57,16 @@ export default function Runs() {
             <Empty icon={<Play size={22} />} title="No runs yet" body="Create a run to enter a reporting period's quantities and calculate emissions." />
           ) : (
             <table className="w-full">
-              <thead><tr>{["Installation", "Production route", "Reporting year", "SEE (tCO₂e/t)", "Net / t", "Verification", "Updated"].map((h) => <th key={h} className="th">{h}</th>)}</tr></thead>
+              <thead><tr>{["Installation", "Production route", "Reporting year", "Status", "SEE (tCO₂e/t)", "Net / t", "Updated"].map((h) => <th key={h} className="th">{h}</th>)}</tr></thead>
               <tbody>
                 {q.data.map((r) => (
                   <tr key={r.id} className="cursor-pointer hover:bg-gray-50/70" onClick={() => nav(`/cbam/runs/${r.id}`)} data-testid={`run-row-${r.id}`}>
                     <td className="td font-semibold">{r.name}</td>
                     <td className="td">{r.route_name || "All"}</td>
                     <td className="td tabular-nums">{r.reporting_year}</td>
+                    <td className="td"><Badge tone={statusTone(r.status)}>{r.status}</Badge></td>
                     <td className="td tabular-nums">{r.summary?.map((s) => fmt.n(s.see, 3)).join(", ")}</td>
                     <td className="td font-semibold tabular-nums">{r.summary?.map((s) => fmt.n(s.net_per_t, 3)).join(", ")}</td>
-                    <td className="td"><Badge tone={statusTone(r.verification_status)}>{r.verification_status}</Badge></td>
                     <td className="td text-xs text-ink-soft">{fmt.dateTime(r.updated_at)}</td>
                   </tr>
                 ))}

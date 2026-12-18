@@ -17,6 +17,7 @@ from ..engine.guards import CbamError
 from ..engine.lookups import ROUTE_LABELS, lookup_benchmark, lookup_dv, route_options, sector_of
 from ..engine.pipeline import compute_import_line, compute_installation
 from ..engine.projection import project
+from ..engine.status import installation_status, run_status
 from ..reference.loader import OTHER, SECTORS, digits, load_reference
 from ..reports import builders, xml_export
 from .common import _404, _safe, _store
@@ -282,8 +283,12 @@ async def list_installations(user: User = Depends(current_user)):
     return out
 
 
+def _status(doc: dict) -> str:
+    return run_status(doc) if doc.get("run_of") else installation_status(doc)
+
+
 def _listed(inst: dict, res: dict) -> dict:
-    return {**{k: inst[k] for k in inst if k not in ("source_streams", "precursors")},
+    return {**{k: inst[k] for k in inst if k not in ("source_streams", "precursors")}, "status": _status(inst),
             "summary": [{k: p.get(k) for k in ("name", "cn_code", "see", "sefa", "net_per_t", "error")} for p in res["processes"]]}
 
 
@@ -362,7 +367,7 @@ async def _refreshed(user: User, run_id: str, route_id: str | None | bool = Fals
     derived = model.derive({**run, **body}, await get_grid_ef(user.org_id))
     await ef_resolver.fill_streams(user.org_id, body.get("country"), derived["source_streams"])
     updated = _404(await db.update_doc("installations", user.org_id, run_id, {**body, **derived}, user.email))
-    return {**updated, "results": compute_installation(updated, load_reference(), await get_factors(user.org_id))}
+    return {**updated, "status": _status(updated), "results": compute_installation(updated, load_reference(), await get_factors(user.org_id))}
 
 
 @router.post("/runs/{run_id}/refresh")
@@ -380,7 +385,7 @@ async def change_run_route(run_id: str, body: dict, user: User = Depends(require
 @router.get("/installations/{inst_id}")
 async def get_installation(inst_id: str, user: User = Depends(current_user)):
     inst = _404(await db.get_doc("installations", user.org_id, inst_id))
-    return {**inst, "results": compute_installation(inst, load_reference(), await get_factors(user.org_id))}
+    return {**inst, "status": _status(inst), "results": compute_installation(inst, load_reference(), await get_factors(user.org_id))}
 
 
 @router.get("/ef/fuels")
@@ -414,7 +419,7 @@ async def update_installation(inst_id: str, body: dict, user: User = Depends(req
     derived = model.derive(merged, await get_grid_ef(user.org_id))
     await ef_resolver.fill_streams(user.org_id, merged.get("country"), derived["source_streams"])
     inst = _404(await db.update_doc("installations", user.org_id, inst_id, {**body, **derived}, user.email))
-    return {**inst, "results": compute_installation(inst, load_reference(), await get_factors(user.org_id))}
+    return {**inst, "status": _status(inst), "results": compute_installation(inst, load_reference(), await get_factors(user.org_id))}
 
 
 @router.delete("/installations/{inst_id}")

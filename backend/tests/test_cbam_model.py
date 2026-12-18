@@ -348,3 +348,15 @@ def test_route_scope_keeps_only_the_chosen_route():
     assert {p["id"] for p in products} == {"scrap", "fecr", "slab"}
     with pytest.raises(ValueError):
         model.route_scope(PRODUCTS, [EAF], routes, "gone")
+
+
+def test_installation_and_run_status():
+    from modules.cbam.engine.status import installation_status, run_status
+    assert installation_status({"products": [], "processes": [], "routes": []}) == "Not Started"
+    assert installation_status({"products": [{"name": "A", "type": "final", "cn_code": ""}], "processes": [], "routes": []}) == "In Progress"
+    done = {"products": [{"name": "A", "type": "final", "cn_code": "72081000"}], "processes": [{"name": "P", "outputs": [{"id": "o"}]}],
+            "routes": [{"nodes": [{"process_id": "p"}], "final_product_id": "a"}]}
+    assert installation_status(done) == "Completed"
+    assert run_status({"verification_status": "Draft", "processes": [{"inputs": [{"quantity": ""}]}]}) == "Not Started"
+    assert run_status({"verification_status": "Not started", "processes": [{"inputs": [{"data": {"Diesel": {"quantity": 5}}}]}]}) == "In Progress"
+    assert run_status({"verification_status": "Ready for verification", "processes": []}) == "Ready for verification"

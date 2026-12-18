@@ -55,13 +55,13 @@ export default function InstallationDetail({ mode = "installation" }) {
 
   return (
     <div>
-      <div className="flex items-center justify-between border-b border-stone-200 bg-white px-7 py-5">
+      <div className="flex items-center justify-between border-b border-stone-200 bg-white px-6 pb-4 pt-3">
         <div className="flex items-center gap-4">
           <Link to={base} className="rounded p-1.5 hover:bg-gray-100"><ArrowLeft size={18} /></Link>
           <span className="inline-flex h-12 w-12 items-center justify-center rounded-lg border border-teal-200 bg-teal-50 text-teal-700 shadow-sm"><Factory size={24} /></span>
           <div>
-            <h1 className="text-3xl font-bold text-emerald-950">{isRun ? `${doc.name} · ${doc.reporting_year}${doc.route_name ? ` · ${doc.route_name}` : ""}` : doc.name}</h1>
-            <p className="mt-1 text-sm text-stone-500">{isRun && "CBAM Run · "}{doc.country} · {(doc.cn_codes ?? []).map(fmtCn).join(", ") || "No CN codes"} · <Badge tone={statusTone(doc.verification_status)} tiny>{doc.verification_status}</Badge></p>
+            <h1 className="text-3xl font-bold leading-9 text-emerald-950">{isRun ? `${doc.name} · ${doc.reporting_year}${doc.route_name ? ` · ${doc.route_name}` : ""}` : doc.name}</h1>
+            <p className="text-xs text-stone-500">{isRun && "CBAM Run · "}{doc.country} · {(doc.cn_codes ?? []).map(fmtCn).join(", ") || "No CN codes"} · <Badge tone={statusTone(doc.status)} tiny>{doc.status}</Badge></p>
           </div>
         </div>
         <div className="flex items-center gap-3">
