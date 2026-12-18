@@ -6,7 +6,7 @@ function Item({ active, avatar, title, subtitle, done, badge, onClick, tid }) {
     <button type="button" onClick={onClick} data-testid={tid} aria-current={active}
       className={`relative flex w-full items-center gap-3 rounded-xl border px-3 py-3 text-left transition-colors ${active ? "border-emerald-700 bg-emerald-50/70 shadow-sm ring-1 ring-emerald-700/20" : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50"}`}>
       <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] text-sm font-semibold ${active ? "bg-emerald-900 text-white" : "bg-emerald-50 text-emerald-800"}`}>{avatar}</span>
-      <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-slate-900">{title}</span><span className="block truncate text-xs text-slate-500">{subtitle}</span></span>
+      <span className="min-w-0 flex-1"><span className="block break-words text-sm font-semibold leading-tight text-slate-900">{title}</span><span className="block truncate text-xs text-slate-500">{subtitle}</span></span>
       {badge && <Chip tone={badge.tone}>{badge.text}</Chip>}
       {done != null && <Dot done={done} />}
     </button>

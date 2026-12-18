@@ -49,7 +49,7 @@ export function ConfigureDataTab({ doc, upd }) {
   const { p, index, inputs, outputs } = current;
   const nav = configurable.map((x) => ({ id: x.p.id, name: x.p.name, done: null, subtitle: [x.inputs.length && plural(x.inputs.length, "input"), x.outputs.length && plural(x.outputs.length, "output")].filter(Boolean).join(" · ") }));
   return (
-    <div className="grid gap-5 pt-5 xl:h-[calc(100vh-15rem)] xl:min-h-[30rem] xl:grid-cols-[14rem_minmax(0,1fr)_19rem]" data-testid="configure-data">
+    <div className="grid gap-5 pt-5 xl:h-[calc(100vh-15rem)] xl:min-h-[30rem] xl:grid-cols-[14rem_minmax(0,1fr)_16rem]" data-testid="configure-data">
       <ActivityRail processes={nav} selected={current.p.id} onSelect={setSelected} number={(i) => configurable[i].index + 1} />
       <div className="flex min-h-0 flex-col" data-testid={`configure-${index}`}>
         <ProcessHeader tid="configure-header" avatar={index + 1} title={p.name} subtitle={nav.find((x) => x.id === p.id).subtitle} year={doc.reporting_year} />

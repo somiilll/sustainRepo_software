@@ -97,7 +97,7 @@ function ActivityData({ doc, upd }) {
   const index = doc.processes.findIndex((p) => p.id === current);
   const p = doc.processes[index];
   return (
-    <div className="grid gap-5 xl:grid-cols-[14rem_minmax(0,1fr)_19rem]" data-testid="activity-data">
+    <div className="grid gap-5 xl:grid-cols-[14rem_minmax(0,1fr)_16rem]" data-testid="activity-data">
       <ActivityRail shared={sharedNav} processes={nav} selected={current} onSelect={setSelected} />
       <div data-testid="activity-main">
         {current === "shared" ? (

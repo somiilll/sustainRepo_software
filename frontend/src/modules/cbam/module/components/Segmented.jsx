@@ -6,7 +6,7 @@ export function Segmented({ value, options, onChange, tid }) {
         const on = value === key;
         return (
           <button key={key} type="button" role="radio" aria-checked={on} onClick={() => onChange(key)} data-testid={`${tid}-${key}`}
-            className={`rounded-[10px] px-3.5 py-1.5 text-sm font-medium transition-colors ${on ? "bg-white text-brand shadow-sm ring-1 ring-line" : "text-slate-500 hover:text-slate-800"}`}>
+            className={`whitespace-nowrap rounded-[10px] px-3 py-1.5 text-sm font-medium transition-colors ${on ? "bg-white text-brand shadow-sm ring-1 ring-line" : "text-slate-500 hover:text-slate-800"}`}>
             {label}
           </button>
         );
@@ -24,7 +24,7 @@ const TONES = {
 /** A label with its control, lined up in two columns. */
 export function ConfigField({ label, hint, children }) {
   return (
-    <div className="grid gap-2 py-4 sm:grid-cols-[15rem_1fr] sm:items-start sm:gap-8">
+    <div className="grid gap-2 py-4 sm:grid-cols-[10rem_1fr] sm:items-start sm:gap-6">
       <div><p className="text-sm font-medium text-slate-800">{label}</p>{hint && <p className="mt-0.5 text-xs leading-relaxed text-slate-500">{hint}</p>}</div>
       <div className="flex flex-wrap items-center gap-2.5">{children}</div>
     </div>
