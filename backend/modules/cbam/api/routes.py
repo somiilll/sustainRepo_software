@@ -302,6 +302,18 @@ async def list_runs(user: User = Depends(current_user)):
     return [_listed(r, compute_installation(r, ref, f)) for r in await db.list_docs("installations", user.org_id) if r.get("run_of")]
 
 
+@router.get("/runs-dashboard")
+async def runs_dashboard(user: User = Depends(current_user)):
+    """Every run with its full results, for the dashboard."""
+    ref, f = load_reference(), await get_factors(user.org_id)
+    out = []
+    for r in await db.list_docs("installations", user.org_id):
+        if r.get("run_of"):
+            res = compute_installation(r, ref, f)
+            out.append({**_listed(r, res), "results": res})
+    return out
+
+
 @router.post("/runs")
 async def create_run(body: dict, user: User = Depends(require_role("operator"))):
     docs = await db.list_docs("installations", user.org_id)
