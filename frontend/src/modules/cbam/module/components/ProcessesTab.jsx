@@ -55,7 +55,6 @@ function Rail({ doc, sel, setSel, name, setName, add }) {
           );
         })}
       </div>
-      <p className="mt-6 text-sm leading-relaxed text-slate-500">Name the process, then choose its inputs and outputs. Quantities are entered in a CBAM Run, once for each reporting period.</p>
     </aside>
   );
 }
@@ -94,7 +93,6 @@ function Editor({ proc, index, doc, onChange, onDelete, onAddProduct }) {
         <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-emerald-50 text-xl font-semibold text-emerald-900">{index + 1}</span>
         <div className="min-w-0 flex-1">
           <input className="w-full bg-transparent text-2xl font-semibold text-slate-900 outline-none" value={proc.name} onChange={(e) => onChange({ name: e.target.value })} data-testid={`process-name-${index}`} />
-          <p className="text-[15px] text-slate-500">Choose what goes in and what comes out.</p>
         </div>
         <button className="flex items-center gap-2 rounded-lg px-3 py-2 font-medium text-red-600 transition-colors hover:bg-red-50" aria-label="Delete process" onClick={onDelete} data-testid={`process-delete-${index}`}><Trash2 size={16} />Delete</button>
       </section>
@@ -121,7 +119,7 @@ export function ProcessesTab({ doc, upd, setTab }) {
     setName("");
   };
   return (
-    <div className="grid items-start gap-6 xl:grid-cols-[23rem_minmax(0,1fr)_20rem]">
+    <div className="grid items-start gap-6 xl:grid-cols-[18.5rem_minmax(0,1fr)_16rem]">
       <Rail doc={doc} sel={sel} setSel={setPicked} name={name} setName={setName} add={add} />
       {!proc
         ? <div className="xl:col-span-2"><Empty icon={<Workflow size={22} />} title="No processes yet" body={doc.products.length ? "Add a process on the left." : "Add products first, then the processes."} /></div>

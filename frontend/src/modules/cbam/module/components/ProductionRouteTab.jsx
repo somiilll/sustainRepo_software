@@ -20,7 +20,7 @@ export function ProductionRouteTab({ doc, upd, dirty }) {
   const finalName = doc.products.filter((p) => route?.final_product_ids.includes(p.id)).map((p) => p.name).join(", ");
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2" data-testid="route-pills">
+      <div className="mb-7 flex flex-wrap items-center gap-3" data-testid="route-pills">
         {routes.map((r) => (
           <button key={r.id} onClick={() => setActiveId(r.id)} data-testid={`route-pill-${r.id}`}
             className={`rounded-full border px-6 py-3 text-[15px] font-medium transition-colors ${r.id === route.id ? "border-emerald-950 bg-emerald-950 text-white" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"}`}>{r.name || "Untitled route"}</button>
@@ -31,12 +31,12 @@ export function ProductionRouteTab({ doc, upd, dirty }) {
         : (
           <>
             <RouteHeader route={route} products={doc.products} processes={doc.processes} onChange={setRoute} onDelete={() => { setRoutes(routes.filter((r) => r.id !== route.id)); setActiveId(null); }} />
-            <div className="flex items-center gap-3">
+            <div className="mb-6 mt-7 flex items-center gap-3">
               <Segmented soft value={view} onChange={setView} options={[{ value: "build", label: "Build route" }, { value: "diagram", label: "Diagram" }]} />
               {view === "diagram" && dirty && <span className="text-xs text-amber-600" data-testid="diagram-unsaved">Showing unsaved changes. Press Save to keep them.</span>}
             </div>
             {view === "build" ? (
-              <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,0.8fr)]">
+              <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
                 <RouteCanvas route={route} processes={doc.processes} products={doc.products} onChange={(next) => setRoute(next)} newId={uid} />
                 <ProcessList processes={doc.processes} products={doc.products} route={route} onAdd={(pid) => setRoute(addNode(route, pid, uid))} />
               </div>

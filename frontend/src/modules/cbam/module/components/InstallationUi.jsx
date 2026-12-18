@@ -14,7 +14,7 @@ export const CARD = "rounded-2xl border border-slate-200/70 bg-white shadow-[0_1
 /** Installation tabs with a count on each. */
 export function InstallTabs({ tabs, value, onChange, counts = {} }) {
   return (
-    <div className={`${CARD} mb-6 flex w-fit max-w-full gap-1 overflow-x-auto p-1.5`} role="tablist" data-testid="installation-tabs">
+    <div className={`${CARD} mb-8 flex w-fit max-w-full gap-1 overflow-x-auto p-1.5`} role="tablist" data-testid="installation-tabs">
       {tabs.map((t) => {
         const on = t === value;
         return (

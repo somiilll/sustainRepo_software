@@ -95,7 +95,7 @@ export function ProductsTab({ doc, upd }) {
   const [text, setText] = useState("");
   const [kind, setKind] = useState("all");
   const set = (id, patch) => upd({ products: doc.products.map((p) => (p.id === id ? { ...p, ...patch } : p)) });
-  const add = () => { upd({ products: [...doc.products, { id: uid(), name: "", cn_code: "", type: "final" }] }); setText(""); setKind("all"); };
+  const add = () => { upd({ products: [{ id: uid(), name: "", cn_code: "", type: "final" }, ...doc.products] }); setText(""); setKind("all"); };
   const q = text.trim().toLowerCase().replace(/\s/g, "");
   const rows = useMemo(() => doc.products.map((p, i) => ({ p, i })).filter(({ p }) => (kind === "all" || p.type === kind)
     && (!q || p.name.toLowerCase().replace(/\s/g, "").includes(q) || (p.cn_code || "").includes(q))), [doc.products, kind, q]);
@@ -105,7 +105,6 @@ export function ProductsTab({ doc, upd }) {
         <div className="flex items-start justify-between gap-4 p-7 pb-5">
           <div>
             <h3 className="text-2xl font-semibold text-slate-900">Products</h3>
-            <p className="mt-1.5 max-w-xl text-[15px] text-slate-500">List every product of this installation: raw, intermediate and final. Processes use these products as inputs and outputs.</p>
           </div>
           <button className="btn-outline shrink-0 rounded-xl px-5 py-2.5" onClick={add} data-testid="add-product-btn"><Plus size={16} />Add product</button>
         </div>

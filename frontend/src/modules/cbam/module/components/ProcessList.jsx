@@ -11,10 +11,10 @@ export function ProcessList({ processes, products, route, onAdd }) {
       <div className="mb-4 flex items-center justify-between gap-3">
         <h3 className="text-lg font-semibold text-slate-800">Processes</h3>
         <label className="flex items-center gap-2 rounded-full bg-slate-100 px-3 py-1.5 text-sm">
-          <input className="w-36 bg-transparent outline-none placeholder:text-slate-400" placeholder="Search by name" value={text} onChange={(e) => setText(e.target.value)} data-testid="process-list-search" /><Search size={14} className="text-slate-400" />
+          <input className="w-24 bg-transparent outline-none placeholder:text-slate-400" placeholder="Search by name" value={text} onChange={(e) => setText(e.target.value)} data-testid="process-list-search" /><Search size={14} className="text-slate-400" />
         </label>
       </div>
-      <div className="space-y-3 overflow-y-auto pr-1">
+      <div className="flex flex-col gap-4 overflow-y-auto pr-1">
         {!shown.length && <p className="py-6 text-center text-sm text-slate-400">{processes.length ? "No process matches" : "No processes yet. Create them in the Processes tab."}</p>}
         {shown.map((p) => {
           const count = route.nodes.filter((n) => n.process_id === p.id).length;
