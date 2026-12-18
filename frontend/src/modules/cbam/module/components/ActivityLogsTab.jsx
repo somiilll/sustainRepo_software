@@ -36,35 +36,40 @@ function AddLogModal({ free, onClose, onAdd }) {
   );
 }
 
-function EntryModal({ log, item, year, onClose, onSave, onRemove }) {
+function EntryModal({ log, item, year, period, onClose, onSave, onRemove }) {
   const [values, setValues] = useState(log.values ?? {});
+  const periods = periodsOf(log.frequency, year).filter((p) => !period || p.key === period);
   const total = totalOf(values);
+  const single = periods.length === 1 && !!period;
+  const subtitle = single ? `${periods[0].label}${log.frequency === "annual" ? "" : ` ${year}`}` : FREQUENCIES[log.frequency];
   return (
-    <Modal title={`${item.label} · ${FREQUENCIES[log.frequency]}`} onClose={onClose} wide={false}>
+    <Modal title={`${item.label} · ${subtitle}`} onClose={onClose} wide={false}>
       <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <div className="mb-4 flex items-baseline justify-between">
           <span className="text-sm text-stone-500">{item.group} · {year}</span>
-          <span className="text-sm text-stone-500">Total <b className="text-lg text-emerald-950" data-testid="log-entry-total">{total == null ? "–" : total.toLocaleString("en-GB", { maximumFractionDigits: 4 })}</b> {item.unit}</span>
+          {!single && <span className="text-sm text-stone-500">Total <b className="text-lg text-emerald-950" data-testid="log-entry-total">{total == null ? "–" : total.toLocaleString("en-GB", { maximumFractionDigits: 4 })}</b> {item.unit}</span>}
         </div>
-        <div className={`grid gap-3 ${GRID[log.frequency]}`}>
-          {periodsOf(log.frequency, year).map((pd) => (
+        <div className={`grid gap-3 ${single ? "grid-cols-1" : GRID[log.frequency]}`}>
+          {periods.map((pd) => (
             <label key={pd.key} className="block">
-              <span className={LABEL}>{pd.label}</span>
+              <span className={LABEL}>{single ? `Quantity (${item.unit})` : pd.label}</span>
               <Num w="w-full" value={values[pd.key]} onChange={(v) => setValues({ ...values, [pd.key]: v })} placeholder={item.unit} testid={`log-${pd.key}`} />
             </label>
           ))}
         </div>
       </div>
       <div className="flex items-center justify-end gap-3">
-        <button className="mr-auto text-sm text-red-600 hover:underline" onClick={onRemove} data-testid="log-entry-remove">Remove log</button>
+        {single
+          ? <button className="mr-auto text-sm text-red-600 hover:underline" onClick={() => onSave({ ...values, [period]: "" })} data-testid="log-entry-clear">Clear entry</button>
+          : <button className="mr-auto text-sm text-red-600 hover:underline" onClick={onRemove} data-testid="log-entry-remove">Remove log</button>}
         <button className="btn-outline rounded-full" onClick={onClose}>Cancel</button>
-        <button className="btn-primary" onClick={() => onSave(values)} data-testid="log-entry-save">Save log</button>
+        <button className="btn-primary" onClick={() => onSave(values)} data-testid="log-entry-save">Save</button>
       </div>
     </Modal>
   );
 }
 
-const HEADS = [["Reporting period", "w-40"], ["Item", ""], ["Quantity", "w-32"], ["Unit", "w-24"], ["Created by", "w-40"], ["Updated at", "w-44"], ["", "w-16"]];
+const HEADS = [["Reporting period", "w-56"], ["Item", "w-64"], ["Quantity", "w-32"], ["Unit", "w-24"], ["Created by", "w-40"], ["Updated at", "w-44"], ["", "w-16"]];
 
 function Ledger({ frequency, rows, onOpen }) {
   return (
@@ -79,14 +84,14 @@ function Ledger({ frequency, rows, onOpen }) {
         </thead>
         <tbody className="divide-y divide-slate-100">
           {rows.map((r) => (
-            <tr key={r.id} className="cursor-pointer transition-colors hover:bg-emerald-50/40" onClick={() => onOpen(r.log.key)} data-testid={`log-row-${r.id}`}>
+            <tr key={r.id} className="cursor-pointer transition-colors hover:bg-emerald-50/40" onClick={() => onOpen(r.log.key, r.order === "~" ? null : r.order)} data-testid={`log-row-${r.id}`}>
               <td className="px-5 py-3 text-sm font-medium text-slate-700">{r.period}</td>
               <td className="px-5 py-3"><div className="text-sm font-semibold text-emerald-950">{r.item.label}</div><div className="text-xs text-stone-500">{r.item.group}</div></td>
               <td className="px-5 py-3 text-right text-sm font-semibold tabular-nums text-slate-800" data-testid={`log-qty-${r.id}`}>{r.qty == null ? <span className="font-normal text-stone-400">Not entered</span> : Number(r.qty).toLocaleString("en-GB", { maximumFractionDigits: 4 })}</td>
               <td className="px-5 py-3 text-sm text-stone-500">{r.item.unit}</td>
               <td className="px-5 py-3 text-sm text-stone-600">{r.log.created_by || "–"}</td>
               <td className="px-5 py-3 text-xs text-stone-500">{fmt.dateTime(r.log.updated_at)}</td>
-              <td className="px-5 py-3 text-right"><button className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-emerald-900" aria-label="Edit log" onClick={(e) => { e.stopPropagation(); onOpen(r.log.key); }} data-testid={`log-edit-${r.id}`}><Pencil size={15} /></button></td>
+              <td className="px-5 py-3 text-right"><button className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-emerald-900" aria-label="Edit log" onClick={(e) => { e.stopPropagation(); onOpen(r.log.key, r.order === "~" ? null : r.order); }} data-testid={`log-edit-${r.id}`}><Pencil size={15} /></button></td>
             </tr>
           ))}
         </tbody>
@@ -110,7 +115,8 @@ export function ActivityLogsTab({ doc, upd }) {
   const { user } = useAuth();
   const who = user?.name || user?.full_name || user?.email || "User";
   const [adding, setAdding] = useState(false);
-  const [openKey, setOpenKey] = useState(null);
+  const [opened, setOpened] = useState(null);
+  const openKey = opened?.key;
   const items = logItems(doc);
   const all = doc.activity_logs ?? [];
   const logs = all.filter((l) => items.some((i) => i.key === l.key));
@@ -121,26 +127,25 @@ export function ActivityLogsTab({ doc, upd }) {
     const stamp = new Date().toISOString();
     upd({ activity_logs: [...all, { key, frequency, values: {}, created_by: who, created_at: stamp, updated_by: who, updated_at: stamp }] });
     setAdding(false);
-    setOpenKey(key);
+    setOpened({ key, period: null });
   };
   const save = (values) => {
     const total = totalOf(values);
     upd({ activity_logs: all.map((l) => (l.key === openKey ? { ...l, values, updated_by: who, updated_at: new Date().toISOString() } : l)), ...(total == null ? {} : itemOf(open).apply(doc, total)) });
-    setOpenKey(null);
+    setOpened(null);
   };
   return (
     <div className="flex flex-col gap-5 pt-3" data-testid="activity-logs-tab">
       <div className="flex items-end justify-between gap-4">
         <div>
           <h3 className="text-lg font-semibold text-emerald-950">Data logs</h3>
-          <p className="text-sm text-stone-500">Record an item by month, quarter or year. The total fills its quantity in the Data tab.</p>
         </div>
         <button className="btn-primary" disabled={!free.length} onClick={() => setAdding(true)} data-testid="log-new-btn"><Plus size={16} /> Add log</button>
       </div>
       {!logs.length ? <Empty icon={<CalendarRange size={22} />} title="No data logs yet" body="Add a log to record electricity, fuel or raw material data period by period." />
-        : Object.keys(FREQUENCIES).filter((f) => logs.some((l) => l.frequency === f)).map((f) => <Ledger key={f} frequency={f} rows={ledgerRows(logs, f, items, doc.reporting_year)} onOpen={setOpenKey} />)}
+        : Object.keys(FREQUENCIES).filter((f) => logs.some((l) => l.frequency === f)).map((f) => <Ledger key={f} frequency={f} rows={ledgerRows(logs, f, items, doc.reporting_year)} onOpen={(key, period) => setOpened({ key, period })} />)}
       {adding && <AddLogModal free={free} onClose={() => setAdding(false)} onAdd={add} />}
-      {open && <EntryModal key={open.key} log={open} item={itemOf(open)} year={doc.reporting_year} onClose={() => setOpenKey(null)} onSave={save} onRemove={() => { upd({ activity_logs: all.filter((x) => x.key !== openKey) }); setOpenKey(null); }} />}
+      {open && <EntryModal key={`${open.key}|${opened.period}`} log={open} item={itemOf(open)} year={doc.reporting_year} period={opened.period} onClose={() => setOpened(null)} onSave={save} onRemove={() => { upd({ activity_logs: all.filter((x) => x.key !== openKey) }); setOpened(null); }} />}
     </div>
   );
 }
