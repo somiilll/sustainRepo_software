@@ -50,7 +50,7 @@ export default function InstallationDetail({ mode = "installation" }) {
     <div>
       <ModulePageHeader testId="cbam-detail" icon={<Factory className="h-6 w-6" />} iconClassName="border-teal-200 bg-teal-50 text-teal-700"
         title={<span className="inline-flex items-center gap-3"><Link to={base} className="rounded p-1 text-stone-500 hover:bg-stone-100" aria-label="Back"><ArrowLeft size={20} /></Link>{isRun ? (doc.route_name || doc.name) : doc.name}</span>}
-        subtitle={isRun ? undefined : <>{doc.country} · {(doc.cn_codes ?? []).map(fmtCn).join(", ") || "No CN codes"} · <Badge tone={statusTone(doc.status)} tiny>{doc.status}</Badge></>}
+        subtitle={isRun ? undefined : <>{doc.country} · {[...new Set((doc.products ?? []).filter((p) => p.cn_code).map((p) => p.cn_code))].map(fmtCn).join(", ") || "No CN codes"} · <Badge tone={statusTone(doc.status)} tiny>{doc.status}</Badge></>}
         aside={<>
           {isRun && <RefreshStructure runId={id} disabled={dirty} onDone={(r) => { qc.setQueryData(["installation", id], r); qc.invalidateQueries({ queryKey: ["runs"] }); toast("Structure refreshed"); }} />}
           {dirty && <span className="text-xs text-amber-600">Unsaved changes</span>}
@@ -115,7 +115,7 @@ function Results({ inst }) {
         <p className="text-sm font-semibold text-slate-800">{p.name}: makes energy, not a CBAM good</p>
         <p className="mt-1 text-sm text-ink-soft">This process has no CN code, so it has no specific embedded emissions of its own. Other processes take its electricity, heat or waste gas through their own emission factors.</p>
         <p className="mt-3 text-2xl font-semibold" data-testid="results-utility-emissions">{fmt.n(p.stream_emissions, 0)} <span className="text-sm font-normal text-ink-soft">tCO₂e from its fuels</span></p>
-        {p.el_factor != null && <p className="mt-2 text-sm text-ink-soft" data-testid="results-utility-factor">Emission factor of its electricity: <b className="text-slate-800">{fmt.n(p.el_factor, 3)} tCO₂e/MWh</b>. Enter it as the own emission factor where this electricity is used.</p>}
+        {p.el_factor != null && <p className="mt-2 text-sm text-ink-soft" data-testid="results-utility-factor">Emission factor of its electricity: <b className="text-slate-800">{fmt.n(p.el_factor, 3)} tCO₂e/MWh</b>. It is applied automatically to processes linked from this plant in the production route.</p>}
       </div>
       {!!p.warnings?.length && <div className="space-y-1">{p.warnings.map((w) => <p key={w} className="text-xs text-amber-700">{w}</p>)}</div>}
     </div>

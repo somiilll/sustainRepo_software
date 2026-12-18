@@ -358,7 +358,7 @@ def refresh_structure(run: dict, inst: dict) -> dict:
     procs = []
     for p in source:
         o = old.get(p["id"], {})
-        procs.append({**{k: v for k, v in o.items() if k not in ("name", "inputs", "outputs")}, "id": p["id"], "name": p["name"],
+        procs.append({**{k: v for k, v in o.items() if k not in ("name", "inputs", "outputs")}, "id": p["id"], "name": p["name"], "units": p.get("units"),
                       "inputs": _refresh_rows(p.get("inputs", []), o.get("inputs", [])),
                       "outputs": _refresh_rows(p.get("outputs", []), o.get("outputs", []))})
     return {"name": inst["name"], "country": inst.get("country", ""), "facility_id": inst.get("facility_id"), "cn_codes": inst.get("cn_codes", []),
