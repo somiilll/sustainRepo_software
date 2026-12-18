@@ -91,6 +91,8 @@ async def create_request(body: dict, user: User = Depends(require_role("importer
     sup = sups.get(body.get("supplier_id"))
     if not sup:
         raise HTTPException(422, "Unknown supplier")
+    if not body.get("cn_codes"):
+        raise HTTPException(422, "Choose at least one CN code for the goods this supplier provides")
     wf = await get_workflow(user.org_id)
     token = secrets.token_urlsafe(16)
     doc = await db.insert_doc("supplier_requests", user.org_id, {

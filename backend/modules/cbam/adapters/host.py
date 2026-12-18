@@ -56,3 +56,11 @@ class HostAdapter(MockAdapter):
         ids = list({r["fuel_database_id"] for r in rows if r.get("fuel_database_id")})
         fuels = await host_db.fuel_database.find({"id": {"$in": ids}, "density_unit": "kg/L", "density": {"$gt": 0}}, {"_id": 0, "id": 1, "density": 1}).to_list(len(ids) or 1)
         return [_record(r, {f["id"]: f["density"] for f in fuels}) for r in rows]
+
+    async def list_suppliers(self, org_id: str) -> list[dict]:
+        """The suppliers of the organisation's Supplier Assessment."""
+        from shared.database.mongo import db as host_db
+
+        rows = await host_db.supplier_relationships.find({"customer_org_id": org_id, "is_active": {"$ne": False}}, {"_id": 0}).to_list(1000)
+        return [{"id": r["id"], "name": r.get("company_name", ""), "email": r.get("contact_email", ""), "country": "", "installation": r.get("plant_location") or ""}
+                for r in rows if r.get("contact_email")]

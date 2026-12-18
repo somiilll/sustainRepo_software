@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BellRing, CalendarDays, CheckCircle2, Copy, ExternalLink, Mail, Plus, RotateCcw, Send, Truck, XCircle } from "lucide-react";
 import { api, fmt } from "../api";
+import { CnSelect, fmtCn } from "../components/CnSelect";
 
 import { Badge, Drawer, Empty, ErrorNote, Field, FormSection, KpiCard, Loading, Modal, PageHeader, Segmented, statusTone, useToast } from "../../ui";
 
@@ -196,10 +197,11 @@ function NewRequest({ onClose, onDone }) {
   const sups = useQuery({ queryKey: ["suppliers"], queryFn: () => api.get("/platform/suppliers") });
   const lines = useQuery({ queryKey: ["imports"], queryFn: () => api.get("/imports") });
   const [f, setF] = useState({ supplier_id: "", due_date: "", message: "" });
+  const [cns, setCns] = useState([]);
   const [sel, setSel] = useState([]);
   const cand = (lines.data ?? []).filter((l) => l.supplier_id === f.supplier_id && l.basis === "default");
   const m = useMutation({
-    mutationFn: () => api.post("/supplier-requests", { ...f, import_line_ids: sel, cn_codes: [...new Set(cand.filter((l) => sel.includes(l.id)).map((l) => l.cn_code))], reporting_year: 2026 }),
+    mutationFn: () => api.post("/supplier-requests", { ...f, import_line_ids: sel, cn_codes: [...new Set([...cns.map(fmtCn), ...cand.filter((l) => sel.includes(l.id)).map((l) => l.cn_code)])], reporting_year: 2026 }),
     onSuccess: onDone,
   });
   return (
@@ -207,21 +209,23 @@ function NewRequest({ onClose, onDone }) {
       <FormSection title="Primary information" subtitle="The supplier gets a secure link – no SustainRepo account needed. Wording comes from Workflow Settings.">
         <div className="grid grid-cols-2 gap-4">
           <Field label="Supplier" required icon={<Truck size={15} />}><select className="input" value={f.supplier_id} onChange={(e) => { setF({ ...f, supplier_id: e.target.value }); setSel([]); }}>
-            <option value="">Select supplier</option>{sups.data?.map((s) => <option key={s.id} value={s.id}>{s.name} ({s.country})</option>)}</select></Field>
+            <option value="">Select supplier</option>{sups.data?.map((s) => <option key={s.id} value={s.id}>{s.name}{s.country ? ` (${s.country})` : ""}</option>)}</select></Field>
           <Field label="Due date" hint="Empty = workflow default" icon={<CalendarDays size={15} />}><input type="date" className="input" value={f.due_date} onChange={(e) => setF({ ...f, due_date: e.target.value })} /></Field>
+          <div className="col-span-2"><Field label="CN codes of the goods this supplier provides" required hint="The supplier will report emissions data for these goods">
+            <CnSelect multiple value={cns} onChange={setCns} testid="request-cn-codes" /></Field></div>
           <div className="col-span-2"><Field label="Additional note (optional)"><textarea className="input h-20" value={f.message} onChange={(e) => setF({ ...f, message: e.target.value })} /></Field></div>
         </div>
       </FormSection>
+      {cand.length > 0 && (
       <FormSection title="Import lines on default values" subtitle={`${sel.length} selected · accepted data will switch them to verified actual`}>
-        {!f.supplier_id ? <p className="text-sm text-ink-soft">Choose a supplier first.</p> : !cand.length ? <p className="text-sm text-ink-soft">No default-value lines for this supplier.</p> : (
           <table className="w-full"><tbody>{cand.map((l) => (
             <tr key={l.id}><td className="td w-8"><input type="checkbox" checked={sel.includes(l.id)} onChange={(e) => setSel(e.target.checked ? [...sel, l.id] : sel.filter((x) => x !== l.id))} /></td>
               <td className="td font-medium">{l.cn_code}</td><td className="td">{l.description}</td><td className="td">{fmt.n(l.net_mass, 1)} t</td><td className="td">{fmt.n(l.calc.certificates, 1)} certificates</td><td className="td">{fmt.eur(l.calc.cost)}</td></tr>
           ))}</tbody></table>
-        )}
       </FormSection>
+      )}
       <ErrorNote error={m.error} />
-      <div className="flex justify-end gap-3"><button className="btn-outline rounded-full" onClick={onClose}>Cancel</button><button className="btn-primary" disabled={!f.supplier_id || m.isPending} onClick={() => m.mutate()}><Send size={15} />Create & copy link</button></div>
+      <div className="flex justify-end gap-3"><button className="btn-outline rounded-full" onClick={onClose}>Cancel</button><button className="btn-primary" disabled={!f.supplier_id || !cns.length || m.isPending} onClick={() => m.mutate()}><Send size={15} />Create & copy link</button></div>
     </Modal>
   );
 }

@@ -44,7 +44,6 @@ export function SupplierSplit({ io, set, cn, tid }) {
       <div className="flex flex-wrap items-center gap-3">
         <button type="button" className="inline-flex items-center gap-1.5 rounded-full border border-dashed border-slate-300 px-4 py-1.5 text-sm text-slate-700 hover:border-emerald-600 hover:bg-emerald-50/60" onClick={() => set({ suppliers: [...rows, { id: uid(), request_id: "", mass_t: "" }] })} data-testid={`${tid}-supplier-add`}>
           <Plus size={13} />Add supplier</button>
-        {!options.length && <span className="text-xs text-slate-500" data-testid={`${tid}-supplier-none`}>No verified supplier data for this CN code yet. Enter the values below.</span>}
         {sum > 0 && <span className="text-xs text-slate-500">{sum} t allocated to suppliers. Tonnes not allocated use the CBAM default value.</span>}
       </div>
     </div>
