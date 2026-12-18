@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, CircleAlert, FileText, Layers, Link2, Mail, Minus, Plus, Save, ShieldCheck, X } from "lucide-react";
+import { Check, CircleAlert, FileText, Layers, Link2, Mail, Minus, Plus, ShieldCheck, X } from "lucide-react";
 import { api, fmt } from "../api";
 import { Badge, ErrorNote, Loading, Segmented, statusTone } from "../../ui";
 
@@ -123,15 +123,19 @@ const VISITS = [{ value: "physical", label: "Physical" }, { value: "virtual", la
 const YES_NO = [{ value: "yes", label: "Yes" }, { value: "no", label: "No" }];
 
 /** Who verifies the report, the audit team and site visit, what is still missing, and the invite to the verifier. */
-export function VerificationTab({ instId, onChanged, toast }) {
+export function VerificationTab({ instId, onChanged, toast, bind }) {
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ["verification", instId], queryFn: () => api.get(`/installations/${instId}/verification`) });
   const [v, setV] = useState(null);
   useEffect(() => { if (q.data) setV(q.data); }, [q.data]);
   const save = useMutation({
-    mutationFn: () => api.put(`/installations/${instId}/verification`, v),
+    mutationFn: (payload) => api.put(`/installations/${instId}/verification`, payload),
     onSuccess: (r) => { qc.setQueryData(["verification", instId], r); onChanged(); toast("Verification details saved"); },
   });
+  const dirty = !!v && !!q.data && JSON.stringify(v) !== JSON.stringify(q.data);
+  const { mutate, isPending } = save;
+  useEffect(() => { bind({ dirty, pending: isPending, save: () => mutate(v) }); }, [bind, dirty, isPending, mutate, v]);
+  useEffect(() => () => bind(null), [bind]);
   if (q.isLoading || !v) return <Loading />;
   const set = (p) => setV({ ...v, ...p });
   const text = (key) => ({ className: "input", value: v[key] ?? "", onChange: (e) => set({ [key]: e.target.value }), "data-testid": `verification-${key}` });
@@ -168,7 +172,6 @@ export function VerificationTab({ instId, onChanged, toast }) {
           )}
         </Step>
         <ErrorNote error={save.error} />
-        <div className="flex justify-end"><button className="btn-primary !rounded-xl" disabled={save.isPending} onClick={() => save.mutate()} data-testid="verification-save-btn"><Save size={15} /> Save verifier details</button></div>
       </div>
       <div className="space-y-5 xl:self-start">
         <Readiness v={v} />

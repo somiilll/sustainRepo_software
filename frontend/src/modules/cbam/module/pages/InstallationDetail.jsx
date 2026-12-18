@@ -32,6 +32,8 @@ export default function InstallationDetail({ mode = "installation" }) {
   const qc = useQueryClient();
   const { toast, node } = useToast();
   const [tab, setTab] = useState(TABS[mode][0]);
+  const [verif, setVerif] = useState(null);
+  const onVerification = tab === "Verification" && !!verif;
   const q = useQuery({ queryKey: ["installation", id], queryFn: () => api.get(`/installations/${id}`) });
   const [doc, setDoc] = useState(null);
   const [dirty, setDirty] = useState(false);
@@ -56,8 +58,8 @@ export default function InstallationDetail({ mode = "installation" }) {
         title={<span className="inline-flex items-center gap-3"><Link to={base} className="rounded p-1 text-stone-500 hover:bg-stone-100" aria-label="Back"><ArrowLeft size={20} /></Link>{isRun ? (doc.route_name || doc.name) : doc.name}</span>}
         aside={<>
           {isRun && <RefreshStructure runId={id} disabled={dirty} onDone={(r) => { qc.setQueryData(["installation", id], r); qc.invalidateQueries({ queryKey: ["runs"] }); toast("Structure refreshed"); }} />}
-          {dirty && <span className="text-xs text-amber-600">Unsaved changes</span>}
-          <button className="btn-primary" data-testid="run-save-btn" disabled={!dirty || save.isPending} onClick={() => { const problems = routeProblems(doc); if (problems.length) toast(problems[0]); else save.mutate(doc); }}><Save size={15} /> Save</button>
+          {(dirty || verif?.dirty) && <span className="text-xs text-amber-600">Unsaved changes</span>}
+          <button className="btn-primary" data-testid="run-save-btn" disabled={onVerification ? !verif.dirty || verif.pending : !dirty || save.isPending} onClick={() => { if (onVerification) return verif.save(); const problems = routeProblems(doc); if (problems.length) toast(problems[0]); else save.mutate(doc); }}><Save size={15} /> Save</button>
         </>} />
 
       <div className="space-y-5 pt-6">
@@ -72,11 +74,11 @@ export default function InstallationDetail({ mode = "installation" }) {
         {tab === "Steel data" && <SteelDataTab doc={doc} res={res} upd={upd} />}
 
         {tab === "Results" && <Results inst={q.data} />}
-        {tab === "Verification" && <VerificationTab instId={id} onChanged={() => qc.invalidateQueries({ queryKey: ["installation", id] })} toast={toast} />}
+        {tab === "Verification" && <VerificationTab bind={setVerif} instId={id} onChanged={() => qc.invalidateQueries({ queryKey: ["installation", id] })} toast={toast} />}
         {tab === "Shipments" && <ShipmentsTab inst={q.data} toast={toast} />}
 
         {tab === "Report" && (
-          <FormSection title="Operator emissions report" subtitle="Summary for EU declarants (SEE, SEFA, precursors, calculation trace). Verify before sharing.">
+          <div className="pt-5"><FormSection title="Operator emissions report" subtitle="Summary for EU declarants (SEE, SEFA, precursors, calculation trace). Verify before sharing.">
             <div className="grid grid-cols-3 gap-4">
               <Field label="Verification status"><select className="input" value={doc.verification_status} onChange={(e) => upd({ verification_status: e.target.value })}>
                 {["Draft", "Ready for verification", "Verified", "Rejected"].map((s) => <option key={s}>{s}</option>)}</select></Field>
@@ -88,7 +90,7 @@ export default function InstallationDetail({ mode = "installation" }) {
               <button className="btn-outline rounded-full" onClick={() => api.download(`/installations/${id}/report.pdf`, `CBAM_operator_report_${doc.reporting_year}.pdf`)}><Download size={15} />Download PDF</button>
               <button className="btn-outline rounded-full" onClick={() => api.download(`/installations/${id}/mmd.docx`, `CBAM_MMD_${doc.reporting_year}.docx`)}><Download size={15} />Monitoring methodology (MMD)</button>
             </div>
-          </FormSection>
+          </FormSection></div>
         )}
       </div>
       {node}

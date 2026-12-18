@@ -10,6 +10,7 @@ from ..core.config import settings
 from ..core.notifier import Message, get_notifier
 from ..engine.pipeline import compute_installation, good_sefa
 from ..reference.loader import digits, load_reference
+from ..adapters.base import get_adapter
 from ..reports import builders, mmd
 from .common import DOCX, XLSX, _404, download
 from .deps import get_factors
@@ -256,4 +257,5 @@ async def communication(inst_id: str, fmt: str, buyer: str = "", period: str = "
 async def mmd_docx(inst_id: str, user: User = Depends(current_user)):
     inst, res = await _installation(user.org_id, inst_id)
     v = await _verification(user.org_id, inst_id)
-    return download(mmd.build(inst, res, v), DOCX, f"CBAM_MMD_{inst['name']}_{res['reporting_year']}.docx")
+    facility = (await get_adapter().get_facility(user.org_id, inst["facility_id"])) if inst.get("facility_id") else None
+    return download(mmd.build(inst, res, v, facility or {}), DOCX, f"CBAM_MMD_{inst['name']}_{res['reporting_year']}.docx")

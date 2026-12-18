@@ -3,7 +3,10 @@ from .mock import MockAdapter
 
 
 def _facility(f: dict) -> dict:
-    return {"id": f["id"], "name": f.get("name", ""), "country": f.get("country", ""), "city": f.get("address", ""), "type": f.get("sector", "")}
+    place = [f.get(k) for k in ("address", "city", "state", "pincode", "country") if f.get(k)]
+    contact = [f.get(k) for k in ("responsible_person", "responsible_person_designation", "responsible_person_contact") if f.get(k)]
+    return {"id": f["id"], "name": f.get("name", ""), "country": f.get("country", ""), "city": f.get("address", ""), "type": f.get("sector", ""),
+            "full_address": ", ".join(place), "contact": ", ".join(contact)}
 
 
 def _quantity(r: dict) -> tuple:
