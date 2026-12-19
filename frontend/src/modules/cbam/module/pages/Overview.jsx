@@ -69,7 +69,7 @@ export default function Overview() {
   const avg = (k) => (tonnes ? goods.reduce((a, g) => a + g.quantity * g[k], 0) / tonnes : 0);
   const exposure = goods.reduce((a, g) => a + g.quantity * Math.max(g.net, 0), 0);
   const byRun = rows.map((r) => ({ name: r.run.route_name || r.run.name, Direct: Math.round(r.t.direct), Indirect: Math.round(r.t.indirect) }));
-  const byProcess = rows.flatMap((r) => r.procs.map((p) => ({ name: p.name, Direct: Math.round(p.direct), Indirect: Math.round(p.indirect), total: p.total }))).sort((a, b) => b.total - a.total).slice(0, 8);
+  const byProcess = rows.flatMap((r) => r.procs.map((p) => ({ name: p.name, Direct: Math.round(p.direct), Indirect: Math.round(p.indirect), total: p.total }))).sort((a, b) => b.total - a.total).slice(0, 5);
   const warnings = rows.reduce((a, r) => a + r.warnings, 0);
   const requests = reqQ.data ?? [];
 
@@ -99,7 +99,7 @@ export default function Overview() {
             </ResponsiveContainer>
           </div>
         </ChartCard>
-        <ChartCard title="Emissions by process" subtitle="Largest processes across all reports" accent="purple">
+        <ChartCard title="Emissions by process" subtitle="Top 5 processes across all reports" accent="purple">
           <div className="min-h-[280px] flex-1" data-testid="dash-by-process">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={byProcess} layout="vertical" margin={{ left: 16 }}>

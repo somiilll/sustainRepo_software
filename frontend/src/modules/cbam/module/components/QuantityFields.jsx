@@ -52,6 +52,7 @@ function Tonnes({ io, set, optional, stock, tid }) {
       {io.use_scope === "partial" && (
         <>
           <Num value={io.outside_quantity} onChange={(outside_quantity) => set({ outside_quantity })} placeholder="Quantity used outside the route" w="w-64" testid={`${tid}-outside-qty`} />
+          <span className="input flex w-24 items-center justify-center bg-slate-50 text-sm text-slate-700" data-testid={`${tid}-outside-unit`}>{io.unit ?? "t"}</span>
           <span className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 px-3 py-2 text-sm text-slate-700" data-testid={`${tid}-in-route-qty`}>
             Used in the route: <b className="tabular-nums text-slate-900">{fmt.n(Math.max((Number(io.quantity) || 0) - (Number(io.outside_quantity) || 0), 0), 2)}</b> {io.unit ?? "t"}
           </span>

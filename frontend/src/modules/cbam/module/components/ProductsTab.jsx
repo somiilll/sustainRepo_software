@@ -21,7 +21,7 @@ function ProductRow({ doc, p, i, set, upd }) {
           {Object.entries(PRODUCT_TYPES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
       </td>
-      <td className="td text-sm text-slate-700" data-testid={`product-used-${i}`}>{used.length ? used.map((pr) => pr.name).join(", ") : <span className="text-slate-400">–</span>}</td>
+      <td className="td text-sm text-slate-700" data-testid={`product-used-${i}`}>{used.length ? used.map((pr) => pr.name).join(", ") : <span className="text-slate-400">Shown once assigned to a process</span>}</td>
       <td className="td w-12 pr-5"><button className="rounded-lg p-2 text-slate-400 transition-colors hover:bg-red-50 hover:text-red-600" aria-label="Delete product" onClick={() => upd({ products: doc.products.filter((x) => x.id !== p.id) })} data-testid={`product-delete-${i}`}><Trash2 size={16} /></button></td>
     </tr>
   );

@@ -18,7 +18,7 @@ import { GoodsTable } from "../components/GoodsTable";
 import { ResultsNav } from "../components/ResultsNav";
 import { ResultsOverview } from "../components/ResultsOverview";
 import { compactT, processRows } from "../components/resultsOverview";
-import { Chip, Collapsible, VerdictStrip } from "../components/ResultsBits";
+import { Chip, Collapsible } from "../components/ResultsBits";
 import { StepTabs } from "../components/StepTabs";
 import { routeProblems, routesOf } from "../components/routes";
 import { EcTemplateButton } from "../components/EcTemplateButton";
@@ -26,7 +26,7 @@ import { InstallTabs } from "../components/InstallationUi";
 import { ProductionRouteTab } from "../components/ProductionRouteTab";
 import { Badge, ChartCard, ErrorNote, Field, FormSection, KpiCard, Loading, Modal, Trace, useToast } from "../../ui";
 
-const TABS = { installation: ["Products", "Processes", "Production route", "Shipments"], run: ["Configure data", "Activity Data", "Steel data", "Results", "Verification", "Report"] };
+const TABS = { installation: ["Products", "Processes", "Production route"], run: ["Configure data", "Activity Data", "Steel data", "Results", "Verification", "Report"] };
 
 export default function InstallationDetail({ mode = "installation" }) {
   const isRun = mode === "run";
@@ -156,7 +156,6 @@ function ResultsContent({ inst, procs, pid }) {
         <KpiCard label="Indirect in scope" value={p.indirect_in_scope ? "Yes" : "No"} icon={<Plug size={18} />} accent="amber" delta={<Chip tone="amber">{fmt.n(p.attr_indirect_monitored, 0)} tCO₂e monitored</Chip>} />
       </div>
       {p.warnings.map((w) => <div key={w} className="rounded-lg bg-amber-50 px-4 py-2.5 text-sm text-amber-800">{w}</div>)}
-      <VerdictStrip goods={(p.goods ?? []).map((g) => ({ id: g.product_id, name: g.name, see: p.see, sefa: g.sefa, net: g.net_per_t }))} />
       <GoodsTable goods={p.goods} see={p.see} />
       <div className="grid grid-cols-2 items-start gap-3">
         <ChartCard title="Attribution waterfall" accent="slate">

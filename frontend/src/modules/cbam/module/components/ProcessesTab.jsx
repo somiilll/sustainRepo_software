@@ -7,7 +7,7 @@ import { ProcessIoRow } from "./ProcessIoRow";
 import { IN_TYPES, OUT_TYPES, newRow } from "./processIo";
 import { routesOf } from "./routes";
 
-function IoSection({ title, types, isInput, items, products, onChange, onAddProduct, index }) {
+function IoSection({ title, types, isInput, items, products, onChange, index }) {
   const key = isInput ? "inputs" : "outputs";
   return (
     <section className={CARD} data-testid={`${key}-section-${index}`}>
@@ -23,7 +23,7 @@ function IoSection({ title, types, isInput, items, products, onChange, onAddProd
       {!!items.length && (
         <div className="divide-y divide-slate-100 border-t border-slate-100 px-6">
           {items.map((io, i) => (
-            <ProcessIoRow key={io.id} io={io} label={types[io.type]} isInput={isInput} products={products} tid={`${key}-${index}-${i}`} onAddProduct={onAddProduct}
+            <ProcessIoRow key={io.id} io={io} label={types[io.type]} isInput={isInput} products={products} tid={`${key}-${index}-${i}`}
               onChange={(row) => onChange({ [key]: items.map((x) => (x.id === io.id ? row : x)) })} onDelete={() => onChange({ [key]: items.filter((x) => x.id !== io.id) })} />
           ))}
         </div>
@@ -48,7 +48,6 @@ function ProcessPicker({ doc, sel, setSel, add }) {
           {doc.processes.map((p, i) => (
             <button key={p.id} type="button" onClick={() => setSel(i)} data-testid={`process-rail-${i}`}
               className={`inline-flex max-w-full items-center gap-2.5 rounded-xl border px-4 py-2.5 text-sm transition-colors ${i === sel ? "border-emerald-600 bg-emerald-50 text-emerald-900 shadow-sm ring-1 ring-emerald-600/20" : "border-slate-200 text-slate-700 hover:bg-slate-50"}`}>
-              <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-xs font-semibold ${i === sel ? "bg-emerald-600 text-white" : "bg-slate-100 text-slate-600"}`}>{i + 1}</span>
               <span className="truncate font-medium">{p.name || "Untitled process"}</span>
               {inRoute(p) && <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${"bg-emerald-600"}`} title="In a production route" />}
             </button>
@@ -77,7 +76,7 @@ function DeleteProcess({ proc, route, onCancel, onConfirm }) {
 
 const NEW_NAME = "New process";
 
-function Editor({ proc, index, doc, onChange, onDelete, onAddProduct }) {
+function Editor({ proc, index, doc, onChange, onDelete }) {
   const [confirm, setConfirm] = useState(false);
   return (
     <div className="flex flex-col gap-6">
@@ -93,8 +92,8 @@ function Editor({ proc, index, doc, onChange, onDelete, onAddProduct }) {
         <div className="mb-3 flex items-center gap-3"><span className="font-semibold text-slate-900">Physical units</span><span className="rounded-full bg-slate-100 px-3 py-0.5 text-xs text-slate-500">Optional</span></div>
         <input className="input" value={proc.units ?? ""} placeholder="e.g. hot rolling, cold rolling, rail mill" onChange={(e) => onChange({ units: e.target.value })} data-testid={`process-units-${index}`} />
       </section>
-      <IoSection title="Process inputs" types={IN_TYPES} isInput items={proc.inputs ?? []} products={doc.products} onChange={onChange} onAddProduct={onAddProduct} index={index} />
-      <IoSection title="Process outputs" types={OUT_TYPES} items={proc.outputs ?? []} products={doc.products} onChange={onChange} onAddProduct={onAddProduct} index={index} />
+      <IoSection title="Process inputs" types={IN_TYPES} isInput items={proc.inputs ?? []} products={doc.products} onChange={onChange} index={index} />
+      <IoSection title="Process outputs" types={OUT_TYPES} items={proc.outputs ?? []} products={doc.products} onChange={onChange} index={index} />
     </div>
   );
 }
@@ -121,7 +120,7 @@ export function ProcessesTab({ doc, upd, setTab }) {
       <ProcessPicker doc={doc} sel={sel} setSel={setPicked} add={add} />
       {!proc
         ? <Empty icon={<Workflow size={22} />} title="No processes yet" body={doc.products.length ? "Choose Add process to create the first one." : "Add products first, then the processes."} />
-        : <Editor key={proc.id} proc={proc} index={sel} doc={doc} onChange={(patch) => setProc(proc.id, patch)} onAddProduct={() => setTab("Products")}
+        : <Editor key={proc.id} proc={proc} index={sel} doc={doc} onChange={(patch) => setProc(proc.id, patch)}
             onDelete={() => { setUndo({ processes: doc.processes, name: proc.name }); upd({ processes: doc.processes.filter((x) => x.id !== proc.id) }); }} />}
     </div>
   );

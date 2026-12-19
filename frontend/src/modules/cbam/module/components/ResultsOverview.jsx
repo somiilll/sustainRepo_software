@@ -3,16 +3,16 @@ import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAx
 import { fmt } from "../api";
 import { ChartCard, KpiCard } from "../../ui";
 import { fmtCn } from "./CnSelect";
-import { Chip, VerdictStrip } from "./ResultsBits";
+import { Chip } from "./ResultsBits";
 import { compactT, goodsRows, processRows, totals } from "./resultsOverview";
 
 const Th = ({ children, right }) => <th className={`th ${right ? "text-right" : ""}`}>{children}</th>;
 const Num = ({ v, d = 3, bold, none }) => <td className={`td text-right tabular-nums ${bold ? "font-semibold" : ""}`}>{none ? "–" : fmt.n(v, d)}</td>;
 
 function ProcessChart({ rows }) {
-  const data = rows.map((r) => ({ name: r.name, Direct: Math.round(r.direct), Indirect: Math.round(r.indirect) }));
+  const data = [...rows].sort((a, b) => b.total - a.total).slice(0, 5).map((r) => ({ name: r.name, Direct: Math.round(r.direct), Indirect: Math.round(r.indirect) }));
   return (
-    <ChartCard title="Emissions by process" accent="slate">
+    <ChartCard title="Emissions by process" subtitle="Top 5 processes" accent="slate">
       <ResponsiveContainer width="100%" height={Math.max(180, data.length * 52 + 50)}>
         <BarChart data={data} layout="vertical" margin={{ left: 8, right: 24 }}>
           <CartesianGrid strokeDasharray="4 4" horizontal={false} stroke="#e5e7eb" />
@@ -84,7 +84,6 @@ export function ResultsOverview({ inst }) {
         <KpiCard label="SEE indirect" value={fmt.n(t.seeIndirect, 3)} unit="tCO₂e/t" icon={<Layers size={18} />} accent="purple" delta="Average of products leaving" />
         <KpiCard label="SEFA" value={fmt.n(t.sefa, 3)} unit="tCO₂e/t" icon={<Waves size={18} />} accent="teal" delta={`${fmt.n(t.tonnes, 0)} t leaving the route`} />
       </div>
-      <VerdictStrip goods={goods.map((g) => ({ ...g }))} />
       <ProcessChart rows={processes} />
       <ProcessTable rows={processes} />
       <GoodsTable rows={goods} />
