@@ -4,7 +4,6 @@ import { ActivityLogsTab } from "./ActivityLogsTab";
 import { logItems } from "./logItems";
 import { Database, Plus } from "lucide-react";
 import { ActivityPanels } from "./ActivityPanels";
-import { ProcessHeader } from "./ProcessHeader";
 import { ActivityRail } from "./ActivityRail";
 import { entryProgress, ioCounts } from "./activityStatus";
 import { MASS_UNITS } from "./fuelUnits";
@@ -107,7 +106,6 @@ function ActivityData({ doc, upd }) {
           </>
         ) : (
           <>
-            <ProcessHeader tid="activity-header" avatar={index + 1} title={p.name} year={doc.reporting_year} />
             <div className="mt-5" data-testid={`activity-${index}`}>
               <DataRows title="Inputs" tone="border-emerald-200 bg-emerald-50 text-emerald-900" types={IN_TYPES} isInput items={p.inputs ?? []} shown={shownRows(p, doc).inputs} products={doc.products} streams={doc.source_streams ?? []} onChange={(patch) => setProc(p.id, patch)} index={index} ghg={ghg} />
               <DataRows title="Outputs" tone="border-teal-200 bg-teal-50 text-teal-900" types={OUT_TYPES} items={p.outputs ?? []} shown={shownRows(p, doc).outputs} products={doc.products} streams={[]} onChange={(patch) => setProc(p.id, patch)} index={index} ghg={ghg} />

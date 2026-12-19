@@ -7,7 +7,7 @@ import { DashboardFrame, useDashboard } from "../dashboard";
 import { compactT, goodsRows, processRows, totals } from "../components/resultsOverview";
 import { Badge, ChartCard, Empty, ErrorNote, KpiCard, Loading, statusTone } from "../../ui";
 
-const DIRECT = "#1e3a8a", INDIRECT = "#60a5fa";
+const DIRECT = "#5b8def", INDIRECT = "#b9d3fb";
 const FUNNEL = ["Sent", "Opened", "Submitted", "Needs completion", "Verified"];
 
 const summarise = (run) => {

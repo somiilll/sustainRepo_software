@@ -20,8 +20,8 @@ function ProcessChart({ rows }) {
           <YAxis type="category" dataKey="name" width={170} tick={{ fontSize: 12, fill: "#334155" }} />
           <Tooltip formatter={(v) => `${fmt.n(v, 0)} tCO₂e`} />
           <Legend wrapperStyle={{ fontSize: 12 }} />
-          <Bar dataKey="Direct" stackId="a" fill="#1e3a8a" />
-          <Bar dataKey="Indirect" stackId="a" fill="#60a5fa" radius={[0, 6, 6, 0]} />
+          <Bar dataKey="Direct" stackId="a" fill="#5b8def" />
+          <Bar dataKey="Indirect" stackId="a" fill="#b9d3fb" radius={[0, 6, 6, 0]} />
         </BarChart>
       </ResponsiveContainer>
     </ChartCard>

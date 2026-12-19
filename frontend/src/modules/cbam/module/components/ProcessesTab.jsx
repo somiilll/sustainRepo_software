@@ -35,25 +35,18 @@ function IoSection({ title, types, isInput, items, products, onChange, index }) 
 function ProcessPicker({ doc, sel, setSel, add }) {
   const inRoute = (p) => routesOf(doc).some((r) => r.nodes.some((n) => n.process_id === p.id));
   return (
-    <section className={`${CARD} p-6`} data-testid="process-rail">
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <h3 className="text-xl font-semibold text-slate-900">Processes</h3>
-          <p className="mt-1 text-sm text-slate-500">{doc.processes.length ? `${doc.processes.length} process${doc.processes.length === 1 ? "" : "es"} in this facility. Pick one to edit its inputs and outputs.` : "A process turns inputs into outputs."}</p>
-        </div>
-        <button className="btn-primary shrink-0 rounded-xl px-5 py-2.5" onClick={add} data-testid="add-process-btn"><Plus size={16} />Add process</button>
+    <section className={`${CARD} flex flex-wrap items-start justify-between gap-4 p-5`} data-testid="process-rail">
+      <div className="flex min-w-0 flex-1 flex-wrap gap-2.5">
+        {!doc.processes.length && <p className="py-2 text-sm text-slate-500">No processes yet. A process turns inputs into outputs.</p>}
+        {doc.processes.map((p, i) => (
+          <button key={p.id} type="button" onClick={() => setSel(i)} data-testid={`process-rail-${i}`}
+            className={`inline-flex max-w-full items-center gap-2.5 rounded-xl border px-4 py-2.5 text-sm transition-colors ${i === sel ? "border-emerald-600 bg-emerald-50 text-emerald-900 shadow-sm ring-1 ring-emerald-600/20" : "border-slate-200 text-slate-700 hover:bg-slate-50"}`}>
+            <span className="truncate font-medium">{p.name || "Untitled process"}</span>
+            {inRoute(p) && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-600" title="In a production route" />}
+          </button>
+        ))}
       </div>
-      {!!doc.processes.length && (
-        <div className="mt-5 flex flex-wrap gap-2.5">
-          {doc.processes.map((p, i) => (
-            <button key={p.id} type="button" onClick={() => setSel(i)} data-testid={`process-rail-${i}`}
-              className={`inline-flex max-w-full items-center gap-2.5 rounded-xl border px-4 py-2.5 text-sm transition-colors ${i === sel ? "border-emerald-600 bg-emerald-50 text-emerald-900 shadow-sm ring-1 ring-emerald-600/20" : "border-slate-200 text-slate-700 hover:bg-slate-50"}`}>
-              <span className="truncate font-medium">{p.name || "Untitled process"}</span>
-              {inRoute(p) && <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${"bg-emerald-600"}`} title="In a production route" />}
-            </button>
-          ))}
-        </div>
-      )}
+      <button className="btn-primary shrink-0 rounded-xl px-5 py-2.5" onClick={add} data-testid="add-process-btn"><Plus size={16} />Add process</button>
     </section>
   );
 }

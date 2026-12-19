@@ -5,7 +5,7 @@ import { DashboardFrame, useDashboard } from "../dashboard";
 import { groupGoods, useRunRows } from "../runData";
 import { Badge, ChartCard, Empty, ErrorNote, KpiCard, Loading } from "../../ui";
 
-const DIRECT = "#1e3a8a", INDIRECT = "#60a5fa";
+const DIRECT = "#5b8def", INDIRECT = "#b9d3fb";
 const tip = (v, n) => [`${fmt.n(v, 0)} tCO₂e`, n];
 const fmtCn = (c) => String(c ?? "").replace(/\D/g, "").replace(/^(\d{4})(\d{2})(\d{2})$/, "$1 $2 $3");
 

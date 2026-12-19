@@ -1,8 +1,18 @@
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
+import { createRouter } from "./flowRouter";
 import { COLORS } from "./flowDiagramLayout";
 import { CanvasNode, NODE } from "./CanvasNode";
 import { FLOW_LABELS, addNode, openInputs, removeLink, removeNode, sharedProducts, tryLink } from "./routeGraph";
 import { G, Svg, SvgText } from "./svgParts";
+
+const polyline = (pts) => pts.map((p, i) => `${i ? "L" : "M"}${p[0]},${p[1]}`).join(" ");
+
+/** The middle of the longest straight run of a routed line. */
+function midPoint(pts) {
+  let best = [pts[0], pts[1]];
+  pts.forEach((p, i) => { if (i && Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) > Math.hypot(best[1][0] - best[0][0], best[1][1] - best[0][1])) best = [pts[i - 1], p]; });
+  return [(best[0][0] + best[1][0]) / 2, (best[0][1] + best[1][1]) / 2];
+}
 
 const curve = (a, b) => `M${a[0]},${a[1]} C${a[0] + 70},${a[1]} ${b[0] - 70},${b[1]} ${b[0]},${b[1]}`;
 
@@ -56,6 +66,9 @@ export function RouteCanvas({ route, processes, products, onChange, newId }) {
     const raw = e.dataTransfer.getData("text/process");
     if (raw) { const [x, y] = at(e); onChange(addNode(route, JSON.parse(raw).pid, newId, { x: Math.max(0, x - NODE.w / 2), y: Math.max(0, y - NODE.h / 2) })); }
   };
+  const nodeKey = nodes.map((n) => `${n.id}:${n.x}:${n.y}`).join("|");
+  const router = useMemo(() => createRouter({ width, height, walls: nodes.map((n) => ({ x: n.x - 4, y: n.y - 4, w: NODE.w + 8, h: NODE.h + 8 })), borders: [] }),
+    [nodeKey, width, height]);
   return (
     <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-testid="route-canvas">
       <div className="mb-4 flex flex-wrap items-start justify-between gap-4">
@@ -77,11 +90,13 @@ export function RouteCanvas({ route, processes, products, onChange, newId }) {
             {route.links.map((l) => {
               const a = nodes.find((n) => n.id === l.from), b = nodes.find((n) => n.id === l.to);
               if (!a || !b) return null;
-              const [p, q] = [port(a, "out"), port(b, "in")], mid = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+              const [p, q] = [port(a, "out"), port(b, "in")];
+              const pts = router({ x: p[0], y: p[1], out: [1, 0] }, { x: q[0], y: q[1], out: [-1, 0] });
+              const mid = pts ? midPoint(pts) : [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
               const label = sharedProducts(procOf(l.from), procOf(l.to)).map(name).filter(Boolean).join(", ");
               return (
                 <G key={l.id} data-testid={`canvas-link-${l.id}`}>
-                  <path d={curve(p, q)} fill="none" stroke={COLORS.intermediate_product} strokeWidth={2.6} markerEnd="url(#cv-arrow)" />
+                  <path d={pts ? polyline(pts) : curve(p, q)} fill="none" stroke={COLORS.intermediate_product} strokeWidth={2.6} markerEnd="url(#cv-arrow)" />
                   <SvgText x={mid[0]} y={mid[1] - 10} fontSize={10} textAnchor="middle" fill="#374151">{label}</SvgText>
                   <G style={{ pointerEvents: "auto", cursor: "pointer" }} onClick={() => onChange(removeLink(route, l.id))} data-testid={`canvas-link-remove-${l.id}`}>
                     <circle cx={mid[0]} cy={mid[1]} r={8} fill="#fff" stroke="#9ca3af" /><SvgText x={mid[0]} y={mid[1] + 3.5} fontSize={11} textAnchor="middle" fill="#6b7280">×</SvgText>

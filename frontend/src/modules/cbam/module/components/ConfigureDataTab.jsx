@@ -2,7 +2,6 @@ import { useState } from "react";
 import { Settings2 } from "lucide-react";
 import { Empty } from "../../ui";
 import { ActivityRail } from "./ActivityRail";
-import { ProcessHeader } from "./ProcessHeader";
 import { InputConfig, needsConfig } from "./InputConfig";
 import { OutputConfig, needsOutputConfig } from "./OutputConfig";
 import { ioCounts } from "./activityStatus";
@@ -29,7 +28,6 @@ export function ConfigureDataTab({ doc, upd }) {
     <div className="grid gap-5 pt-5 xl:h-[calc(100vh-15rem)] xl:min-h-[30rem] xl:grid-cols-[14rem_minmax(0,1fr)]" data-testid="configure-data">
       <ActivityRail processes={nav} selected={current.p.id} onSelect={setSelected} number={(i) => configurable[i].index + 1} />
       <div className="flex min-h-0 flex-col" data-testid={`configure-${index}`}>
-        <ProcessHeader tid="configure-header" avatar={index + 1} title={p.name} subtitle={nav.find((x) => x.id === p.id).subtitle} year={doc.reporting_year} />
         <div className="mt-5 min-h-0 flex-1 overflow-y-auto pb-4 pr-1" data-testid="configure-scroll">
           {!!inputs.length && <GroupLabel tone="border-emerald-200 bg-emerald-50 text-emerald-900">Inputs</GroupLabel>}
           {inputs.map((io, j) => <InputConfig key={io.id} io={io} set={setInput(p, io.id)} products={doc.products} processes={doc.processes} tid={`configure-${index}-${j}`} />)}

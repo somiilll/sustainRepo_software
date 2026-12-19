@@ -14,15 +14,15 @@ function ProductRow({ doc, p, i, set, upd }) {
   const used = usedIn(doc, p.id);
   return (
     <tr className="transition-colors hover:bg-slate-50/60 [&_td]:align-middle" data-testid={`product-row-${i}`}>
-      <td className="td w-[24%] pl-7"><input className="input" placeholder="Product name" value={p.name} onChange={(e) => set(p.id, { name: e.target.value })} data-testid={`product-name-${i}`} /></td>
-      <td className="td w-[24%]"><CnSelect scrap value={p.cn_code} pinned={doc.cn_codes} onChange={(cn_code) => set(p.id, { cn_code })} testid={`product-cn-${i}`} /></td>
-      <td className="td w-[1%] min-w-[14rem]">
+      <td className="td pl-7"><input className="input" placeholder="Product name" value={p.name} onChange={(e) => set(p.id, { name: e.target.value })} data-testid={`product-name-${i}`} /></td>
+      <td className="td"><CnSelect scrap value={p.cn_code} pinned={doc.cn_codes} onChange={(cn_code) => set(p.id, { cn_code })} testid={`product-cn-${i}`} /></td>
+      <td className="td">
         <select className="input" value={p.type} onChange={(e) => set(p.id, { type: e.target.value })} data-testid={`product-type-${i}`}>
           {Object.entries(PRODUCT_TYPES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
       </td>
-      <td className="td text-sm text-slate-700" data-testid={`product-used-${i}`}>{used.length ? used.map((pr) => pr.name).join(", ") : <span className="text-slate-400">Shown once assigned to a process</span>}</td>
-      <td className="td w-12 pr-5"><button className="rounded-lg p-2 text-slate-400 transition-colors hover:bg-red-50 hover:text-red-600" aria-label="Delete product" onClick={() => upd({ products: doc.products.filter((x) => x.id !== p.id) })} data-testid={`product-delete-${i}`}><Trash2 size={16} /></button></td>
+      <td className="td max-w-0 truncate text-sm text-slate-700" title={used.map((pr) => pr.name).join(", ")} data-testid={`product-used-${i}`}>{used.length ? used.map((pr) => pr.name).join(", ") : <span className="text-slate-400">Shown once assigned to a process</span>}</td>
+      <td className="td pr-5 text-right"><button className="rounded-lg p-2 text-slate-400 transition-colors hover:bg-red-50 hover:text-red-600" aria-label="Delete product" onClick={() => upd({ products: doc.products.filter((x) => x.id !== p.id) })} data-testid={`product-delete-${i}`}><Trash2 size={16} /></button></td>
     </tr>
   );
 }
@@ -34,8 +34,7 @@ export function ProductsTab({ doc, upd }) {
   const add = () => { upd({ products: [{ id: uid(), name: "", cn_code: "", type: "final" }, ...doc.products] }); L.setText(""); L.setFilterVal("all"); };
   return (
     <section className={CARD} data-testid="products-card">
-      <div className="flex items-start justify-between gap-4 p-7 pb-5">
-        <h3 className="text-xl font-semibold text-slate-900">Products</h3>
+      <div className="flex justify-end px-7 pt-5 pb-4">
         <button className="btn-outline shrink-0 rounded-xl px-5 py-2.5" onClick={add} data-testid="add-product-btn"><Plus size={16} />Add product</button>
       </div>
       {!doc.products.length ? (
@@ -43,7 +42,8 @@ export function ProductsTab({ doc, upd }) {
       ) : (
         <>
           <div className="border-t border-slate-100"><LedgerToolbar L={L} placeholder="Search name or CN code" filterLabel="Type" tid="products" /></div>
-          <div><table className="w-full">
+          <div><table className="w-full table-fixed">
+            <colgroup><col className="w-[24%]" /><col className="w-[22%]" /><col className="w-[16rem]" /><col /><col className="w-16" /></colgroup>
             <thead className={LEDGER_HEAD}><tr className="text-left text-[11px] uppercase tracking-wider text-ink-soft">
               <th className="th pl-7">Product name <span className="text-red-500">*</span></th><th className="th">CN code</th><th className="th">Type</th><th className="th">Used in</th><th className="th" />
             </tr></thead>
