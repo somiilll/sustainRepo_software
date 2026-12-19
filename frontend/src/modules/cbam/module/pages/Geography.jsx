@@ -17,10 +17,10 @@ export default function Geography() {
   const d = useDashboard();
   const [metric, setMetric] = useState("embedded");
   const { q, runs, goods } = useRunRows(d.year);
-  const frame = (body) => <DashboardFrame title="CBAM · Supplier geography" d={d} hideFilters subtitle={`Where the emissions of your CBAM runs come from, reporting year ${d.year}`}>{body}</DashboardFrame>;
+  const frame = (body) => <DashboardFrame title="CBAM · Supplier geography" d={d} hideFilters subtitle={`Where the emissions of your emissions reports come from, reporting year ${d.year}`}>{body}</DashboardFrame>;
   if (q.isLoading) return frame(<Loading />);
   if (q.error) return frame(<div className="p-6"><ErrorNote error={q.error} /></div>);
-  if (!goods.length) return frame(<div className="p-6"><Empty icon={<Globe2 size={22} />} title={`No finished products for ${d.year}`} body="Enter quantities in a CBAM Run to see its emissions here." /></div>);
+  if (!goods.length) return frame(<div className="p-6"><Empty icon={<Globe2 size={22} />} title={`No finished products for ${d.year}`} body="Enter quantities in a Emissions Report to see its emissions here." /></div>);
 
   const byCountry = groupGoods(goods, (g) => g.country).map((c) => ({ ...c, country: c.key, iso: goods.find((g) => g.country === c.key)?.iso }));
   const max = Math.max(...byCountry.map((c) => c[metric]), 0);

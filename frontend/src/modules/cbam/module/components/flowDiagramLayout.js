@@ -2,7 +2,7 @@ import { FLOW_LABELS, chainOf, depthGroups, sharedProducts } from "./routeGraph"
 import { createRouter } from "./flowRouter";
 import { processTip, supplyTip, utilityTip } from "./flowTips";
 
-export const D = { w: 200, h: 100, gapX: 120, pitch: 270, left: 120, top: 130, bandGap: 90, cols: 4 };
+export const D = { w: 200, h: 100, gapX: 120, pitch: 270, left: 210, top: 130, bandGap: 90, cols: 4 };
 export const COLORS = {
   raw_material: "#4c9fb5", intermediate_product: "#8cc63f", precursor_product: "#e69b3a", electricity: "#2563eb", heat: "#e8603c", fuel: "#78350f", waste_gas: "#64748b",
   final_product: "#16a34a", by_product: "#6b7280", co_product: "#6b7280",
@@ -51,11 +51,15 @@ function nodeDetails(it, conns, products, x, y, dir) {
   const incoming = new Set(conns.filter((c) => c.to === key).flatMap((c) => c.products));
   const outgoing = new Set(conns.filter((c) => c.from === key).flatMap((c) => c.products));
   const types = new Set((proc.inputs ?? []).map((i) => i.type));
+  const externals = (proc.inputs ?? []).filter((i) => SUPPLIED.includes(i.type) && !incoming.has(i.product_id)).map((i) => ({ kind: i.type, label: name(i.product_id), tip: supplyTip(i, products, "comes in") }));
+  const outputs = (proc.outputs ?? []).filter((o) => PRODUCT_OUT.includes(o.type) && !outgoing.has(o.product_id)).map((o) => ({ kind: o.type, label: name(o.product_id), tip: supplyTip(o, products, "leaves the route") }));
+  const linkedIn = conns.some((c) => c.to === key), linkedOut = conns.some((c) => c.from === key);
+  // A side with no arrows drawn on it carries the products that cross the route boundary. Otherwise they sit below the box.
   return {
     proc, key, x, y, dir, run: it.run, runs: it.runs, tip: processTip(proc, products),
     markers: BUS.filter((t) => types.has(t)).map((type) => ({ type, tip: utilityTip(proc, type) })),
-    externals: (proc.inputs ?? []).filter((i) => SUPPLIED.includes(i.type) && !incoming.has(i.product_id)).map((i) => ({ kind: i.type, label: name(i.product_id), tip: supplyTip(i, products, "comes in") })),
-    outputs: (proc.outputs ?? []).filter((o) => PRODUCT_OUT.includes(o.type) && !outgoing.has(o.product_id)).map((o) => ({ kind: o.type, label: name(o.product_id), tip: supplyTip(o, products, "leaves the route") })),
+    sideIn: linkedIn ? [] : externals, sideOut: linkedOut ? [] : outputs,
+    below: [...(linkedIn ? externals.map((e) => ({ ...e, dir: "up" })) : []), ...(linkedOut ? outputs.map((o) => ({ ...o, dir: "down" })) : [])],
   };
 }
 

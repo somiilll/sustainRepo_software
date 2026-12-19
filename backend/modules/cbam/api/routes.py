@@ -340,7 +340,7 @@ def _listed(inst: dict, res: dict) -> dict:
             "summary": [{k: p.get(k) for k in ("name", "cn_code", "see", "sefa", "net_per_t", "error")} for p in res["processes"] if not p.get("bubbled_into")]}
 
 
-# A CBAM run is a copy of an installation's structure for one reporting year. It holds the quantities, steel data, results, report and verification.
+# A emissions report is a copy of an installation's structure for one reporting year. It holds the quantities, steel data, results, report and verification.
 RUN_SKIP = ("id", "org_id", "created_by", "created_at", "updated_at", "results", "flow")
 
 
@@ -415,7 +415,7 @@ async def _refreshed(user: User, run_id: str, route_id: str | None | bool = Fals
     """Pull the installation's latest structure into a run, for a new production route or reporting year when given. Quantities stay."""
     run = _404(await db.get_doc("installations", user.org_id, run_id))
     if not run.get("run_of"):
-        raise HTTPException(422, "Only a CBAM run can be refreshed")
+        raise HTTPException(422, "Only a emissions report can be refreshed")
     inst = await db.get_doc("installations", user.org_id, run["run_of"])
     if not inst:
         raise HTTPException(404, "The installation of this run no longer exists")

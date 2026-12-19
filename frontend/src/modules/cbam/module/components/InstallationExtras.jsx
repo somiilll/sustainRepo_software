@@ -30,7 +30,7 @@ export function ShipmentsTab({ inst, toast }) {
     `CBAM_communication_${buyer || "all"}_${period}.${fmtx}`);
   return (
     <div className="space-y-5">
-      <FormSection title="Shipments to EU buyers" subtitle="Each shipment takes its SEE and SEFA from the CBAM Run of the shipment's year. Create the run first.">
+      <FormSection title="Shipments to EU buyers" subtitle="Each shipment takes its SEE and SEFA from the Emissions Report of the shipment's year. Create the run first.">
         <div className="mb-4 grid items-end gap-3 md:grid-cols-[1fr_1fr_1.4fr_1.2fr_0.8fr_auto]">
           <Field label="Invoice / shipment no." required><input className="input" value={f.ref} onChange={(e) => setF({ ...f, ref: e.target.value })} /></Field>
           <Field label="Date" required><input type="date" className="input" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></Field>

@@ -14,8 +14,8 @@ export function RefreshStructure({ runId, disabled, onDone }) {
       {open && (
         <Modal title="Refresh structure" onClose={() => setOpen(false)} wide={false}>
           <p className="text-sm text-slate-600" data-testid="refresh-structure-note">
-            This pulls the installation's latest products, processes and production route into this run. Quantities and steel data stay for processes and rows that still exist.
-            New rows start empty, and rows or processes removed from the installation are dropped from this run.
+            This pulls the installation's latest products, processes and production route into this report. Quantities and steel data stay for processes and rows that still exist.
+            New rows start empty, and rows or processes removed from the installation are dropped from this report.
           </p>
           <ErrorNote error={m.error} />
           <div className="mt-5 flex justify-end gap-3">

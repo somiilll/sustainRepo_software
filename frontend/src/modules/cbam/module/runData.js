@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "./api";
 import { goodsRows, processRows, totals } from "./components/resultsOverview";
 
-/** The CBAM runs of one reporting year, each with the goods that leave its route. */
+/** The emissions reports of one reporting year, each with the goods that leave its route. */
 export function useRunRows(year) {
   const q = useQuery({ queryKey: ["runs-dashboard"], queryFn: () => api.get("/runs-dashboard") });
   const runs = (q.data ?? []).filter((r) => String(r.reporting_year) === String(year)).map((run) => {

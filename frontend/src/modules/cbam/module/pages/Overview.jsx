@@ -35,7 +35,7 @@ function ProductsTable({ rows }) {
   return (
     <table className="w-full text-sm" data-testid="dash-products-table">
       <thead><tr className="text-left text-[11px] uppercase tracking-wider text-ink-soft">
-        <th className="pb-2">Product</th><th className="pb-2">Run</th><th className="pb-2 text-right">Tonnes</th><th className="pb-2 text-right">SEE</th><th className="pb-2 text-right">SEFA</th><th className="pb-2 text-right">Net</th></tr></thead>
+        <th className="pb-2">Product</th><th className="pb-2">Emissions report</th><th className="pb-2 text-right">Tonnes</th><th className="pb-2 text-right">SEE</th><th className="pb-2 text-right">SEFA</th><th className="pb-2 text-right">Net</th></tr></thead>
       <tbody>
         {rows.map((g) => (
           <tr key={g.key} className="border-t border-line">
@@ -56,12 +56,12 @@ export default function Overview() {
   const d = useDashboard();
   const runsQ = useQuery({ queryKey: ["runs-dashboard"], queryFn: () => api.get("/runs-dashboard") });
   const reqQ = useQuery({ queryKey: ["supplier-requests"], queryFn: () => api.get("/supplier-requests") });
-  const frame = (body) => <DashboardFrame title="CBAM Dashboard" d={d} hideFilters subtitle={`Your CBAM runs for reporting year ${d.year}`}>{body}</DashboardFrame>;
+  const frame = (body) => <DashboardFrame title="CBAM Dashboard" d={d} hideFilters subtitle={`Your emissions reports for reporting year ${d.year}`}>{body}</DashboardFrame>;
   if (runsQ.isLoading) return frame(<Loading />);
   if (runsQ.error) return frame(<div className="p-6"><ErrorNote error={runsQ.error} /></div>);
 
   const rows = runsQ.data.filter((r) => String(r.reporting_year) === d.year).map(summarise);
-  if (!rows.length) return frame(<div className="p-6"><Empty icon={<Factory size={22} />} title={`No CBAM runs for ${d.year}`} body="Create a CBAM Run for this year to see its emissions here." /></div>);
+  if (!rows.length) return frame(<div className="p-6"><Empty icon={<Factory size={22} />} title={`No emissions reports for ${d.year}`} body="Create a Emissions Report for this year to see its emissions here." /></div>);
 
   const direct = rows.reduce((a, r) => a + r.t.direct, 0), indirect = rows.reduce((a, r) => a + r.t.indirect, 0);
   const goods = rows.flatMap((r) => r.goods.map((g) => ({ ...g, key: `${r.run.id}-${g.id}`, run: r.run.route_name || r.run.name })));
@@ -76,7 +76,7 @@ export default function Overview() {
   return frame(
     <div className="space-y-5 p-6" data-testid="runs-dashboard">
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-3 xl:grid-cols-5">
-        <KpiCard label="CBAM runs" value={rows.length} icon={<Layers size={18} />} accent="blue" delta={<>{rows.filter((r) => r.run.status === "Complete").length} of {rows.length} complete · {d.year}</>} />
+        <KpiCard label="Emissions reports" value={rows.length} icon={<Layers size={18} />} accent="blue" delta={<>{rows.filter((r) => r.run.status === "Complete").length} of {rows.length} complete · {d.year}</>} />
         <KpiCard label="Direct emissions" value={compactT(direct)} unit="tCO₂e" icon={<Flame size={18} />} accent="green" delta={<>{fmt.pct(direct / ((direct + indirect) || 1), 0)} of embedded emissions</>} />
         <KpiCard label="Indirect emissions" value={compactT(indirect)} unit="tCO₂e" icon={<Activity size={18} />} accent="teal" delta={<>{fmt.pct(indirect / ((direct + indirect) || 1), 0)} of embedded emissions</>} />
         <KpiCard label="Average SEE" value={fmt.n(avg("see"), 3)} unit="tCO₂e/t" icon={<Scale size={18} />} accent="purple" delta={<>Weighted by {compactT(tonnes)} t of product</>} />
@@ -84,7 +84,7 @@ export default function Overview() {
       </div>
 
       <div className="grid gap-5 xl:grid-cols-2">
-        <ChartCard title="Emissions by run" subtitle="Direct and indirect, tCO₂e" accent="blue">
+        <ChartCard title="Emissions by report" subtitle="Direct and indirect, tCO₂e" accent="blue">
           <div className="min-h-[280px] flex-1" data-testid="dash-by-run">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={byRun}>
@@ -99,7 +99,7 @@ export default function Overview() {
             </ResponsiveContainer>
           </div>
         </ChartCard>
-        <ChartCard title="Emissions by process" subtitle="Largest processes across all runs" accent="purple">
+        <ChartCard title="Emissions by process" subtitle="Largest processes across all reports" accent="purple">
           <div className="min-h-[280px] flex-1" data-testid="dash-by-process">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={byProcess} layout="vertical" margin={{ left: 16 }}>
@@ -120,7 +120,7 @@ export default function Overview() {
         <ChartCard className="xl:col-span-2" title="Finished products" subtitle="SEE, SEFA and Net per tonne for every good that leaves a route" accent="green">
           {goods.length ? <ProductsTable rows={goods} /> : <p className="text-sm text-ink-soft">No finished product has a quantity yet.</p>}
         </ChartCard>
-        <ChartCard title="Runs" subtitle="Status and open warnings" accent="orange">
+        <ChartCard title="Emissions reports" subtitle="Status and open warnings" accent="orange">
           <div className="divide-y divide-line" data-testid="dash-run-list">
             {rows.map((r) => (
               <Link key={r.run.id} to={`/cbam/runs/${r.run.id}`} className="flex items-center gap-3 py-3 first:pt-0 hover:bg-gray-50">

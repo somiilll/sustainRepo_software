@@ -29,7 +29,7 @@ export default function CertificatesDashboard() {
   const pos = useQuery({ queryKey: ["position", year], queryFn: () => api.get(`/certificates/position?year=${year}`) });
   const led = useQuery({ queryKey: ["ledger"], queryFn: () => api.get("/certificates") });
   const recordButton = <button className="btn-primary" onClick={() => setRecording(true)} data-testid="cbam-record-transaction"><Plus size={16} /> Record Transaction</button>;
-  const frame = (body) => <DashboardFrame title="CBAM · Certificates" subtitle={`Certificates for the goods in your CBAM runs, reporting year ${d.year}`} d={d} hideFilters tabsRight={recordButton}>{body}{node}</DashboardFrame>;
+  const frame = (body) => <DashboardFrame title="CBAM · Certificates" subtitle={`Certificates for the goods in your emissions reports, reporting year ${d.year}`} d={d} hideFilters tabsRight={recordButton}>{body}{node}</DashboardFrame>;
   if (pos.isLoading) return frame(<Loading />);
   if (pos.error) return frame(<div className="p-6"><ErrorNote error={pos.error} /></div>);
   const p = pos.data;
@@ -53,7 +53,7 @@ export default function CertificatesDashboard() {
     <div className="space-y-5 p-6">
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-3 xl:grid-cols-5">
         <KpiCard label="Obligation" value={<span title={`${p.obligation_whole.toLocaleString("en-GB")} certificates`}>{compactT(p.obligation_whole)}</span>} unit="certificates" icon={<Award size={18} />} accent="purple"
-          delta={<>Net of free allocation · assumes all run output is exported to the EU in {year}</>} />
+          delta={<>Net of free allocation · assumes all emissions report output is exported to the EU in {year}</>} />
         <KpiCard label="Held" value={<span title={p.held.toLocaleString("en-GB")}>{compactT(p.held)}</span>} icon={<ShoppingCart size={18} />} accent="green"
           delta={avgPrice ? <>Avg paid {fmt.eur(avgPrice, 2)}{p.price_hint ? ` vs ${fmt.eur(p.price_hint, 2)} market` : ""}</> : <>No purchases recorded</>} />
         <KpiCard label="Coverage" value={fmt.pct(coverage, 0)} icon={<Gauge size={18} />} accent="blue" bar={coverage}

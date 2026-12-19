@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 
-/** The steps of a CBAM run as numbered tabs. The row scrolls sideways when the screen is narrow, and the open step stays in view. */
+/** The steps of a emissions report as numbered tabs. The row scrolls sideways when the screen is narrow, and the open step stays in view. */
 export function StepTabs({ steps, value, onChange }) {
   const box = useRef(null);
   useEffect(() => { box.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ inline: "nearest", block: "nearest", behavior: "smooth" }); }, [value]);

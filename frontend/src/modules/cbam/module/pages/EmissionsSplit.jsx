@@ -12,10 +12,10 @@ const fmtCn = (c) => String(c ?? "").replace(/\D/g, "").replace(/^(\d{4})(\d{2})
 export default function EmissionsSplit() {
   const d = useDashboard();
   const { q, goods } = useRunRows(d.year);
-  const frame = (body) => <DashboardFrame title="CBAM · Direct vs Indirect emissions" d={d} hideFilters subtitle={`Finished products of your CBAM runs, reporting year ${d.year}`}>{body}</DashboardFrame>;
+  const frame = (body) => <DashboardFrame title="CBAM · Direct vs Indirect emissions" d={d} hideFilters subtitle={`Finished products of your emissions reports, reporting year ${d.year}`}>{body}</DashboardFrame>;
   if (q.isLoading) return frame(<Loading />);
   if (q.error) return frame(<div className="p-6"><ErrorNote error={q.error} /></div>);
-  if (!goods.length) return frame(<div className="p-6"><Empty icon={<Factory size={22} />} title={`No finished products for ${d.year}`} body="Enter quantities in a CBAM Run to see its emissions here." /></div>);
+  if (!goods.length) return frame(<div className="p-6"><Empty icon={<Factory size={22} />} title={`No finished products for ${d.year}`} body="Enter quantities in a Emissions Report to see its emissions here." /></div>);
 
   const rows = groupGoods(goods, (g) => g.cn).map((r) => ({ ...r, cn: fmtCn(r.key), Direct: Math.round(r.direct), Indirect: Math.round(r.indirect) }));
   const direct = rows.reduce((a, r) => a + r.direct, 0), indirect = rows.reduce((a, r) => a + r.indirect, 0);

@@ -1,4 +1,4 @@
-"""Progress status of an installation and of a CBAM run, shown in the lists and headers."""
+"""Progress status of an installation and of a emissions report, shown in the lists and headers."""
 
 
 def final_product_ids(route: dict) -> list[str]:

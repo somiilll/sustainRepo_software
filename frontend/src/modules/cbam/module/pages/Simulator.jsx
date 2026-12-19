@@ -101,7 +101,7 @@ export default function Simulator() {
   };
 
   return (
-    <DashboardFrame title="CBAM · Cost simulator" d={d} hideFilters subtitle={`Certificate cost of your CBAM runs, reporting year ${d.year}`}>
+    <DashboardFrame title="CBAM · Cost simulator" d={d} hideFilters subtitle={`Certificate cost of your emissions reports, reporting year ${d.year}`}>
       {node}
       <datalist id="sim-countries">{(countries.data?.countries ?? []).map((c) => <option key={c} value={c} />)}</datalist>
       <div className="space-y-5 p-6">
@@ -222,10 +222,10 @@ export default function Simulator() {
       </div>
       <ChartCard title="Goods in the scenario" subtitle="Edit tonnes, or switch a row to verified actual data to see the effect" accent="blue"
         right={<div className="flex gap-2">
-          <button className="btn-outline py-1.5 text-xs" onClick={loadRuns}>Load {d.year} runs</button>
+          <button className="btn-outline py-1.5 text-xs" onClick={loadRuns}>Load {d.year} reports</button>
           <button className="btn-outline py-1.5 text-xs" onClick={() => setRows([...rows, { ...BLANK }])}><Plus size={13} /> Add row</button></div>}>
         {rows.length === 0 ? (
-          <Empty icon={<Coins size={22} />} title="No goods yet" body="Load your CBAM runs or add a row with a CN code, country of origin and tonnes." />
+          <Empty icon={<Coins size={22} />} title="No goods yet" body="Load your emissions reports or add a row with a CN code, country of origin and tonnes." />
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[980px]">

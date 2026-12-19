@@ -169,7 +169,7 @@ S_FIELDS = ("ref", "date", "buyer", "buyer_email", "process_id", "cn_code", "qua
 
 
 async def _runs_by_year(org_id: str, inst_id: str) -> dict[int, list[tuple[dict, dict]]]:
-    """The CBAM runs of an installation with their results, by reporting year. Shipments take SEE and SEFA from here."""
+    """The emissions reports of an installation with their results, by reporting year. Shipments take SEE and SEFA from here."""
     ref, f = load_reference(), await get_factors(org_id)
     out: dict[int, list[tuple[dict, dict]]] = {}
     for r in await db.list_docs("installations", org_id, {"run_of": inst_id}):
@@ -181,7 +181,7 @@ def _enrich(s: dict, runs: dict[int, list[tuple[dict, dict]]], inst: dict) -> di
     year = int(str(s.get("date") or "0000")[:4] or 0)
     if year not in runs:
         proc = next((p for p in inst.get("processes", []) if p["id"] == s.get("process_id")), {})
-        return {**s, "year": year, "process_name": proc.get("name"), "see": None, "sefa": None, "embedded": None, "error": f"No CBAM Run for {year}"}
+        return {**s, "year": year, "process_name": proc.get("name"), "see": None, "sefa": None, "embedded": None, "error": f"No Emissions Report for {year}"}
     run, res = next((x for x in runs[year] if any(p["process_id"] == s.get("process_id") for p in x[1]["processes"])), runs[year][0])
     p = next((p for p in res["processes"] if p["process_id"] == s.get("process_id")), None) or {}
     q = float(s.get("quantity_t") or 0)
@@ -241,9 +241,9 @@ async def communication(inst_id: str, fmt: str, buyer: str = "", period: str = "
         return d.startswith(period)
 
     rows = [r for r in rows if (not buyer or r.get("buyer") == buyer) and in_period(str(r.get("date", "")))]
-    missing = sorted({r["year"] for r in rows if (r.get("error") or "").startswith("No CBAM Run")})
+    missing = sorted({r["year"] for r in rows if (r.get("error") or "").startswith("No Emissions Report")})
     if missing:
-        raise HTTPException(409, f"Create a CBAM Run for {', '.join(map(str, missing))} first. Shipments take their SEE and SEFA from the run.")
+        raise HTTPException(409, f"Create a Emissions Report for {', '.join(map(str, missing))} first. Shipments take their SEE and SEFA from the run.")
     year = int(period[:4]) if period[:4].isdigit() else None
     inst = runs[year][0] if year in runs else inst
     label = period or "all periods"
