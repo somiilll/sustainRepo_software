@@ -102,17 +102,17 @@ export default function InstallationDetail({ mode = "installation" }) {
   );
 }
 
-const statusBadge = (x) => (x.error ? { text: "Error", tone: "red" } : x.sefa_incomplete ? { text: "Incomplete", tone: "amber" } : x.warnings?.length ? { text: "Warning", tone: "amber" } : { text: "OK", tone: "green" });
+const statusBadge = (x) => (x.error ? { text: "Error", tone: "red" } : x.sefa_incomplete ? { text: "Incomplete", tone: "amber" } : x.warnings?.length ? { text: "Warning", tone: "amber" } : null);
 
 const visibleProcesses = (inst) => (inst.results?.processes ?? []).filter((x) => !x.bubbled_into);
 
 function Results({ inst }) {
   const procs = visibleProcesses(inst);
   const [pid, setPid] = useState("overview");
-  const nav = procs.map((x) => ({ id: x.process_id, name: [x.name, ...(x.bubbled_from ?? []).map((b) => b.name)].join(" + "), subtitle: x.utility ? "Energy only" : x.error ? "Needs data" : `${fmt.n(x.see, 3)} tCO₂e/t`, done: null, badge: statusBadge(x) }));
-  const overview = { id: "overview", avatar: <LayoutDashboard size={16} />, title: "Overview", subtitle: "All processes compared", tid: "results-nav-overview" };
+  const nav = procs.map((x) => ({ id: x.process_id, name: [x.name, ...(x.bubbled_from ?? []).map((b) => b.name)].join(" + "), done: null, badge: statusBadge(x) }));
+  const overview = { id: "overview", avatar: <LayoutDashboard size={16} />, title: "Overview", tid: "results-nav-overview" };
   return (
-    <div className="space-y-5 pt-5" data-testid="results-layout">
+    <div className="space-y-3 pt-4" data-testid="results-layout">
       <ResultsNav overview={overview} processes={nav} selected={pid} onSelect={setPid} />
       <div className="min-w-0"><ResultsContent inst={inst} procs={procs} pid={pid} /></div>
     </div>
@@ -132,11 +132,10 @@ function ResultsContent({ inst, procs, pid }) {
       { name: "Attributed emissions", base: 0, value: p.attr_direct ?? 0, neg: false, total: true }];
   }, [p]);
   if (!overview && !p) return <FormSection title="No processes" subtitle="Add a production process first."><span /></FormSection>;
-  if (overview) return <div className="space-y-5"><ResultsOverview inst={inst} /></div>;
-  if (p.error) return <div className="space-y-5"><ErrorNote error={p.error} /></div>;
+  if (overview) return <div className="space-y-3"><ResultsOverview inst={inst} /></div>;
+  if (p.error) return <div className="space-y-3"><ErrorNote error={p.error} /></div>;
   if (p.utility) return (
-    <div className="space-y-5">
-      
+    <div className="space-y-3">
       <div className="rounded-xl border border-line bg-white p-5" data-testid="results-utility">
         <p className="text-sm font-semibold text-slate-800">{p.name}: makes energy, not a CBAM good</p>
         <p className="mt-1 text-sm text-ink-soft">This process has no CN code, so it has no specific embedded emissions of its own. Other processes take its electricity, heat or waste gas through their own emission factors.</p>
@@ -147,10 +146,9 @@ function ResultsContent({ inst, procs, pid }) {
     </div>
   );
   return (
-    <div className="space-y-5">
-      
+    <div className="space-y-3">
       {!!p.units && <p className="text-sm text-stone-500" data-testid="results-units">Physical units: {p.units}</p>}
-      <div className="grid grid-cols-5 gap-4">
+      <div className="grid grid-cols-5 gap-3">
         <KpiCard label="Attributed direct" value={compactT(p.attr_direct)} unit="tCO₂e" icon={<Flame size={18} />} accent="slate" delta={<Chip tone="slate">{fmt.n(routeShare, 0)}% of route direct</Chip>} />
         <KpiCard label="SEE total" value={fmt.n(p.see, 3)} unit="tCO₂e/t" icon={<Layers size={18} />} accent="green" delta={<Chip tone="green">direct {fmt.n(p.see ? (p.see_direct / p.see) * 100 : 0, 0)}% · indirect {fmt.n(p.see ? (p.see_indirect / p.see) * 100 : 0, 0)}%</Chip>} />
         <KpiCard label="SEFA" value={fmt.n(p.sefa, 3)} unit="tCO₂e/t" icon={<Waves size={18} />} accent="teal" delta={p.sefa_incomplete ? <span className="text-amber-700" data-testid="results-sefa-incomplete">Incomplete: enter precursor quantities</span> : <>BM* Column A {fmt.n(p.bm_a, 3)}</>} />
@@ -160,7 +158,7 @@ function ResultsContent({ inst, procs, pid }) {
       {p.warnings.map((w) => <div key={w} className="rounded-lg bg-amber-50 px-4 py-2.5 text-sm text-amber-800">{w}</div>)}
       <VerdictStrip goods={(p.goods ?? []).map((g) => ({ id: g.product_id, name: g.name, see: p.see, sefa: g.sefa, net: g.net_per_t }))} />
       <GoodsTable goods={p.goods} see={p.see} />
-      <div className="grid grid-cols-2 gap-5">
+      <div className="grid grid-cols-2 items-start gap-3">
         <ChartCard title="Attribution waterfall" accent="slate">
           <ResponsiveContainer width="100%" height={260}>
             <BarChart data={waterfall}>
@@ -175,10 +173,12 @@ function ResultsContent({ inst, procs, pid }) {
             </BarChart>
           </ResponsiveContainer>
         </ChartCard>
-        <Collapsible tid="see-buildup" title="SEE build-up" summary={`SEE ${fmt.n(p.see, 3)} tCO₂e/t`}><Trace steps={p.see_steps ?? []} formulas={false} /></Collapsible>
+        <div className="flex flex-col gap-3">
+          <Collapsible tid="see-buildup" title="SEE build-up" summary={`SEE ${fmt.n(p.see, 3)} tCO₂e/t`}><Trace steps={p.see_steps ?? []} formulas={false} /></Collapsible>
+          <Collapsible defaultOpen tid="sefa-buildup" title="SEFA build-up" summary={`SEFA ${fmt.n(p.sefa, 3)} tCO₂e/t`}><Trace steps={p.sefa_steps ?? []} formulas={false} /></Collapsible>
+        </div>
       </div>
-      <div className="grid grid-cols-2 gap-5">
-        <Collapsible tid="sefa-buildup" title="SEFA build-up" summary={`SEFA ${fmt.n(p.sefa, 3)} tCO₂e/t`}><Trace steps={p.sefa_steps ?? []} formulas={false} /></Collapsible>
+      <div>
         <ChartCard title="Precursors used" accent="purple">
           <table className="w-full">
             <thead><tr>{["Precursor", "Mass (t)", "SEE dir", "SEFA", "Source"].map((h) => <th key={h} className="th">{h}</th>)}</tr></thead>

@@ -314,10 +314,12 @@ def _derived_quantities(inst: dict) -> tuple[dict[str, float], dict[str, list[st
             bubbled.update(i["id"] for _, i in rows)
             warns.setdefault(maker[0]["id"], []).append(f"No quantity is entered for '{names.get(pid, 'this product')}', so all its emissions pass to the process that uses it (bubble approach). Its own SEE per tonne is not meaningful, and its SEFA is left out.")
         if maker[1].get("use_scope") == "partial":
-            used = sum(_num(i.get("quantity")) for _, i in rows) + _num(maker[1].get("outside_quantity"))
-            if made and abs(used - made) > 0.01 * made:
-                warns.setdefault(maker[0]["id"], []).append(f"'{names.get(pid, 'This product')}': {made:g} t made, but {used:g} t is accounted for (used in the route plus used outside it).")
-            continue
+            if not made:
+                continue
+            outside = _num(maker[1].get("outside_quantity"))
+            if outside > made:
+                warns.setdefault(maker[0]["id"], []).append(f"'{names.get(pid, 'This product')}': {outside:g} t is used outside the route, but only {made:g} t is made.")
+            made = max(made - outside, 0.0)      # what the processes of the route use
         for proc, i in rows:
             if len(rows) == 1:
                 out[i["id"]] = made
@@ -405,7 +407,7 @@ def drop_stale_allocation(processes: list[dict]) -> list[dict]:
 
     def stale(i: dict) -> bool:
         return (i.get("type") == "intermediate_product" and users.get(i.get("product_id")) == 1 and i.get("product_id") in made
-                and "purchased" not in (i.get("sources") or []) and made[i["product_id"]].get("use_scope") != "partial"
+                and "purchased" not in (i.get("sources") or [])
                 and ("tracking" in i or "allocation_pct" in i))
 
     def cleaned(i: dict) -> dict:

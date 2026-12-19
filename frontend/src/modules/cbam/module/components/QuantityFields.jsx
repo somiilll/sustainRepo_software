@@ -1,6 +1,6 @@
 import { Badge } from "../../ui";
 import { StockCalc } from "./StockCalc";
-import { QTY_UNITS, TIER_TONE, UNITS } from "./processIo";
+import { QTY_UNITS, UNITS } from "./processIo";
 import { tjFromVolume } from "./wasteGas";
 
 const TAGS = { ghg: ["blue", "GHG Data"], log: ["green", "Activity Log"] };
@@ -21,13 +21,12 @@ export function UnitSelect({ value, options, onChange, tid }) {
 }
 
 /** Quantity and unit of one chosen fuel. The factor source is chosen in Configure data. */
-export function FuelQuantity({ datum = {}, units = UNITS, set, stream, tid }) {
+export function FuelQuantity({ datum = {}, units = UNITS, set, tid }) {
   return (
     <>
       <Num value={datum.quantity} onChange={(quantity) => set({ quantity, quantity_source: "" })} placeholder="Quantity" testid={`${tid}-qty`} />
       <select className="input w-24" value={datum.unit ?? "t"} onChange={(e) => set({ unit: e.target.value })}>{units.map((u) => <option key={u}>{u}</option>)}</select>
       <GhgTag source={datum.quantity_source} />
-      {stream && <Badge tone={TIER_TONE[stream.ef_tier] ?? "blue"} tiny>{stream.ef_source || "Factor"}</Badge>}
     </>
   );
 }
@@ -45,7 +44,7 @@ function WithFactor({ io, set, units, efPlaceholder, tid }) {
 function Tonnes({ io, set, optional, stock, tid }) {
   return (
     <>
-      <Num value={io.quantity} onChange={(quantity) => set({ quantity, quantity_source: "" })} placeholder={optional ? "For free allocation" : "Quantity"} testid={`${tid}-qty`} />
+      <Num value={io.quantity} onChange={(quantity) => set({ quantity, quantity_source: "" })} placeholder={io.use_scope === "partial" ? "Total made" : optional ? "For free allocation" : "Quantity"} testid={`${tid}-qty`} />
       <UnitSelect value={io.unit} options={QTY_UNITS.mass} onChange={(unit) => set({ unit })} tid={`${tid}-unit`} /><GhgTag source={io.quantity_source} />
       {optional && (io.quantity === "" || io.quantity == null) && <span className="text-xs text-amber-700" data-testid={`${tid}-sefa-hint`}>Needed for free allocation (SEFA), not for SEE</span>}
       {stock && <StockCalc io={io} set={set} tid={tid} />}

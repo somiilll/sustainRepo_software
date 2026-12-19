@@ -31,7 +31,7 @@ const GroupLabel = ({ children, tone }) => (
   </div>
 );
 
-function FuelRows({ io, streams, set, tid, groups }) {
+function FuelRows({ io, set, tid, groups }) {
   if (!io.fuels?.length) return <Row label="Fuel" kind="Choose fuels in the Processes tab" tid={tid} />;
   return io.fuels.map((fuel) => {
     const own = io.ef_source === "own" || (io.custom_fuels ?? []).includes(fuel);
@@ -39,7 +39,7 @@ function FuelRows({ io, streams, set, tid, groups }) {
     const setFuel = (patch) => set({ data: { ...io.data, [fuel]: { ...io.data?.[fuel], ...patch } } });
     return (
       <Row key={fuel} label={fuel} kind="Fuel" tid={`${tid}-${fuel}`}>
-        <FuelQuantity datum={io.data?.[fuel]} units={units} stream={streams.find((s) => s.id === `${io.id}:${fuel}`)} tid={`${tid}-${fuel}`} set={setFuel} />
+        <FuelQuantity datum={io.data?.[fuel]} units={units} tid={`${tid}-${fuel}`} set={setFuel} />
         <UseGhgQuantity group={groups.find((g) => g.label === fuel)} pct={io.allocation_pct} units={units} current={io.data?.[fuel]?.unit} density={io.data?.[fuel]?.density} onUse={setFuel} tid={`${tid}-${fuel}`} />
       </Row>
     );
@@ -59,7 +59,7 @@ function DataRows({ title, tone, types, isInput, items, shown, products, streams
           const allocated = isInput && io.tracking === "allocation" && TRACKED.includes(io.type);
           const groups = allocated ? ghgMatches(io, ghg.records, ghg.year) : [];
           const row = io.type === "fuel"
-            ? <FuelRows io={io} streams={streams} set={setRow(io)} tid={tid} groups={groups} />
+            ? <FuelRows io={io} set={setRow(io)} tid={tid} groups={groups} />
             : (
               <Row label={rowLabel(io, types, products)} kind={types[io.type]} tid={tid}>
                 <QuantityFields io={io} set={setRow(io)} optional={!isInput && io.type === "intermediate_product" && io.use_scope !== "partial"} stock={isInput} tid={tid} />

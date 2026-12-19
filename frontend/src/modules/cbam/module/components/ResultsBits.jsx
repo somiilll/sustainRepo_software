@@ -25,8 +25,8 @@ export function VerdictStrip({ goods }) {
 }
 
 /** A card that shows a title and a one-line total, and opens to show the working. */
-export function Collapsible({ title, summary, tid, children }) {
-  const [open, setOpen] = useState(false);
+export function Collapsible({ title, summary, tid, children, defaultOpen = false }) {
+  const [open, setOpen] = useState(defaultOpen);
   return (
     <section className="rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)]" data-testid={tid}>
       <button type="button" className="flex w-full items-center gap-3 px-5 py-4 text-left" aria-expanded={open} onClick={() => setOpen(!open)} data-testid={`${tid}-toggle`}>

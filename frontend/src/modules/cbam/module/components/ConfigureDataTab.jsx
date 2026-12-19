@@ -2,11 +2,9 @@ import { useState } from "react";
 import { Settings2 } from "lucide-react";
 import { Empty } from "../../ui";
 import { ActivityRail } from "./ActivityRail";
-import { Line, Panel } from "./ActivityPanels";
 import { ProcessHeader } from "./ProcessHeader";
 import { InputConfig, needsConfig } from "./InputConfig";
 import { OutputConfig, needsOutputConfig } from "./OutputConfig";
-import { allocationStatus } from "./allocation";
 import { ioCounts } from "./activityStatus";
 
 const GroupLabel = ({ children, tone, gap = "mt-1" }) => (
@@ -16,27 +14,6 @@ const GroupLabel = ({ children, tone, gap = "mt-1" }) => (
   </div>
 );
 
-
-/** Whether the allocations of an input add up to 100% across the processes. */
-function AllocationPanel({ inputs, doc }) {
-  const rows = inputs.filter((io) => io.tracking === "allocation").flatMap((io) => allocationStatus(io, doc.processes, doc.products));
-  const seen = new Set();
-  const unique = rows.filter((r) => !seen.has(r.label) && seen.add(r.label));
-  if (!unique.length) return null;
-  return (
-    <Panel title="Allocation check" tid="configure-allocation">
-      {unique.map((r) => (
-        <Line key={r.label} label={r.label} tid={`configure-allocation-${r.label}`}
-          value={<span className={r.over ? "text-red-600" : r.total === 100 ? "text-emerald-700" : "text-amber-600"}>{r.total}%</span>} />
-      ))}
-      <p className="mt-2 text-xs text-slate-500">Each shared item should add up to 100% across the processes.</p>
-    </Panel>
-  );
-}
-
-const MONITORING = [["Process Level Monitoring", "Measured for one process alone."], ["Installation Level Monitoring", "Measured for the whole installation and split between processes by allocation %."]];
-
-const USE_GUIDE = [["Fully used in this route", "All of it is consumed by other processes of this route. Nothing is sold separately, so its emissions pass on to the products that use it."], ["Partly used outside the route", "Some of it is sold or used outside the route. Enter the quantity used outside and each process's share in Activity Data."]];
 
 /** How each electricity, fuel, heat, raw material, precursor and product is monitored. No quantities here. */
 export function ConfigureDataTab({ doc, upd }) {
@@ -49,7 +26,7 @@ export function ConfigureDataTab({ doc, upd }) {
   const { p, index, inputs, outputs } = current;
   const nav = configurable.map((x) => ({ id: x.p.id, name: x.p.name, done: null, subtitle: ioCounts(x.p) }));
   return (
-    <div className="grid gap-5 pt-5 xl:h-[calc(100vh-15rem)] xl:min-h-[30rem] xl:grid-cols-[14rem_minmax(0,1fr)_16rem]" data-testid="configure-data">
+    <div className="grid gap-5 pt-5 xl:h-[calc(100vh-15rem)] xl:min-h-[30rem] xl:grid-cols-[14rem_minmax(0,1fr)]" data-testid="configure-data">
       <ActivityRail processes={nav} selected={current.p.id} onSelect={setSelected} number={(i) => configurable[i].index + 1} />
       <div className="flex min-h-0 flex-col" data-testid={`configure-${index}`}>
         <ProcessHeader tid="configure-header" avatar={index + 1} title={p.name} subtitle={nav.find((x) => x.id === p.id).subtitle} year={doc.reporting_year} />
@@ -60,21 +37,6 @@ export function ConfigureDataTab({ doc, upd }) {
           {outputs.map((io, j) => <OutputConfig key={io.id} io={io} set={setOutput(p, io.id)} products={doc.products} tid={`configure-${index}-out-${j}`} />)}
         </div>
       </div>
-      <aside className="flex min-h-0 flex-col gap-4 self-start overflow-y-auto xl:max-h-full" data-testid="configure-panels">
-        <Panel title="Setup" tid="configure-setup">
-          <Line label="Processes to configure" value={configurable.length} />
-          <Line label="Inputs in this process" value={(p.inputs ?? []).length} />
-          <Line label="Outputs in this process" value={(p.outputs ?? []).length} />
-          <Line label="To set up here" value={inputs.length + outputs.length} />
-        </Panel>
-        <AllocationPanel inputs={inputs} doc={doc} />
-        <Panel title="Monitoring levels" tid="configure-guide">
-          {MONITORING.map(([name, text]) => <div key={name} className="py-1.5"><p className="text-sm font-medium text-slate-900">{name}</p><p className="text-xs text-slate-500">{text}</p></div>)}
-        </Panel>
-        <Panel title="Where a product is used" tid="configure-use-guide">
-          {USE_GUIDE.map(([name, text]) => <div key={name} className="py-1.5"><p className="text-sm font-medium text-slate-900">{name}</p><p className="text-xs text-slate-500">{text}</p></div>)}
-        </Panel>
-      </aside>
     </div>
   );
 }

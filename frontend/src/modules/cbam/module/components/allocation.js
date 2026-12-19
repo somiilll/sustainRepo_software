@@ -27,7 +27,7 @@ const isBought = (io) => (io.sources ?? []).includes("purchased");
 export const isDerivedInput = (io, processes) => {
   if (io.type !== "intermediate_product" || isBought(io)) return false;
   const makers = processes.flatMap((p) => p.outputs ?? []).filter((o) => o.product_id === io.product_id && GOODS.includes(o.type));
-  return makers.length > 0 && !makers.some((o) => o.use_scope === "partial");
+  return makers.length > 0;
 };
 
 /** A derived intermediate that several processes use needs an allocation % for each. */

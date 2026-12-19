@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, CircleAlert, FileText, Layers, Link2, Mail, Minus, Plus, ShieldCheck, X } from "lucide-react";
+import { FileText, Layers, Link2, Minus, Plus, ShieldCheck } from "lucide-react";
 import { api, fmt } from "../api";
 import { Badge, ErrorNote, Loading, Segmented, statusTone } from "../../ui";
 
@@ -24,54 +24,6 @@ const Label = ({ label, hint, children, span }) => (
   </label>
 );
 
-function Ring({ passing, total }) {
-  const r = 42, c = 2 * Math.PI * r, share = total ? passing / total : 0;
-  return (
-    <div className="relative h-28 w-28 shrink-0" data-testid="verification-ring">
-      <svg viewBox="0 0 100 100" className="h-full w-full -rotate-90">
-        <circle cx="50" cy="50" r={r} fill="none" stroke="#dc2626" strokeOpacity="0.75" strokeWidth="9" />
-        <circle cx="50" cy="50" r={r} fill="none" stroke="#15803d" strokeWidth="9" strokeLinecap="round" strokeDasharray={`${c * share} ${c}`} />
-      </svg>
-      <div className="absolute inset-0 flex flex-col items-center justify-center"><span className="text-xl font-semibold text-slate-900">{passing}/{total}</span><span className="text-xs text-slate-500">passing</span></div>
-    </div>
-  );
-}
-
-function CheckList({ title, items, ok }) {
-  if (!items.length) return null;
-  return (
-    <div className="mt-5">
-      <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-500">{title}</p>
-      <ul className="space-y-3">
-        {items.map((c) => (
-          <li key={c.item} className="flex gap-3 text-sm" data-testid={`verification-check-${ok ? "pass" : "fail"}`}>
-            <span className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${ok ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-600"}`}>{ok ? <Check size={12} /> : <X size={12} />}</span>
-            <span><span className="block text-slate-800">{c.item}</span><span className="block text-xs text-slate-500">{c.detail}</span></span>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-function Readiness({ v }) {
-  const passing = v.checks.filter((c) => c.ok), failing = v.checks.filter((c) => !c.ok);
-  return (
-    <Card tid="verification-readiness">
-      <div className="p-6">
-        <h3 className="mb-4 text-xs font-semibold uppercase tracking-wider text-slate-500">Readiness</h3>
-        <div className="flex items-center gap-5">
-          <Ring passing={passing.length} total={v.checks.length} />
-          <div><p className="text-base font-semibold text-slate-900" data-testid="verification-status">Status: {v.status}</p>
-            <p className="mt-1 text-sm text-slate-500">{failing.length ? `${failing.length} item${failing.length === 1 ? "" : "s"} need attention before the verifier can sign off.` : "Everything the verifier needs is in place."}</p></div>
-        </div>
-        <CheckList title="Needs attention" items={failing} ok={false} />
-        <CheckList title="Passing" items={passing} ok />
-      </div>
-    </Card>
-  );
-}
-
 const CHIPS = [[FileText, "Report"], [Layers, "Calculation trace"], [ShieldCheck, "Evidence"]];
 
 function InviteCard({ instId, v, onChanged, toast }) {
@@ -83,27 +35,27 @@ function InviteCard({ instId, v, onChanged, toast }) {
     onSuccess: (r) => { setLink(r.link); qc.invalidateQueries({ queryKey: ["verification", instId] }); onChanged(); toast(r.notification?.sent ? "Invite emailed to the verifier" : "Invite created – the e-mail could not be sent, share the link"); },
   });
   return (
-    <Card tid="verification-invite">
-      <div className="p-6">
-        <h3 className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-500"><Mail size={14} />Invite the verifier</h3>
-        <p className="text-sm text-slate-500">They get a read-only link to the report, calculation trace and evidence, and submit their opinion there.</p>
-        <div className="mt-4 flex flex-wrap gap-2">{CHIPS.map(([Icon, label]) => <span key={label} className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-800"><Icon size={13} />{label}</span>)}</div>
-        <div className="mt-5"><Label label={<>Verifier e-mail <span className="text-red-500">*</span></>}>
-          <input className="input" type="email" placeholder="name@verifier.com" value={invite.email} onChange={(e) => setInvite({ ...invite, email: e.target.value })} data-testid="verification-invite-email" />
-        </Label></div>
-        <div className="mt-4"><Label label="Verification body"><input className="input" placeholder="Same as above" value={invite.name} onChange={(e) => setInvite({ ...invite, name: e.target.value })} data-testid="verification-invite-body" /></Label></div>
-        <button className="btn-primary mt-5 w-full justify-center !rounded-xl" disabled={!invite.email || inv.isPending} onClick={() => inv.mutate()} data-testid="verification-invite-btn"><Link2 size={15} /> Create invite</button>
+    <Step n={4} title="Invite the verifier" subtitle="They get a read-only link to the report, calculation trace and evidence, and submit their opinion there" tid="verification-invite">
+      <Label label={<>Verifier e-mail <span className="text-red-500">*</span></>}>
+        <input className="input" type="email" placeholder="name@verifier.com" value={invite.email} onChange={(e) => setInvite({ ...invite, email: e.target.value })} data-testid="verification-invite-email" />
+      </Label>
+      <Label label="Verification body"><input className="input" placeholder="Same as above" value={invite.name} onChange={(e) => setInvite({ ...invite, name: e.target.value })} data-testid="verification-invite-body" /></Label>
+      <div className="flex flex-wrap items-center gap-3 md:col-span-2">
+        <button className="btn-primary !rounded-xl" disabled={!invite.email || inv.isPending} onClick={() => inv.mutate()} data-testid="verification-invite-btn"><Link2 size={15} /> Create invite</button>
+        {CHIPS.map(([Icon, label]) => <span key={label} className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600"><Icon size={13} />{label}</span>)}
+      </div>
+      <div className="md:col-span-2 empty:hidden">
         <ErrorNote error={inv.error} />
-        {link && <p className="mt-4 break-all rounded-xl bg-emerald-50 p-3 text-sm" data-testid="verification-invite-link">Share this link: <a className="font-medium text-brand underline" href={link} target="_blank" rel="noreferrer">{link}</a></p>}
+        {link && <p className="break-all rounded-xl bg-emerald-50 p-3 text-sm" data-testid="verification-invite-link">Share this link: <a className="font-medium text-brand underline" href={link} target="_blank" rel="noreferrer">{link}</a></p>}
         {v.opinion && (
-          <div className="mt-5 rounded-xl border border-slate-200 p-4 text-sm" data-testid="verification-opinion">
+          <div className="mt-4 rounded-xl border border-slate-200 p-4 text-sm" data-testid="verification-opinion">
             <div className="flex items-center gap-2"><b>Verifier opinion:</b> <Badge tone={v.opinion.opinion === "negative" ? "red" : "green"}>{v.opinion.opinion.replace(/_/g, " ")}</Badge></div>
             {v.opinion.comments && <p className="mt-1 text-slate-500">{v.opinion.comments}</p>}
             {v.materiality.map((m) => <div key={m.cn_code} className="mt-1 text-xs">{m.cn_code}: SEE {fmt.pct(m.see_rel)} · SEFA {fmt.pct(m.sefa_rel)} {m.material ? <Badge tiny tone="red">material</Badge> : <Badge tiny tone="green">below 5%</Badge>}</div>)}
           </div>
         )}
       </div>
-    </Card>
+    </Step>
   );
 }
 
@@ -141,7 +93,7 @@ export function VerificationTab({ instId, onChanged, toast, bind }) {
   const text = (key) => ({ className: "input", value: v[key] ?? "", onChange: (e) => set({ [key]: e.target.value }), "data-testid": `verification-${key}` });
   const site = v.site_visit ?? {};
   return (
-    <div className="grid gap-5 pt-5 xl:grid-cols-[minmax(0,1fr)_24rem]" data-testid="verification-tab">
+    <div className="pt-5" data-testid="verification-tab">
       <div className="space-y-5">
         <Card tid="verification-header">
           <div className="flex items-center gap-4 p-5">
@@ -171,11 +123,8 @@ export function VerificationTab({ instId, onChanged, toast, bind }) {
             </Label>
           )}
         </Step>
-        <ErrorNote error={save.error} />
-      </div>
-      <div className="space-y-5 xl:self-start">
-        <Readiness v={v} />
         <InviteCard instId={instId} v={v} onChanged={onChanged} toast={toast} />
+        <ErrorNote error={save.error} />
       </div>
     </div>
   );

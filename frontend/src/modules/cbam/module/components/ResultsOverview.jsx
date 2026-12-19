@@ -76,8 +76,8 @@ export function ResultsOverview({ inst }) {
   const t = totals(processes, goods);
   if (!processes.length) return <p className="text-sm text-slate-500" data-testid="overview-empty">No process has a result yet. Fill in the Activity Data first.</p>;
   return (
-    <div className="space-y-5" data-testid="results-overview">
-      <div className="grid grid-cols-5 gap-4">
+    <div className="space-y-3" data-testid="results-overview">
+      <div className="grid grid-cols-5 gap-3">
         <KpiCard label="Total direct" value={compactT(t.direct)} unit="tCO₂e" icon={<Flame size={18} />} accent="slate" delta={<Chip tone="slate">{fmt.n(t.direct, 0)} tCO₂e</Chip>} />
         <KpiCard label="Total indirect" value={compactT(t.indirect)} unit="tCO₂e" icon={<Plug size={18} />} accent="amber" delta={<Chip tone="amber">{fmt.n(t.indirect, 0)} tCO₂e in SEE</Chip>} />
         <KpiCard label="SEE direct" value={fmt.n(t.seeDirect, 3)} unit="tCO₂e/t" icon={<Cloud size={18} />} accent="green" delta="Average of products leaving" />

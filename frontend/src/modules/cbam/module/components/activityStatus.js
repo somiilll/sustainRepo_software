@@ -35,7 +35,7 @@ function inputTonnes(io, doc) {
   if (isSharedInput(io)) return (Number(doc.shared_quantities?.[io.product_id]) || 0) * (MASS_FACTOR[doc.shared_units?.[io.product_id]] ?? 1) * share(io);
   if (isDerivedInput(io, doc.processes)) {
     const made = doc.processes.flatMap((q) => q.outputs ?? []).filter((o) => o.product_id === io.product_id && GOODS.includes(o.type));
-    return made.reduce((a, o) => a + tonnes(o), 0) * (isSharedIntermediate(io, doc.processes) ? share(io) : 1);
+    return made.reduce((a, o) => a + Math.max(tonnes(o) - (o.use_scope === "partial" && filled(o.outside_quantity) ? Number(o.outside_quantity) * (MASS_FACTOR[o.unit] ?? 1) : 0), 0), 0) * (isSharedIntermediate(io, doc.processes) ? share(io) : 1);
   }
   return tonnes(io);
 }

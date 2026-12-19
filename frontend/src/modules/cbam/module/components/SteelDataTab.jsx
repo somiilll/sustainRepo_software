@@ -26,7 +26,7 @@ function SteelField({ k, cn, values, hint, onChange }) {
         </select>
       ) : (
         <div className="relative">
-          <input type="number" step="any" min={0} max={MAX[k]} className="input pr-28" data-testid={`steel-${k}-${cn}`} value={value} onChange={(e) => onChange(k, e.target.value === "" ? "" : Number(e.target.value))} />
+          <input type="number" step="any" min={0} max={MAX[k]} className="input pr-24" data-testid={`steel-${k}-${cn}`} value={value} onChange={(e) => onChange(k, e.target.value === "" ? "" : Number(e.target.value))} />
           <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-stone-400">{unit}</span>
         </div>
       )}
@@ -53,7 +53,7 @@ function SteelCard({ g, process, values, mix, showMix, onChange, onMix }) {
           {t.errors?.length ? <Badge tone="red"><CircleAlert size={12} className="mr-1 inline" />Check values</Badge> : missing.length ? <Badge tone="amber"><CircleAlert size={12} className="mr-1 inline" />{missing.length} missing</Badge> : <Badge tone="green"><CheckCircle2 size={12} className="mr-1 inline" />Complete</Badge>}
         </span>
       </div>
-      <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+      <div className="grid gap-x-4 gap-y-4 md:grid-cols-2 xl:grid-cols-4">
         {t.fields.map((k) => <SteelField key={k} k={k} cn={cn} values={values} hint={optional(k) ? "Report it if known" : undefined} onChange={(key, v) => onChange(cn, { ...values, [key]: v })} />)}
       </div>
       {!!t.errors?.length && <ul className="mt-4 list-disc space-y-1 pl-5 text-sm text-red-700" data-testid={`steel-errors-${cn}`}>{t.errors.map((e) => <li key={e}>{e}</li>)}</ul>}

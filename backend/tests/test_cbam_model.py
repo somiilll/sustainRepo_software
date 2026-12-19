@@ -275,15 +275,16 @@ def test_intermediate_used_by_several_processes_needs_an_allocation():
     assert any("is used by 2 processes" in w for p in run2["processes"] for w in p["model_warnings"])
 
 
-def test_intermediate_partly_used_outside_the_route_keeps_entered_quantities_and_checks_the_total():
+def test_intermediate_partly_used_outside_the_route_gives_the_rest_to_the_route_and_checks_the_outside_quantity():
     run = _shared_run()
     make = run["processes"][0]["outputs"][0]
-    user = run["processes"][1]
-    procs = [{**run["processes"][0], "outputs": [{**make, "use_scope": "partial", "outside_quantity": 20}]},
-             {**user, "inputs": [{**i, "quantity": 999} if i["id"] == "b2" else i for i in user["inputs"]]}]
-    out = model.derive({"country": "India", "products": [{"id": "mid", "name": "Mid", "cn_code": "72189110", "type": "intermediate"}], "processes": procs})
-    assert out["processes"][1]["inputs"][1]["quantity"] == 999
-    assert any("100 t made, but 1019 t is accounted for" in w for w in out["processes"][0]["model_warnings"])
+    procs = [{**run["processes"][0], "outputs": [{**make, "use_scope": "partial", "outside_quantity": 20}]}, run["processes"][1]]
+    prods = [{"id": "mid", "name": "Mid", "cn_code": "72189110", "type": "intermediate"}]
+    out = model.derive({"country": "India", "products": prods, "processes": procs})
+    assert out["processes"][1]["inputs"][1]["quantity"] == 80
+    procs[0]["outputs"][0]["outside_quantity"] = 500
+    out = model.derive({"country": "India", "products": prods, "processes": procs})
+    assert any("500 t is used outside the route, but only 100 t is made" in w for w in out["processes"][0]["model_warnings"])
 
 
 def test_own_electricity_factor_is_converted_to_tco2_per_mwh():
@@ -600,3 +601,13 @@ def test_partly_used_good_counts_only_the_quantity_used_outside_the_route():
     assert leaving_quantity({"product_id": "x", "type": "intermediate_product", "use_scope": "partial", "outside_quantity": 930}, inst, 1330) == 930
     assert leaving_quantity({"product_id": "x", "type": "intermediate_product"}, inst, 1330) == 0
     assert leaving_quantity({"product_id": "y", "type": "final_product"}, inst, 500) == 500
+
+
+def test_partly_used_intermediate_fills_in_the_quantity_used_in_the_route():
+    eaf = {**EAF, "outputs": [{"id": "o1", "type": "intermediate_product", "product_id": "slab", "quantity": 100, "use_scope": "partial", "outside_quantity": 30}]}
+    roll = {**ROLL, "inputs": [{k: v for k, v in i.items() if k != "quantity"} if i["id"] == "j1" else i for i in ROLL["inputs"]]}
+    i = inst(eaf, roll)
+    i.update(model.derive(i, {"India": 0.7}))
+    used = next(x for x in i["processes"] if x["id"] == "roll")["inputs"][0]
+    assert used["quantity"] == pytest.approx(70)
+    assert not any("accounted for" in w for ws in model.derive(i, {"India": 0.7}).get("warnings", {}).values() for w in ws)
