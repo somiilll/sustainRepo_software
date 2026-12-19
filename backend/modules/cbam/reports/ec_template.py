@@ -75,7 +75,7 @@ def _spaced(code: str) -> str:
     return " ".join(x for x in (d[:4], d[4:6], d[6:8], d[8:]) if x)
 
 
-def fill_cn_selector(ws, inst: dict, res: dict) -> None:
+def fill_cn_selector(ws, inst: dict, res: dict) -> list[str]:
     """Sheet D_CN_selector: marks each CN code of the installation as produced, produced and used here, or purchased."""
     products = {p["id"]: _digits(p.get("cn_code")) for p in inst.get("products", [])}
     used = {i.get("product_id") for p in inst.get("processes", []) for i in p.get("inputs") or []}
@@ -89,13 +89,19 @@ def fill_cn_selector(ws, inst: dict, res: dict) -> None:
             cn = products.get(i.get("product_id"))
             if cn and i.get("type") == "precursor_product" and "purchased" in (i.get("sources") or []):
                 bought.add(cn)
+    order = []
     for r in range(19, ws.max_row + 1):
         code = _digits(ws[f"D{r}"].value)
         if len(code) < 8:
             continue
+        hit = False
         for col, group in (("L", produced), ("M", internal), ("N", bought)):
             if any(code == c or code.startswith(c) and len(c) >= 8 for c in group):
                 _put(ws, {f"{col}{r}": True})
+                hit = True
+        if hit:
+            order.append(code)
+    return order
 
 
 def fill_precursors(ws, res: dict, year: int) -> None:
@@ -115,14 +121,48 @@ def fill_precursors(ws, res: dict, year: int) -> None:
                   f"AA{r}": sd if verified else None, f"AB{r}": si if verified else None, f"AC{r}": sefa if verified else None})
 
 
+AGC = (("2601", "Sintered Ore"), ("7201", "Pig iron"), ("7206", "Crude steel"), ("7207", "Crude steel"), ("7224", "Crude steel"))
+STEEL_ROUTE = "(C) C Steel BF/BOF"
+
+
+def _agc(cn: str) -> str:
+    return next((name for prefix, name in AGC if cn.startswith(prefix)), "Iron or steel products")
+
+
+def _match(cn: str, order: list[str]) -> int | None:
+    return next((i for i, c in enumerate(order) if c == cn or cn.startswith(c) or c.startswith(cn)), None)
+
+
+def fill_processes(wb, res: dict, order: list[str]) -> None:
+    """Sheets E_ProcessConstruction and I_Processes&Products: one user-defined production process per process of the run that makes goods."""
+    ws_e, ws_i = wb["E_ProcessConstruction"], wb["I_Processes&Products"]
+    procs = [p for p in res.get("processes", []) if p.get("goods") and not p.get("utility") and not p.get("error")][:20]
+    for k, p in enumerate(procs):
+        agc = _agc(_digits(p.get("cn_code")))
+        _put(ws_e, {f"D{53 + k}": "User-defined production process", f"F{53 + k}": p["name"], f"L{53 + k}": agc,
+                    f"M{53 + k}": STEEL_ROUTE if agc in ("Crude steel", "Iron or steel products") else None})
+        r0 = 23 + 172 * k
+        el = p.get("el_mwh") or 0.0
+        _put(ws_i, {f"L{r0 + 6}": bool(p.get("indirect_in_scope") and el), f"M{r0 + 11}": round(p.get("stream_emissions") or 0.0, 6),
+                    f"M{r0 + 22}": el or None, f"M{r0 + 23}": round(p.get("attr_indirect_monitored", 0.0) / el, 6) if el else None})
+        goods = sorted(p["goods"], key=lambda g: (_match(_digits(g.get("cn_code") or g.get("cn")), order) is None, _match(_digits(g.get("cn_code") or g.get("cn")), order) or 0))
+        for i, g in enumerate(goods[:50]):
+            _put(ws_i, {f"P{r0 + 67 + i}": round(g["quantity"], 6)})
+            n = _match(_digits(g.get("cn_code") or g.get("cn")), order)
+            if n is not None:
+                _put(ws_e, {f"K{88 + n}": p["name"]})
+
+
 def build(inst: dict, org: dict, facility: dict, verification: dict, res: dict) -> bytes:
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         wb = openpyxl.load_workbook(TEMPLATE)
     fill_inst_data(wb["A_InstData"], inst, org, facility, verification)
     fill_source_streams(wb["B_EmInst"], inst.get("source_streams") or [])
-    fill_cn_selector(wb["D_CN_selector"], inst, res)
-    _put(wb["E_ProcessConstruction"], {"O45": True})
+    order = fill_cn_selector(wb["D_CN_selector"], inst, res)
+    _put(wb["E_ProcessConstruction"], {"O45": False})
+    fill_processes(wb, res, order)
+    _put(wb["H_ElectrEF"], {"I16": any((p.get("el_mwh") or 0) > 0 for p in res.get("processes", []))})
     fill_precursors(wb["J_Precursors"], res, int(inst["reporting_year"]))
     out = io.BytesIO()
     wb.save(out)
