@@ -18,6 +18,9 @@ def _h(doc, text: str, level: int = 1):
         r.font.color.rgb = GREEN
 
 
+BASIS_LABEL = {"own": "Own production (actual)", "default": "CBAM default value", "verified": "Supplier data (verified)"}
+
+
 def _num(v: float) -> str:
     return f"{v:,.0f}" if abs(v) >= 1000 else f"{v:.4g}"
 
@@ -44,6 +47,15 @@ CONTROLS = [
     "Audit trail: activity logs keep who created and last changed each entry and when.",
     "Verifier access: the verifier gets a read-only link to the report, calculation trace and evidence.",
 ]
+
+
+def _el_source(p: dict, counts) -> str:
+    known = {"grid": "Grid factor (Annex II of 2025/2621)", "own": "Own generation", "ppa": "Power purchase agreement", "private": "Private supplier"}.get(p.get("el_source"))
+    if not p.get("el_mwh"):
+        return "No electricity used"
+    if known and p.get("ef_el"):
+        return known
+    return known or ("Not required (indirect emissions are out of scope)" if not counts else TODO)
 
 
 def _goods_label(io: dict, products: dict) -> str:
@@ -98,9 +110,9 @@ def build(inst: dict, res: dict, verification: dict, facility: dict) -> bytes:
     names = {p["id"]: p.get("name") for p in inst.get("processes", [])}
 
     _h(doc, "1. Installation and operator")
-    _table(doc, ["Item", "Value"], [["Installation name", inst["name"]], ["Country", inst.get("country") or TODO],
-                                    ["SustainRepo facility", facility.get("name") or TODO], ["Address", facility.get("full_address") or TODO],
-                                    ["Operator contact", facility.get("contact") or TODO], ["Reporting period", res["reporting_year"]]])
+    _table(doc, ["Item", "Value"], [["Installation name", inst["name"]], *([["Production route", inst["route_name"]]] if inst.get("route_name") else []),
+                                    ["Country", inst.get("country") or TODO], ["Address", facility.get("full_address") or TODO],
+                                    ["Operator contact", facility.get("contact") or TODO], ["Reporting period", str(res["reporting_year"])]])
 
     _h(doc, "2. Installation boundaries and production processes")
     doc.add_paragraph("Describe the system boundaries of each production process, including excluded downstream steps "
@@ -125,16 +137,19 @@ def build(inst: dict, res: dict, verification: dict, facility: dict) -> bytes:
             for p in inst.get("processes", [])])
 
     _h(doc, "5. Electricity")
-    _table(doc, ["Process", "Method", "Electricity (MWh)", "EF (tCO2e/MWh)", "EF source"],
+    doc.add_paragraph("Indirect emissions from electricity count in the embedded emissions of cement and fertilisers. For iron and steel, aluminium and hydrogen "
+                      "(Annex II goods) they do not count. The electricity is still monitored and reported for information.")
+    in_scope = {p["process_id"]: p.get("indirect_in_scope") for p in res["processes"]}
+    _table(doc, ["Process", "Method", "Electricity (MWh)", "EF (tCO2e/MWh)", "EF source", "Counts in embedded emissions"],
            [[p.get("name"), "Process Level Monitoring" if p.get("el_method", "submetering") == "submetering"
              else f"Installation Level Monitoring ({p.get('el_alloc_basis') or 'production share'}: {p.get('el_alloc_share')})",
-             p.get("el_mwh"), p.get("ef_el"), {"grid": "Grid factor (Annex II of 2025/2621)", "own": "Own generation",
-                                                "ppa": "Power purchase agreement"}.get(p.get("el_source"), TODO)]
+             p.get("el_mwh"), p.get("ef_el") if p.get("el_mwh") else "–", _el_source(p, in_scope.get(p["id"])),
+             "Yes" if in_scope.get(p["id"]) else "No (Annex II good)"]
             for p in inst.get("processes", [])])
 
     _h(doc, "6. Precursors")
     _table(doc, ["Precursor", "CN code", "Supplier", "Country", "Mass consumed (t)", "Basis", "Evidence"],
-           [[p.get("name"), p.get("cn_code"), p.get("supplier"), p.get("country"), p.get("mass_t"), p.get("basis"), p.get("evidence")]
+           [[p.get("name"), p.get("cn_code"), p.get("supplier"), p.get("country"), p.get("mass_t"), BASIS_LABEL.get(p.get("basis"), p.get("basis")), p.get("evidence")]
             for p in inst.get("precursors", [])])
 
     _h(doc, "7. Activity level and attribution")

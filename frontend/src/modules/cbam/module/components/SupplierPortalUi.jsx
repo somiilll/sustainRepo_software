@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, Check, ChevronDown, HelpCircle, Leaf } from "lucide-react";
 
 const CARD = "rounded-3xl border border-slate-200/60 bg-white shadow-[0_2px_10px_rgba(15,23,42,0.05)]";
@@ -56,18 +56,20 @@ export function StatusCard({ label, tone, done, total }) {
 
 /** Numbered steps. Done steps are green, steps left with missing required data are amber. */
 export function Stepper({ steps, current, state, onGo }) {
+  const nav = useRef(null);
+  useEffect(() => { nav.current?.querySelector(`[data-testid="portal-step-${steps[current]?.key}"]`)?.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" }); }, [current, steps]);
   return (
-    <nav className={`${CARD} mb-6 flex items-start gap-1 overflow-x-auto p-6`} data-testid="portal-steps">
+    <nav ref={nav} className={`${CARD} mb-6 flex items-start gap-1 overflow-x-auto p-6 pb-4 [scrollbar-width:thin]`} data-testid="portal-steps">
       {steps.map((s, i) => {
         const on = i === current, st = state[s.key];
         const ring = on ? "bg-emerald-950 text-white ring-4 ring-emerald-100" : st === "done" ? "border-emerald-700 bg-emerald-50 text-emerald-800" : st === "attention" ? "border-amber-400 text-amber-700" : "border-slate-200 text-slate-500";
         return (
-          <div key={s.key} className="flex min-w-[8rem] flex-1 flex-col">
+          <div key={s.key} className={`flex shrink-0 flex-col ${i < steps.length - 1 ? "min-w-[7rem] flex-1" : "min-w-[6.5rem]"}`}>
             <div className="flex items-center">
               <button type="button" onClick={() => onGo(i)} data-testid={`portal-step-${s.key}`}
                 className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 text-sm font-medium transition-colors ${ring}`}>
                 {st === "done" && !on ? <Check size={20} /> : i + 1}</button>
-              {i < steps.length - 1 && <span className={`mx-3 h-0.5 flex-1 rounded ${i < current ? "bg-emerald-700" : "bg-slate-200"}`} />}
+              {i < steps.length - 1 && <span className={`mx-2 h-0.5 flex-1 rounded ${i < current ? "bg-emerald-700" : "bg-slate-200"}`} />}
             </div>
             <p className={`mt-2.5 text-sm ${on || st ? "font-semibold text-slate-900" : "text-slate-600"}`}>{s.label}</p>
             <p className="text-xs text-slate-400">{s.optional ? "Optional" : s.key === "review" ? "" : "Required"}</p>

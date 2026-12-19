@@ -107,12 +107,18 @@ async def create_request(body: dict, user: User = Depends(require_role("importer
         raise HTTPException(422, "Unknown supplier")
     if not body.get("cn_codes"):
         raise HTTPException(422, "Choose at least one CN code for the goods this supplier provides")
+    try:
+        year = int(body.get("reporting_year"))
+    except (TypeError, ValueError):
+        year = 0
+    if not 2026 <= year <= 2100:
+        raise HTTPException(422, "Choose a reporting year from 2026")
     wf = await get_workflow(user.org_id)
     token = secrets.token_urlsafe(16)
     doc = await db.insert_doc("supplier_requests", user.org_id, {
         "supplier_id": sup["id"], "supplier_name": sup["name"], "supplier_email": sup["email"], "country": sup["country"],
         "import_line_ids": body.get("import_line_ids", []), "cn_codes": body.get("cn_codes", []),
-        "reporting_year": int(body.get("reporting_year", 2026)),
+        "reporting_year": year,
         "due_date": body.get("due_date") or (date.today() + timedelta(days=wf["due_days"])).isoformat(),
         "message": body.get("message", ""), "token": token, "status": "Sent", "submission": None,
         "reminders": 0, "last_reminded": None, "history": [{"at": db.now(), "status": "Sent", "by": user.email}]}, user.email)

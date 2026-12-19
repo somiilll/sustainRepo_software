@@ -7,6 +7,7 @@ import { ProcessHeader } from "./ProcessHeader";
 import { InputConfig, needsConfig } from "./InputConfig";
 import { OutputConfig, needsOutputConfig } from "./OutputConfig";
 import { allocationStatus } from "./allocation";
+import { ioCounts } from "./activityStatus";
 
 const GroupLabel = ({ children, tone, gap = "mt-1" }) => (
   <div className={`mb-3 flex items-center gap-3 ${gap}`}>
@@ -15,7 +16,6 @@ const GroupLabel = ({ children, tone, gap = "mt-1" }) => (
   </div>
 );
 
-const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 /** Whether the allocations of an input add up to 100% across the processes. */
 function AllocationPanel({ inputs, doc }) {
@@ -47,7 +47,7 @@ export function ConfigureDataTab({ doc, upd }) {
   if (!configurable.length) return <Empty icon={<Settings2 size={22} />} title="Nothing to configure" body="Add processes with electricity, fuel, heat, raw material, purchased precursor inputs, or product outputs first." />;
   const current = configurable.find((x) => x.p.id === selected) ?? configurable[0];
   const { p, index, inputs, outputs } = current;
-  const nav = configurable.map((x) => ({ id: x.p.id, name: x.p.name, done: null, subtitle: [x.inputs.length && plural(x.inputs.length, "input"), x.outputs.length && plural(x.outputs.length, "output")].filter(Boolean).join(" · ") }));
+  const nav = configurable.map((x) => ({ id: x.p.id, name: x.p.name, done: null, subtitle: `${ioCounts(x.p)} · ${x.inputs.length + x.outputs.length} to set up` }));
   return (
     <div className="grid gap-5 pt-5 xl:h-[calc(100vh-15rem)] xl:min-h-[30rem] xl:grid-cols-[14rem_minmax(0,1fr)_16rem]" data-testid="configure-data">
       <ActivityRail processes={nav} selected={current.p.id} onSelect={setSelected} number={(i) => configurable[i].index + 1} />
@@ -63,8 +63,9 @@ export function ConfigureDataTab({ doc, upd }) {
       <aside className="flex min-h-0 flex-col gap-4 self-start overflow-y-auto xl:max-h-full" data-testid="configure-panels">
         <Panel title="Setup" tid="configure-setup">
           <Line label="Processes to configure" value={configurable.length} />
-          <Line label="Inputs in this process" value={inputs.length} />
-          <Line label="Outputs in this process" value={outputs.length} />
+          <Line label="Inputs in this process" value={(p.inputs ?? []).length} />
+          <Line label="Outputs in this process" value={(p.outputs ?? []).length} />
+          <Line label="To set up here" value={inputs.length + outputs.length} />
         </Panel>
         <AllocationPanel inputs={inputs} doc={doc} />
         <Panel title="Monitoring levels" tid="configure-guide">

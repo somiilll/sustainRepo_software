@@ -11,6 +11,7 @@ const FIELDS = {
   other_alloys_pct: { label: "Other alloy elements (total)", unit: "% mass" }, carbon_pct: { label: "Carbon", unit: "% mass" },
   scrap_t_per_t: { label: "Scrap used", unit: "t per t product" }, preconsumer_scrap_pct: { label: "Pre-consumer scrap", unit: "% of scrap" },
 };
+const MAX = { mn_pct: 100, cr_pct: 100, ni_pct: 100, other_alloys_pct: 100, carbon_pct: 100, preconsumer_scrap_pct: 100, scrap_t_per_t: 1.5 };
 const REDUCING_AGENTS = ["Coke / coal", "Natural gas", "Hydrogen", "Charcoal / biomass", "Electricity (electric arc furnace)", "Other"];
 
 function SteelField({ k, cn, values, hint, onChange }) {
@@ -25,7 +26,7 @@ function SteelField({ k, cn, values, hint, onChange }) {
         </select>
       ) : (
         <div className="relative">
-          <input type="number" step="any" min={0} className="input pr-28" data-testid={`steel-${k}-${cn}`} value={value} onChange={(e) => onChange(k, e.target.value === "" ? "" : Number(e.target.value))} />
+          <input type="number" step="any" min={0} max={MAX[k]} className="input pr-28" data-testid={`steel-${k}-${cn}`} value={value} onChange={(e) => onChange(k, e.target.value === "" ? "" : Number(e.target.value))} />
           <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-stone-400">{unit}</span>
         </div>
       )}
@@ -49,12 +50,13 @@ function SteelCard({ g, process, values, mix, showMix, onChange, onMix }) {
           <p className="text-xs text-stone-500">{process.name} · {t.category} · CN {fmtCn(g.cn_code)}</p>
         </div>
         <span className="ml-auto" data-testid={`steel-status-${cn}`}>
-          {missing.length ? <Badge tone="amber"><CircleAlert size={12} className="mr-1 inline" />{missing.length} missing</Badge> : <Badge tone="green"><CheckCircle2 size={12} className="mr-1 inline" />Complete</Badge>}
+          {t.errors?.length ? <Badge tone="red"><CircleAlert size={12} className="mr-1 inline" />Check values</Badge> : missing.length ? <Badge tone="amber"><CircleAlert size={12} className="mr-1 inline" />{missing.length} missing</Badge> : <Badge tone="green"><CheckCircle2 size={12} className="mr-1 inline" />Complete</Badge>}
         </span>
       </div>
       <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
         {t.fields.map((k) => <SteelField key={k} k={k} cn={cn} values={values} hint={optional(k) ? "Report it if known" : undefined} onChange={(key, v) => onChange(cn, { ...values, [key]: v })} />)}
       </div>
+      {!!t.errors?.length && <ul className="mt-4 list-disc space-y-1 pl-5 text-sm text-red-700" data-testid={`steel-errors-${cn}`}>{t.errors.map((e) => <li key={e}>{e}</li>)}</ul>}
       {showMix && !!routes.data?.[cn]?.length && <RouteMixField options={routes.data[cn]} mix={mix} onChange={onMix} />}
     </section>
   );

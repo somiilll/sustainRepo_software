@@ -6,8 +6,8 @@ from . import calc, plant
 from .carbon_price import carbon_price_eur_per_t
 from .factors import Factors
 from .guards import CbamError, bm_scale_warnings
-from .lookups import marked, lookup_benchmark, lookup_dv, sector_of
-from .periods import quarter_of, resolve_reporting_year
+from .lookups import clean_origin, is_exempt, marked, lookup_benchmark, lookup_dv, sector_of
+from .periods import FIRST_YEAR, quarter_of, resolve_reporting_year
 
 
 def _d(v) -> date | None:
@@ -55,13 +55,72 @@ def table_3_1(data: dict, cn: str) -> dict | None:
     if not cat:
         return None
     fields = TABLE_3_1[cat]
-    return {"category": cat, "fields": list(fields), "values": data,
+    return {"category": cat, "fields": list(fields), "values": data, "errors": table_3_1_errors(data, fields),
             "missing": [k for k in fields if data.get(k) in (None, "") and not (k in OPTIONAL_3_1 and cat in ("Crude steel", "Iron or steel products"))]}
+
+
+PCT_FIELDS = ("mn_pct", "cr_pct", "ni_pct", "other_alloys_pct", "carbon_pct", "preconsumer_scrap_pct")
+TABLE_3_1_LABEL = {"mn_pct": "Manganese", "cr_pct": "Chromium", "ni_pct": "Nickel", "other_alloys_pct": "Other alloying elements", "carbon_pct": "Carbon",
+                   "preconsumer_scrap_pct": "Pre-consumer scrap", "scrap_t_per_t": "Scrap per tonne"}
+MAX_SCRAP_T_PER_T = 1.5      # t of scrap per t of product: electric arc furnace with 100 % scrap, plus melt losses
+
+
+def table_3_1_errors(data: dict, fields) -> list[str]:
+    """Percentages must be between 0 and 100. The alloying elements together cannot exceed 100 %. Scrap per tonne must be plausible."""
+    out = []
+    for k in fields:
+        v = data.get(k)
+        if v in (None, "") or k == "reducing_agent":
+            continue
+        try:
+            x = float(v)
+        except (TypeError, ValueError):
+            out.append(f"{TABLE_3_1_LABEL.get(k, k)} must be a number.")
+            continue
+        if k in PCT_FIELDS and not 0 <= x <= 100:
+            out.append(f"{TABLE_3_1_LABEL[k]} is a percentage between 0 and 100. You entered {x:g}.")
+        elif k == "scrap_t_per_t" and not 0 <= x <= MAX_SCRAP_T_PER_T:
+            out.append(f"Scrap per tonne must be between 0 and {MAX_SCRAP_T_PER_T:g} t/t. You entered {x:g}.")
+    alloys = [float(data[k]) for k in ALLOYS if k in fields and data.get(k) not in (None, "") and _is_num(data[k])]
+    if sum(alloys) > 100:
+        out.append(f"The alloying elements add up to {sum(alloys):g} %. They cannot exceed 100 %.")
+    return out
+
+
+def _is_num(v) -> bool:
+    try:
+        float(v)
+        return True
+    except (TypeError, ValueError):
+        return False
 SINTERED_ORE = "260112"      # iron and steel, but not in Annex II: its indirect emissions count (Guidance 5d, section 2.2.1)
 
 
 def indirect_in_scope(sector: str | None, cn=None) -> bool:
     return sector in ("Cement", "Fertilisers") or (cn is not None and digits(cn).startswith(SINTERED_ORE))
+
+
+MAX_MASS = 50_000_000.0      # t (MWh for electricity) in one import line
+MAX_SEE = 100.0              # tCO2e per t: above the highest default value of any CBAM good
+
+
+def actual_values(line: dict, sector: str) -> tuple[float, float, float]:
+    """SEE direct, SEE indirect and SEFA of verified actual data. SEE direct and SEFA must be entered (0 is a value). None is negative."""
+    def get(key: str, label: str, required: bool) -> float:
+        v = line.get(key)
+        if v in (None, ""):
+            if required:
+                raise CbamError(f"{label} is required for verified actual data. Enter 0 if it is truly zero.")
+            return 0.0
+        try:
+            x = float(v)
+        except (TypeError, ValueError) as e:
+            raise CbamError(f"{label} must be a number.") from e
+        if not 0 <= x <= MAX_SEE:
+            raise CbamError(f"{label} must be between 0 and {MAX_SEE:g} tCO2e/t. You entered {x:g}.")
+        return x
+    sefa_required = sector != "Electricity"
+    return get("see_direct", "SEE direct", True), get("see_indirect", "SEE indirect", False), get("sefa", "SEFA", sefa_required)
 
 
 # ---------------------------------------------------------------- importer: one import line
@@ -73,10 +132,16 @@ def compute_import_line(line: dict, ref: ReferenceData, f: Factors) -> dict:
         if not sector:
             raise CbamError(f"CN {line['cn_code']} is not an Annex I CBAM good")
         imp = _d(line["import_date"])
+        if imp.year < FIRST_YEAR:
+            raise CbamError(f"Goods imported before 1 January {FIRST_YEAR} fall in the transitional period. They carry no certificate obligation, so they are not entered here.")
+        if line.get("country_of_origin"):
+            clean_origin(ref, line["country_of_origin"])
         basis = line.get("basis", "default")
         year = resolve_reporting_year(imp, basis, _d(line.get("production_date")), sector)
         q = quarter_of(imp)
         mass = float(line["net_mass"])
+        if not 0 < mass <= MAX_MASS:
+            raise CbamError(f"Net mass must be greater than 0 and not more than {MAX_MASS:,.0f}. You entered {mass:,.3f}.")
         factor, cscf = f.factor(year), f.cscf_for(year)
         out.update(sector=sector, reporting_year=year, quarter=q, indirect_in_scope=indirect_in_scope(sector, cn))
         out["steps"].append(calc.Step("Reporting year", f"import {imp.isoformat()}, basis {basis}", year).as_dict())
@@ -120,15 +185,16 @@ def compute_import_line(line: dict, ref: ReferenceData, f: Factors) -> dict:
                 s = calc.sefa_default(bm, factor, cscf)
                 sefa = s.value
                 out["steps"] += [st.as_dict() for st in s.steps]
-            out.update(dv_total=dv_total, markup=mu, route=route, bm=bm, bm_column="B", bm_indicator=bm_ind)
+            out.update(dv_total=dv_total, markup=mu, route=route, bm=bm, bm_column="B", bm_indicator=bm_ind, cn=cn)
         else:
-            see_dir = float(line.get("see_direct") or 0)
-            see_indir = float(line.get("see_indirect") or 0)
+            see_dir, see_indir, sefa_in = actual_values(line, sector)
+            if sefa_in > see_dir + (see_indir if indirect_in_scope(sector, cn) else 0.0) + 1e-12:
+                out["warnings"].append("SEFA is higher than SEE. The certificates will be 0. Check that SEFA is per tonne of goods and is not a total.")
             see = see_dir + (see_indir if indirect_in_scope(sector, cn) else 0.0)
             see_indir_counted = see_indir if indirect_in_scope(sector, cn) else 0.0
             see_indir_info = 0.0 if indirect_in_scope(sector, cn) else see_indir
             dv_dir = dv_ind = None
-            sefa = 0.0 if sector == "Electricity" else float(line.get("sefa") or 0)
+            sefa = 0.0 if sector == "Electricity" else sefa_in
             out["steps"] += [
                 calc.Step("SEE (verified actual)", f"{see_dir} + {'%s' % see_indir if indirect_in_scope(sector, cn) else '0 (indirect out of scope)'}",
                           see, "tCO2e/t").as_dict(),
@@ -162,8 +228,8 @@ def compute_import_line(line: dict, ref: ReferenceData, f: Factors) -> dict:
             price_is_estimate=f.price(imp.year, q) is None,
             cost=(cert.value * price) if price else None,
         )
-    except (CbamError, KeyError, ValueError) as e:
-        out["error"] = str(e)
+    except (CbamError, KeyError, ValueError, TypeError) as e:
+        out["error"] = f"Missing field {e}" if isinstance(e, KeyError) else str(e)
     return out
 
 
@@ -282,6 +348,7 @@ def _precursor_inputs(precs: list[dict], year: int, ref: ReferenceData, f: Facto
             if not up or up.get("error"):
                 raise CbamError(f"The process that makes '{p.get('name')}' has an error or is part of a loop. Fix it first.")
             see_dir, see_indir, sefa = up["see_direct"], up["see_indirect"], good_sefa(up, p.get("cn_code"))
+            row["basis"] = "own"
             row["note"] = "Made in this installation: SEE and SEFA of the upstream process"
             if p.get("bubble"):
                 sefa = 0.0
@@ -289,11 +356,13 @@ def _precursor_inputs(precs: list[dict], year: int, ref: ReferenceData, f: Facto
         elif p.get("is_scrap") or cn.startswith("7204"):  # scrap is not a CBAM good: zero embedded emissions (Guidance 5d, footnote 10); its carbon stays in the mass balance
             see_dir = see_indir = sefa = 0.0
             row["note"] = "Scrap: zero embedded emissions. Carbon in scrap belongs in the mass balance."
-        elif p.get("origin_eu"):  # EU / Annex III origin -> counts as zero (still reported)
+        elif p.get("origin_eu") or is_exempt(p.get("country")):  # EU / Annex III origin -> counts as zero (still reported)
             see_dir = see_indir = sefa = 0.0
             row["note"] = "EU / exempt origin: SEE and SEFA count as zero"
         elif p.get("basis") == "verified":
             see_dir, see_indir, sefa = float(p.get("see_direct") or 0), float(p.get("see_indirect") or 0), float(p.get("sefa") or 0)
+            if min(see_dir, see_indir, sefa) < 0 or max(see_dir, see_indir) > MAX_SEE or sefa > MAX_SEE:
+                raise CbamError(f"Supplier data of '{p.get('name')}': SEE and SEFA must be between 0 and {MAX_SEE:g} tCO2e/t.")
         else:
             hit = lookup_dv(ref, p.get("country") or None, cn, precursor=True)
             mu = f.markup_for(year, psector)
@@ -307,8 +376,9 @@ def _precursor_inputs(precs: list[dict], year: int, ref: ReferenceData, f: Facto
             row.update(default_source=f"{hit.country_table} / {hit.code}", markup=mu, bm_b=bm)
         row.update(see_direct_used=see_dir, see_indirect_used=see_indir, sefa_used=sefa)
         rows.append(row)
-        inputs.append(calc.PrecursorInput(p.get("name", cn), float(p.get("mass_t") or 0), see_dir, see_indir,
-                                          psector in ANNEX_II_SECTORS and not digits(cn).startswith(SINTERED_ORE), sefa, bool(p.get("bubble"))))
+        # A precursor made here carries only the indirect emissions its own SEE counts, so they pass on through every Annex II step.
+        annex_ii = psector in ANNEX_II_SECTORS and not digits(cn).startswith(SINTERED_ORE) and not p.get("internal_from")
+        inputs.append(calc.PrecursorInput(p.get("name", cn), float(p.get("mass_t") or 0), see_dir, see_indir, annex_ii, sefa, bool(p.get("bubble"))))
     _weighted_averages(rows)
     return inputs, rows, warnings
 
@@ -401,8 +471,15 @@ def compute_installation(inst: dict, ref: ReferenceData, f: Factors) -> dict:
     results, done = [], {}
     plant_ef, suppliers = _plant_electricity(inst), plant.supplier_by_consumer(inst)
     for proc in _process_order(inst):
-        if suppliers.get(proc["id"]) in plant_ef and plant.takes_plant_electricity(proc):
-            proc = {**proc, "ef_el": plant_ef[suppliers[proc["id"]]]}
+        plant_note = None
+        if suppliers.get(proc["id"]) in plant_ef:
+            if plant.takes_plant_electricity(proc):
+                proc = {**proc, "ef_el": plant_ef[suppliers[proc["id"]]]}
+            else:
+                typed, linked = float(proc.get("ef_el") or 0), plant_ef[suppliers[proc["id"]]]
+                if abs(typed - linked) > 0.01 * max(linked, 1e-9):
+                    plant_note = (f"This process is linked to a power plant of the installation. That plant gives {linked:.4f} tCO2e/MWh, but the electricity factor used is {typed:.4f}. "
+                                  "Set the electricity input to private supply and leave its factor empty, so the plant factor is used.")
         pr: dict = {"process_id": proc["id"], "name": proc.get("name"), "units": proc.get("units") or "", "cn_code": proc.get("cn_code"),
                     "warnings": [], "error": None}
         try:
@@ -417,6 +494,8 @@ def compute_installation(inst: dict, ref: ReferenceData, f: Factors) -> dict:
             sector = proc.get("sector") or sector_of(ref, cn)
             al = float(proc.get("activity_level_t") or 0)
             pr["warnings"] += list(proc.get("model_warnings") or [])
+            if plant_note:
+                pr["warnings"].append(plant_note)
             streams = [s for s in inst.get("source_streams", []) if s.get("process_id") == proc["id"]]
             dir_em = sum(_stream_emissions(s) for s in streams) + float(proc.get("other_direct_em") or 0)
             pr["warnings"] += _factor_warnings(streams)
@@ -432,6 +511,7 @@ def compute_installation(inst: dict, ref: ReferenceData, f: Factors) -> dict:
             see = calc.specific_embedded_emissions(att.value, indir, al, indirect_in_scope(sector, cn), p_inputs)
             goods = _goods_rows(proc, inst, ref, f, year, see.value, al, p_inputs)
             first = goods[0]
+            pr["warnings"] += [f"{g['cn_code']}: {e}" for g in goods for e in (g.get("table_3_1") or {}).get("errors", [])]
             pr.update(
                 sector=sector, activity_level_t=al, stream_emissions=dir_em, attr_direct=att.value,
                 attr_indirect_monitored=indir, indirect_in_scope=indirect_in_scope(sector, cn), el_mwh=el_mwh,

@@ -53,7 +53,7 @@ export default function CertificatesDashboard() {
     <div className="space-y-5 p-6">
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-3 xl:grid-cols-5">
         <KpiCard label="Obligation" value={<span title={`${p.obligation_whole.toLocaleString("en-GB")} certificates`}>{compactT(p.obligation_whole)}</span>} unit="certificates" icon={<Award size={18} />} accent="purple"
-          delta={<>Net of free allocation · goods exported in {year}</>} />
+          delta={<>Net of free allocation · assumes all run output is exported to the EU in {year}</>} />
         <KpiCard label="Held" value={<span title={p.held.toLocaleString("en-GB")}>{compactT(p.held)}</span>} icon={<ShoppingCart size={18} />} accent="green"
           delta={avgPrice ? <>Avg paid {fmt.eur(avgPrice, 2)}{p.price_hint ? ` vs ${fmt.eur(p.price_hint, 2)} market` : ""}</> : <>No purchases recorded</>} />
         <KpiCard label="Coverage" value={fmt.pct(coverage, 0)} icon={<Gauge size={18} />} accent="blue" bar={coverage}
@@ -107,6 +107,11 @@ export default function CertificatesDashboard() {
                 </div>
               ))}
             </div>
+            {p.to_buy > 0 && (
+              <div className="mt-3 text-xs text-ink-soft" data-testid="certificates-penalty">
+                Penalty if not surrendered by {fmt.date(p.surrender_deadline)}: <b className="text-ink">{fmt.eur(p.penalty_exposure)}</b> ({fmt.eur(p.penalty_per_t, 2)}/t){!p.penalty_indexed && <> – the EUR 100 base without the HICP index. Enter the index in Reference.</>}
+              </div>
+            )}
             {spend > 0 && <div className="mt-3 text-xs text-ink-soft">Spent so far: <b className="text-ink">{fmt.eur(spend)}</b> on {boughtQty.toLocaleString("en-GB")} certificates</div>}
           </div>
         </ChartCard>

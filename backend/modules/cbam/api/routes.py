@@ -14,8 +14,9 @@ from ..core.auth import User, current_user, require_role
 from ..engine.factors import Factors
 from ..engine import ef_resolver, model
 from ..engine.guards import CbamError
-from ..engine.lookups import ROUTE_LABELS, lookup_benchmark, lookup_dv, route_options, sector_of
-from ..engine.pipeline import compute_import_line, compute_installation
+from ..engine.lookups import ROUTE_LABELS, clean_origin, lookup_benchmark, lookup_dv, route_options, sector_of
+from ..engine.periods import FIRST_YEAR
+from ..engine.pipeline import MAX_MASS, actual_values, compute_import_line, compute_installation, steel_category, table_3_1
 from ..engine.projection import project
 from ..engine.status import installation_status, run_status
 from ..reference.loader import OTHER, SECTORS, digits, load_reference
@@ -25,6 +26,7 @@ from ..engine.exposure import certificates_owed
 from ..reference.countries import iso_of
 from .deps import analytics, computed_lines, filter_lines, get_factors, get_grid_ef, save_factors, summarise
 
+SALES_OPEN = date(2027, 2, 1)      # CBAM certificate sales start (Art 20, as amended by Regulation 2025/2083)
 REQUEST_STATUSES = ("Sent", "Opened", "Submitted", "Needs completion", "Verified", "Rejected")
 OPEN_REQ = ("Sent", "Opened", "Submitted", "Needs completion")
 
@@ -152,14 +154,47 @@ LINE_FIELDS = ("cn_code", "description", "country_of_origin", "import_date", "ne
                "carbon_price_paid", "carbon_price", "electricity_ef", "status", "evidence")
 
 
+def _checked_line(d: dict) -> dict:
+    """Validates one import line and returns it with a clean country, date and numbers. Raises CbamError with a message the user can act on."""
+    ref = load_reference()
+    if d.get("basis") not in ("default", "actual"):
+        raise CbamError("Basis must be 'default' or 'actual'")
+    if "net_mass" in d:
+        try:
+            d["net_mass"] = float(str(d["net_mass"]).replace(",", ""))
+        except (TypeError, ValueError) as e:
+            raise CbamError("Net mass must be a number") from e
+        if not 0 < d["net_mass"] <= MAX_MASS:
+            raise CbamError(f"Net mass must be greater than 0 and not more than {MAX_MASS:,.0f}")
+    if d.get("import_date") not in (None, ""):
+        try:
+            imp = date.fromisoformat(str(d["import_date"])[:10])
+        except ValueError as e:
+            raise CbamError("Import date must be a valid date (YYYY-MM-DD)") from e
+        if imp.year < FIRST_YEAR:
+            raise CbamError(f"Goods imported before 1 January {FIRST_YEAR} fall in the transitional period. They carry no certificate obligation, so they are not entered here.")
+        if imp.year > 2100:
+            raise CbamError("Import date is too far in the future")
+        d["import_date"] = imp.isoformat()
+    if d.get("country_of_origin") not in (None, ""):
+        d["country_of_origin"] = clean_origin(ref, str(d["country_of_origin"]).strip())
+    if d["basis"] == "actual":
+        sector = sector_of(ref, d["cn_code"]) if d.get("cn_code") else None
+        see_dir, see_ind, sefa = actual_values(d, sector or "")
+        d.update(see_direct=see_dir, see_indirect=see_ind, sefa=sefa)
+    for k in ("carbon_price_paid", "carbon_price"):
+        if isinstance(d.get(k), (int, float)) and not 0 <= d[k] <= 10_000:
+            raise CbamError(f"{k.replace('_', ' ').capitalize()} must be between 0 and 10,000")
+    return d
+
+
 def _clean_line(body: dict) -> dict:
     d = {k: body.get(k) for k in LINE_FIELDS if k in body}
-    if "net_mass" in d:
-        d["net_mass"] = float(d["net_mass"])
     d.setdefault("basis", "default")
-    if d.get("basis") not in ("default", "actual"):
-        raise HTTPException(422, "basis must be 'default' or 'actual'")
-    return d
+    try:
+        return _checked_line(d)
+    except CbamError as e:
+        raise HTTPException(422, str(e)) from e
 
 
 @router.get("/imports")
@@ -188,7 +223,11 @@ async def delete_import(line_id: str, user: User = Depends(require_role("importe
 
 @router.post("/imports/preview")
 async def preview_line(body: dict, user: User = Depends(current_user)):
-    return compute_import_line(_clean_line(body), load_reference(), await get_factors(user.org_id))
+    try:
+        line = _clean_line(body)
+    except HTTPException as e:
+        return {"error": e.detail, "warnings": [], "steps": []}
+    return compute_import_line(line, load_reference(), await get_factors(user.org_id))
 
 
 UPLOAD_HEADERS = {"cn_code": ("cn", "cn code", "cn_code", "commodity code"), "description": ("description", "goods"),
@@ -258,9 +297,8 @@ async def upload_imports(file: UploadFile = File(...), mapping: str = Form(""), 
         try:
             d = rec["import_date"]
             rec["import_date"] = d.date().isoformat() if hasattr(d, "date") else date.fromisoformat(str(d)[:10]).isoformat()
-            rec["net_mass"] = float(str(rec["net_mass"]).replace(",", ""))
             rec["cn_code"] = str(rec["cn_code"])
-            doc = {"status": "Draft", "basis": "default", **{k: v for k, v in rec.items() if v not in (None, "")}}
+            doc = _checked_line({"status": "Draft", "basis": "default", **{k: v for k, v in rec.items() if v not in (None, "")}})
             if dry_run:
                 c = compute_import_line(doc, ref, f)
                 preview.append({"row": n, **doc, "certificates": c.get("certificates"), "sector": c.get("sector"), "error": c["error"]})
@@ -289,8 +327,15 @@ def _status(doc: dict) -> str:
     return run_status(doc) if doc.get("run_of") else installation_status(doc)
 
 
+def _run_cn_codes(inst: dict, res: dict) -> dict:
+    """A run lists the CN codes of the goods its processes make now, not the list saved when it was created."""
+    if not inst.get("run_of"):
+        return {}
+    return {"cn_codes": sorted({digits(g["cn_code"]) for p in res["processes"] for g in p.get("goods") or [] if g.get("cn_code")})}
+
+
 def _listed(inst: dict, res: dict) -> dict:
-    return {**{k: inst[k] for k in inst if k not in ("source_streams", "precursors")}, "status": _status(inst),
+    return {**{k: inst[k] for k in inst if k not in ("source_streams", "precursors")}, **_run_cn_codes(inst, res), "status": _status(inst),
             "summary": [{k: p.get(k) for k in ("name", "cn_code", "see", "sefa", "net_per_t", "error")} for p in res["processes"] if not p.get("bubbled_into")]}
 
 
@@ -414,7 +459,8 @@ async def change_run_details(run_id: str, body: dict, user: User = Depends(requi
 @router.get("/installations/{inst_id}")
 async def get_installation(inst_id: str, user: User = Depends(current_user)):
     inst = await _calculated(user, _404(await db.get_doc("installations", user.org_id, inst_id)))
-    return {**inst, "status": _status(inst), "results": compute_installation(inst, load_reference(), await get_factors(user.org_id))}
+    res = compute_installation(inst, load_reference(), await get_factors(user.org_id))
+    return {**inst, **_run_cn_codes(inst, res), "status": _status(inst), "results": res}
 
 
 @router.get("/ef/fuels")
@@ -457,7 +503,8 @@ async def update_installation(inst_id: str, body: dict, user: User = Depends(req
     derived = model.derive(merged, await get_grid_ef(user.org_id))
     await ef_resolver.fill_streams(user.org_id, merged.get("country"), derived["source_streams"])
     inst = _404(await db.update_doc("installations", user.org_id, inst_id, {**body, **derived}, user.email))
-    return {**inst, "status": _status(inst), "results": compute_installation(inst, load_reference(), await get_factors(user.org_id))}
+    res = compute_installation(inst, load_reference(), await get_factors(user.org_id))
+    return {**inst, **_run_cn_codes(inst, res), "status": _status(inst), "results": res}
 
 
 @router.delete("/installations/{inst_id}")
@@ -495,12 +542,24 @@ async def add_cert(body: dict, user: User = Depends(require_role("importer"))):
     kind = body.get("kind", "purchase")
     if kind not in ("purchase", "surrender", "repurchase"):
         raise HTTPException(422, "kind must be purchase | surrender | repurchase")
-    qty = int(body.get("quantity", 0))
-    if qty <= 0:
+    try:
+        qty = int(body.get("quantity", 0))
+        price = float(body.get("price") or 0)
+        year = int(body.get("obligation_year", 2026))
+        when = date.fromisoformat(str(body.get("date"))[:10])
+    except (TypeError, ValueError) as e:
+        raise HTTPException(422, "Enter a valid date, quantity, price and obligation year") from e
+    if not 0 < qty <= 1_000_000_000:
         raise HTTPException(422, "quantity must be a positive whole number of certificates")
+    if not 0 <= price <= 1000:
+        raise HTTPException(422, "price must be between 0 and 1,000 EUR per certificate")
+    if not FIRST_YEAR <= year <= 2100:
+        raise HTTPException(422, f"obligation year must be {FIRST_YEAR} or later")
+    if kind == "purchase" and when < SALES_OPEN:
+        raise HTTPException(422, f"CBAM certificates can be bought from {SALES_OPEN.isoformat()}. Use a purchase date on or after that day.")
     return await db.insert_doc("certificates", user.org_id, {
-        "kind": kind, "quantity": qty, "price": float(body.get("price") or 0), "date": body["date"],
-        "obligation_year": int(body.get("obligation_year", 2026)), "note": body.get("note", "")}, user.email)
+        "kind": kind, "quantity": qty, "price": price, "date": when.isoformat(),
+        "obligation_year": year, "note": body.get("note", "")}, user.email)
 
 
 @router.delete("/certificates/{cid}")
@@ -530,8 +589,10 @@ async def position(year: int = 2026, user: User = Depends(current_user)):
     return {"year": year, "holding_rule_applies": year >= 2027, "holding_pct": f.holding_pct, "quarters": quarters,
             "obligation": total, "obligation_whole": need, "held": held, "surrendered": surrendered,
             "to_buy": max(0, need - held - surrendered), "excess": max(0, held + surrendered - need),
+            "penalty_per_t": f.penalty_per_t(year), "penalty_indexed": year in f.penalty_index,
+            "penalty_exposure": max(0, need - held - surrendered) * f.penalty_per_t(year),
             "surrender_deadline": f"{year + 1}-09-30", "repurchase_deadline": f"{year + 1}-10-31",
-            "sales_open": "2027-02-01", "price_hint": f.reference_price(year)}
+            "sales_open": SALES_OPEN.isoformat(), "price_hint": f.reference_price(year)}
 
 
 # ---------------------------------------------------------------- dashboard, declaration, audit
@@ -586,7 +647,10 @@ def _sim_rows(rows: list[dict], force_default: bool, ref, f) -> list[dict]:
         if force_default:
             line["basis"] = "default"
         line["import_date"] = "2026-06-30"  # one reference year; the projection re-prices every later year
-        line["net_mass"] = float(line.get("net_mass") or 0)
+        try:
+            line["net_mass"] = float(line.get("net_mass") or 0)
+        except (TypeError, ValueError) as e:
+            raise HTTPException(422, f"Net mass '{line.get('net_mass')}' is not a number") from e
         out.append({**line, "label": r.get("label") or line.get("cn_code"), "calc": compute_import_line(line, ref, f)})
     return out
 
@@ -607,7 +671,7 @@ async def simulate(body: dict, user: User = Depends(current_user)):
     scenario = _sim_rows(rows, False, ref, f)
     default = _sim_rows(rows, True, ref, f)
     ok = lambda ls: [l for l in ls if not l["calc"]["error"]]
-    proj, proj_def = project(ok(scenario), f, price, pg, vg), project(ok(default), f, price, pg, vg)
+    proj, proj_def = project(ok(scenario), f, price, pg, vg, ref), project(ok(default), f, price, pg, vg, ref)
     for p, d in zip(proj, proj_def):
         p["certificates_default"], p["cost_default"] = d["certificates"], d["cost"]
     return {"rows": [{"label": l["label"], "cn_code": l.get("cn_code"), "country_of_origin": l.get("country_of_origin"),
@@ -692,7 +756,7 @@ async def export_declaration(year: int, fmt: str, user: User = Depends(current_u
     if fmt == "xml":
         xml, check = xml_export.build(org, year, lines, s)
         return Response(xml, media_type="application/xml", headers={
-            "Content-Disposition": f'attachment; filename="CBAM_declaration_{year}{"" if check["valid"] else "_DRAFT"}.xml"',
+            "Content-Disposition": f'attachment; filename="CBAM_declaration_{year}{"" if check["valid"] else "_draft_summary"}.xml"',
             "X-Schema-Status": check["status"]})
     raise HTTPException(404, "Format must be xlsx, pdf, json or xml")
 

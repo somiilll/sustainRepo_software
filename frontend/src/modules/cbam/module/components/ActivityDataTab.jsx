@@ -6,7 +6,7 @@ import { Database, Plus } from "lucide-react";
 import { ActivityPanels } from "./ActivityPanels";
 import { ProcessHeader } from "./ProcessHeader";
 import { ActivityRail } from "./ActivityRail";
-import { entryProgress } from "./activityStatus";
+import { entryProgress, ioCounts } from "./activityStatus";
 import { MASS_UNITS } from "./fuelUnits";
 import { IN_TYPES, OUT_TYPES, UNITS, rowLabel } from "./processIo";
 import { FuelQuantity, QuantityFields } from "./QuantityFields";
@@ -90,7 +90,7 @@ function ActivityData({ doc, upd }) {
     const progress = entryProgress(p, doc);
     const { inputs, outputs } = shownRows(p, doc);
     const ready = inputs.length + outputs.length > 0;
-    return { id: p.id, name: p.name, progress, done: ready && progress.done >= progress.total, subtitle: ready ? `${inputs.length} in · ${outputs.length} out` : "Not configured" };
+    return { id: p.id, name: p.name, progress, done: ready && progress.done >= progress.total, subtitle: ready ? ioCounts(p) : "Not configured" };
   });
   const sharedNav = shared.length ? { subtitle: `${shared.map((g) => g.name).join(", ")} · ${shared.length} input${shared.length === 1 ? "" : "s"}`, done: countFilled(shared, doc) === shared.length } : null;
   const current = selected === "shared" && sharedNav ? "shared" : doc.processes.find((p) => p.id === selected)?.id ?? doc.processes[0].id;

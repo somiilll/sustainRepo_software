@@ -185,7 +185,7 @@ function ResultsContent({ inst, procs, pid }) {
             <tbody>{p.precursors?.map((x, i, all) => (
               <Fragment key={x.id}>
                 <tr><td className="td">{x.name}</td><td className="td tabular-nums">{fmt.n(x.mass_t, 0)}</td><td className="td tabular-nums">{fmt.n(x.see_direct_used, 3)}</td>
-                  <td className="td tabular-nums">{fmt.n(x.sefa_used, 3)}</td><td className="td"><Badge tone={x.basis === "verified" ? "green" : "blue"}>{x.basis === "verified" ? "Verified" : x.default_source ?? "Default"}</Badge></td></tr>
+                  <td className="td tabular-nums">{fmt.n(x.sefa_used, 3)}</td><td className="td"><Badge tone={x.basis === "verified" || x.internal_from ? "green" : "blue"}>{x.basis === "verified" ? "Verified" : x.internal_from ? "Own production (actual)" : x.default_source ?? "Default"}</Badge></td></tr>
                 {x.weighted_average && all.map((y) => y.cn_code).lastIndexOf(x.cn_code) === i && (
                   <tr className="bg-gray-50" data-testid={`precursor-weighted-average-${x.id}`}><td className="td font-semibold">Weighted average · {x.weighted_average.sources} sources</td>
                     <td className="td tabular-nums font-semibold">{fmt.n(x.weighted_average.mass_t, 0)}</td><td className="td tabular-nums font-semibold">{fmt.n(x.weighted_average.see_direct, 3)}</td>

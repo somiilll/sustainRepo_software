@@ -9,12 +9,13 @@ from ..core import db
 from ..core.auth import User, current_user, require_role
 from ..core.config import settings
 from ..core.notifier import Message, get_notifier
+from ..engine import model
 from ..engine.pipeline import compute_installation, good_sefa
 from ..reference.loader import digits, load_reference
 from ..adapters.base import get_adapter
 from ..reports import builders, ec_template as ec_report, mmd
 from .common import DOCX, XLSX, _404, download
-from .deps import get_factors
+from .deps import get_factors, get_grid_ef
 
 router = APIRouter(prefix="/api/cbam")
 public = APIRouter(prefix="/api/cbam/public")
@@ -26,6 +27,7 @@ OPINIONS = ("positive", "positive_with_comments", "negative")
 
 async def _installation(org_id: str, inst_id: str) -> tuple[dict, dict]:
     inst = _404(await db.get_doc("installations", org_id, inst_id))
+    inst = {**inst, "precursors": model.derive(inst, await get_grid_ef(org_id))["precursors"]}      # reports use the precursors as the model builds them now
     return inst, compute_installation(inst, load_reference(), await get_factors(org_id))
 
 

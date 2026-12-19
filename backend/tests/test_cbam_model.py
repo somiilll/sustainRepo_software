@@ -535,3 +535,68 @@ def test_purchased_precursor_can_be_split_between_suppliers():
     assert any("more than 100%" in w for w in over["processes"][0]["model_warnings"])
     one = _eaf_with(i4={**buy, "suppliers": [{**sups[1], "share_pct": 100}]})
     assert [r["mass_t"] for r in one["precursors"] if r["basis"] == "verified"] == [100]
+
+
+def _chain():
+    proc = lambda pid, cn, al, **kw: {"id": pid, "name": pid, "cn_code": cn, "activity_level_t": al, "route": "(C)", "units": "", **kw}      # noqa: E731
+    pre = lambda pid, src, cn, **kw: {"id": f"pre-{pid}", "process_id": pid, "name": src, "cn_code": cn, "mass_t": 100, "internal_from": src, "basis": "own", **kw}      # noqa: E731
+    return {"reporting_year": 2026, "country": "India", "products": [], "source_streams": [],
+            "processes": [proc("sinter", "26011200", 100, el_mwh=100, ef_el=1.0), proc("pig", "72011011", 100), proc("steel", "72071111", 100)],
+            "precursors": [pre("pig", "sinter", "26011200"), pre("steel", "pig", "72011011")]}
+
+
+def test_indirect_emissions_of_sinter_reach_every_annex_ii_step_downstream():
+    res = {r["process_id"]: r for r in compute_installation(_chain(), load_reference(), Factors())["processes"]}
+    assert not any(r["error"] for r in res.values()), [r["error"] for r in res.values()]
+    assert res["sinter"]["see_indirect"] == pytest.approx(1.0)
+    assert res["pig"]["see_indirect"] == pytest.approx(1.0)
+    assert res["steel"]["see_indirect"] == pytest.approx(1.0)
+    assert res["steel"]["precursors"][0]["basis"] == "own"
+
+
+def test_table_3_1_values_are_checked():
+    from modules.cbam.engine.pipeline import table_3_1
+    ok = table_3_1({"mn_pct": 1, "cr_pct": 2, "ni_pct": 3, "other_alloys_pct": 4}, "72071111")
+    assert ok["errors"] == []
+    bad = table_3_1({"mn_pct": 150, "cr_pct": 60, "ni_pct": 50, "scrap_t_per_t": 3}, "72071111")
+    assert len(bad["errors"]) >= 3
+
+
+def test_actual_import_line_needs_see_and_sefa_and_rejects_negative_values():
+    from modules.cbam.engine.pipeline import compute_import_line
+    ref, f = load_reference(), Factors()
+    base = {"cn_code": "72081000", "country_of_origin": "IN", "import_date": "2026-06-30", "net_mass": 100, "basis": "actual"}
+    assert "SEE direct is required" in compute_import_line(base, ref, f)["error"]
+    assert "SEFA is required" in compute_import_line({**base, "see_direct": 2}, ref, f)["error"]
+    assert "between 0 and" in compute_import_line({**base, "see_direct": -1, "sefa": 0}, ref, f)["error"]
+    good = compute_import_line({**base, "see_direct": 2, "sefa": 1.5}, ref, f)
+    assert good["error"] is None and good["certificates"] == pytest.approx(50)
+
+
+def test_country_codes_names_and_exempt_origins():
+    from modules.cbam.engine.guards import CbamError
+    from modules.cbam.engine.lookups import clean_origin, country_table
+    ref = load_reference()
+    assert {clean_origin(ref, x) for x in ("IN", "IND", "india", "India")} == {"India"}
+    assert country_table(ref, "VN") == country_table(ref, "Vietnam")
+    for bad in ("XX", "DE", "Norway"):
+        with pytest.raises(CbamError):
+            clean_origin(ref, bad)
+
+
+def test_default_benchmark_band_follows_the_year_of_each_projection_step():
+    from modules.cbam.engine.pipeline import compute_import_line
+    from modules.cbam.engine.projection import project
+    ref, f = load_reference(), Factors()
+    c = compute_import_line({"cn_code": "25233000", "country_of_origin": "IN", "import_date": "2026-06-30", "net_mass": 100, "basis": "default"}, ref, f)
+    line = [{"calc": c, "net_mass": 100, "basis": "default"}]
+    new, old = project(line, f, ref=ref), project(line, f)
+    assert new[0]["certificates"] == pytest.approx(old[0]["certificates"]) and new[2]["certificates"] > old[2]["certificates"]
+
+
+def test_partly_used_good_counts_only_the_quantity_used_outside_the_route():
+    from modules.cbam.engine.exposure import leaving_quantity
+    inst = {"processes": [{"inputs": [{"product_id": "x"}]}]}
+    assert leaving_quantity({"product_id": "x", "type": "intermediate_product", "use_scope": "partial", "outside_quantity": 930}, inst, 1330) == 930
+    assert leaving_quantity({"product_id": "x", "type": "intermediate_product"}, inst, 1330) == 0
+    assert leaving_quantity({"product_id": "y", "type": "final_product"}, inst, 500) == 500

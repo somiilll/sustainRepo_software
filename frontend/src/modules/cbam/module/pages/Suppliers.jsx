@@ -212,8 +212,9 @@ function NewRequest({ onClose, onDone }) {
   const [cns, setCns] = useState([]);
   const [sel, setSel] = useState([]);
   const cand = (lines.data ?? []).filter((l) => l.supplier_id === f.supplier_id && l.basis === "default");
+  const year = Number(f.reporting_year ?? cand.find((l) => sel.includes(l.id))?.calc?.reporting_year ?? Math.max(2026, new Date().getFullYear()));
   const m = useMutation({
-    mutationFn: () => api.post("/supplier-requests", { ...f, import_line_ids: sel, cn_codes: [...new Set([...cns.map(fmtCn), ...cand.filter((l) => sel.includes(l.id)).map((l) => l.cn_code)])], reporting_year: 2026 }),
+    mutationFn: () => api.post("/supplier-requests", { ...f, import_line_ids: sel, cn_codes: [...new Set([...cns.map(fmtCn), ...cand.filter((l) => sel.includes(l.id)).map((l) => l.cn_code)])], reporting_year: year }),
     onSuccess: onDone,
   });
   return (
@@ -223,6 +224,10 @@ function NewRequest({ onClose, onDone }) {
           <Field label="Supplier" required icon={<Truck size={15} />}><select className="input" value={f.supplier_id} onChange={(e) => { setF({ ...f, supplier_id: e.target.value }); setSel([]); }}>
             <option value="">Select supplier</option>{sups.data?.map((s) => <option key={s.id} value={s.id}>{s.name}{s.country ? ` (${s.country})` : ""}</option>)}</select></Field>
           <Field label="Due date" hint="Empty = workflow default" icon={<CalendarDays size={15} />}><input type="date" className="input" value={f.due_date} onChange={(e) => setF({ ...f, due_date: e.target.value })} /></Field>
+          <Field label="Reporting year" required hint="The year the supplier reports its emissions for" icon={<CalendarDays size={15} />}>
+            <select className="input" value={year} onChange={(e) => setF({ ...f, reporting_year: Number(e.target.value) })} data-testid="request-reporting-year">
+              {Array.from({ length: 9 }, (_, k) => 2026 + k).map((y) => <option key={y} value={y}>{y}</option>)}
+            </select></Field>
           <div className="col-span-2"><Field label="CN codes of the goods this supplier provides" required hint="The supplier will report emissions data for these goods">
             <CnSelect multiple value={cns} onChange={setCns} testid="request-cn-codes" /></Field></div>
           <div className="col-span-2"><Field label="Additional note (optional)"><textarea className="input h-20" value={f.message} onChange={(e) => setF({ ...f, message: e.target.value })} /></Field></div>

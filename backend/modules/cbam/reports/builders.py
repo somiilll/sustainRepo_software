@@ -10,6 +10,7 @@ from reportlab.lib.units import mm
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 from ..reference.loader import load_reference
+from .mmd import BASIS_LABEL
 
 GREEN = "14532D"
 MINT = "DCFCE7"
@@ -166,7 +167,7 @@ def operator_report_xlsx(inst: dict, res: dict) -> bytes:
     for p in res["processes"]:
         for q in p.get("precursors", []):
             rows.append([p["name"], q.get("name"), q.get("cn_code"), q.get("supplier", ""), q.get("country", ""), q.get("mass_t"),
-                         q.get("basis"), q.get("see_direct_used"), q.get("see_indirect_used"), q.get("sefa_used"), q.get("default_source", "")])
+                         BASIS_LABEL.get(q.get("basis"), q.get("basis")), q.get("see_direct_used"), q.get("see_indirect_used"), q.get("sefa_used"), q.get("default_source", "")])
     _ws_table(ws3, ["Process", "Precursor", "CN", "Supplier", "Country", "Mass consumed (t)", "Basis", "SEE dir", "SEE indir", "SEFA", "Default source"], rows)
     ws4 = wb.create_sheet("Calculation trace")
     trows = []

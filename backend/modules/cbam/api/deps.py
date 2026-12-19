@@ -193,7 +193,7 @@ def summarise(lines: list[dict], f: Factors, year: int) -> dict:
         basis_split[l.get("basis", "default")] += c["embedded"]
     certs = tot("certificates")
     # Phase-in projection: same lines and SEE, factor (and default mark-up) of each future year.
-    projection = project(ok, f)
+    projection = project(ok, f, ref=load_reference())
     return {
         "year": year, "lines": len(lines), "lines_with_errors": len(lines) - len(ok),
         "net_mass": all_mass, "deminimis_mass": mass_dm,
@@ -201,7 +201,8 @@ def summarise(lines: list[dict], f: Factors, year: int) -> dict:
         "embedded": tot("embedded"), "faa": tot("faa"), "cp_deduction": tot("cp_deduction"),
         "certificates": certs, "certificates_whole": int(-(-certs // 1)), "cost": tot("cost"),
         "avg_cost_per_t": (tot("cost") / all_mass) if all_mass else 0,
-        "penalty_exposure": int(-(-certs // 1)) * f.penalty_eur_per_t,
+        "penalty_per_t": f.penalty_per_t(year), "penalty_indexed": year in f.penalty_index,
+        "penalty_exposure": int(-(-certs // 1)) * f.penalty_per_t(year),
         "actual_coverage": (actual_mass / all_mass) if all_mass else 0,
         "by_quarter": [{"quarter": k, **v} for k, v in sorted(by_q.items())],
         "by_sector": [{"sector": k, **v} for k, v in by_sector.items()],

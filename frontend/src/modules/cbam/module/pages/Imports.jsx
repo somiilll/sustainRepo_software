@@ -154,13 +154,12 @@ function LineForm({ line, onClose, onSaved }) {
         <div className="grid grid-cols-3 gap-4">
           <Field label="CN code" required icon={<Hash size={15} />} hint="8-digit CN, e.g. 7208 51 20"><input className="input" value={f.cn_code} onChange={set("cn_code")} /></Field>
           <Field label="Description"><input className="input" value={f.description} onChange={set("description")} /></Field>
-          <Field label="Country of origin" required icon={<Globe2 size={15} />}>
-            <select className="input" value={f.country_of_origin} onChange={set("country_of_origin")}>
-              {(countries.data?.countries ?? [f.country_of_origin]).map((c) => <option key={c}>{c}</option>)}
-            </select>
+          <Field label="Country of origin" required icon={<Globe2 size={15} />} hint="Country name or ISO code, e.g. India or IN">
+            <input className="input" list="import-countries" value={f.country_of_origin} onChange={set("country_of_origin")} data-testid="import-country" />
+            <datalist id="import-countries">{(countries.data?.countries ?? []).map((c) => <option key={c} value={c} />)}</datalist>
           </Field>
-          <Field label="Import date" required icon={<CalendarDays size={15} />}><input type="date" className="input" value={f.import_date} onChange={set("import_date")} /></Field>
-          <Field label="Net mass (t)" required hint="MWh for electricity"><input type="number" step="any" className="input" value={f.net_mass} onChange={set("net_mass")} /></Field>
+          <Field label="Import date" required icon={<CalendarDays size={15} />}><input type="date" className="input" min="2026-01-01" value={f.import_date} onChange={set("import_date")} /></Field>
+          <Field label="Net mass (t)" required hint="MWh for electricity"><input type="number" step="any" min={0} max={50000000} className="input" value={f.net_mass} onChange={set("net_mass")} /></Field>
           <Field label="Customs reference (MRN)"><input className="input" value={f.customs_ref} onChange={set("customs_ref")} /></Field>
           <Field label="Supplier (SustainRepo)">
             <select className="input" value={f.supplier_id} onChange={set("supplier_id")}>
@@ -183,9 +182,9 @@ function LineForm({ line, onClose, onSaved }) {
         subtitle={actual ? "Copy from the operator's verified emissions report. SEFA = Column A benchmark + precursors." : "Taken automatically from Impl. Reg. 2025/2621 (corr. 2026/1740) with the year's mark-up and the Column B benchmark."}>
         {actual ? (
           <div className="grid grid-cols-3 gap-4">
-            <Field label="SEE direct (tCO₂e/t)" required><input type="number" step="any" className="input" value={f.see_direct} onChange={set("see_direct")} /></Field>
-            <Field label="SEE indirect (tCO₂e/t)" hint="Counted for cement & fertilisers only"><input type="number" step="any" className="input" value={f.see_indirect} onChange={set("see_indirect")} /></Field>
-            <Field label="SEFA (tCO₂e/t)" required><input type="number" step="any" className="input" value={f.sefa} onChange={set("sefa")} /></Field>
+            <Field label="SEE direct (tCO₂e/t)" required><input type="number" step="any" min={0} max={100} className="input" value={f.see_direct} onChange={set("see_direct")} /></Field>
+            <Field label="SEE indirect (tCO₂e/t)" hint="Counted for cement & fertilisers only"><input type="number" step="any" min={0} max={100} className="input" value={f.see_indirect} onChange={set("see_indirect")} /></Field>
+            <Field label="SEFA (tCO₂e/t)" required><input type="number" step="any" min={0} max={100} className="input" value={f.sefa} onChange={set("sefa")} /></Field>
             <Field label="Production date (evidence)" hint="Only from 2027 imports; never before 2026"><input type="date" className="input" value={f.production_date} onChange={set("production_date")} /></Field>
             <Field label="Verification report"><input className="input" placeholder="file name / reference" value={f.evidence} onChange={set("evidence")} /></Field>
             <div className="col-span-3 border-t border-line pt-4">

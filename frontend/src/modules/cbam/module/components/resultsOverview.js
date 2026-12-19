@@ -1,8 +1,11 @@
 const GOODS = ["intermediate_product", "precursor_product", "final_product"];
 
-/** A good leaves the route when it is final, partly used outside, or no process of the route takes it as an input. */
-const leavesRoute = (o, doc) => o.type === "final_product" || o.use_scope === "partial"
-  || !doc.processes.some((q) => (q.inputs ?? []).some((i) => i.product_id === o.product_id));
+/** Tonnes of a made good that leave the route. Final goods and goods no process uses leave in full. A partly used good leaves as the quantity used outside. */
+const leavingQty = (o, doc, made) => {
+  if (o.use_scope === "partial" && o.type !== "final_product") return Math.min(Math.max(Number(o.outside_quantity) || 0, 0), made);
+  const used = doc.processes.some((q) => (q.inputs ?? []).some((i) => i.product_id === o.product_id));
+  return o.type === "final_product" || !used ? made : 0;
+};
 
 const weighted = (rows, key) => {
   const mass = rows.reduce((a, r) => a + r.quantity, 0);
@@ -23,13 +26,15 @@ export function processRows(results) {
 
 /** Every good that leaves the route, with its SEE, SEFA and the embedded emissions it carries. */
 export function goodsRows(inst) {
-  const rows = (inst.results?.processes ?? []).filter((p) => !p.utility && !p.error).flatMap((p) => {
+  return (inst.results?.processes ?? []).filter((p) => !p.utility && !p.error).flatMap((p) => {
     const outputs = inst.processes.find((q) => q.id === p.process_id)?.outputs ?? [];
-    return (p.goods ?? []).filter((g) => g.quantity > 0 && outputs.some((o) => o.product_id === g.product_id && GOODS.includes(o.type) && leavesRoute(o, inst)))
-      .map((g) => ({ id: `${p.process_id}-${g.product_id}`, name: g.name, cn: g.cn_code, process: p.name, quantity: g.quantity,
-        seeDirect: p.see_direct ?? 0, seeIndirect: p.see_indirect ?? 0, see: p.see ?? 0, sefa: g.sefa ?? 0, net: g.net_per_t ?? 0, embedded: g.quantity * (p.see ?? 0) }));
+    return (p.goods ?? []).flatMap((g) => {
+      const out = outputs.find((o) => o.product_id === g.product_id && GOODS.includes(o.type));
+      const quantity = out && g.quantity > 0 ? leavingQty(out, inst, g.quantity) : 0;
+      return quantity > 0 ? [{ id: `${p.process_id}-${g.product_id}`, name: g.name, cn: g.cn_code, process: p.name, quantity, made: g.quantity,
+        seeDirect: p.see_direct ?? 0, seeIndirect: p.see_indirect ?? 0, see: p.see ?? 0, sefa: g.sefa ?? 0, net: g.net_per_t ?? 0, embedded: quantity * (p.see ?? 0) }] : [];
+    });
   });
-  return rows;
 }
 
 /** Totals for the installation: own emissions counted once, and the averages of the goods that leave, weighted by tonnes. */

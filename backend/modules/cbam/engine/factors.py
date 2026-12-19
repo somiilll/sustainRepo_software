@@ -18,7 +18,8 @@ class Factors:
     prices: dict[str, float] = field(default_factory=lambda: {"2026-Q1": 75.36, "2026-Q2": 75.28, "2026-Q3": 82.32})
     deminimis_t: float = 50.0
     holding_pct: float = 0.50
-    penalty_eur_per_t: float = 100.0
+    penalty_eur_per_t: float = 100.0      # base amount of Art 26 CBAM / Art 16(3) ETS Directive: EUR 100 per t, raised by the EU consumer price index (HICP)
+    penalty_index: dict[int, float] = field(default_factory=dict)      # index by import year, from Eurostat. Empty = not entered yet
 
     def validate(self) -> "Factors":
         for name in ("cbam_factor", "cscf", "markup"):
@@ -26,6 +27,8 @@ class Factors:
                 require_fraction(f"{name}[{y}]", v)
         require_fraction("markup_fertilisers", self.markup_fertilisers)
         require_fraction("holding_pct", self.holding_pct)
+        if self.penalty_eur_per_t < 0 or any(not 0.5 <= v <= 5 for v in self.penalty_index.values()):
+            raise CbamError("Penalty base must be 0 or more. The penalty index is a factor between 0.5 and 5 (1.45 = 45 % above the base).")
         return self
 
     def factor(self, year: int) -> float:
@@ -40,6 +43,9 @@ class Factors:
         if sector == "Fertilisers":
             return self.markup_fertilisers
         return self.markup.get(min(max(year, 2026), 2028), 0.30)
+
+    def penalty_per_t(self, year: int) -> float:
+        return self.penalty_eur_per_t * self.penalty_index.get(year, 1.0)
 
     def price(self, year: int, quarter: int) -> float | None:
         return self.prices.get(f"{year}-Q{quarter}")
@@ -58,7 +64,7 @@ class Factors:
                 "markup": {str(k): v for k, v in self.markup.items()},
                 "markup_fertilisers": self.markup_fertilisers, "prices": self.prices,
                 "deminimis_t": self.deminimis_t, "holding_pct": self.holding_pct,
-                "penalty_eur_per_t": self.penalty_eur_per_t}
+                "penalty_eur_per_t": self.penalty_eur_per_t, "penalty_index": {str(k): v for k, v in self.penalty_index.items()}}
 
     @classmethod
     def from_dict(cls, d: dict | None) -> "Factors":
@@ -73,4 +79,5 @@ class Factors:
         f.deminimis_t = float(d.get("deminimis_t", f.deminimis_t))
         f.holding_pct = float(d.get("holding_pct", f.holding_pct))
         f.penalty_eur_per_t = float(d.get("penalty_eur_per_t", f.penalty_eur_per_t))
+        f.penalty_index = {int(k): float(v) for k, v in (d.get("penalty_index") or {}).items() if v not in (None, "")}
         return f.validate()

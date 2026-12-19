@@ -184,6 +184,7 @@ def _precursor(proc_id: str, i: dict, products: dict, producer: dict, warns: lis
     made_here = not sources or any(x.startswith("self") for x in sources)
     if made_here and producer.get(prod["id"]) not in (None, proc_id):
         row["internal_from"] = producer[prod["id"]]
+        row["basis"] = "own"
     elif bought and i.get("data_basis") == "verified":
         row.update(basis="verified", see_direct=_num(i.get("see_direct")), see_indirect=_num(i.get("see_indirect")), sefa=_num(i.get("sefa")))
         return _supplier_rows(row, i, warns) or [row]

@@ -51,8 +51,56 @@ def _key(name: str) -> str:
 
 _INDEX = {_key(k): v for k, v in _COUNTRIES.items()}
 
+_ISO2 = {"ALB": "AL", "DZA": "DZ", "AGO": "AO", "ARG": "AR", "ARM": "AM", "AUS": "AU", "AZE": "AZ", "BHR": "BH", "BGD": "BD", "BLR": "BY",
+         "BEN": "BJ", "BOL": "BO", "BIH": "BA", "BRA": "BR", "BRN": "BN", "KHM": "KH", "CMR": "CM", "CAN": "CA", "CHL": "CL", "CHN": "CN",
+         "COL": "CO", "COG": "CG", "COD": "CD", "CRI": "CR", "CUB": "CU", "CUW": "CW", "DOM": "DO", "ECU": "EC", "EGY": "EG", "SLV": "SV",
+         "GNQ": "GQ", "ERI": "ER", "SWZ": "SZ", "ETH": "ET", "GAB": "GA", "GEO": "GE", "GHA": "GH", "GTM": "GT", "HTI": "HT", "HND": "HN",
+         "HKG": "HK", "IND": "IN", "IDN": "ID", "IRN": "IR", "IRQ": "IQ", "ISR": "IL", "CIV": "CI", "JAM": "JM", "JPN": "JP", "JOR": "JO",
+         "KAZ": "KZ", "KEN": "KE", "XKX": "XK", "KWT": "KW", "KGZ": "KG", "LAO": "LA", "LBN": "LB", "LBR": "LR", "LBY": "LY", "MDG": "MG",
+         "MYS": "MY", "MLI": "ML", "MRT": "MR", "MUS": "MU", "MEX": "MX", "MDA": "MD", "MNG": "MN", "MNE": "ME", "MAR": "MA", "MOZ": "MZ",
+         "MMR": "MM", "NAM": "NA", "NPL": "NP", "NCL": "NC", "NZL": "NZ", "NIC": "NI", "NER": "NE", "NGA": "NG", "PRK": "KP", "MKD": "MK",
+         "OMN": "OM", "PAK": "PK", "PAN": "PA", "PNG": "PG", "PRY": "PY", "PER": "PE", "PHL": "PH", "QAT": "QA", "RUS": "RU", "RWA": "RW",
+         "SAU": "SA", "SEN": "SN", "SRB": "RS", "SLE": "SL", "SGP": "SG", "ZAF": "ZA", "KOR": "KR", "LKA": "LK", "SDN": "SD", "SUR": "SR",
+         "SYR": "SY", "TWN": "TW", "TJK": "TJ", "TZA": "TZ", "THA": "TH", "TGO": "TG", "TTO": "TT", "TUN": "TN", "TUR": "TR", "TKM": "TM",
+         "UGA": "UG", "UKR": "UA", "ARE": "AE", "GBR": "GB", "USA": "US", "URY": "UY", "UZB": "UZ", "VEN": "VE", "VNM": "VN", "YEM": "YE",
+         "ZMB": "ZM", "ZWE": "ZW"}
+
+# Origins with no CBAM obligation: the 27 EU member states and the Annex III countries (Regulation 2023/956): IS, LI, NO, CH.
+_EXEMPT = {
+    "Austria": ("AT", "AUT"), "Belgium": ("BE", "BEL"), "Bulgaria": ("BG", "BGR"), "Croatia": ("HR", "HRV"), "Cyprus": ("CY", "CYP"),
+    "Czechia": ("CZ", "CZE"), "Czech Republic": ("CZ", "CZE"), "Denmark": ("DK", "DNK"), "Estonia": ("EE", "EST"), "Finland": ("FI", "FIN"),
+    "France": ("FR", "FRA"), "Germany": ("DE", "DEU"), "Greece": ("GR", "GRC"), "Hungary": ("HU", "HUN"), "Ireland": ("IE", "IRL"),
+    "Italy": ("IT", "ITA"), "Latvia": ("LV", "LVA"), "Lithuania": ("LT", "LTU"), "Luxembourg": ("LU", "LUX"), "Malta": ("MT", "MLT"),
+    "Netherlands": ("NL", "NLD"), "Poland": ("PL", "POL"), "Portugal": ("PT", "PRT"), "Romania": ("RO", "ROU"), "Slovakia": ("SK", "SVK"),
+    "Slovenia": ("SI", "SVN"), "Spain": ("ES", "ESP"), "Sweden": ("SE", "SWE"), "European Union": ("EU", "EUU"),
+    "Iceland": ("IS", "ISL"), "Liechtenstein": ("LI", "LIE"), "Norway": ("NO", "NOR"), "Switzerland": ("CH", "CHE"),
+}
+_EXEMPT_INDEX = {_key(k): k for k in _EXEMPT} | {v[0].lower(): k for k, v in _EXEMPT.items() if k != "Czech Republic"} | {v[1].lower(): k for k, v in _EXEMPT.items() if k != "Czech Republic"}
+_BY_CODE = {}
+for _name, (_num, _iso3) in _COUNTRIES.items():
+    _BY_CODE.setdefault(_iso3.lower(), _name)
+    if _iso3 in _ISO2:
+        _BY_CODE.setdefault(_ISO2[_iso3].lower(), _name)
+
 
 def iso_of(name: str | None) -> dict:
     """{"iso_num": "356", "iso3": "IND"} or empty strings when unknown."""
-    hit = _INDEX.get(_key(name or ""))
+    k = _key(name or "")
+    hit = _INDEX.get(k) or (_COUNTRIES.get(_BY_CODE[k]) if k in _BY_CODE else None)
     return {"iso_num": hit[0], "iso3": hit[1]} if hit else {"iso_num": "", "iso3": ""}
+
+
+def resolve_country(raw: str | None) -> dict:
+    """Country name, ISO alpha-2 or ISO alpha-3 -> {"name", "iso3", "iso2", "exempt"}. `name` is empty when the origin is not recognised."""
+    k = _key(str(raw or ""))
+    if k in _EXEMPT_INDEX:
+        n = _EXEMPT_INDEX[k]
+        return {"name": n, "iso3": _EXEMPT[n][1], "iso2": _EXEMPT[n][0], "exempt": True}
+    if k in _INDEX:
+        name = next(n for n in _COUNTRIES if _key(n) == k)
+    elif k in _BY_CODE:
+        name = _BY_CODE[k]
+    else:
+        return {"name": "", "iso3": "", "iso2": "", "exempt": False}
+    iso3 = _COUNTRIES[name][1]
+    return {"name": name, "iso3": iso3, "iso2": _ISO2.get(iso3, ""), "exempt": False}

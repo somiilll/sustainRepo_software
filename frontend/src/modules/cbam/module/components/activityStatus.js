@@ -6,6 +6,9 @@ const GOODS = ["intermediate_product", "precursor_product", "final_product"];
 const filled = (v) => v !== "" && v != null;
 const isMass = (io) => unitsOf(io.type) === QTY_UNITS.mass;
 
+/** The number of inputs and outputs of a process, counted the same way in Configure data and Activity Data. */
+export const ioCounts = (p) => `${(p.inputs ?? []).length} in · ${(p.outputs ?? []).length} out`;
+
 /** The inputs and outputs of a process that are asked for in Activity Data. */
 export const shownRows = (p, doc) => ({
   inputs: (p.inputs ?? []).filter((io) => !isDerivedInput(io, doc.processes) && !isSharedInput(io)),

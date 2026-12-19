@@ -2,7 +2,7 @@
 import re
 from dataclasses import dataclass
 
-from ..reference.countries import iso_of
+from ..reference.countries import iso_of, resolve_country
 from ..reference.loader import ANNEX_IV, OTHER, BMOption, ReferenceData, digits
 from .guards import CbamError
 
@@ -54,16 +54,29 @@ def sector_of(ref: ReferenceData, cn) -> str | None:
     return hit.sector if hit else None
 
 
-def country_table(ref: ReferenceData, country: str | None) -> str | None:
-    """EC table name for an origin as typed in customs data ('Vietnam' -> 'Viet Nam', 'Turkey' -> 'Türkiye')."""
-    if not country:
-        return None
+def is_exempt(country: str | None) -> bool:
+    """An EU member state or an Annex III country (IS, LI, NO, CH): goods from there carry no CBAM obligation."""
+    return resolve_country(country)["exempt"] if country else False
+
+
+def clean_origin(ref: ReferenceData, country: str | None) -> str:
+    """The origin as the EC tables name it. Accepts a name, an ISO alpha-2 or an ISO alpha-3 code. An unknown or exempt origin is an error."""
+    if not country or str(country).strip() in ("", "-"):
+        return ""
     if country in ref.dv:
         return country
-    iso = iso_of(country)["iso3"]
-    if not iso:
-        return None
-    return next((t for t in ref.dv if iso_of(t)["iso3"] == iso), None)
+    c = resolve_country(country)
+    if not c["name"]:
+        raise CbamError(f"Country of origin '{country}' is not recognised. Use the country name or its ISO code, for example India or IN.")
+    if c["exempt"]:
+        raise CbamError(f"{c['name']} is an EU member state or an Annex III country. Goods from there carry no CBAM obligation.")
+    return next((t for t in ref.dv if iso_of(t)["iso3"] == c["iso3"]), c["name"])
+
+
+def country_table(ref: ReferenceData, country: str | None) -> str | None:
+    """EC table name for an origin as typed in customs data ('Vietnam' -> 'Viet Nam', 'IN' -> 'India'). A country without its own table uses 'Other countries'."""
+    name = clean_origin(ref, country)
+    return name if name in ref.dv else None
 
 
 def lookup_dv(ref: ReferenceData, country: str | None, cn, precursor: bool = False) -> DVHit:

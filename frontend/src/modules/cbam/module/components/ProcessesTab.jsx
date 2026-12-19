@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { ArrowDown, Plus, Trash2, Workflow } from "lucide-react";
+import { ArrowDown, Plus, Trash2, Undo2, Workflow } from "lucide-react";
 import { uid } from "../ids";
-import { Empty } from "../../ui";
+import { Empty, Modal } from "../../ui";
 import { CARD, CheckList, SidePanel } from "./InstallationUi";
 import { ProcessIoRow } from "./ProcessIoRow";
 import { IN_TYPES, OUT_TYPES, PRODUCT_KIND, newRow, rowLabel } from "./processIo";
@@ -86,7 +86,24 @@ function processChecks(doc, proc) {
   ];
 }
 
+function DeleteProcess({ proc, route, onCancel, onConfirm }) {
+  const rows = (proc.inputs ?? []).length + (proc.outputs ?? []).length;
+  return (
+    <Modal title="Delete this process?" wide={false} onClose={onCancel}>
+      <p className="text-sm text-slate-600" data-testid="process-delete-message">
+        {proc.name || "This process"} and its {rows} input and output row(s), with the quantities entered for them, will be removed.
+        {route ? ` It is part of ${route.name}.` : ""} You can undo this right after, until you leave this page.
+      </p>
+      <div className="flex justify-end gap-3">
+        <button className="btn-outline rounded-xl" onClick={onCancel} data-testid="process-delete-cancel">Cancel</button>
+        <button className="rounded-xl bg-red-600 px-5 py-2 text-sm font-medium text-white hover:bg-red-700" onClick={onConfirm} data-testid="process-delete-confirm">Delete process</button>
+      </div>
+    </Modal>
+  );
+}
+
 function Editor({ proc, index, doc, onChange, onDelete, onAddProduct }) {
+  const [confirm, setConfirm] = useState(false);
   return (
     <div className="space-y-5">
       <section className={`${CARD} flex items-center gap-4 p-6`}>
@@ -94,8 +111,9 @@ function Editor({ proc, index, doc, onChange, onDelete, onAddProduct }) {
         <div className="min-w-0 flex-1">
           <input className="w-full bg-transparent text-xl font-semibold text-slate-900 outline-none" value={proc.name} onChange={(e) => onChange({ name: e.target.value })} data-testid={`process-name-${index}`} />
         </div>
-        <button className="flex items-center gap-2 rounded-lg px-3 py-2 font-medium text-red-600 transition-colors hover:bg-red-50" aria-label="Delete process" onClick={onDelete} data-testid={`process-delete-${index}`}><Trash2 size={16} />Delete</button>
+        <button className="rounded-lg p-2.5 text-slate-400 transition-colors hover:bg-red-50 hover:text-red-600" aria-label="Delete process" title="Delete process" onClick={() => setConfirm(true)} data-testid={`process-delete-${index}`}><Trash2 size={18} /></button>
       </section>
+      {confirm && <DeleteProcess proc={proc} route={routesOf(doc).find((r) => r.nodes.some((n) => n.process_id === proc.id))} onCancel={() => setConfirm(false)} onConfirm={() => { setConfirm(false); onDelete(); }} />}
       <section className={`${CARD} p-6`}>
         <div className="mb-3 flex items-center gap-3"><span className="font-semibold text-slate-900">Physical units</span><span className="rounded-full bg-slate-100 px-3 py-0.5 text-xs text-slate-500">Optional</span></div>
         <input className="input" value={proc.units ?? ""} placeholder="e.g. hot rolling, cold rolling, rail mill" onChange={(e) => onChange({ units: e.target.value })} data-testid={`process-units-${index}`} />
@@ -109,6 +127,7 @@ function Editor({ proc, index, doc, onChange, onDelete, onAddProduct }) {
 export function ProcessesTab({ doc, upd, setTab }) {
   const [name, setName] = useState("");
   const [picked, setPicked] = useState(0);
+  const [undo, setUndo] = useState(null);
   const sel = Math.min(picked, doc.processes.length - 1);
   const proc = doc.processes[sel];
   const setProc = (id, patch) => upd({ processes: doc.processes.map((p) => (p.id === id ? { ...p, ...patch } : p)) });
@@ -119,6 +138,14 @@ export function ProcessesTab({ doc, upd, setTab }) {
     setName("");
   };
   return (
+    <>
+    {undo && (
+      <div className="mb-4 flex items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900" data-testid="process-undo-bar">
+        <span className="min-w-0 flex-1 truncate">Deleted {undo.name || "the process"}.</span>
+        <button className="inline-flex items-center gap-1.5 font-semibold underline" onClick={() => { upd({ processes: undo.processes }); setUndo(null); }} data-testid="process-undo"><Undo2 size={14} />Undo</button>
+        <button className="text-amber-700 hover:text-amber-900" onClick={() => setUndo(null)} aria-label="Dismiss" data-testid="process-undo-dismiss">✕</button>
+      </div>
+    )}
     <div className="grid items-start gap-6 xl:grid-cols-[18.5rem_minmax(0,1fr)_16rem]">
       <div className="flex flex-col gap-5">
         <Rail doc={doc} sel={sel} setSel={setPicked} name={name} setName={setName} add={add} />
@@ -129,10 +156,11 @@ export function ProcessesTab({ doc, upd, setTab }) {
         : (
           <>
             <Editor proc={proc} index={sel} doc={doc} onChange={(patch) => setProc(proc.id, patch)} onAddProduct={() => setTab("Products")}
-              onDelete={() => upd({ processes: doc.processes.filter((x) => x.id !== proc.id) })} />
+              onDelete={() => { setUndo({ processes: doc.processes, name: proc.name }); upd({ processes: doc.processes.filter((x) => x.id !== proc.id) }); }} />
             <FlowPanel proc={proc} products={doc.products} />
           </>
         )}
     </div>
+    </>
   );
 }
