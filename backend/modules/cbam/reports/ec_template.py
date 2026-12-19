@@ -35,11 +35,43 @@ def fill_inst_data(ws, inst: dict, org: dict, facility: dict, verification: dict
     })
 
 
+KIND = {"combustion": "Combustion", "process": "Process emissions", "mass_balance": "Mass Balance"}
+TO_T = {"t": 1.0, "kg": 1e-3, "g": 1e-6, "1000Nm3": None, "Nm3": None}
+
+
+def _merged_streams(streams: list[dict]) -> list[dict]:
+    """The template lists each source stream once for the installation, so the same stream used by several processes is added up."""
+    merged: dict[tuple, dict] = {}
+    for s in streams:
+        qty = sum(float(m.get("qty") or 0) for m in s.get("months") or [])
+        factor = TO_T.get(s.get("unit"), 1.0) if s.get("unit") in ("t", "kg", "g") else None
+        if factor is None and s.get("unit") in ("Nm3", "1000Nm3"):
+            unit, factor = "1000Nm3", (1e-3 if s["unit"] == "Nm3" else 1.0)
+        else:
+            unit = "t"
+        if factor is None or not qty:
+            continue
+        key = (s.get("name"), s.get("kind"), s.get("carbon_content"), s.get("ncv"), s.get("ef"), unit)
+        row = merged.setdefault(key, {**s, "qty_total": 0.0, "unit_out": unit})
+        row["qty_total"] += qty * factor
+    return list(merged.values())
+
+
+def fill_source_streams(ws, streams: list[dict]) -> None:
+    """Sheet B_EmInst, section 1(a): calculation-based source streams, first row 17."""
+    for n, s in enumerate(_merged_streams(streams)[:75]):
+        r = 17 + n
+        _put(ws, {f"D{r}": KIND.get(s.get("kind")), f"E{r}": s.get("name"), f"F{r}": round(s["qty_total"], 6), f"G{r}": s["unit_out"],
+                  f"H{r}": s.get("ncv"), f"J{r}": s.get("ef"), f"K{r}": "tCO2/TJ" if s.get("ef") else None,
+                  f"L{r}": s.get("carbon_content"), f"R{r}": round((s.get("biomass_fraction") or 0) * 100, 6)})
+
+
 def build(inst: dict, org: dict, facility: dict, verification: dict) -> bytes:
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         wb = openpyxl.load_workbook(TEMPLATE)
     fill_inst_data(wb["A_InstData"], inst, org, facility, verification)
+    fill_source_streams(wb["B_EmInst"], inst.get("source_streams") or [])
     out = io.BytesIO()
     wb.save(out)
     return out.getvalue()
