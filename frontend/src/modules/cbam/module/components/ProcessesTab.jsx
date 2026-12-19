@@ -12,7 +12,7 @@ function IoSection({ title, types, isInput, items, products, onChange, onAddProd
   return (
     <section className={CARD} data-testid={`${key}-section-${index}`}>
       <div className="p-6 pb-5">
-        <h4 className="mb-4 text-xl font-semibold text-slate-900">{title}</h4>
+        <h4 className="mb-3 text-base font-semibold text-slate-900">{title}</h4>
         <div className="flex flex-wrap gap-2.5">
           {Object.entries(types).map(([type, label]) => (
             <button key={type} className="rounded-full border border-dashed border-slate-300 px-4 py-2 text-sm text-slate-700 transition-colors hover:border-emerald-600 hover:bg-emerald-50/60" onClick={() => onChange({ [key]: [...items, newRow(type, uid)] })} data-testid={`add-${key}-${index}-${type}`}>
@@ -48,7 +48,7 @@ function Rail({ doc, sel, setSel, name, setName, add }) {
             <button key={p.id} type="button" onClick={() => setSel(i)} data-testid={`process-rail-${i}`}
               className={`flex w-full items-center gap-3 rounded-2xl border p-3.5 text-left transition-colors ${on ? "border-emerald-600 bg-emerald-50/60" : "border-slate-200 hover:bg-slate-50"}`}>
               <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-sm font-semibold ${on ? "bg-emerald-950 text-white" : "bg-emerald-50 text-emerald-900"}`}>{i + 1}</span>
-              <span className="min-w-0 flex-1"><span className="block text-[15px] font-semibold text-slate-900">{p.name}</span>
+              <span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-slate-900">{p.name}</span>
                 <span className="block text-sm text-slate-500">{(p.inputs ?? []).length} in · {(p.outputs ?? []).length} out{inRoute(p) ? " · In route" : ""}</span></span>
               <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${inRoute(p) ? "bg-emerald-600" : "bg-slate-300"}`} />
             </button>
@@ -92,7 +92,7 @@ function Editor({ proc, index, doc, onChange, onDelete, onAddProduct }) {
       <section className={`${CARD} flex items-center gap-4 p-6`}>
         <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-emerald-50 text-xl font-semibold text-emerald-900">{index + 1}</span>
         <div className="min-w-0 flex-1">
-          <input className="w-full bg-transparent text-2xl font-semibold text-slate-900 outline-none" value={proc.name} onChange={(e) => onChange({ name: e.target.value })} data-testid={`process-name-${index}`} />
+          <input className="w-full bg-transparent text-xl font-semibold text-slate-900 outline-none" value={proc.name} onChange={(e) => onChange({ name: e.target.value })} data-testid={`process-name-${index}`} />
         </div>
         <button className="flex items-center gap-2 rounded-lg px-3 py-2 font-medium text-red-600 transition-colors hover:bg-red-50" aria-label="Delete process" onClick={onDelete} data-testid={`process-delete-${index}`}><Trash2 size={16} />Delete</button>
       </section>

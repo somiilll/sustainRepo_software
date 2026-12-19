@@ -14,7 +14,7 @@ import { Badge, ChartCard, Empty, ErrorNote, KpiCard, Segmented, useToast } from
 
 
 const BLANK = { cn_code: "", country_of_origin: "", net_mass: 100, basis: "default" };
-const PRESETS = [{ label: "Low", v: 60 }, { label: "Base", v: 80 }, { label: "High", v: 120 }];
+const presetsFor = (base) => [{ label: "Low", v: Math.round(base * 0.75) }, { label: "Base", v: Math.round(base) }, { label: "High", v: Math.round(base * 1.5) }];
 
 function useDebounced(v, ms = 350) {
   const [x, setX] = useState(v);
@@ -38,6 +38,9 @@ export default function Simulator() {
   const { toast, node } = useToast();
   const [rows, setRows] = useState([]);
   const [price, setPrice] = useState(80);
+  const pos = useQuery({ queryKey: ["cert-position", d.year], queryFn: () => api.get(`/certificates/position?year=${d.year}`) });
+  const base = Math.round(pos.data?.price_hint ?? 80);
+  useEffect(() => { if (pos.data?.price_hint) setPrice(Math.round(pos.data.price_hint)); }, [pos.data?.price_hint]);
   const [pg, setPg] = useState(0.05);
   const [vg, setVg] = useState(0);
   const [name, setName] = useState("");
@@ -116,7 +119,7 @@ export default function Simulator() {
             <div className="space-y-5">
               <div>
                 <div className="mb-2 flex gap-2">
-                  {PRESETS.map((p) => (
+                  {presetsFor(base).map((p) => (
                     <button key={p.label} onClick={() => setPrice(p.v)}
                       className={`flex-1 rounded-lg border px-2 py-1.5 text-xs font-medium transition ${price === p.v ? "border-brand bg-brand text-white" : "border-line bg-white hover:bg-gray-50"}`}>
                       {p.label} · €{p.v}
@@ -125,6 +128,7 @@ export default function Simulator() {
                 </div>
                 <Slider label="Certificate price 2026" value={price} min={40} max={200} step={1} onChange={setPrice} show={`€${price}/t`} />
               </div>
+              <p className="rounded-lg bg-gray-50 px-3 py-2 text-xs leading-relaxed text-ink-soft" data-testid="sim-logic">Base is the reference certificate price for {d.year} (€{base}). Low is 25% below and High 50% above it. Each year's certificates are tonnes × (SEE − SEFA × free-allocation phase-in), with free allocation falling from 97.5% in 2026 to 0% in 2034.</p>
               <Slider label="Price growth per year" value={pg} min={-0.1} max={0.2} step={0.01} onChange={setPg} show={fmt.pct(pg, 0)} />
               <Slider label="Import volume growth per year" value={vg} min={-0.2} max={0.3} step={0.01} onChange={setVg} show={fmt.pct(vg, 0)} />
               <p className="text-xs leading-relaxed text-ink-soft">CBAM factor, default mark-ups and benchmarks follow the adopted 2026–2034 schedule. Prices are your assumption, not a forecast.</p>

@@ -1,3 +1,4 @@
+import { LEDGER_HEAD, LEDGER_ROW, LedgerToolbar, SortTh, useLedger } from "../components/ledger";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, CalendarDays, FileText, Filter, Globe2, Hash, MoreHorizontal, Plus, Search, Ship, Trash2, Upload } from "lucide-react";
@@ -31,6 +32,9 @@ export default function Imports() {
     (sector === "All" || l.calc.sector === sector) &&
     (!search || `${l.cn_code} ${l.description} ${l.country_of_origin} ${l.installation_name}`.toLowerCase().includes(search.toLowerCase()))), [q.data, sector, search]);
 
+  const L = useLedger(rows, { search: () => "", filter: (l) => l.status || "Draft",
+    sorts: { cn: (l) => l.cn_code, origin: (l) => l.country_of_origin ?? "", date: (l) => l.import_date ?? "", mass: (l) => +l.net_mass, basis: (l) => l.basis, see: (l) => l.calc.see ?? 0, sefa: (l) => l.calc.sefa ?? 0,
+      certs: (l) => l.calc.certificates ?? 0, cost: (l) => l.calc.cost ?? 0, status: (l) => l.status || "Draft", updated: (l) => l.updated_at ?? "" } });
   return (
     <div>
       <PageHeader icon={<Ship size={22} />} title="CBAM Import Lines" actions={<>
@@ -45,19 +49,20 @@ export default function Imports() {
 
       <div className="space-y-4 pt-6">
         <div className="overflow-x-auto"><Segmented pill value={sector} onChange={setSector} options={SECTORS.map((s) => ({ value: s, label: s === "Iron and steel" ? "Iron & Steel" : s }))} /></div>
-        <div className="card overflow-x-auto">
+        <div className="card overflow-hidden">
           {q.isLoading ? <Loading /> : q.error ? <div className="p-5"><ErrorNote error={q.error} /></div> : rows.length === 0 ? (
             <Empty icon={<Ship size={22} />} title="No import lines" body="Add a line or upload a customs CSV/XLSX with CN code, Country of origin, Import date and Net mass columns." />
           ) : (
-            <table className="w-full">
-              <thead><tr className="bg-white">
-                {["CN code", "Origin", "Import date", "Net mass (t)", "Basis", "SEE", "SEFA", "Certificates", "Cost", "Status", "Updated", "Actions"].map((h) => (
-                  <th key={h} className="th">{h}{!["Actions"].includes(h) && <span className="ml-1 text-gray-300">⇅</span>}</th>
-                ))}
+            <>
+            <LedgerToolbar L={L} noSearch filterLabel="Status" tid="imports" />
+            <div className="overflow-x-auto"><table className="w-full">
+              <thead className={LEDGER_HEAD}><tr>
+                {[["cn", "CN code"], ["origin", "Origin"], ["date", "Import date"], ["mass", "Net mass (t)"], ["basis", "Basis"], ["see", "SEE"], ["sefa", "SEFA"], ["certs", "Certificates"], ["cost", "Cost"], ["status", "Status"], ["updated", "Updated"]].map(([k, h]) => <SortTh key={k} k={k} L={L}>{h}</SortTh>)}
+                <th className="th text-[11px] uppercase tracking-wider text-ink-soft">Actions</th>
               </tr></thead>
               <tbody>
-                {rows.map((l) => (
-                  <tr key={l.id} className="hover:bg-gray-50/70">
+                {L.rows.map((l) => (
+                  <tr key={l.id} className={LEDGER_ROW}>
                     <td className="td">
                       <button className="text-left" onClick={() => setTrace(l)}>
                         <div className="font-semibold">{l.cn_code}</div>
@@ -90,7 +95,8 @@ export default function Imports() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>
+            </>
           )}
         </div>
         <p className="text-xs text-ink-soft">* Cost uses the {new Date().getFullYear()} average where the quarter's certificate price is not yet published.</p>

@@ -76,11 +76,11 @@ export default function Overview() {
   return frame(
     <div className="space-y-5 p-6" data-testid="runs-dashboard">
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-3 xl:grid-cols-5">
-        <KpiCard label="CBAM runs" value={rows.length} icon={<Layers size={18} />} accent="blue" delta={<>{rows.filter((r) => r.run.status === "Complete").length} complete · reporting year {d.year}</>} />
-        <KpiCard label="Direct emissions" value={compactT(direct)} unit="tCO₂e" icon={<Flame size={18} />} accent="green" delta={<>Counted in SEE across all runs</>} />
-        <KpiCard label="Indirect emissions" value={compactT(indirect)} unit="tCO₂e" icon={<Activity size={18} />} accent="teal" delta={<>Only where indirect is in scope</>} />
-        <KpiCard label="Average SEE" value={fmt.n(avg("see"), 3)} unit="tCO₂e/t" icon={<Scale size={18} />} accent="purple" delta={<>{fmt.n(tonnes, 0)} t of finished products</>} />
-        <KpiCard label="Net above free allocation" value={compactT(exposure)} unit="tCO₂e" icon={<AlertTriangle size={18} />} accent="amber" delta={<>Certificates are due where Net is above 0</>} />
+        <KpiCard label="CBAM runs" value={rows.length} icon={<Layers size={18} />} accent="blue" delta={<>{rows.filter((r) => r.run.status === "Complete").length} of {rows.length} complete · {d.year}</>} />
+        <KpiCard label="Direct emissions" value={compactT(direct)} unit="tCO₂e" icon={<Flame size={18} />} accent="green" delta={<>{fmt.pct(direct / ((direct + indirect) || 1), 0)} of embedded emissions</>} />
+        <KpiCard label="Indirect emissions" value={compactT(indirect)} unit="tCO₂e" icon={<Activity size={18} />} accent="teal" delta={<>{fmt.pct(indirect / ((direct + indirect) || 1), 0)} of embedded emissions</>} />
+        <KpiCard label="Average SEE" value={fmt.n(avg("see"), 3)} unit="tCO₂e/t" icon={<Scale size={18} />} accent="purple" delta={<>Weighted by {compactT(tonnes)} t of product</>} />
+        <KpiCard label="Net above free allocation" value={compactT(exposure)} unit="tCO₂e" icon={<AlertTriangle size={18} />} accent="amber" delta={<>Certificates due where SEE exceeds SEFA</>} />
       </div>
 
       <div className="grid gap-5 xl:grid-cols-2">

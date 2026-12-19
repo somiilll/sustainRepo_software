@@ -23,9 +23,9 @@ export function ProductionRouteTab({ doc, upd, dirty }) {
       <div className="mb-7 flex flex-wrap items-center gap-3" data-testid="route-pills">
         {routes.map((r) => (
           <button key={r.id} onClick={() => setActiveId(r.id)} data-testid={`route-pill-${r.id}`}
-            className={`rounded-full border px-6 py-3 text-[15px] font-medium transition-colors ${r.id === route.id ? "border-emerald-950 bg-emerald-950 text-white" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"}`}>{r.name || "Untitled route"}</button>
+            className={`rounded-full border px-5 py-2 text-sm font-medium transition-colors ${r.id === route.id ? "border-emerald-950 bg-emerald-950 text-white" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"}`}>{r.name || "Untitled route"}</button>
         ))}
-        <button className="inline-flex items-center gap-2 rounded-full border border-dashed border-slate-300 bg-white px-6 py-3 text-[15px] text-slate-700 transition-colors hover:border-emerald-600 hover:bg-emerald-50/60" onClick={add} data-testid="add-route-btn"><Plus size={14} />Add production route</button>
+        <button className="inline-flex items-center gap-2 rounded-full border border-dashed border-slate-300 bg-white px-5 py-2 text-sm text-slate-700 transition-colors hover:border-emerald-600 hover:bg-emerald-50/60" onClick={add} data-testid="add-route-btn"><Plus size={14} />Add production route</button>
       </div>
       {!route ? <Empty icon={<Workflow size={22} />} title="No production routes yet" body="A production route shows how your processes lead to one final product. Add one to start." />
         : (

@@ -104,7 +104,7 @@ export function ProductsTab({ doc, upd }) {
       <section className={CARD} data-testid="products-card">
         <div className="flex items-start justify-between gap-4 p-7 pb-5">
           <div>
-            <h3 className="text-2xl font-semibold text-slate-900">Products</h3>
+            <h3 className="text-xl font-semibold text-slate-900">Products</h3>
           </div>
           <button className="btn-outline shrink-0 rounded-xl px-5 py-2.5" onClick={add} data-testid="add-product-btn"><Plus size={16} />Add product</button>
         </div>

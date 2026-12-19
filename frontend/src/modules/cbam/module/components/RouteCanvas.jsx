@@ -60,8 +60,8 @@ export function RouteCanvas({ route, processes, products, onChange, newId }) {
     <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-testid="route-canvas">
       <div className="mb-4 flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h3 className="text-2xl font-semibold text-slate-900">Build the route</h3>
-          <p className="mt-1.5 max-w-lg text-[15px] text-slate-500">Add processes from the list, move them around, then drag from the green dot on one process to the process that uses its output.</p>
+          <h3 className="text-xl font-semibold text-slate-900">Build the route</h3>
+          <p className="mt-1 max-w-lg text-sm text-slate-500">Add processes from the list, move them around, then drag from the green dot on one process to the process that uses its output.</p>
         </div>
         <div className="flex flex-wrap gap-2" data-testid="route-status-chips">
           {routeChips(route, processes, products).map((c) => (

@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { Pencil, Play, Plus } from "lucide-react";
 import { api, fmt } from "../api";
+import { LEDGER_HEAD, LEDGER_ROW, LedgerToolbar, SortTh, useLedger } from "../components/ledger";
 import { Badge, Empty, ErrorNote, Field, FormSection, Loading, Modal, PageHeader, statusTone } from "../../ui";
 
 function RunForm({ initial, onClose, onSaved }) {
@@ -49,32 +50,39 @@ export default function Runs() {
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const q = useQuery({ queryKey: ["runs"], queryFn: () => api.get("/runs") });
+  const L = useLedger(q.data ?? [], { search: (r) => `${r.name} ${r.route_name ?? ""} ${r.reporting_year}`, filter: (r) => r.status,
+    sorts: { name: (r) => r.name.toLowerCase(), route: (r) => (r.route_name ?? "").toLowerCase(), year: (r) => +r.reporting_year, status: (r) => r.status, see: (r) => r.summary?.[0]?.see ?? 0, net: (r) => r.summary?.[0]?.net_per_t ?? 0, updated: (r) => r.updated_at ?? "" } });
   return (
     <div>
       <PageHeader icon={<Play size={22} />} title="CBAM Run"
         actions={<button className="btn-primary" onClick={() => setOpen(true)} data-testid="new-run-btn"><Plus size={16} /> New Run</button>} />
       <div className="pt-6">
-        <div className="card overflow-x-auto">
+        <div className="card overflow-hidden">
           {q.isLoading ? <Loading /> : q.error ? <div className="p-5"><ErrorNote error={q.error} /></div> : !q.data?.length ? (
             <Empty icon={<Play size={22} />} title="No runs yet" body="Create a run to enter a reporting period's quantities and calculate emissions." />
           ) : (
-            <table className="w-full">
-              <thead><tr>{["Installation", "Production route", "Reporting year", "Status", "SEE (tCO₂e/t)", "Net / t", "Updated", ""].map((h) => <th key={h} className="th">{h}</th>)}</tr></thead>
+            <>
+            <LedgerToolbar L={L} placeholder="Search installation, route or year" filterLabel="Status" tid="runs" />
+            <div className="overflow-x-auto"><table className="w-full">
+              <thead className={LEDGER_HEAD}><tr><SortTh k="name" L={L}>Installation</SortTh><SortTh k="route" L={L}>Production route</SortTh><SortTh k="year" L={L}>Reporting year</SortTh><SortTh k="status" L={L}>Status</SortTh>
+                <SortTh k="see" L={L}>SEE (tCO₂e/t)</SortTh><SortTh k="net" L={L}>Net / t</SortTh><SortTh k="updated" L={L}>Updated</SortTh><th className="th" /></tr></thead>
               <tbody>
-                {q.data.map((r) => (
-                  <tr key={r.id} className="cursor-pointer hover:bg-gray-50/70" onClick={() => nav(`/cbam/runs/${r.id}`)} data-testid={`run-row-${r.id}`}>
-                    <td className="td font-semibold">{r.name}</td>
+                {!L.rows.length && <tr><td className="td py-10 text-center text-ink-soft" colSpan={8}>No run matches</td></tr>}
+                {L.rows.map((r) => (
+                  <tr key={r.id} className={LEDGER_ROW} onClick={() => nav(`/cbam/runs/${r.id}`)} data-testid={`run-row-${r.id}`}>
+                    <td className="td font-semibold text-slate-900">{r.name}</td>
                     <td className="td">{r.route_name || "All"}</td>
                     <td className="td tabular-nums">{r.reporting_year}</td>
                     <td className="td"><Badge tone={statusTone(r.status)}>{r.status}</Badge></td>
                     <td className="td tabular-nums">{r.summary?.map((s) => fmt.n(s.see, 3)).join(", ")}</td>
-                    <td className="td font-semibold tabular-nums">{r.summary?.map((s) => fmt.n(s.net_per_t, 3)).join(", ")}</td>
+                    <td className={`td font-semibold tabular-nums ${(r.summary?.[0]?.net_per_t ?? 0) > 0 ? "text-red-600" : "text-emerald-700"}`}>{r.summary?.map((s) => fmt.n(s.net_per_t, 3)).join(", ")}</td>
                     <td className="td text-xs text-ink-soft">{fmt.dateTime(r.updated_at)}</td>
                     <td className="td w-10"><button className="rounded p-1.5 text-slate-500 hover:bg-slate-100 hover:text-emerald-900" aria-label="Edit run" onClick={(e) => { e.stopPropagation(); setEditing(r); }} data-testid={`run-edit-${r.id}`}><Pencil size={15} /></button></td>
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>
+            </>
           )}
         </div>
       </div>

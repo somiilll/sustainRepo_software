@@ -19,7 +19,7 @@ export default function EmissionsSplit() {
 
   const rows = groupGoods(goods, (g) => g.cn).map((r) => ({ ...r, cn: fmtCn(r.key), Direct: Math.round(r.direct), Indirect: Math.round(r.indirect) }));
   const direct = rows.reduce((a, r) => a + r.direct, 0), indirect = rows.reduce((a, r) => a + r.indirect, 0);
-  const maxSee = Math.max(...rows.map((r) => r.see), 0.01);
+  const scale = Math.max(...rows.map((r) => Math.max(r.see, r.sefa)), 0.01) * 1.1;
 
   return frame(
     <div className="space-y-5 p-6">
@@ -30,8 +30,10 @@ export default function EmissionsSplit() {
         <KpiCard label="CN codes" value={rows.length} icon={<Info size={18} />} accent="amber" delta={<>{fmt.n(rows.reduce((a, r) => a + r.quantity, 0), 0)} t of finished products</>} />
       </div>
 
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
-        <ChartCard title="Direct vs indirect by CN code" subtitle="Embedded emissions of the finished products, tCO₂e" accent="blue">
+      <div>
+        <ChartCard title="Direct vs indirect by CN code" subtitle="Embedded emissions of the finished products, tCO₂e" accent="blue"
+          right={<span className="group relative"><Info size={16} className="cursor-help text-ink-soft" data-testid="indirect-info" /><span className="invisible absolute right-0 top-6 z-20 w-80 rounded-xl border border-line bg-white p-3 text-xs leading-relaxed text-ink opacity-0 shadow-lg transition-opacity group-hover:visible group-hover:opacity-100">
+            <b>Which indirect emissions count?</b><br />Cement and fertilisers: direct + indirect. Iron & steel, aluminium and hydrogen: direct only, but indirect is still reported. A precursor's indirect emissions count only if it is not an Annex II good.</span></span>}>
           <div className="h-[300px]" data-testid="split-by-cn">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={rows} barCategoryGap="28%">
@@ -46,28 +48,27 @@ export default function EmissionsSplit() {
             </ResponsiveContainer>
           </div>
         </ChartCard>
-        <ChartCard title="Which indirect emissions count?" subtitle="Reg. 2023/956 Annex II and the methodology rules" accent="teal">
-          <ul className="space-y-3 text-[13px]">
-            <li className="flex gap-2"><span className="mt-1 h-2.5 w-2.5 shrink-0 rounded-sm" style={{ background: INDIRECT }} /><span><b>Cement and fertilisers:</b> direct + indirect (electricity consumed × grid or supplier factor).</span></li>
-            <li className="flex gap-2"><span className="mt-1 h-2.5 w-2.5 shrink-0 rounded-sm" style={{ background: DIRECT }} /><span><b>Iron & steel, aluminium, hydrogen</b> (Annex II): direct only. Their indirect emissions are still reported.</span></li>
-            <li className="flex gap-2"><Info size={14} className="mt-0.5 shrink-0 text-ink-soft" /><span><b>Precursors:</b> a precursor's indirect emissions count only if the precursor itself is not an Annex II good.</span></li>
-          </ul>
-        </ChartCard>
+
       </div>
 
       <ChartCard title="Intensity by CN code" subtitle="Specific embedded emissions per tonne, with free allocation (SEFA) and Net" accent="purple"
         right={<div className="flex gap-3 text-[11px] text-ink-soft"><span className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: DIRECT }} />Direct / t</span>
-          <span className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: INDIRECT }} />Indirect / t</span></div>}>
+          <span className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: INDIRECT }} />Indirect / t</span><span className="flex items-center gap-1"><span className="h-3 w-0.5 bg-red-500" />SEFA</span></div>}>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[720px]" data-testid="intensity-table">
-            <thead><tr className="text-left"><th className="th">CN code</th><th className="th w-[34%]">tCO₂e per tonne</th><th className="th text-right">SEE dir</th><th className="th text-right">SEE ind</th>
+            <thead><tr className="text-left"><th className="th">CN code</th><th className="th w-[38%]">SEE vs SEFA (tCO₂e per tonne)</th><th className="th text-right">SEE dir</th><th className="th text-right">SEE ind</th>
               <th className="th text-right">SEFA</th><th className="th text-right">Net</th><th className="th text-right">Embedded</th></tr></thead>
             <tbody>
               {rows.map((r) => (
                 <tr key={r.key}>
                   <td className="td"><div className="font-medium">{r.cn}</div><div className="text-xs text-ink-soft">{r.names}</div></td>
-                  <td className="td"><div className="flex h-3 overflow-hidden rounded-full bg-gray-100" style={{ width: `${(r.see / maxSee) * 100}%` }}>
-                    <div style={{ width: `${(r.seeDirect / (r.see || 1)) * 100}%`, background: DIRECT }} /><div style={{ width: `${(r.seeIndirect / (r.see || 1)) * 100}%`, background: INDIRECT }} /></div></td>
+                  <td className="td" data-testid={`see-bar-${r.key}`}>
+                    <div className="relative h-3 rounded-full bg-gray-100">
+                      <div className="flex h-3 overflow-hidden rounded-full" style={{ width: `${(r.see / scale) * 100}%` }}>
+                        <div style={{ width: `${(r.seeDirect / (r.see || 1)) * 100}%`, background: DIRECT }} /><div style={{ width: `${(r.seeIndirect / (r.see || 1)) * 100}%`, background: INDIRECT }} /></div>
+                      <span className="absolute -top-1 h-5 w-0.5 rounded bg-red-500" style={{ left: `${(r.sefa / scale) * 100}%` }} title={`SEFA ${fmt.n(r.sefa, 3)}`} />
+                    </div>
+                    <div className="mt-1 text-[11px] text-ink-soft">SEE {fmt.n(r.see, 3)} · <span className="text-red-600">SEFA {fmt.n(r.sefa, 3)}</span> · {r.see > r.sefa ? `${fmt.n(r.see - r.sefa, 3)} above` : `${fmt.n(r.sefa - r.see, 3)} below`}</div></td>
                   <td className="td text-right tabular-nums">{fmt.n(r.seeDirect, 3)}</td>
                   <td className="td text-right tabular-nums">{fmt.n(r.seeIndirect, 3)}</td>
                   <td className="td text-right tabular-nums">{fmt.n(r.sefa, 3)}</td>

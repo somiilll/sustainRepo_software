@@ -19,7 +19,7 @@ export function InstallTabs({ tabs, value, onChange, counts = {} }) {
         const on = t === value;
         return (
           <button key={t} type="button" role="tab" aria-selected={on} onClick={() => onChange(t)} data-testid={`installation-tab-${t.toLowerCase().replace(/\s+/g, "-")}`}
-            className={`flex items-center gap-2 whitespace-nowrap rounded-xl px-5 py-2.5 text-[15px] font-medium transition-colors ${on ? "bg-emerald-950 text-white" : "text-slate-600 hover:bg-slate-50"}`}>
+            className={`flex items-center gap-2 whitespace-nowrap rounded-xl px-4 py-2 text-sm font-medium transition-colors ${on ? "bg-emerald-950 text-white" : "text-slate-600 hover:bg-slate-50"}`}>
             {t}
             {counts[t] != null && <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${on ? "bg-white/15 text-white" : "bg-slate-100 text-slate-500"}`}>{counts[t]}</span>}
           </button>
