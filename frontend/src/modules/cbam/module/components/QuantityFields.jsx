@@ -1,3 +1,4 @@
+import { fmt } from "../api";
 import { Badge } from "../../ui";
 import { StockCalc } from "./StockCalc";
 import { QTY_UNITS, UNITS } from "./processIo";
@@ -44,13 +45,16 @@ function WithFactor({ io, set, units, efPlaceholder, tid }) {
 function Tonnes({ io, set, optional, stock, tid }) {
   return (
     <>
-      <Num value={io.quantity} onChange={(quantity) => set({ quantity, quantity_source: "" })} placeholder={io.use_scope === "partial" ? "Total made" : optional ? "For free allocation" : "Quantity"} testid={`${tid}-qty`} />
+      <Num value={io.quantity} onChange={(quantity) => set({ quantity, quantity_source: "" })} placeholder={io.use_scope === "partial" ? "Total quantity made" : optional ? "For free allocation" : "Quantity"} testid={`${tid}-qty`} />
       <UnitSelect value={io.unit} options={QTY_UNITS.mass} onChange={(unit) => set({ unit })} tid={`${tid}-unit`} /><GhgTag source={io.quantity_source} />
       {optional && (io.quantity === "" || io.quantity == null) && <span className="text-xs text-amber-700" data-testid={`${tid}-sefa-hint`}>Needed for free allocation (SEFA), not for SEE</span>}
       {stock && <StockCalc io={io} set={set} tid={tid} />}
       {io.use_scope === "partial" && (
         <>
-          <Num value={io.outside_quantity} onChange={(outside_quantity) => set({ outside_quantity })} placeholder="Used outside the route" w="w-52" testid={`${tid}-outside-qty`} /><Unit>{io.unit ?? "t"} outside the route</Unit>
+          <Num value={io.outside_quantity} onChange={(outside_quantity) => set({ outside_quantity })} placeholder="Quantity used outside the route" w="w-64" testid={`${tid}-outside-qty`} />
+          <span className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 px-3 py-2 text-sm text-slate-700" data-testid={`${tid}-in-route-qty`}>
+            Used in the route: <b className="tabular-nums text-slate-900">{fmt.n(Math.max((Number(io.quantity) || 0) - (Number(io.outside_quantity) || 0), 0), 2)}</b> {io.unit ?? "t"}
+          </span>
         </>
       )}
     </>
