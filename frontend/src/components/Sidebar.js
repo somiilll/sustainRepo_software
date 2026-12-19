@@ -60,6 +60,7 @@ function isActive(path, loc) {
   const isSupplierResponseReview = /^\/supplier-assessment\/suppliers\/[^/]+\/questionnaires\/[^/]+\/review$/.test(loc.pathname);
   if (path === '/supplier-assessment/esg' && isSupplierResponseReview) return true;
   if (path === '/supplier-assessment/suppliers' && isSupplierResponseReview) return false;
+  if (path === '/cbam') return ['/cbam', '/cbam/emissions', '/cbam/geography', '/cbam/holdings', '/cbam/simulator', '/cbam/reference'].includes(loc.pathname.replace(/\/$/, ''));
   return loc.pathname === path || loc.pathname.startsWith(path + '/');
 }
 

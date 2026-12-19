@@ -72,7 +72,7 @@ export default function CertificatesDashboard() {
               <BarChart data={p.quarters} barGap={2}>
                 <CartesianGrid strokeDasharray="4 4" vertical={false} stroke="#e5e7eb" />
                 <XAxis dataKey="quarter" tick={{ fontSize: 12, fill: "#64748b" }} tickLine={false} axisLine={{ stroke: "#e5e7eb" }} />
-                <YAxis tick={{ fontSize: 12, fill: "#64748b" }} tickLine={false} axisLine={false} width={56} tickFormatter={(v) => fmt.n(v, 0)} />
+                <YAxis tick={{ fontSize: 12, fill: "#64748b" }} tickLine={false} axisLine={false} width={72} tickFormatter={(v) => compactT(v)} />
                 <Tooltip formatter={(v) => fmt.n(v, 0)} cursor={{ fill: "#f1f5f9" }} />
                 <Legend wrapperStyle={{ fontSize: 12 }} />
                 <Bar dataKey="cumulative_net" name="Cumulative net emissions" fill="#334155" radius={[4, 4, 0, 0]} isAnimationActive={false} />

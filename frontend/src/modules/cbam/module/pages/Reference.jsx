@@ -102,7 +102,7 @@ function FactorsEditor({ data }) {
           ))}
           <label><span className="label">De minimis (t)</span><input type="number" className="input" value={d.deminimis_t} onChange={(e) => setD({ ...d, deminimis_t: Number(e.target.value) })} /></label>
           <label><span className="label">Holding</span><input type="number" step="any" className="input" value={d.holding_pct} onChange={(e) => setD({ ...d, holding_pct: Number(e.target.value) })} /></label>
-          <label><span className="label">Penalty base (€/t)</span><input type="number" className="input" value={d.penalty_eur_per_t} onChange={(e) => setD({ ...d, penalty_eur_per_t: Number(e.target.value) })} /></label>
+          <label><span className="label">Penalty (€/t)</span><input type="number" className="input" value={d.penalty_eur_per_t} onChange={(e) => setD({ ...d, penalty_eur_per_t: Number(e.target.value) })} /></label>
           <label title="EUR 100 raised by the EU consumer price index (HICP) since 2013. Enter the factor for the import year, for example 1.45."><span className="label">Penalty index 2026</span><input type="number" step="any" min={0.5} max={5} className={`input ${!d.penalty_index?.["2026"] ? "bg-yellow-50" : ""}`} data-testid="penalty-index-2026" value={d.penalty_index?.["2026"] ?? ""} onChange={(e) => setD({ ...d, penalty_index: { ...d.penalty_index, 2026: e.target.value === "" ? undefined : Number(e.target.value) } })} /></label>
         </div>
       </FormSection>

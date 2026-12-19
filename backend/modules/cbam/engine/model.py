@@ -159,7 +159,7 @@ def _supplier_rows(row: dict, i: dict, warns: list[str]) -> list[dict]:
     sups = [(n, s, _num(s.get("share_pct"))) for n, s in enumerate(i.get("suppliers") or []) if s.get("request_id") and _num(s.get("share_pct")) > 0]
     if not sups or not total:
         return []
-    rows = [{**row, "id": f"{row['id']}:{s.get('id') or n}", "name": f"{row['name']} - {s.get('supplier_name') or 'supplier'}", "mass_t": total * pct / 100, "basis": "verified",
+    rows = [{**row, "id": f"{row['id']}:{s.get('id') or n}", "name": f"{row['name']} - {s.get('supplier_name') or 'supplier'}", "mass_t": total * pct / 100, "basis": "verified", "supplier": s.get("supplier_name"),
              "see_direct": _num(s.get("see_direct")), "see_indirect": _num(s.get("see_indirect")), "sefa": _num(s.get("sefa"))} for n, s, pct in sups]
     share = sum(pct for _, _, pct in sups)
     if share < 100 - 1e-9:

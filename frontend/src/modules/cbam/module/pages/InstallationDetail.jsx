@@ -189,7 +189,7 @@ function ResultsContent({ inst, procs, pid }) {
                 {x.weighted_average && all.map((y) => y.cn_code).lastIndexOf(x.cn_code) === i && (
                   <tr className="bg-gray-50" data-testid={`precursor-weighted-average-${x.id}`}><td className="td font-semibold">Weighted average · {x.weighted_average.sources} sources</td>
                     <td className="td tabular-nums font-semibold">{fmt.n(x.weighted_average.mass_t, 0)}</td><td className="td tabular-nums font-semibold">{fmt.n(x.weighted_average.see_direct, 3)}</td>
-                    <td className="td tabular-nums font-semibold">{fmt.n(x.weighted_average.sefa, 3)}</td><td className="td text-xs text-ink-soft">Σ(mass × value) ÷ Σ mass. Totals are unchanged.</td></tr>
+                    <td className="td tabular-nums font-semibold">{fmt.n(x.weighted_average.sefa, 3)}</td><td className="td whitespace-normal text-xs text-ink-soft">Mass-weighted. Totals unchanged.</td></tr>
                 )}
               </Fragment>
             ))}</tbody>

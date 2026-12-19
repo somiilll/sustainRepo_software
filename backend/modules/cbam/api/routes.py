@@ -176,8 +176,9 @@ def _checked_line(d: dict) -> dict:
         if imp.year > 2100:
             raise CbamError("Import date is too far in the future")
         d["import_date"] = imp.isoformat()
-    if d.get("country_of_origin") not in (None, ""):
-        d["country_of_origin"] = clean_origin(ref, str(d["country_of_origin"]).strip())
+    if d.get("country_of_origin") in (None, ""):
+        raise CbamError("Country of origin is required")
+    d["country_of_origin"] = clean_origin(ref, str(d["country_of_origin"]).strip())
     if d["basis"] == "actual":
         sector = sector_of(ref, d["cn_code"]) if d.get("cn_code") else None
         see_dir, see_ind, sefa = actual_values(d, sector or "")
@@ -544,6 +545,8 @@ async def add_cert(body: dict, user: User = Depends(require_role("importer"))):
         raise HTTPException(422, "kind must be purchase | surrender | repurchase")
     try:
         qty = int(body.get("quantity", 0))
+        if qty != float(body.get("quantity", 0)):
+            raise ValueError("whole certificates only")
         price = float(body.get("price") or 0)
         year = int(body.get("obligation_year", 2026))
         when = date.fromisoformat(str(body.get("date"))[:10])

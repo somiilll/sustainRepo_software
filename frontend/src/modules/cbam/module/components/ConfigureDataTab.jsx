@@ -47,7 +47,7 @@ export function ConfigureDataTab({ doc, upd }) {
   if (!configurable.length) return <Empty icon={<Settings2 size={22} />} title="Nothing to configure" body="Add processes with electricity, fuel, heat, raw material, purchased precursor inputs, or product outputs first." />;
   const current = configurable.find((x) => x.p.id === selected) ?? configurable[0];
   const { p, index, inputs, outputs } = current;
-  const nav = configurable.map((x) => ({ id: x.p.id, name: x.p.name, done: null, subtitle: `${ioCounts(x.p)} · ${x.inputs.length + x.outputs.length} to set up` }));
+  const nav = configurable.map((x) => ({ id: x.p.id, name: x.p.name, done: null, subtitle: ioCounts(x.p) }));
   return (
     <div className="grid gap-5 pt-5 xl:h-[calc(100vh-15rem)] xl:min-h-[30rem] xl:grid-cols-[14rem_minmax(0,1fr)_16rem]" data-testid="configure-data">
       <ActivityRail processes={nav} selected={current.p.id} onSelect={setSelected} number={(i) => configurable[i].index + 1} />

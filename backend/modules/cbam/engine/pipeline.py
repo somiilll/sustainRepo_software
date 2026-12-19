@@ -4,6 +4,7 @@ from datetime import date
 from ..reference.loader import ANNEX_II_SECTORS, ReferenceData, digits
 from . import calc, plant
 from .carbon_price import carbon_price_eur_per_t
+from .exposure import leaving_quantity
 from .factors import Factors
 from .guards import CbamError, bm_scale_warnings
 from .lookups import clean_origin, is_exempt, marked, lookup_benchmark, lookup_dv, sector_of
@@ -511,7 +512,9 @@ def compute_installation(inst: dict, ref: ReferenceData, f: Factors) -> dict:
             see = calc.specific_embedded_emissions(att.value, indir, al, indirect_in_scope(sector, cn), p_inputs)
             goods = _goods_rows(proc, inst, ref, f, year, see.value, al, p_inputs)
             first = goods[0]
-            pr["warnings"] += [f"{g['cn_code']}: {e}" for g in goods for e in (g.get("table_3_1") or {}).get("errors", [])]
+            outs = proc.get("outputs") or []      # Table 3-1 is reported for goods that leave the route only
+            pr["warnings"] += [f"{g['cn_code']}: {e}" for g in goods for e in (g.get("table_3_1") or {}).get("errors", [])
+                               if any(o.get("product_id") == g.get("product_id") and leaving_quantity(o, inst, float(g.get("quantity") or 0)) > 0 for o in outs)]
             pr.update(
                 sector=sector, activity_level_t=al, stream_emissions=dir_em, attr_direct=att.value,
                 attr_indirect_monitored=indir, indirect_in_scope=indirect_in_scope(sector, cn), el_mwh=el_mwh,

@@ -70,6 +70,13 @@ class Factors:
     def from_dict(cls, d: dict | None) -> "Factors":
         if not d:
             return cls()
+        try:
+            return cls._parse(d)
+        except (TypeError, ValueError) as e:
+            raise CbamError("Every factor, price and index must be a number") from e
+
+    @classmethod
+    def _parse(cls, d: dict) -> "Factors":
         f = cls()
         f.cbam_factor = {int(k): float(v) for k, v in d.get("cbam_factor", f.cbam_factor).items()}
         f.cscf = {int(k): float(v) for k, v in d.get("cscf", f.cscf).items()}

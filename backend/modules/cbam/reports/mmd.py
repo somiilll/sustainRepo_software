@@ -121,7 +121,7 @@ def build(inst: dict, res: dict, verification: dict, facility: dict) -> bytes:
     _table(doc, ["Process", "CN code", "Sector", "Route", "Activity level (t)", "Indirect in scope"],
            [[p.get("name"), p.get("cn_code"), p.get("sector"), next((x.get("route") for x in inst.get("processes", [])
                                                                        if x["id"] == p["process_id"]), ""),
-             p.get("activity_level_t"), "Yes" if p.get("indirect_in_scope") else "No (Annex II)"] for p in res["processes"]])
+             p.get("activity_level_t"), "Not applicable" if p.get("utility") else "Yes" if p.get("indirect_in_scope") else "No (Annex II)"] for p in res["processes"]])
 
     _h(doc, "3. Source streams and emission sources")
     doc.add_paragraph("Monitoring approach per source stream (calculation-based: activity data x NCV x EF x OF), the data "
@@ -140,11 +140,12 @@ def build(inst: dict, res: dict, verification: dict, facility: dict) -> bytes:
     doc.add_paragraph("Indirect emissions from electricity count in the embedded emissions of cement and fertilisers. For iron and steel, aluminium and hydrogen "
                       "(Annex II goods) they do not count. The electricity is still monitored and reported for information.")
     in_scope = {p["process_id"]: p.get("indirect_in_scope") for p in res["processes"]}
+    utility = {p["process_id"] for p in res["processes"] if p.get("utility")}
     _table(doc, ["Process", "Method", "Electricity (MWh)", "EF (tCO2e/MWh)", "EF source", "Counts in embedded emissions"],
            [[p.get("name"), "Process Level Monitoring" if p.get("el_method", "submetering") == "submetering"
              else f"Installation Level Monitoring ({p.get('el_alloc_basis') or 'production share'}: {p.get('el_alloc_share')})",
              p.get("el_mwh"), p.get("ef_el") if p.get("el_mwh") else "–", _el_source(p, in_scope.get(p["id"])),
-             "Yes" if in_scope.get(p["id"]) else "No (Annex II good)"]
+             "Not applicable (no CBAM good)" if p["id"] in utility else "Yes" if in_scope.get(p["id"]) else "No (Annex II good)"]
             for p in inst.get("processes", [])])
 
     _h(doc, "6. Precursors")
