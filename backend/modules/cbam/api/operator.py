@@ -262,7 +262,7 @@ async def ec_template(inst_id: str, user: User = Depends(current_user)):
     org = await host_db.organizations.find_one({"id": user.org_id}, {"_id": 0}) or {}
     facility = (await host_db.facilities.find_one({"id": inst.get("facility_id"), "organization_id": user.org_id}, {"_id": 0})) or {}
     verification = await _verification(user.org_id, inst_id)
-    return download(await asyncio.to_thread(ec_report.build, inst, org, facility, verification), XLSX, f"CBAM_operator_emissions_report_{inst['name']}_{res['reporting_year']}.xlsx")
+    return download(await asyncio.to_thread(ec_report.build, inst, org, facility, verification, res), XLSX, f"CBAM_operator_emissions_report_{inst['name']}_{res['reporting_year']}.xlsx")
 
 
 # ---------------------------------------------------------------- monitoring methodology document

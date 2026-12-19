@@ -66,12 +66,64 @@ def fill_source_streams(ws, streams: list[dict]) -> None:
                   f"L{r}": s.get("carbon_content"), f"R{r}": round((s.get("biomass_fraction") or 0) * 100, 6)})
 
 
-def build(inst: dict, org: dict, facility: dict, verification: dict) -> bytes:
+def _digits(code) -> str:
+    return "".join(ch for ch in str(code or "") if ch.isdigit())
+
+
+def _spaced(code: str) -> str:
+    d = _digits(code)
+    return " ".join(x for x in (d[:4], d[4:6], d[6:8], d[8:]) if x)
+
+
+def fill_cn_selector(ws, inst: dict, res: dict) -> None:
+    """Sheet D_CN_selector: marks each CN code of the installation as produced, produced and used here, or purchased."""
+    products = {p["id"]: _digits(p.get("cn_code")) for p in inst.get("products", [])}
+    used = {i.get("product_id") for p in inst.get("processes", []) for i in p.get("inputs") or []}
+    produced, internal, bought = set(), set(), set()
+    for p in inst.get("processes", []):
+        for o in p.get("outputs") or []:
+            cn = products.get(o.get("product_id"))
+            if cn:
+                (internal if o.get("product_id") in used else produced).add(cn)
+        for i in p.get("inputs") or []:
+            cn = products.get(i.get("product_id"))
+            if cn and i.get("type") == "precursor_product" and "purchased" in (i.get("sources") or []):
+                bought.add(cn)
+    for r in range(19, ws.max_row + 1):
+        code = _digits(ws[f"D{r}"].value)
+        if len(code) < 8:
+            continue
+        for col, group in (("L", produced), ("M", internal), ("N", bought)):
+            if any(code == c or code.startswith(c) and len(c) >= 8 for c in group):
+                _put(ws, {f"{col}{r}": True})
+
+
+def fill_precursors(ws, res: dict, year: int) -> None:
+    """Sheet J_Precursors, section 4: precursors bought from outside the installation."""
+    merged: dict[tuple, dict] = {}
+    for p in res.get("processes", []):
+        for x in p.get("precursors") or []:
+            if x.get("internal_from") or _digits(x.get("cn_code"))[:4] == "7204" or not x.get("cn_code"):
+                continue
+            verified = x.get("basis") == "verified"
+            key = (_digits(x["cn_code"]), x.get("name"), x.get("country"), verified, x.get("see_direct_used") if verified else None, x.get("see_indirect_used") if verified else None, x.get("sefa_used") if verified else None)
+            row = merged.setdefault(key, {**x, "mass": 0.0})
+            row["mass"] += x.get("mass_t") or 0.0
+    for n, ((cn, name, country, verified, sd, si, sefa), x) in enumerate(list(merged.items())[:300]):
+        r = 232 + n
+        _put(ws, {f"H{r}": _spaced(cn), f"K{r}": name, f"Q{r}": country, f"S{r}": year, f"V{r}": round(x["mass"], 6), f"Z{r}": "Actual" if verified else "Default",
+                  f"AA{r}": sd if verified else None, f"AB{r}": si if verified else None, f"AC{r}": sefa if verified else None})
+
+
+def build(inst: dict, org: dict, facility: dict, verification: dict, res: dict) -> bytes:
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         wb = openpyxl.load_workbook(TEMPLATE)
     fill_inst_data(wb["A_InstData"], inst, org, facility, verification)
     fill_source_streams(wb["B_EmInst"], inst.get("source_streams") or [])
+    fill_cn_selector(wb["D_CN_selector"], inst, res)
+    _put(wb["E_ProcessConstruction"], {"O45": True})
+    fill_precursors(wb["J_Precursors"], res, int(inst["reporting_year"]))
     out = io.BytesIO()
     wb.save(out)
     return out.getvalue()
