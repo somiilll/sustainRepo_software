@@ -1,4 +1,5 @@
 """Operator side: verification / assurance, per-shipment ledger, communication to EU importers, MMD document."""
+import asyncio
 import secrets
 from datetime import date
 
@@ -11,7 +12,7 @@ from ..core.notifier import Message, get_notifier
 from ..engine.pipeline import compute_installation, good_sefa
 from ..reference.loader import digits, load_reference
 from ..adapters.base import get_adapter
-from ..reports import builders, mmd
+from ..reports import builders, ec_template as ec_report, mmd
 from .common import DOCX, XLSX, _404, download
 from .deps import get_factors
 
@@ -250,6 +251,18 @@ async def communication(inst_id: str, fmt: str, buyer: str = "", period: str = "
     if fmt == "pdf":
         return download(builders.communication_pdf(inst, buyer, label, rows), "application/pdf", f"{name}.pdf")
     raise HTTPException(404, "Format must be xlsx or pdf")
+
+
+# ---------------------------------------------------------------- EC operator emissions report template
+@router.get("/installations/{inst_id}/ec-template.xlsx")
+async def ec_template(inst_id: str, user: User = Depends(current_user)):
+    from shared.database.mongo import db as host_db
+
+    inst, res = await _installation(user.org_id, inst_id)
+    org = await host_db.organizations.find_one({"id": user.org_id}, {"_id": 0}) or {}
+    facility = (await host_db.facilities.find_one({"id": inst.get("facility_id"), "organization_id": user.org_id}, {"_id": 0})) or {}
+    verification = await _verification(user.org_id, inst_id)
+    return download(await asyncio.to_thread(ec_report.build, inst, org, facility, verification), XLSX, f"CBAM_operator_emissions_report_{inst['name']}_{res['reporting_year']}.xlsx")
 
 
 # ---------------------------------------------------------------- monitoring methodology document

@@ -21,6 +21,7 @@ import { compactT, processRows } from "../components/resultsOverview";
 import { Chip, Collapsible, VerdictStrip } from "../components/ResultsBits";
 import { StepTabs } from "../components/StepTabs";
 import { routeProblems, routesOf } from "../components/routes";
+import { EcTemplateButton } from "../components/EcTemplateButton";
 import { InstallTabs } from "../components/InstallationUi";
 import { ProductionRouteTab } from "../components/ProductionRouteTab";
 import { Badge, ChartCard, ErrorNote, Field, FormSection, KpiCard, Loading, Modal, Trace, useToast } from "../../ui";
@@ -91,6 +92,7 @@ export default function InstallationDetail({ mode = "installation" }) {
               <button className="btn-outline rounded-full" onClick={() => api.download(`/installations/${id}/report.xlsx`, `CBAM_operator_report_${doc.reporting_year}.xlsx`)}><Download size={15} />Download XLSX</button>
               <button className="btn-outline rounded-full" onClick={() => api.download(`/installations/${id}/report.pdf`, `CBAM_operator_report_${doc.reporting_year}.pdf`)}><Download size={15} />Download PDF</button>
               <button className="btn-outline rounded-full" onClick={() => api.download(`/installations/${id}/mmd.docx`, `CBAM_MMD_${doc.reporting_year}.docx`)}><Download size={15} />Monitoring methodology (MMD)</button>
+              <EcTemplateButton id={id} year={doc.reporting_year} />
             </div>
           </FormSection></div>
         )}
