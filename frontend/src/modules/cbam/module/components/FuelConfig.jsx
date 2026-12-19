@@ -2,7 +2,7 @@ import { Num } from "./QuantityFields";
 import { ConfigField, Segmented } from "./Segmented";
 import { BIOMASS_CRITERIA, ENERGY_EF_UNITS, FUEL_METHODS, MASS_UNITS, NCV_UNITS, OWN_KEYS, QUANTITY_EF_UNITS } from "./fuelUnits";
 
-const FUEL_FACTORS = { ipcc_defra: "Default emission factor", own: "Custom" };
+const FUEL_FACTORS = { ipcc_defra: "Default EF", own: "Custom EF" };
 
 const Mini = ({ label, children }) => (
   <div className="text-xs text-slate-500"><p className="mb-1">{label}</p><div className="flex items-center gap-1.5">{children}</div></div>
