@@ -611,3 +611,15 @@ def test_partly_used_intermediate_fills_in_the_quantity_used_in_the_route():
     used = next(x for x in i["processes"] if x["id"] == "roll")["inputs"][0]
     assert used["quantity"] == pytest.approx(70)
     assert not any("accounted for" in w for ws in model.derive(i, {"India": 0.7}).get("warnings", {}).values() for w in ws)
+
+
+def test_ec_template_helpers_list_suppliers_and_exported_waste_gas():
+    import openpyxl
+    from modules.cbam.reports import ec_template as t
+    ws = openpyxl.Workbook().active
+    res = {"processes": [{"precursors": [{"basis": "verified", "supplier": "Acme", "country": "India"}, {"basis": "default"}]}]}
+    t.fill_connected(ws, res)
+    assert [ws["D18"].value, ws["J18"].value, ws["L18"].value] == ["Acme", "India", True]
+    inst = {"processes": [{"id": "a", "outputs": [{"type": "waste_gas", "energy_value": 100, "ef": 50, "corr": 0.5}]}]}
+    assert t._exported_waste_gas(inst, "a") == (100.0, 25.0) and t._exported_waste_gas(inst, "b") is None
+    assert t._kept_in_route({"processes": [{"outputs": [{"product_id": "x"}, {"product_id": "y", "use_scope": "partial"}]}, {"inputs": [{"product_id": "x"}, {"product_id": "y"}]}]}) == {"x"}

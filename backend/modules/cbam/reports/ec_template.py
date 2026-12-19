@@ -5,6 +5,7 @@ from datetime import date
 from pathlib import Path
 
 import openpyxl
+from openpyxl.utils import get_column_letter
 
 TEMPLATE = Path(__file__).resolve().parent.parent / "reference" / "ec_operator_template.xlsx"
 
@@ -24,7 +25,7 @@ def fill_inst_data(ws, inst: dict, org: dict, facility: dict, verification: dict
     """Sheet A_InstData: reporting period, operator, installation and verifier."""
     rep = facility.get("responsible_person_contact") or org.get("person_responsible_contact")
     _put(ws, {
-        "I9": int(inst["reporting_year"]), "I21": date.today(),
+        "I9": int(inst["reporting_year"]), "K21": date.today(),
         "I28": org.get("name"), "I31": org.get("country"), "I32": org.get("state"), "I33": org.get("city"),
         "I34": org.get("corporate_address"), "I37": org.get("pincode"),
         "I44": facility.get("name") or inst.get("name"), "I45": facility.get("country") or inst.get("country"), "I46": facility.get("state"),
@@ -117,7 +118,7 @@ def fill_precursors(ws, res: dict, year: int) -> None:
             row["mass"] += x.get("mass_t") or 0.0
     for n, ((cn, name, country, verified, sd, si, sefa), x) in enumerate(list(merged.items())[:300]):
         r = 232 + n
-        _put(ws, {f"H{r}": _spaced(cn), f"K{r}": name, f"Q{r}": country, f"S{r}": year, f"V{r}": round(x["mass"], 6), f"Z{r}": "Actual" if verified else "Default",
+        _put(ws, {f"H{r}": _spaced(cn), f"K{r}": name, f"O{r}": x.get("supplier"), f"S{r}": year, f"V{r}": round(x["mass"], 6), f"Z{r}": "Actual" if verified else "Default",
                   f"AA{r}": sd if verified else None, f"AB{r}": si if verified else None, f"AC{r}": sefa if verified else None})
 
 
@@ -133,24 +134,75 @@ def _match(cn: str, order: list[str]) -> int | None:
     return next((i for i, c in enumerate(order) if c == cn or cn.startswith(c) or c.startswith(cn)), None)
 
 
-def fill_processes(wb, res: dict, order: list[str]) -> None:
+def _kept_in_route(inst: dict) -> set:
+    """Products that stay inside the installation: made here and fully used by another process of the route."""
+    used = {i.get("product_id") for p in inst.get("processes", []) for i in p.get("inputs") or []}
+    return {o.get("product_id") for p in inst.get("processes", []) for o in p.get("outputs") or [] if o.get("product_id") in used and o.get("use_scope") != "partial"}
+
+
+def _exported_waste_gas(inst: dict, pid: str) -> tuple[float, float] | None:
+    """Energy (TJ) and emission factor x correction factor (t CO2/TJ) of the waste gas a process sends elsewhere."""
+    proc = next((p for p in inst.get("processes", []) if p["id"] == pid), {})
+    wg = next((o for o in proc.get("outputs") or [] if o.get("type") == "waste_gas" and o.get("energy_value")), None)
+    if not wg:
+        return None
+    return float(wg["energy_value"]), float(wg.get("ef") or 0) * float(wg.get("corr") or 1)
+
+
+def fill_processes(wb, inst: dict, res: dict, order: list[str]) -> None:
     """Sheets E_ProcessConstruction and I_Processes&Products: one user-defined production process per process of the run that makes goods."""
     ws_e, ws_i = wb["E_ProcessConstruction"], wb["I_Processes&Products"]
     procs = [p for p in res.get("processes", []) if p.get("goods") and not p.get("utility") and not p.get("error")][:20]
+    kept = _kept_in_route(inst)
     for k, p in enumerate(procs):
         agc = _agc(_digits(p.get("cn_code")))
         _put(ws_e, {f"D{53 + k}": "User-defined production process", f"F{53 + k}": p["name"], f"L{53 + k}": agc,
                     f"M{53 + k}": STEEL_ROUTE if agc in ("Crude steel", "Iron or steel products") else None})
         r0 = 23 + 172 * k
         el = p.get("el_mwh") or 0.0
-        _put(ws_i, {f"L{r0 + 6}": bool(p.get("indirect_in_scope") and el), f"M{r0 + 11}": round(p.get("stream_emissions") or 0.0, 6),
-                    f"M{r0 + 22}": el or None, f"M{r0 + 23}": round(p.get("attr_indirect_monitored", 0.0) / el, 6) if el else None})
+        wg = _exported_waste_gas(inst, p["process_id"])
+        _put(ws_i, {f"N{r0 + 6}": bool(wg), f"M{r0 + 11}": round(p.get("stream_emissions") or 0.0, 6),
+                    f"N{r0 + 18}": round(wg[0], 6) if wg else None, f"N{r0 + 19}": round(wg[1], 6) if wg else None,})
         goods = sorted(p["goods"], key=lambda g: (_match(_digits(g.get("cn_code") or g.get("cn")), order) is None, _match(_digits(g.get("cn_code") or g.get("cn")), order) or 0))
         for i, g in enumerate(goods[:50]):
-            _put(ws_i, {f"P{r0 + 67 + i}": round(g["quantity"], 6)})
+            cn = _digits(g.get("cn_code") or g.get("cn"))
+            product = next((x for x in inst.get("products", []) if x.get("id") == g.get("product_id")), {})
+            steel = _agc(cn) in ("Crude steel", "Iron or steel products")
+            _put(ws_i, {f"F{r0 + 67 + i}": cn, f"J{r0 + 67 + i}": g.get("name") or product.get("name"), f"L{r0 + 67 + i}": STEEL_ROUTE if steel else None,
+                        f"N{r0 + 67 + i}": 1, f"O{r0 + 67 + i}": product.get("id") in kept, f"P{r0 + 67 + i}": round(g["quantity"], 6),
+                        f"Q{r0 + 67 + i}": round(g["quantity"], 6)})
             n = _match(_digits(g.get("cn_code") or g.get("cn")), order)
             if n is not None:
                 _put(ws_e, {f"K{88 + n}": p["name"]})
+
+
+def fill_connected(ws, res: dict) -> None:
+    """Sheet F_ConnectInst: the installations of the suppliers whose verified data is used. They deliver precursors."""
+    seen: dict[str, str] = {}
+    for p in res.get("processes", []):
+        for x in p.get("precursors") or []:
+            if x.get("basis") == "verified" and x.get("supplier"):
+                seen.setdefault(x["supplier"], x.get("country") or "")
+    for n, (name, country) in enumerate(list(seen.items())[:25]):
+        _put(ws, {f"D{18 + n}": name, f"J{18 + n}": country or "unknown", f"L{18 + n}": True})
+
+
+def fill_electricity(ws, inst: dict, res: dict) -> None:
+    """Sheet H_ElectrEF: whether grid electricity is used, and the electricity made by a power plant of the installation."""
+    uses = [i for p in inst.get("processes", []) for i in p.get("inputs") or [] if i.get("type") == "electricity"]
+    grid = any(i.get("source", "grid") != "private" for i in uses)
+    plant = next((p for p in res.get("processes", []) if p.get("utility") and p.get("el_produced_mwh")), None)
+    procs = [p for p in res.get("processes", []) if p.get("goods") and not p.get("utility") and not p.get("error")][:14]
+    row77 = {f"{get_column_letter(7 + i)}77": round(p["el_mwh"], 6) for i, p in enumerate(procs) if p.get("el_mwh")}
+    _put(ws, {"I16": grid, "P69": True, **row77})      # one weighted-average emission factor for every process; the consumption per process is read from row 77
+    if not plant:
+        return
+    taken = sum(p.get("el_mwh") or 0.0 for p in res.get("processes", []) if not p.get("utility") and p.get("el_mwh")
+                and any(i.get("type") == "electricity" and i.get("source") == "private" for q in inst.get("processes", []) if q["id"] == p["process_id"] for i in q.get("inputs") or []))
+    produced = float(plant["el_produced_mwh"])
+    _put(ws, {"I19": False, "I20": True, "I21": True, "I22": False, "I23": False, "I24": False, "I25": False,
+              "D36": "Own Installation", "G36": "Separate production", "P36": "Actual", "Q36": round(plant["el_factor"], 6), "S36": round(produced, 6),
+              "T36": round(max(produced - taken, 0.0), 6), "V36": True, "X36": False})
 
 
 def build(inst: dict, org: dict, facility: dict, verification: dict, res: dict) -> bytes:
@@ -161,8 +213,9 @@ def build(inst: dict, org: dict, facility: dict, verification: dict, res: dict) 
     fill_source_streams(wb["B_EmInst"], inst.get("source_streams") or [])
     order = fill_cn_selector(wb["D_CN_selector"], inst, res)
     _put(wb["E_ProcessConstruction"], {"O45": False})
-    fill_processes(wb, res, order)
-    _put(wb["H_ElectrEF"], {"I16": any((p.get("el_mwh") or 0) > 0 for p in res.get("processes", []))})
+    fill_processes(wb, inst, res, order)
+    fill_electricity(wb["H_ElectrEF"], inst, res)
+    fill_connected(wb["F_ConnectInst"], res)
     fill_precursors(wb["J_Precursors"], res, int(inst["reporting_year"]))
     out = io.BytesIO()
     wb.save(out)
