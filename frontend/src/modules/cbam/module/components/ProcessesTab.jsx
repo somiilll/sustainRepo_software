@@ -47,10 +47,10 @@ function ProcessPicker({ doc, sel, setSel, add }) {
         <div className="mt-5 flex flex-wrap gap-2.5">
           {doc.processes.map((p, i) => (
             <button key={p.id} type="button" onClick={() => setSel(i)} data-testid={`process-rail-${i}`}
-              className={`inline-flex max-w-full items-center gap-2.5 rounded-xl border px-4 py-2.5 text-sm transition-colors ${i === sel ? "border-emerald-700 bg-emerald-950 text-white" : "border-slate-200 text-slate-700 hover:bg-slate-50"}`}>
-              <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-xs font-semibold ${i === sel ? "bg-white/15" : "bg-slate-100 text-slate-600"}`}>{i + 1}</span>
+              className={`inline-flex max-w-full items-center gap-2.5 rounded-xl border px-4 py-2.5 text-sm transition-colors ${i === sel ? "border-emerald-600 bg-emerald-50 text-emerald-900 shadow-sm ring-1 ring-emerald-600/20" : "border-slate-200 text-slate-700 hover:bg-slate-50"}`}>
+              <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-xs font-semibold ${i === sel ? "bg-emerald-600 text-white" : "bg-slate-100 text-slate-600"}`}>{i + 1}</span>
               <span className="truncate font-medium">{p.name || "Untitled process"}</span>
-              {inRoute(p) && <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${i === sel ? "bg-emerald-300" : "bg-emerald-600"}`} title="In a production route" />}
+              {inRoute(p) && <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${"bg-emerald-600"}`} title="In a production route" />}
             </button>
           ))}
         </div>
@@ -80,7 +80,7 @@ const NEW_NAME = "New process";
 function Editor({ proc, index, doc, onChange, onDelete, onAddProduct }) {
   const [confirm, setConfirm] = useState(false);
   return (
-    <div className="space-y-5">
+    <div className="flex flex-col gap-6">
       <section className={`${CARD} flex items-center gap-4 p-6`}>
         <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-slate-100 text-xl font-semibold text-slate-700">{index + 1}</span>
         <div className="min-w-0 flex-1">
@@ -110,7 +110,7 @@ export function ProcessesTab({ doc, upd, setTab }) {
     setPicked(doc.processes.length);
   };
   return (
-    <div className="space-y-5">
+    <div className="flex flex-col gap-6">
       {undo && (
         <div className="flex items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900" data-testid="process-undo-bar">
           <span className="min-w-0 flex-1 truncate">Deleted {undo.name || "the process"}.</span>
