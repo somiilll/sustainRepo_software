@@ -49,7 +49,7 @@ export default function Simulator() {
   const { q: runsQ, goods } = useRunRows(d.year);
   const scenarios = useQuery({ queryKey: ["scenarios"], queryFn: () => api.get("/scenarios") });
   const countries = useQuery({ queryKey: ["countries"], queryFn: () => api.get("/reference/countries"), staleTime: Infinity });
-  const loadRuns = () => setRows(goods.map((g) => ({ cn_code: g.cn, country_of_origin: g.country === "–" ? "" : g.country, net_mass: g.quantity, basis: "actual",
+  const loadRuns = () => setRows(goods.filter((g) => g.type === "final_product").map((g) => ({ cn_code: g.cn, country_of_origin: g.country === "–" ? "" : g.country, net_mass: g.quantity, basis: "actual",
     see_direct: g.seeDirect, see_indirect: g.seeIndirect, sefa: g.sefa })));
   useEffect(() => { if (runsQ.data && rows.length === 0) loadRuns(); }, [runsQ.data, d.year]); // eslint-disable-line react-hooks/exhaustive-deps
 

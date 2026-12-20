@@ -31,7 +31,7 @@ export function goodsRows(inst) {
     return (p.goods ?? []).flatMap((g) => {
       const out = outputs.find((o) => o.product_id === g.product_id && GOODS.includes(o.type));
       const quantity = out && g.quantity > 0 ? leavingQty(out, inst, g.quantity) : 0;
-      return quantity > 0 ? [{ id: `${p.process_id}-${g.product_id}`, name: g.name, cn: g.cn_code, process: p.name, quantity, made: g.quantity,
+      return quantity > 0 ? [{ id: `${p.process_id}-${g.product_id}`, type: out.type, name: g.name, cn: g.cn_code, process: p.name, quantity, made: g.quantity,
         seeDirect: p.see_direct ?? 0, seeIndirect: p.see_indirect ?? 0, see: p.see ?? 0, sefa: g.sefa ?? 0, net: g.net_per_t ?? 0, embedded: quantity * (p.see ?? 0) }] : [];
     });
   });
