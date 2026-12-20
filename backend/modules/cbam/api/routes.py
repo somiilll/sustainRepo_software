@@ -1,4 +1,6 @@
 """REST API for the CBAM add-on. Mounted at /api/cbam."""
+import base64
+import binascii
 import csv
 import io
 import json
@@ -523,10 +525,27 @@ async def installation_report(inst_id: str, fmt: str, user: User = Depends(curre
         return Response(builders.operator_report_xlsx(inst, res, verification), media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                         headers={"Content-Disposition": f'attachment; filename="CBAM_operator_report_{_safe(inst["name"])}_{res["reporting_year"]}.xlsx"'})
     if fmt == "pdf":
-        verification = db.clean(await db.col("verifications").find_one({"org_id": user.org_id, "installation_id": inst_id})) or {}
-        return Response(builders.operator_report_pdf(inst, res, verification), media_type="application/pdf",
-                        headers={"Content-Disposition": f'attachment; filename="CBAM_operator_report_{_safe(inst["name"])}_{res["reporting_year"]}.pdf"'})
+        return await _operator_pdf(user, inst_id, inst, res, None)
     raise HTTPException(404, "Format must be xlsx or pdf")
+
+
+async def _operator_pdf(user: User, inst_id: str, inst: dict, res: dict, diagram: bytes | None) -> Response:
+    verification = db.clean(await db.col("verifications").find_one({"org_id": user.org_id, "installation_id": inst_id})) or {}
+    return Response(builders.operator_report_pdf(inst, res, verification, diagram), media_type="application/pdf",
+                    headers={"Content-Disposition": f'attachment; filename="CBAM_operator_report_{_safe(inst["name"])}_{res["reporting_year"]}.pdf"'})
+
+
+@router.post("/installations/{inst_id}/report.pdf")
+async def installation_report_with_diagram(inst_id: str, body: dict, user: User = Depends(current_user)):
+    """The operator report PDF with the production-route diagram exactly as the app draws it (a PNG data URL made in the browser)."""
+    inst = _404(await db.get_doc("installations", user.org_id, inst_id))
+    res = compute_installation(inst, load_reference(), await get_factors(user.org_id))
+    try:
+        head, data = str(body.get("diagram") or "").split(",", 1)
+        diagram = base64.b64decode(data) if head.startswith("data:image/png") and len(data) < 8_000_000 else None
+    except (ValueError, binascii.Error):
+        diagram = None
+    return await _operator_pdf(user, inst_id, inst, res, diagram)
 
 
 @router.post("/files")

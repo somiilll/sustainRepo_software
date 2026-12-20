@@ -5,6 +5,7 @@ import { ModulePageHeader } from "../../../../components/ModulePageHeader";
 import { ArrowLeft, Download, Factory, Flame, LayoutDashboard, Layers, Plug, Save, Waves } from "lucide-react";
 import { api, fmt } from "../api";
 
+import { routeDiagramPng } from "../components/diagramPng";
 import { SeeSefaCards } from "../components/SeeSefaBridge";
 import { ShipmentsTab } from "../components/InstallationExtras";
 import { VerificationTab } from "../components/VerificationTab";
@@ -90,7 +91,7 @@ export default function InstallationDetail({ mode = "installation" }) {
             </div>
             <div className="mt-5 flex gap-3">
               <button className="btn-outline rounded-full" onClick={() => api.download(`/installations/${id}/report.xlsx`, `CBAM_operator_report_${doc.reporting_year}.xlsx`)}><Download size={15} />Download XLSX</button>
-              <button className="btn-outline rounded-full" onClick={() => api.download(`/installations/${id}/report.pdf`, `CBAM_operator_report_${doc.reporting_year}.pdf`)}><Download size={15} />Download PDF</button>
+              <button className="btn-outline rounded-full" onClick={async () => api.downloadPost(`/installations/${id}/report.pdf`, { diagram: await routeDiagramPng(doc).catch(() => null) }, `CBAM_operator_report_${doc.reporting_year}.pdf`)}><Download size={15} />Download PDF</button>
               <button className="btn-outline rounded-full" onClick={() => api.download(`/installations/${id}/mmd.docx`, `CBAM_MMD_${doc.reporting_year}.docx`)}><Download size={15} />Monitoring methodology (MMD)</button>
               <EcTemplateButton id={id} year={doc.reporting_year} />
             </div>

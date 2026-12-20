@@ -7,7 +7,6 @@ export function routesOf(doc) {
 }
 export const newRoute = (uid, n) => ({ id: uid(), name: `Production route ${n}`, final_product_ids: [], nodes: [], links: [] });
 
-/** Links that no longer join an output to an input, for example after a process was edited. */
 /** Inputs whose supplier shares add up to more than 100 %. */
 function shareProblems(doc) {
   return doc.processes.flatMap((p) => (p.inputs ?? []).flatMap((io) => {
@@ -16,6 +15,7 @@ function shareProblems(doc) {
   }));
 }
 
+/** Links that no longer join an output to an input, for example after a process was edited. */
 export function routeProblems(doc) {
   const procOf = (route) => (nodeId) => doc.processes.find((p) => p.id === route.nodes.find((n) => n.id === nodeId)?.process_id);
   return [...shareProblems(doc), ...routesOf(doc).flatMap((r) => (r.links ?? []).flatMap((l) => {

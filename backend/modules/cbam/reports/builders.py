@@ -12,6 +12,7 @@ from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, Tabl
 from ..reference.loader import load_reference
 from ..engine.pipeline import TABLE_3_1_LABEL
 from .mmd import BASIS_LABEL
+from .pdf_route import process_sections, route_diagram
 
 GREEN = "14532D"
 MINT = "DCFCE7"
@@ -207,7 +208,18 @@ def operator_report_xlsx(inst: dict, res: dict, verification: dict | None = None
     return _bytes(wb)
 
 
-def operator_report_pdf(inst: dict, res: dict, verification: dict | None = None) -> bytes:
+def _route_picture(inst: dict, png: bytes | None):
+    """The browser's own picture of the route diagram when it is sent, otherwise a drawing of the route."""
+    if not png:
+        return route_diagram(inst)
+    from reportlab.lib.utils import ImageReader
+    from reportlab.platypus import Image
+    w, h = ImageReader(io.BytesIO(png)).getSize()
+    k = min(1.0, 255 * mm / w, 120 * mm / h)
+    return Image(io.BytesIO(png), width=w * k, height=h * k)
+
+
+def operator_report_pdf(inst: dict, res: dict, verification: dict | None = None, diagram_png: bytes | None = None) -> bytes:
     v = verification or {}
     goods = [["Process", "CN", "Activity (t)", "SEE dir", "SEE indir", "SEE total", "SEFA", "Net / t"]]
     for p in res["processes"]:
@@ -215,7 +227,8 @@ def operator_report_pdf(inst: dict, res: dict, verification: dict | None = None)
                       _n(p.get("see"), 3), _n(p.get("sefa"), 3), _n(p.get("net_per_t"), 3)])
     return _pdf("CBAM operator emissions report", f"{inst['name']} ({inst.get('country')}) · reporting period {res['reporting_year']} · "
                 f"verification: {inst.get('verification_status')}",
-                [_table(goods), _table([["Verification", ""], ["Verifier", v.get("verifier_body") or "-"], ["Accreditation no.", v.get("accreditation_no") or "-"],
+                [*([Paragraph("<b>Production route</b>", getSampleStyleSheet()["Heading3"]), diagram] if (diagram := _route_picture(inst, diagram_png)) else []),
+                 _table(goods), *process_sections(inst, res), _table([["Verification", ""], ["Verifier", v.get("verifier_body") or "-"], ["Accreditation no.", v.get("accreditation_no") or "-"],
                                         ["Lead auditor", v.get("lead_auditor") or "-"], ["Independent reviewer", v.get("independent_reviewer") or "-"]])])
 
 

@@ -54,12 +54,14 @@ function GoodsTable({ rows }) {
     <ChartCard title="Finished products leaving the route" accent="teal">
       {!rows.length ? <p className="text-sm text-slate-500" data-testid="overview-goods-empty">No product leaves this route yet, or its quantity is missing.</p> : (
         <table className="w-full" data-testid="overview-goods-table">
-          <thead><tr><Th>Product</Th><Th>CN code</Th><Th right>Quantity (t)</Th><Th right>SEE direct</Th><Th right>SEE indirect</Th><Th right>SEE total</Th><Th right>SEFA</Th><Th right>Embedded (tCO₂e)</Th></tr></thead>
+          <thead><tr><Th>Product</Th><Th>CN code</Th><Th right>Quantity (t)</Th><Th right>SEE direct</Th><Th right>SEE indirect</Th><Th right>SEE total</Th><Th right>SEFA</Th><Th right>Net (SEE − SEFA)</Th><Th right>Embedded (tCO₂e)</Th></tr></thead>
           <tbody>
             {rows.map((r) => (
               <tr key={r.id} data-testid={`overview-good-${r.id}`}>
                 <td className="td font-medium">{r.name}<span className="block text-xs font-normal text-slate-500">made in {r.process}</span></td>
-                <td className="td tabular-nums">{fmtCn(r.cn)}</td><Num v={r.quantity} d={0} /><Num v={r.seeDirect} /><Num v={r.seeIndirect} /><Num v={r.see} bold /><Num v={r.sefa} /><Num v={r.embedded} d={0} />
+                <td className="td tabular-nums">{fmtCn(r.cn)}</td><Num v={r.quantity} d={0} /><Num v={r.seeDirect} /><Num v={r.seeIndirect} /><Num v={r.see} bold /><Num v={r.sefa} />
+                <td className="td text-right" data-testid={`overview-good-net-${r.id}`}><span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold tabular-nums ${r.see - r.sefa > 0 ? "bg-red-50 text-red-600" : "bg-emerald-50 text-emerald-700"}`} title={r.see - r.sefa > 0 ? "Emissions are above free allocation. Certificates are due." : "Free allocation covers the emissions."}>{fmt.n(r.see - r.sefa, 3)}</span></td>
+                <Num v={r.embedded} d={0} />
               </tr>
             ))}
           </tbody>
