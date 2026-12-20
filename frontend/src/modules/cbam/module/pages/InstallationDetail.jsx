@@ -6,6 +6,7 @@ import { ArrowLeft, Download, Factory, Flame, LayoutDashboard, Layers, Plug, Sav
 import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { api, fmt } from "../api";
 
+import { SeeSefaBridge } from "../components/SeeSefaBridge";
 import { ShipmentsTab } from "../components/InstallationExtras";
 import { VerificationTab } from "../components/VerificationTab";
 import { ProductsTab } from "../components/ProductsTab";
@@ -157,9 +158,9 @@ function ResultsContent({ inst, procs, pid }) {
       </div>
       {p.warnings.map((w) => <div key={w} className="rounded-lg bg-amber-50 px-4 py-2.5 text-sm text-amber-800">{w}</div>)}
       <GoodsTable goods={p.goods} see={p.see} />
-      <div className="grid grid-cols-2 items-start gap-3">
-        <ChartCard title="Attribution waterfall" accent="slate">
-          <ResponsiveContainer width="100%" height={260}>
+      <SeeSefaBridge p={p} />
+      <ChartCard title="Attribution waterfall" accent="slate">
+          <ResponsiveContainer width="100%" height={220}>
             <BarChart data={waterfall}>
               <CartesianGrid strokeDasharray="4 4" vertical={false} stroke="#e5e7eb" />
               <XAxis dataKey="name" tick={{ fontSize: 11, fill: "#64748b" }} interval={0} />
@@ -171,12 +172,7 @@ function ResultsContent({ inst, procs, pid }) {
               </Bar>
             </BarChart>
           </ResponsiveContainer>
-        </ChartCard>
-        <div className="flex flex-col gap-3">
-          <Collapsible tid="see-buildup" title="SEE build-up" summary={`SEE ${fmt.n(p.see, 3)} tCO₂e/t`}><Trace steps={p.see_steps ?? []} formulas={false} /></Collapsible>
-          <Collapsible defaultOpen tid="sefa-buildup" title="SEFA build-up" summary={`SEFA ${fmt.n(p.sefa, 3)} tCO₂e/t`}><Trace steps={p.sefa_steps ?? []} formulas={false} /></Collapsible>
-        </div>
-      </div>
+      </ChartCard>
       {!!p.precursors?.length && <div>
         <ChartCard title="Precursors used" accent="purple">
           <table className="w-full">
