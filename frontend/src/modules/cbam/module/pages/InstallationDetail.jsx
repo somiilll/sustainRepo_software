@@ -177,7 +177,7 @@ function ResultsContent({ inst, procs, pid }) {
           <Collapsible defaultOpen tid="sefa-buildup" title="SEFA build-up" summary={`SEFA ${fmt.n(p.sefa, 3)} tCO₂e/t`}><Trace steps={p.sefa_steps ?? []} formulas={false} /></Collapsible>
         </div>
       </div>
-      <div>
+      {!!p.precursors?.length && <div>
         <ChartCard title="Precursors used" accent="purple">
           <table className="w-full">
             <thead><tr>{["Precursor", "Mass (t)", "SEE dir", "SEFA", "Source"].map((h) => <th key={h} className="th">{h}</th>)}</tr></thead>
@@ -194,7 +194,7 @@ function ResultsContent({ inst, procs, pid }) {
             ))}</tbody>
           </table>
         </ChartCard>
-      </div>
+      </div>}
     </div>
   );
 }
