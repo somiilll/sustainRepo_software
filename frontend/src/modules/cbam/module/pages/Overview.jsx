@@ -89,7 +89,7 @@ export default function Overview() {
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={byRun}>
                 <CartesianGrid strokeDasharray="4 4" vertical={false} stroke="#e5e7eb" />
-                <XAxis dataKey="name" tick={{ fontSize: 12, fill: "#64748b" }} tickLine={false} />
+                <XAxis dataKey="name" interval={0} angle={-30} textAnchor="end" height={90} tick={{ fontSize: 11, fill: "#64748b" }} tickLine={false} />
                 <YAxis tick={{ fontSize: 12, fill: "#64748b" }} tickLine={false} axisLine={false} width={64} tickFormatter={(v) => fmt.n(v, 0)} />
                 <Tooltip formatter={(v) => `${fmt.n(v, 0)} tCO₂e`} cursor={{ fill: "#f1f5f9" }} />
                 <Legend wrapperStyle={{ fontSize: 12 }} />
