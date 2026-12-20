@@ -14,7 +14,7 @@ export function EcTemplateButton({ id, year }) {
   return (
     <>
       <button className="btn-outline rounded-full" onClick={run} disabled={busy} data-testid="download-ec-template">
-        {busy ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} />}{busy ? "Preparing template…" : "EC template (Excel)"}</button>
+        {busy ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} />}{busy ? "Preparing template…" : "CBAM Communication template (Excel)"}</button>
       {err && <span className="self-center text-xs text-red-600" data-testid="ec-template-error">{err}</span>}
     </>
   );
