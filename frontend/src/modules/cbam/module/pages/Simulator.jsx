@@ -43,6 +43,7 @@ export default function Simulator() {
   useEffect(() => { if (pos.data?.price_hint) setPrice(Math.round(pos.data.price_hint)); }, [pos.data?.price_hint]);
   const [pg, setPg] = useState(0.05);
   const [vg, setVg] = useState(0);
+  const [share, setShare] = useState(1);
   const [name, setName] = useState("");
   const [mode, setMode] = useState("annual");
   const { q: runsQ, goods } = useRunRows(d.year);
@@ -63,7 +64,7 @@ export default function Simulator() {
   const del = useMutation({ mutationFn: (id) => api.del(`/scenarios/${id}`), onSuccess: () => qc.invalidateQueries({ queryKey: ["scenarios"] }) });
   const set = (i, patch) => setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
   const r = sim.data;
-  const proj = r?.projection ?? [];
+  const proj = useMemo(() => (r?.projection ?? []).map((p) => ({ ...p, cost: p.cost * share, cost_default: p.cost_default * share })), [r, share]);
 
   const chartData = useMemo(() => {
     let a = 0, b = 0;
@@ -75,14 +76,14 @@ export default function Simulator() {
 
   // Total 2026-2034 cost if the EUA price path started at another level (certificates do not depend on price).
   const sensitivity = useMemo(() => {
-    const total = (p0) => proj.reduce((sum, p, k) => sum + p.certificates * p0 * (1 + pg) ** k, 0);
+    const total = (p0) => proj.reduce((sum, p, k) => sum + p.certificates * p0 * (1 + pg) ** k * share, 0);
     return [...new Set([40, 60, 80, 100, 120, 150, price])].sort((x, y) => x - y).map((p0) => ({ p0, total: total(p0) }));
-  }, [proj, pg, price]);
+  }, [proj, pg, price, share]);
   const maxSens = Math.max(...sensitivity.map((x) => x.total), 1);
 
   const c26 = proj[0]?.cost ?? 0, c34 = proj[proj.length - 1]?.cost ?? 0;
-  const saving = r ? r.total_cost_default - r.total_cost : 0;
-  const rowCost = (x) => (x?.certificates ?? 0) * price;
+  const saving = r ? (r.total_cost_default - r.total_cost) * share : 0;
+  const rowCost = (x) => (x?.certificates ?? 0) * price * share;
   const totals = (r?.rows ?? []).reduce((a, x) => ({ t: a.t + (x.net_mass || 0), c: a.c + (x.certificates ?? 0) }), { t: 0, c: 0 });
   const top = [...(r?.rows ?? [])].filter((x) => !x.error).sort((a, b) => (b.certificates ?? 0) - (a.certificates ?? 0))[0];
   const defaults = rows.filter((x) => x.basis === "default").length;
@@ -109,7 +110,7 @@ export default function Simulator() {
         <KpiCard label={`Cost ${proj[0]?.year ?? 2026}`} value={dirty ? fmt.eur(c26) : "–"} icon={<Coins size={18} />} accent="amber" delta={<>{fmt.n(proj[0]?.certificates, 0)} certificates</>} />
         <KpiCard label="Cost at full phase-in" value={dirty ? fmt.eur(c34) : "–"} icon={<TrendingUp size={18} />} accent="red"
           delta={<>{proj[proj.length - 1]?.year ?? 2034} · {c26 ? `×${(c34 / c26).toFixed(1)} vs 2026` : "–"}</>} />
-        <KpiCard label="Total 2026–2034" value={dirty ? fmt.eur(r.total_cost) : "–"} icon={<Scale size={18} />} accent="purple" delta={<>on your data basis per row</>} />
+        <KpiCard label="Total 2026–2034" value={dirty ? fmt.eur(r.total_cost * share) : "–"} icon={<Scale size={18} />} accent="purple" delta={<>{share < 1 ? `exporter pays ${fmt.pct(share, 0)} of ${fmt.eur(r?.total_cost ?? 0)}` : "on your data basis per row"}</>} />
         <KpiCard label="Saved by actual data" value={dirty ? fmt.eur(saving) : "–"} icon={<TrendingDown size={18} />} accent="green"
           delta={<>{r && r.total_cost_default ? fmt.pct(saving / r.total_cost_default, 0) : "–"} below the all-default cost</>} />
       </div>
@@ -129,6 +130,7 @@ export default function Simulator() {
                 <Slider label="Certificate price 2026" value={price} min={40} max={200} step={1} onChange={setPrice} show={`€${price}/t`} />
               </div>
               <Slider label="Price growth per year" value={pg} min={-0.1} max={0.2} step={0.01} onChange={setPg} show={fmt.pct(pg, 0)} />
+              <Slider label="Exporter pays share of CBAM cost" value={share} min={0} max={1} step={0.05} onChange={setShare} show={fmt.pct(share, 0)} />
               <Slider label="Import volume growth per year" value={vg} min={-0.2} max={0.3} step={0.01} onChange={setVg} show={fmt.pct(vg, 0)} />
             </div>
           </ChartCard>
