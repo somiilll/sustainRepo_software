@@ -53,7 +53,6 @@ const TABS = [
   { to: "/cbam", label: "Overview", end: true },
   { to: "/cbam/emissions", label: "Direct vs Indirect" },
   { to: "/cbam/geography", label: "Supplier geography" },
-  { to: "/cbam/holdings", label: "Certificates" },
   { to: "/cbam/simulator", label: "Cost simulator" },
 ];
 

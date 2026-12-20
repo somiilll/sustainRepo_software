@@ -1,11 +1,13 @@
 import { useState } from "react";
-import { CartesianGrid, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis, ZAxis } from "recharts";
+import { CartesianGrid, Cell, Legend, Pie, PieChart, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis, ZAxis } from "recharts";
 import { Globe2 } from "lucide-react";
 import { fmt } from "../api";
 import { DashboardFrame, SEQ, inkOn, seqColor, useDashboard } from "../dashboard";
 import { groupGoods, useRunRows } from "../runData";
 import { Badge, ChartCard, Empty, ErrorNote, Loading, Segmented } from "../../ui";
 import { Choropleth } from "../../ui/Choropleth";
+
+const PIE = ["#0f766e", "#2563eb", "#d97706", "#7c3aed", "#db2777", "#65a30d", "#0891b2", "#64748b"];
 
 const METRIC = {
   embedded: { label: "Embedded tCO₂e", f: (v) => fmt.n(v, 0) },
@@ -25,10 +27,7 @@ export default function Geography() {
   const byCountry = groupGoods(goods, (g) => g.country).map((c) => ({ ...c, country: c.key, iso: goods.find((g) => g.country === c.key)?.iso }));
   const max = Math.max(...byCountry.map((c) => c[metric]), 0);
   const values = Object.fromEntries(byCountry.filter((c) => c.iso).map((c) => [c.iso, { value: c[metric], row: c }]));
-  const products = [...new Set(goods.map((g) => g.name))];
   const byInstall = groupGoods(goods, (g) => g.installation).map((c) => ({ ...c, name: c.key, country: goods.find((g) => g.installation === c.key)?.country }));
-  const cells = new Map(groupGoods(goods, (g) => `${g.installation}|${g.name}`).map((c) => [c.key, c.embedded]));
-  const cellMax = Math.max(...cells.values(), 0);
   const ranking = groupGoods(goods, (g) => g.runId).map((r) => ({ ...r, run: runs.find((x) => x.run.id === r.key)?.run })).filter((r) => r.run);
   const points = goods.map((g) => ({ name: g.name, country: g.country, mass: g.quantity, intensity: g.see, embedded: g.direct + g.indirect }));
 
@@ -66,21 +65,17 @@ export default function Geography() {
       </ChartCard>
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
-        <ChartCard title="Heat matrix · installation × Finished Products" subtitle="Embedded tCO₂e per cell; darker = more" accent="teal">
-          <div className="overflow-x-auto" data-testid="geo-heat">
-            <div className="grid gap-[2px] text-[12px]" style={{ gridTemplateColumns: `minmax(110px,1.2fr) repeat(${products.length}, minmax(76px,1fr))` }}>
-              <span />
-              {products.map((c) => <span key={c} className="truncate px-1 pb-1 text-center text-[11px] font-semibold text-ink-soft" title={c}>{c}</span>)}
-              {byInstall.map((r) => (
-                <div key={r.name} className="contents">
-                  <span className="truncate py-2 pr-2 font-medium" title={`${r.name} · ${r.country}`}>{r.name}</span>
-                  {products.map((c) => {
-                    const v = cells.get(`${r.name}|${c}`) ?? 0, bg = seqColor(v, cellMax);
-                    return <span key={c} title={`${r.name} · ${c}: ${fmt.n(v, 0)} tCO₂e`} className="flex items-center justify-center rounded py-2 tabular-nums" style={{ background: bg, color: inkOn(bg) }}>{v ? fmt.n(v, 0) : ""}</span>;
-                  })}
-                </div>
-              ))}
-            </div>
+        <ChartCard title="Supplier comparison" subtitle="Net above free allocation, tCO₂e, by installation" accent="teal">
+          <div className="h-[300px]" data-testid="geo-pie">
+            <ResponsiveContainer width="100%" height="100%">
+              <PieChart>
+                <Pie data={byInstall.filter((r) => r.netT > 0)} dataKey="netT" nameKey="name" innerRadius={55} outerRadius={105} paddingAngle={2} label={({ percent }) => `${(percent * 100).toFixed(0)}%`}>
+                  {byInstall.filter((r) => r.netT > 0).map((r, i) => <Cell key={r.name} fill={PIE[i % PIE.length]} />)}
+                </Pie>
+                <Tooltip formatter={(v) => `${fmt.n(v, 0)} tCO₂e`} />
+                <Legend iconType="circle" wrapperStyle={{ fontSize: 12 }} />
+              </PieChart>
+            </ResponsiveContainer>
           </div>
         </ChartCard>
 
