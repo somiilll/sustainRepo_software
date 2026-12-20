@@ -2,7 +2,7 @@ import { Package, Plus, Trash2 } from "lucide-react";
 import { Empty } from "../../ui";
 import { uid } from "../ids";
 import { CnSelect } from "./CnSelect";
-import { CARD } from "./InstallationUi";
+import { CARD, TabActions } from "./InstallationUi";
 import { LEDGER_HEAD, LedgerToolbar, useLedger } from "./ledger";
 
 export const PRODUCT_TYPES = {
@@ -34,9 +34,7 @@ export function ProductsTab({ doc, upd }) {
   const add = () => { upd({ products: [{ id: uid(), name: "", cn_code: "", type: "final" }, ...doc.products] }); L.setText(""); L.setFilterVal("all"); };
   return (
     <section className={CARD} data-testid="products-card">
-      <div className="flex justify-end px-7 pt-5 pb-4">
-        <button className="btn-outline shrink-0 rounded-xl px-5 py-2.5" onClick={add} data-testid="add-product-btn"><Plus size={16} />Add product</button>
-      </div>
+      <TabActions><button className="btn-outline shrink-0 rounded-xl px-5 py-2.5" onClick={add} data-testid="add-product-btn"><Plus size={16} />Add product</button></TabActions>
       {!doc.products.length ? (
         <div className="px-7 pb-7"><Empty icon={<Package size={22} />} title="No products yet" body="Add the products first. Then create the processes that use them." /></div>
       ) : (

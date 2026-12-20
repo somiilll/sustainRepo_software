@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Plus, Trash2, Undo2, Workflow } from "lucide-react";
 import { uid } from "../ids";
 import { Empty, Modal } from "../../ui";
-import { CARD } from "./InstallationUi";
+import { CARD, TabActions } from "./InstallationUi";
 import { ProcessIoRow } from "./ProcessIoRow";
 import { IN_TYPES, OUT_TYPES, newRow } from "./processIo";
 import { routesOf } from "./routes";
@@ -32,11 +32,11 @@ function IoSection({ title, types, isInput, items, products, onChange, index }) 
   );
 }
 
-function ProcessPicker({ doc, sel, setSel, add }) {
+function ProcessPicker({ doc, sel, setSel }) {
   const inRoute = (p) => routesOf(doc).some((r) => r.nodes.some((n) => n.process_id === p.id));
   return (
-    <section className={`${CARD} flex flex-wrap items-start justify-between gap-4 p-5`} data-testid="process-rail">
-      <div className="flex min-w-0 flex-1 flex-wrap gap-2.5">
+    <section className={`${CARD} p-5`} data-testid="process-rail">
+      <div className="flex min-w-0 flex-wrap gap-2.5">
         {!doc.processes.length && <p className="py-2 text-sm text-slate-500">No processes yet. A process turns inputs into outputs.</p>}
         {doc.processes.map((p, i) => (
           <button key={p.id} type="button" onClick={() => setSel(i)} data-testid={`process-rail-${i}`}
@@ -46,7 +46,6 @@ function ProcessPicker({ doc, sel, setSel, add }) {
           </button>
         ))}
       </div>
-      <button className="btn-primary shrink-0 rounded-xl px-5 py-2.5" onClick={add} data-testid="add-process-btn"><Plus size={16} />Add process</button>
     </section>
   );
 }
@@ -69,21 +68,18 @@ function DeleteProcess({ proc, route, onCancel, onConfirm }) {
 
 const NEW_NAME = "New process";
 
-function Editor({ proc, index, doc, onChange, onDelete }) {
-  const [confirm, setConfirm] = useState(false);
+function Editor({ proc, index, doc, onChange }) {
   return (
     <div className="flex flex-col gap-6">
-      <section className={`${CARD} flex items-center gap-4 p-6`}>
-        <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-slate-100 text-xl font-semibold text-slate-700">{index + 1}</span>
-        <div className="min-w-0 flex-1">
-          <input className="w-full bg-transparent text-xl font-semibold text-slate-900 outline-none placeholder:text-slate-400" placeholder="Name this process" autoFocus={!proc.name || proc.name === NEW_NAME} onFocus={(e) => proc.name === NEW_NAME && e.target.select()} value={proc.name} onChange={(e) => onChange({ name: e.target.value })} data-testid={`process-name-${index}`} />
+      <section className={`${CARD} grid gap-5 p-6 md:grid-cols-2`}>
+        <div>
+          <div className="mb-3 font-semibold text-slate-900">Process name</div>
+          <input className="input" placeholder="Name this process" autoFocus={!proc.name || proc.name === NEW_NAME} onFocus={(e) => proc.name === NEW_NAME && e.target.select()} value={proc.name} onChange={(e) => onChange({ name: e.target.value })} data-testid={`process-name-${index}`} />
         </div>
-        <button className="rounded-lg p-2.5 text-slate-400 transition-colors hover:bg-red-50 hover:text-red-600" aria-label="Delete process" title="Delete process" onClick={() => setConfirm(true)} data-testid={`process-delete-${index}`}><Trash2 size={18} /></button>
-      </section>
-      {confirm && <DeleteProcess proc={proc} route={routesOf(doc).find((r) => r.nodes.some((n) => n.process_id === proc.id))} onCancel={() => setConfirm(false)} onConfirm={() => { setConfirm(false); onDelete(); }} />}
-      <section className={`${CARD} p-6`}>
-        <div className="mb-3 flex items-center gap-3"><span className="font-semibold text-slate-900">Physical units</span><span className="rounded-full bg-slate-100 px-3 py-0.5 text-xs text-slate-500">Optional</span></div>
-        <input className="input" value={proc.units ?? ""} placeholder="e.g. hot rolling, cold rolling, rail mill" onChange={(e) => onChange({ units: e.target.value })} data-testid={`process-units-${index}`} />
+        <div>
+          <div className="mb-3 flex items-center gap-3"><span className="font-semibold text-slate-900">Physical units</span><span className="rounded-full bg-slate-100 px-3 py-0.5 text-xs text-slate-500">Optional</span></div>
+          <input className="input" value={proc.units ?? ""} placeholder="e.g. hot rolling, cold rolling, rail mill" onChange={(e) => onChange({ units: e.target.value })} data-testid={`process-units-${index}`} />
+        </div>
       </section>
       <IoSection title="Process inputs" types={IN_TYPES} isInput items={proc.inputs ?? []} products={doc.products} onChange={onChange} index={index} />
       <IoSection title="Process outputs" types={OUT_TYPES} items={proc.outputs ?? []} products={doc.products} onChange={onChange} index={index} />
@@ -94,6 +90,7 @@ function Editor({ proc, index, doc, onChange, onDelete }) {
 export function ProcessesTab({ doc, upd, setTab }) {
   const [picked, setPicked] = useState(0);
   const [undo, setUndo] = useState(null);
+  const [confirm, setConfirm] = useState(false);
   const sel = Math.min(picked, doc.processes.length - 1);
   const proc = doc.processes[sel];
   const setProc = (id, patch) => upd({ processes: doc.processes.map((p) => (p.id === id ? { ...p, ...patch } : p)) });
@@ -110,11 +107,16 @@ export function ProcessesTab({ doc, upd, setTab }) {
           <button className="text-amber-700 hover:text-amber-900" onClick={() => setUndo(null)} aria-label="Dismiss" data-testid="process-undo-dismiss">✕</button>
         </div>
       )}
-      <ProcessPicker doc={doc} sel={sel} setSel={setPicked} add={add} />
+      <TabActions>
+        {proc && <button className="btn-outline shrink-0 rounded-xl px-4 py-2.5 text-red-600 hover:bg-red-50" onClick={() => setConfirm(true)} data-testid={`process-delete-${sel}`}><Trash2 size={16} />Delete</button>}
+        <button className="btn-primary shrink-0 rounded-xl px-5 py-2.5" onClick={add} data-testid="add-process-btn"><Plus size={16} />Add process</button>
+      </TabActions>
+      {confirm && proc && <DeleteProcess proc={proc} route={routesOf(doc).find((r) => r.nodes.some((n) => n.process_id === proc.id))} onCancel={() => setConfirm(false)}
+        onConfirm={() => { setConfirm(false); setUndo({ processes: doc.processes, name: proc.name }); upd({ processes: doc.processes.filter((x) => x.id !== proc.id) }); }} />}
+      <ProcessPicker doc={doc} sel={sel} setSel={setPicked} />
       {!proc
         ? <Empty icon={<Workflow size={22} />} title="No processes yet" body={doc.products.length ? "Choose Add process to create the first one." : "Add products first, then the processes."} />
-        : <Editor key={proc.id} proc={proc} index={sel} doc={doc} onChange={(patch) => setProc(proc.id, patch)}
-            onDelete={() => { setUndo({ processes: doc.processes, name: proc.name }); upd({ processes: doc.processes.filter((x) => x.id !== proc.id) }); }} />}
+        : <Editor key={proc.id} proc={proc} index={sel} doc={doc} onChange={(patch) => setProc(proc.id, patch)} />}
     </div>
   );
 }

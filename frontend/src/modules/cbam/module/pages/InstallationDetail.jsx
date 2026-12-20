@@ -66,7 +66,7 @@ export default function InstallationDetail({ mode = "installation" }) {
         </>} />
 
       <div className="space-y-5 pt-6">
-        {mode === "run" ? <StepTabs steps={TABS.run} value={tab} onChange={setTab} /> : <InstallTabs tabs={TABS[mode]} value={tab} onChange={setTab} counts={{ Products: doc.products.length, Processes: doc.processes.length, "Production route": routesOf(doc).length }} />}
+        {mode === "run" ? <StepTabs steps={TABS.run} value={tab} onChange={setTab} /> : <div className="mb-8 flex flex-wrap items-center justify-between gap-4"><InstallTabs tabs={TABS[mode]} value={tab} onChange={setTab} counts={{ Products: doc.products.length, Processes: doc.processes.length, "Production route": routesOf(doc).length }} /><div id="install-tab-actions" className="flex items-center gap-3" /></div>}
 
         {tab === "Products" && <ProductsTab doc={doc} upd={upd} />}
         {tab === "Processes" && <ProcessesTab doc={doc} upd={upd} setTab={setTab} />}

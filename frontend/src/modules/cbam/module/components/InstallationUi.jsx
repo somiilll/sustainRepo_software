@@ -1,3 +1,5 @@
+import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { Check, TriangleAlert } from "lucide-react";
 
 export const TYPE_TONE = {
@@ -12,9 +14,15 @@ export const TYPE_TONE = {
 export const CARD = "rounded-2xl border border-slate-200/70 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)]";
 
 /** Installation tabs with a count on each. */
+export function TabActions({ children }) {
+  const [el, setEl] = useState(null);
+  useEffect(() => setEl(document.getElementById("install-tab-actions")), []);
+  return el ? createPortal(children, el) : null;
+}
+
 export function InstallTabs({ tabs, value, onChange, counts = {} }) {
   return (
-    <div className={`${CARD} mb-8 flex w-fit max-w-full gap-1 overflow-x-auto p-1.5`} role="tablist" data-testid="installation-tabs">
+    <div className={`${CARD} flex w-fit max-w-full gap-1 overflow-x-auto p-1.5`} role="tablist" data-testid="installation-tabs">
       {tabs.map((t) => {
         const on = t === value;
         return (
