@@ -71,14 +71,10 @@ const NEW_NAME = "New process";
 function Editor({ proc, index, doc, onChange }) {
   return (
     <div className="flex flex-col gap-6">
-      <section className={`${CARD} grid gap-5 p-6 md:grid-cols-2`}>
+      <section className={`${CARD} p-6`}>
         <div>
           <div className="mb-3 font-semibold text-slate-900">Process name</div>
           <input className="input" placeholder="Name this process" autoFocus={!proc.name || proc.name === NEW_NAME} onFocus={(e) => proc.name === NEW_NAME && e.target.select()} value={proc.name} onChange={(e) => onChange({ name: e.target.value })} data-testid={`process-name-${index}`} />
-        </div>
-        <div>
-          <div className="mb-3 flex items-center gap-3"><span className="font-semibold text-slate-900">Physical units</span><span className="rounded-full bg-slate-100 px-3 py-0.5 text-xs text-slate-500">Optional</span></div>
-          <input className="input" value={proc.units ?? ""} placeholder="e.g. hot rolling, cold rolling, rail mill" onChange={(e) => onChange({ units: e.target.value })} data-testid={`process-units-${index}`} />
         </div>
       </section>
       <IoSection title="Process inputs" types={IN_TYPES} isInput items={proc.inputs ?? []} products={doc.products} onChange={onChange} index={index} />

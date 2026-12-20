@@ -42,13 +42,15 @@ function WithFactor({ io, set, units, efPlaceholder, tid }) {
   );
 }
 
+const SHOW_STOCK = false;
+
 function Tonnes({ io, set, optional, stock, tid }) {
   return (
     <>
       <Num value={io.quantity} onChange={(quantity) => set({ quantity, quantity_source: "" })} placeholder={io.use_scope === "partial" ? "Total quantity made" : optional ? "For free allocation" : "Quantity"} testid={`${tid}-qty`} />
       <UnitSelect value={io.unit} options={QTY_UNITS.mass} onChange={(unit) => set({ unit })} tid={`${tid}-unit`} /><GhgTag source={io.quantity_source} />
       {optional && (io.quantity === "" || io.quantity == null) && <span className="text-xs text-amber-700" data-testid={`${tid}-sefa-hint`}>Needed for free allocation (SEFA), not for SEE</span>}
-      {stock && <StockCalc io={io} set={set} tid={tid} />}
+      {SHOW_STOCK && stock && <StockCalc io={io} set={set} tid={tid} />}
       {io.use_scope === "partial" && (
         <>
           <Num value={io.outside_quantity} onChange={(outside_quantity) => set({ outside_quantity })} placeholder="Quantity used outside the route" w="w-64" testid={`${tid}-outside-qty`} />
