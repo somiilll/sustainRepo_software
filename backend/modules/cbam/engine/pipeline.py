@@ -201,7 +201,7 @@ def compute_import_line(line: dict, ref: ReferenceData, f: Factors) -> dict:
                           see, "tCO2e/t").as_dict(),
                 calc.Step("SEFA (from operator report)", "Column A + precursors, per verified report", sefa, "tCO2e/t").as_dict(),
             ]
-            out.update(markup=0.0, route=line.get("route", ""), bm_column="A")
+            out.update(markup=0.0, route=line.get("route", ""), bm_column="A", cn=cn)
 
         if dv_dir is None and sector != "Electricity":  # actual line: keep the default for comparison
             try:

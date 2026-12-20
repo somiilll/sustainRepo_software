@@ -26,7 +26,8 @@ export default function Geography() {
   const max = Math.max(...byCountry.map((c) => c[metric]), 0);
   const values = Object.fromEntries(byCountry.filter((c) => c.iso).map((c) => [c.iso, { value: c[metric], row: c }]));
   const products = [...new Set(goods.map((g) => g.name))];
-  const cells = new Map(groupGoods(goods, (g) => `${g.country}|${g.name}`).map((c) => [c.key, c.embedded]));
+  const byInstall = groupGoods(goods, (g) => g.installation).map((c) => ({ ...c, name: c.key, country: goods.find((g) => g.installation === c.key)?.country }));
+  const cells = new Map(groupGoods(goods, (g) => `${g.installation}|${g.name}`).map((c) => [c.key, c.embedded]));
   const cellMax = Math.max(...cells.values(), 0);
   const ranking = groupGoods(goods, (g) => g.runId).map((r) => ({ ...r, run: runs.find((x) => x.run.id === r.key)?.run })).filter((r) => r.run);
   const points = goods.map((g) => ({ name: g.name, country: g.country, mass: g.quantity, intensity: g.see, embedded: g.direct + g.indirect }));
@@ -65,17 +66,17 @@ export default function Geography() {
       </ChartCard>
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
-        <ChartCard title="Heat matrix · country × Finished Products" subtitle="Embedded tCO₂e per cell; darker = more" accent="teal">
+        <ChartCard title="Heat matrix · installation × Finished Products" subtitle="Embedded tCO₂e per cell; darker = more" accent="teal">
           <div className="overflow-x-auto" data-testid="geo-heat">
             <div className="grid gap-[2px] text-[12px]" style={{ gridTemplateColumns: `minmax(110px,1.2fr) repeat(${products.length}, minmax(76px,1fr))` }}>
               <span />
               {products.map((c) => <span key={c} className="truncate px-1 pb-1 text-center text-[11px] font-semibold text-ink-soft" title={c}>{c}</span>)}
-              {byCountry.map((r) => (
-                <div key={r.country} className="contents">
-                  <span className="truncate py-2 pr-2 font-medium">{r.country}</span>
+              {byInstall.map((r) => (
+                <div key={r.name} className="contents">
+                  <span className="truncate py-2 pr-2 font-medium" title={`${r.name} · ${r.country}`}>{r.name}</span>
                   {products.map((c) => {
-                    const v = cells.get(`${r.country}|${c}`) ?? 0, bg = seqColor(v, cellMax);
-                    return <span key={c} title={`${r.country} · ${c}: ${fmt.n(v, 0)} tCO₂e`} className="flex items-center justify-center rounded py-2 tabular-nums" style={{ background: bg, color: inkOn(bg) }}>{v ? fmt.n(v, 0) : ""}</span>;
+                    const v = cells.get(`${r.name}|${c}`) ?? 0, bg = seqColor(v, cellMax);
+                    return <span key={c} title={`${r.name} · ${c}: ${fmt.n(v, 0)} tCO₂e`} className="flex items-center justify-center rounded py-2 tabular-nums" style={{ background: bg, color: inkOn(bg) }}>{v ? fmt.n(v, 0) : ""}</span>;
                   })}
                 </div>
               ))}

@@ -163,6 +163,7 @@ export default function Simulator() {
           {dirty && (
             <div className="card flex flex-col gap-2 border-l-4 border-l-brand p-4 text-[13px]">
               {c26 > 0 && <div className="flex gap-2"><Info size={15} className="mt-0.5 shrink-0 text-brand" />Cost grows ×{(c34 / c26).toFixed(1)} between 2026 and 2034 as free allocation phases out (CBAM factor {fmt.pct(proj[0]?.cbam_factor, 1)} → {fmt.pct(proj[proj.length - 1]?.cbam_factor, 0)}).</div>}
+              {proj.some((p) => p.deminimis_exempt) && <div className="flex gap-2" data-testid="sim-deminimis-note"><Info size={15} className="mt-0.5 shrink-0 text-brand" />Years at or below the 50 t a year de minimis threshold show 0 certificates: importing less than 50 t of goods a year is exempt.</div>}
               {top && totals.c > 0 && <div className="flex gap-2"><Info size={15} className="mt-0.5 shrink-0 text-brand" />Biggest driver: {top.cn_code} from {top.country_of_origin || "unknown origin"} – {fmt.pct((top.certificates ?? 0) / totals.c, 0)} of the 2026 certificates.</div>}
               <div className="flex gap-2"><Info size={15} className="mt-0.5 shrink-0 text-brand" />{defaults
                 ? `${defaults} of ${rows.length} rows use default values with a 10–30% mark-up. Switch a row to Actual and enter the supplier's verified SEE and SEFA to see the saving.`
