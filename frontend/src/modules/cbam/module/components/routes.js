@@ -8,10 +8,18 @@ export function routesOf(doc) {
 export const newRoute = (uid, n) => ({ id: uid(), name: `Production route ${n}`, final_product_ids: [], nodes: [], links: [] });
 
 /** Links that no longer join an output to an input, for example after a process was edited. */
+/** Inputs whose supplier shares add up to more than 100 %. */
+function shareProblems(doc) {
+  return doc.processes.flatMap((p) => (p.inputs ?? []).flatMap((io) => {
+    const sum = (io.suppliers ?? []).reduce((a, s) => a + (Number(s.share_pct) || 0), 0);
+    return sum > 100 ? [`${p.name}: the supplier shares of one input add up to ${sum}%. They cannot be more than 100%.`] : [];
+  }));
+}
+
 export function routeProblems(doc) {
   const procOf = (route) => (nodeId) => doc.processes.find((p) => p.id === route.nodes.find((n) => n.id === nodeId)?.process_id);
-  return routesOf(doc).flatMap((r) => (r.links ?? []).flatMap((l) => {
+  return [...shareProblems(doc), ...routesOf(doc).flatMap((r) => (r.links ?? []).flatMap((l) => {
     const a = procOf(r)(l.from), b = procOf(r)(l.to);
     return a && b && !sharedProducts(a, b).length ? [`${r.name}: ${a.name} → ${b.name}. ${a.name} makes nothing that ${b.name} uses. Remove the link or fix the products.`] : [];
-  }));
+  }))];
 }

@@ -1,13 +1,12 @@
 import { useState } from "react";
-import { CartesianGrid, Cell, Legend, Pie, PieChart, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis, ZAxis } from "recharts";
+import { useQuery } from "@tanstack/react-query";
+import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis, ZAxis } from "recharts";
 import { Globe2 } from "lucide-react";
-import { fmt } from "../api";
+import { api, fmt } from "../api";
 import { DashboardFrame, SEQ, inkOn, seqColor, useDashboard } from "../dashboard";
 import { groupGoods, useRunRows } from "../runData";
 import { Badge, ChartCard, Empty, ErrorNote, Loading, Segmented } from "../../ui";
 import { Choropleth } from "../../ui/Choropleth";
-
-const PIE = ["#0f766e", "#2563eb", "#d97706", "#7c3aed", "#db2777", "#65a30d", "#0891b2", "#64748b"];
 
 const METRIC = {
   embedded: { label: "Embedded tCO₂e", f: (v) => fmt.n(v, 0) },
@@ -19,6 +18,8 @@ export default function Geography() {
   const d = useDashboard();
   const [metric, setMetric] = useState("embedded");
   const { q, runs, goods } = useRunRows(d.year);
+  const cq = useQuery({ queryKey: ["supplier-comparison", d.year], queryFn: () => api.get(`/supplier-comparison?year=${d.year}`) });
+  const compare = (cq.data ?? []).map((r) => ({ ...r, label: `${r.supplier.replace(/ \(Demo\)/, "")} · ${r.cn_code}` }));
   const frame = (body) => <DashboardFrame title="CBAM · Supplier geography" d={d} hideFilters subtitle={`Where the emissions of your emissions reports come from, reporting year ${d.year}`}>{body}</DashboardFrame>;
   if (q.isLoading) return frame(<Loading />);
   if (q.error) return frame(<div className="p-6"><ErrorNote error={q.error} /></div>);
@@ -27,7 +28,6 @@ export default function Geography() {
   const byCountry = groupGoods(goods, (g) => g.country).map((c) => ({ ...c, country: c.key, iso: goods.find((g) => g.country === c.key)?.iso }));
   const max = Math.max(...byCountry.map((c) => c[metric]), 0);
   const values = Object.fromEntries(byCountry.filter((c) => c.iso).map((c) => [c.iso, { value: c[metric], row: c }]));
-  const byInstall = groupGoods(goods, (g) => g.installation).map((c) => ({ ...c, name: c.key, country: goods.find((g) => g.installation === c.key)?.country }));
   const ranking = groupGoods(goods, (g) => g.runId).map((r) => ({ ...r, run: runs.find((x) => x.run.id === r.key)?.run })).filter((r) => r.run);
   const points = goods.map((g) => ({ name: g.name, country: g.country, mass: g.quantity, intensity: g.see, embedded: g.direct + g.indirect }));
 
@@ -65,17 +65,22 @@ export default function Geography() {
       </ChartCard>
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
-        <ChartCard title="Supplier comparison" subtitle="Net above free allocation, tCO₂e, by installation" accent="teal">
-          <div className="h-[300px]" data-testid="geo-pie">
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie data={byInstall.filter((r) => r.netT > 0)} dataKey="netT" nameKey="name" innerRadius={55} outerRadius={105} paddingAngle={2} label={({ percent }) => `${(percent * 100).toFixed(0)}%`}>
-                  {byInstall.filter((r) => r.netT > 0).map((r, i) => <Cell key={r.name} fill={PIE[i % PIE.length]} />)}
-                </Pie>
-                <Tooltip formatter={(v) => `${fmt.n(v, 0)} tCO₂e`} />
-                <Legend iconType="circle" wrapperStyle={{ fontSize: 12 }} />
-              </PieChart>
-            </ResponsiveContainer>
+        <ChartCard title="Supplier comparison" subtitle="Verified emission intensity from accepted supplier requests, tCO₂e per tonne" accent="teal">
+          <div className="h-[300px]" data-testid="geo-supplier-compare">
+            {!compare.length ? <Empty icon={<Globe2 size={22} />} title="No verified supplier data" body={`Accept a supplier request for ${d.year} to compare suppliers here.`} /> : (
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={compare} margin={{ top: 10, right: 12, bottom: 4, left: 0 }}>
+                  <CartesianGrid strokeDasharray="4 4" stroke="#e5e7eb" vertical={false} />
+                  <XAxis dataKey="label" tick={{ fontSize: 10, fill: "#64748b" }} tickLine={false} interval={0} height={48} />
+                  <YAxis tick={{ fontSize: 11, fill: "#64748b" }} tickLine={false} width={40} />
+                  <Tooltip formatter={(v, n) => [`${fmt.n(v, 3)} t/t`, n]} />
+                  <Legend iconType="circle" wrapperStyle={{ fontSize: 12 }} />
+                  <Bar dataKey="see_direct" name="Direct" stackId="s" fill="#5b8def" />
+                  <Bar dataKey="see_indirect" name="Indirect" stackId="s" fill="#b9d3fb" />
+                  <Bar dataKey="default_see" name="CBAM default" fill="#cbd5e1" />
+                </BarChart>
+              </ResponsiveContainer>
+            )}
           </div>
         </ChartCard>
 

@@ -9,6 +9,7 @@ from .factors import Factors
 from .guards import CbamError, bm_scale_warnings
 from .lookups import clean_origin, is_exempt, marked, lookup_benchmark, lookup_dv, sector_of
 from .periods import FIRST_YEAR, quarter_of, resolve_reporting_year
+from .supplier_check import sefa_ceiling
 
 
 def _d(v) -> date | None:
@@ -364,6 +365,10 @@ def _precursor_inputs(precs: list[dict], year: int, ref: ReferenceData, f: Facto
             see_dir, see_indir, sefa = float(p.get("see_direct") or 0), float(p.get("see_indirect") or 0), float(p.get("sefa") or 0)
             if min(see_dir, see_indir, sefa) < 0 or max(see_dir, see_indir) > MAX_SEE or sefa > MAX_SEE:
                 raise CbamError(f"Supplier data of '{p.get('name')}': SEE and SEFA must be between 0 and {MAX_SEE:g} tCO2e/t.")
+            ceiling = sefa_ceiling(ref, f, cn, p.get("route"), year, p.get("ceiling_col") or "B")
+            if ceiling is not None and sefa > ceiling * 1.0001 + 1e-9:
+                warnings.append(f"Supplier SEFA {sefa:g} of '{p.get('name')}' is above the benchmark-based maximum {ceiling:.3f} (CBAM factor x CSCF x benchmark). {ceiling:.3f} is used.")
+                row["sefa_supplier"], sefa = sefa, ceiling
         else:
             hit = lookup_dv(ref, p.get("country") or None, cn, precursor=True)
             mu = f.markup_for(year, psector)

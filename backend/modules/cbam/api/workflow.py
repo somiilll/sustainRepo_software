@@ -14,9 +14,11 @@ from ..core.config import settings
 from ..core.notifier import Message, get_notifier
 from ..engine.carbon_price import carbon_price_eur_per_t
 from ..engine.guards import CbamError
-from ..reference.loader import digits
+from ..engine.supplier_check import reference_check
+from ..reference.loader import digits, load_reference
 from ..reports import builders
 from .common import XLSX, _404, _store, download
+from .deps import get_factors
 
 router = APIRouter(prefix="/api/cbam")
 public = APIRouter(prefix="/api/cbam/public")
@@ -75,9 +77,36 @@ async def put_workflow_settings(body: dict, user: User = Depends(require_role("a
 
 
 # ---------------------------------------------------------------- requests
+def _checks(req: dict, ref, f) -> list[dict]:
+    """Reference check of each good of a submission: the default value, the benchmark-based SEFA ceiling, and what looks off."""
+    sub = req.get("submission") or {}
+    year = int(req.get("reporting_year") or date.today().year)
+    goods = sub.get("goods") or ([sub] if sub else [])
+    return [{"cn_code": g.get("cn_code") or "", **reference_check(ref, f, g.get("cn_code") or (req.get("cn_codes") or [""])[0], req.get("country"), g.get("route") or sub.get("route"), year,
+                                                                    float(g.get("see_direct") or 0) + float(g.get("see_indirect") or 0), float(g.get("sefa") or 0),
+                                                                    "B" if sub.get("precursors") else "A")} for g in goods]
+
+
 @router.get("/supplier-requests")
 async def list_requests(user: User = Depends(current_user)):
-    return [{**r, "link": _link(r["token"])} for r in await db.list_docs("supplier_requests", user.org_id)]
+    ref, f = load_reference(), await get_factors(user.org_id)
+    return [{**r, "link": _link(r["token"]), **({"checks": _checks(r, ref, f)} if r.get("submission") else {})} for r in await db.list_docs("supplier_requests", user.org_id)]
+
+
+@router.get("/supplier-comparison")
+async def supplier_comparison(year: int | None = None, user: User = Depends(current_user)):
+    """Verified suppliers side by side: SEE, SEFA and the default value for the same good."""
+    ref, f = load_reference(), await get_factors(user.org_id)
+    rows = []
+    for r in await db.list_docs("supplier_requests", user.org_id):
+        if r.get("status") != "Verified" or not r.get("submission") or (year and int(r.get("reporting_year") or 0) != year):
+            continue
+        for g, c in zip(r["submission"].get("goods") or [r["submission"]], _checks(r, ref, f)):
+            see = float(g.get("see_direct") or 0) + float(g.get("see_indirect") or 0)
+            rows.append({"supplier": r["supplier_name"], "installation": r["submission"].get("installation_name"), "country": r.get("country"), "year": r.get("reporting_year"),
+                         "cn_code": g.get("cn_code") or "", "see_direct": float(g.get("see_direct") or 0), "see_indirect": float(g.get("see_indirect") or 0), "see": see,
+                         "sefa": float(g.get("sefa") or 0), **{k: c[k] for k in ("default_see", "max_sefa", "max_sefa_column", "see_vs_default_pct", "flags")}})
+    return rows
 
 
 @router.get("/supplier-requests/{req_id}/report")

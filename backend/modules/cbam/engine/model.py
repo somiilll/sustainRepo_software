@@ -159,15 +159,17 @@ def _supplier_rows(row: dict, i: dict, warns: list[str]) -> list[dict]:
     sups = [(n, s, _num(s.get("share_pct"))) for n, s in enumerate(i.get("suppliers") or []) if s.get("request_id") and _num(s.get("share_pct")) > 0]
     if not sups or not total:
         return []
-    rows = [{**row, "id": f"{row['id']}:{s.get('id') or n}", "name": f"{row['name']} - {s.get('supplier_name') or 'supplier'}", "mass_t": total * pct / 100, "basis": "verified", "supplier": s.get("supplier_name"),
+    share = sum(pct for _, _, pct in sups)
+    if share > 100 + 1e-9:
+        sups = [(n, s, pct * 100 / share) for n, s, pct in sups]
+        warns.append(f"{row['name']}: the supplier shares added up to {share:g}%. They are scaled to 100%.")
+    rows = [{**row, "id": f"{row['id']}:{s.get('id') or n}", "name": f"{row['name']} - {s.get('supplier_name') or 'supplier'}", "mass_t": total * pct / 100, "basis": "verified", "supplier": s.get("supplier_name"), "origin_installation": s.get("installation_name"), "ceiling_col": "A" if s.get("has_precursors") is False else "B", "evidence": s.get("verification_report"),
              "see_direct": _num(s.get("see_direct")), "see_indirect": _num(s.get("see_indirect")), "sefa": _num(s.get("sefa"))} for n, s, pct in sups]
     share = sum(pct for _, _, pct in sups)
     if share < 100 - 1e-9:
         rest = {k: v for k, v in row.items() if k not in ("see_direct", "see_indirect", "sefa")}
         rows.append({**rest, "id": f"{row['id']}:rest", "name": f"{row['name']} - not allocated to a supplier", "mass_t": total * (100 - share) / 100, "basis": "default"})
         warns.append(f"{row['name']}: {100 - share:g}% is not allocated to a supplier. It is counted with the CBAM default value.")
-    elif share > 100 + 1e-9:
-        warns.append(f"{row['name']}: the supplier shares add up to {share:g}%, which is more than 100%. Check the split.")
     return rows
 
 

@@ -168,13 +168,18 @@ function RequestDrawer({ r, link, onClose, onReview, onRemind, busy }
             <div>
               <h4 className="mb-2 font-semibold">Goods (tCO₂e per tonne)</h4>
               <table className="w-full overflow-hidden rounded-lg border border-line text-[13px]">
-                <thead className="bg-gray-50"><tr><th className="px-3 py-2 text-left">CN</th><th className="px-3 py-2 text-right">SEE dir</th><th className="px-3 py-2 text-right">SEE ind</th><th className="px-3 py-2 text-right">SEFA</th></tr></thead>
+                <thead className="bg-gray-50"><tr><th className="px-3 py-2 text-left">CN</th><th className="px-3 py-2 text-right">SEE dir</th><th className="px-3 py-2 text-right">SEE ind</th><th className="px-3 py-2 text-right">SEFA</th>
+                  <th className="px-3 py-2 text-right">Default SEE</th><th className="px-3 py-2 text-right">vs default</th><th className="px-3 py-2 text-right" title="CBAM factor × benchmark. Column A if no precursors were bought, Column B otherwise.">Max SEFA</th></tr></thead>
                 <tbody>{(sub.goods ?? [sub]).map((g, i) => (
                   <tr key={i} className="border-t border-line"><td className="px-3 py-2">{g.cn_code || r.cn_codes.join(", ")}</td>
                     <td className="px-3 py-2 text-right tabular-nums">{fmt.n(g.see_direct, 3)}</td><td className="px-3 py-2 text-right tabular-nums">{fmt.n(g.see_indirect, 3)}</td>
-                    <td className="px-3 py-2 text-right tabular-nums">{fmt.n(g.sefa, 3)}</td></tr>
+                    <td className={`px-3 py-2 text-right tabular-nums ${r.checks?.[i]?.flags?.some((f) => f.startsWith("SEFA")) ? "font-semibold text-red-600" : ""}`}>{fmt.n(g.sefa, 3)}</td>
+                    <td className="px-3 py-2 text-right tabular-nums text-ink-soft" data-testid={`review-default-see-${i}`}>{r.checks?.[i]?.default_see != null ? fmt.n(r.checks[i].default_see, 3) : "–"}</td>
+                    <td className={`px-3 py-2 text-right tabular-nums ${Math.abs(r.checks?.[i]?.see_vs_default_pct ?? 0) > 0.5 ? "font-semibold text-amber-700" : "text-ink-soft"}`}>{r.checks?.[i]?.see_vs_default_pct != null ? fmt.pct(r.checks[i].see_vs_default_pct, 0) : "–"}</td>
+                    <td className="px-3 py-2 text-right tabular-nums text-ink-soft" data-testid={`review-max-sefa-${i}`}>{r.checks?.[i]?.max_sefa != null ? fmt.n(r.checks[i].max_sefa, 3) : "–"}</td></tr>
                 ))}</tbody>
               </table>
+              {(r.checks ?? []).flatMap((c) => c.flags.map((fl) => <div key={c.cn_code + fl} className="mt-1.5 flex gap-1.5 text-xs text-amber-700" data-testid="review-flag">⚠ {c.cn_code}: {fl}</div>))}
             </div>
             {cp && <div className="rounded-lg border border-line p-3"><div className="text-xs text-ink-soft">Carbon price paid</div>
               <div className="font-medium">{cp.scheme || cp.type} · {cp.amount_per_t} {cp.currency}/t − {cp.rebate_per_t || 0} rebate → {fmt.eur(sub.carbon_price_paid, 2)}/t</div>

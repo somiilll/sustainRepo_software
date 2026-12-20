@@ -519,10 +519,12 @@ async def installation_report(inst_id: str, fmt: str, user: User = Depends(curre
     inst = _404(await db.get_doc("installations", user.org_id, inst_id))
     res = compute_installation(inst, load_reference(), await get_factors(user.org_id))
     if fmt == "xlsx":
-        return Response(builders.operator_report_xlsx(inst, res), media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        verification = db.clean(await db.col("verifications").find_one({"org_id": user.org_id, "installation_id": inst_id})) or {}
+        return Response(builders.operator_report_xlsx(inst, res, verification), media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                         headers={"Content-Disposition": f'attachment; filename="CBAM_operator_report_{_safe(inst["name"])}_{res["reporting_year"]}.xlsx"'})
     if fmt == "pdf":
-        return Response(builders.operator_report_pdf(inst, res), media_type="application/pdf",
+        verification = db.clean(await db.col("verifications").find_one({"org_id": user.org_id, "installation_id": inst_id})) or {}
+        return Response(builders.operator_report_pdf(inst, res, verification), media_type="application/pdf",
                         headers={"Content-Disposition": f'attachment; filename="CBAM_operator_report_{_safe(inst["name"])}_{res["reporting_year"]}.pdf"'})
     raise HTTPException(404, "Format must be xlsx or pdf")
 

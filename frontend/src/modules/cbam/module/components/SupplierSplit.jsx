@@ -12,7 +12,7 @@ function useSupplierOptions(cn) {
   const q = useQuery({ queryKey: ["supplier-requests"], queryFn: () => api.get("/supplier-requests"), staleTime: 30000 });
   return (q.data ?? []).filter((r) => r.status === "Verified" && r.submission).flatMap((r) => {
     const good = (r.submission.goods ?? []).find((g) => sameGood(digits(g.cn_code), digits(cn)));
-    return good ? [{ id: r.id, label: `${r.supplier_name} · ${r.submission.installation_name} · ${r.reporting_year}`, supplier_name: r.supplier_name, good }] : [];
+    return good ? [{ id: r.id, label: `${r.supplier_name} · ${r.submission.installation_name} · ${r.reporting_year}`, supplier_name: r.supplier_name, has_precursors: !!r.submission.precursors?.length, installation_name: r.submission.installation_name, verification_report: r.submission.verification_report, good }] : [];
   });
 }
 
@@ -23,7 +23,7 @@ export function SupplierSplit({ io, set, cn, tid }) {
   const put = (id, patch) => set({ suppliers: rows.map((r) => (r.id === id ? { ...r, ...patch } : r)) });
   const pick = (id, requestId) => {
     const o = options.find((x) => x.id === requestId);
-    put(id, o ? { request_id: o.id, supplier_name: o.supplier_name, cn_code: o.good.cn_code, see_direct: o.good.see_direct, see_indirect: o.good.see_indirect, sefa: o.good.sefa } : { request_id: "" });
+    put(id, o ? { request_id: o.id, supplier_name: o.supplier_name, has_precursors: o.has_precursors, installation_name: o.installation_name, verification_report: o.verification_report, cn_code: o.good.cn_code, see_direct: o.good.see_direct, see_indirect: o.good.see_indirect, sefa: o.good.sefa } : { request_id: "" });
   };
   const sum = rows.reduce((a, r) => a + (Number(r.share_pct) || 0), 0);
   return (
@@ -44,7 +44,7 @@ export function SupplierSplit({ io, set, cn, tid }) {
       <div className="flex flex-wrap items-center gap-3">
         <button type="button" className="inline-flex items-center gap-1.5 rounded-full border border-dashed border-slate-300 px-4 py-1.5 text-sm text-slate-700 hover:border-emerald-600 hover:bg-emerald-50/60" onClick={() => set({ suppliers: [...rows, { id: uid(), request_id: "", share_pct: rows.length ? "" : 100 }] })} data-testid={`${tid}-supplier-add`}>
           <Plus size={13} />Add supplier</button>
-        {sum > 0 && <span className={`text-xs ${sum === 100 ? "text-emerald-700" : "text-amber-700"}`} data-testid={`${tid}-supplier-total`}>{sum}% allocated to suppliers{sum < 100 ? ". The rest uses the CBAM default value." : sum > 100 ? ". This is more than 100%." : "."}</span>}
+        {sum > 0 && <span className={`text-xs ${sum === 100 ? "text-emerald-700" : sum > 100 ? "font-semibold text-red-600" : "text-amber-700"}`} data-testid={`${tid}-supplier-total`}>{sum}% allocated to suppliers{sum < 100 ? ". The rest uses the CBAM default value." : sum > 100 ? ". This is more than 100%. Lower a share before you save." : "."}</span>}
       </div>
     </div>
   );

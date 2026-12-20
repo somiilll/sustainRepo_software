@@ -533,7 +533,7 @@ def test_purchased_precursor_can_be_split_between_suppliers():
     assert rows[-1]["basis"] == "default" and rows[-1]["mass_t"] == 35
     assert any("not allocated to a supplier" in w for w in out["processes"][0]["model_warnings"])
     over = _eaf_with(i4={**buy, "suppliers": [{**sups[0], "share_pct": 60}, sups[1]]})
-    assert any("more than 100%" in w for w in over["processes"][0]["model_warnings"])
+    assert any("scaled to 100%" in w for w in over["processes"][0]["model_warnings"])
     one = _eaf_with(i4={**buy, "suppliers": [{**sups[1], "share_pct": 100}]})
     assert [r["mass_t"] for r in one["precursors"] if r["basis"] == "verified"] == [100]
 
@@ -623,3 +623,19 @@ def test_ec_template_helpers_list_suppliers_and_exported_waste_gas():
     inst = {"processes": [{"id": "a", "outputs": [{"type": "waste_gas", "energy_value": 100, "ef": 50, "corr": 0.5}]}]}
     assert t._exported_waste_gas(inst, "a") == (100.0, 25.0) and t._exported_waste_gas(inst, "b") is None
     assert t._kept_in_route({"processes": [{"outputs": [{"product_id": "x"}, {"product_id": "y", "use_scope": "partial"}]}, {"inputs": [{"product_id": "x"}, {"product_id": "y"}]}]}) == {"x"}
+
+
+def test_supplier_sefa_above_benchmark_is_capped_and_flagged():
+    from modules.cbam.engine.factors import Factors
+    from modules.cbam.engine.pipeline import _precursor_inputs
+    from modules.cbam.engine.supplier_check import reference_check, sefa_ceiling
+    from modules.cbam.reference.loader import load_reference
+    ref, f = load_reference(), Factors()
+    ceiling = sefa_ceiling(ref, f, "72011011", None, 2026, "A")
+    assert ceiling and ceiling < 1.2
+    p = {"name": "Pig iron", "cn_code": "72011011", "mass_t": 100, "basis": "verified", "see_direct": 1.9, "see_indirect": 0.1, "sefa": 2.1, "ceiling_col": "A"}
+    inputs, rows, warns = _precursor_inputs([p], 2026, ref, f)
+    assert abs(rows[0]["sefa_used"] - ceiling) < 1e-9 and rows[0]["sefa_supplier"] == 2.1
+    assert any("above the benchmark-based maximum" in w for w in warns)
+    chk = reference_check(ref, f, "72011011", None, None, 2026, 2.0, 2.1, "A")
+    assert any(x.startswith("SEFA") for x in chk["flags"]) and chk["max_sefa"] == ceiling
