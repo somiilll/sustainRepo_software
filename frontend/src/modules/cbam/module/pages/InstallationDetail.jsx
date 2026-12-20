@@ -1,12 +1,11 @@
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
 import { ModulePageHeader } from "../../../../components/ModulePageHeader";
 import { ArrowLeft, Download, Factory, Flame, LayoutDashboard, Layers, Plug, Save, Waves } from "lucide-react";
-import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { api, fmt } from "../api";
 
-import { SeeSefaBridge } from "../components/SeeSefaBridge";
+import { SeeSefaCards } from "../components/SeeSefaBridge";
 import { ShipmentsTab } from "../components/InstallationExtras";
 import { VerificationTab } from "../components/VerificationTab";
 import { ProductsTab } from "../components/ProductsTab";
@@ -19,7 +18,7 @@ import { GoodsTable } from "../components/GoodsTable";
 import { ResultsNav } from "../components/ResultsNav";
 import { ResultsOverview } from "../components/ResultsOverview";
 import { compactT, processRows } from "../components/resultsOverview";
-import { Chip, Collapsible } from "../components/ResultsBits";
+import { Chip } from "../components/ResultsBits";
 import { StepTabs } from "../components/StepTabs";
 import { routeProblems, routesOf } from "../components/routes";
 import { EcTemplateButton } from "../components/EcTemplateButton";
@@ -125,13 +124,6 @@ function ResultsContent({ inst, procs, pid }) {
   const routeTotal = processRows(inst.results).reduce((a, r) => a + r.direct, 0);
   const p = overview ? undefined : procs.find((x) => x.process_id === pid) ?? procs[0];
   const routeShare = p && routeTotal ? (p.attr_direct / routeTotal) * 100 : 0;
-  const waterfall = useMemo(() => {
-    if (!p?.attribution_steps) return [];
-    const steps = p.attribution_steps.slice(0, -1).filter((s) => Math.abs(s.value) > 0.001);
-    let acc = 0;
-    return [...steps.map((s) => { const start = acc; acc += s.value; return { name: s.label.replace("Directly attributable emissions", "Direct emissions"), base: Math.min(start, acc), value: Math.abs(s.value), neg: s.value < 0 }; }),
-      { name: "Attributed emissions", base: 0, value: p.attr_direct ?? 0, neg: false, total: true }];
-  }, [p]);
   if (!overview && !p) return <FormSection title="No processes" subtitle="Add a production process first."><span /></FormSection>;
   if (overview) return <div className="space-y-3"><ResultsOverview inst={inst} /></div>;
   if (p.error) return <div className="space-y-3"><ErrorNote error={p.error} /></div>;
@@ -158,21 +150,7 @@ function ResultsContent({ inst, procs, pid }) {
       </div>
       {p.warnings.map((w) => <div key={w} className="rounded-lg bg-amber-50 px-4 py-2.5 text-sm text-amber-800">{w}</div>)}
       <GoodsTable goods={p.goods} see={p.see} />
-      <SeeSefaBridge p={p} />
-      <ChartCard title="Attribution waterfall" accent="slate">
-          <ResponsiveContainer width="100%" height={220}>
-            <BarChart data={waterfall}>
-              <CartesianGrid strokeDasharray="4 4" vertical={false} stroke="#e5e7eb" />
-              <XAxis dataKey="name" tick={{ fontSize: 11, fill: "#64748b" }} interval={0} />
-              <YAxis tick={{ fontSize: 11, fill: "#64748b" }} />
-              <Tooltip formatter={(v) => fmt.n(v, 1)} />
-              <Bar dataKey="base" stackId="a" fill="transparent" />
-              <Bar dataKey="value" stackId="a" radius={[4, 4, 0, 0]}>
-                {waterfall.map((d, i) => <Cell key={i} fill={d.total ? "#334155" : d.neg ? "#10b981" : "#f59e0b"} />)}
-              </Bar>
-            </BarChart>
-          </ResponsiveContainer>
-      </ChartCard>
+      <SeeSefaCards p={p} />
       {!!p.precursors?.length && <div>
         <ChartCard title="Precursors used" accent="purple">
           <table className="w-full">
