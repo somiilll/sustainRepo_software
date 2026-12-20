@@ -1,7 +1,10 @@
 /** SustainRepo UI kit (rebuilt from the platform screenshots so the add-on looks native). */
 import { createContext, useContext, useEffect, useState } from "react";
 import { ChevronDown, FileDown, Loader2, SlidersHorizontal, X } from "lucide-react";
+import axios from "axios";
 import NotificationBell from "../../../components/NotificationBell";
+import { SecureFileImage } from "../../../components/SecureFileImage";
+import { useAuth } from "../../../contexts/AuthContext";
 import { ModulePageHeader } from "../../../components/ModulePageHeader";
 
 export const ReadOnlyContext = createContext(false);
@@ -30,12 +33,30 @@ export function IconTile({ icon, accent = "green", size = 36 }) {
 }
 
 /** Dashboard header: sticky, full-width bar ("Org1 · <Title>" + year + bell / Export PDF / Show filters). */
+let orgCache = null;
+
+/** The organisation's own logo from Organization details, with its initials until it loads or when none is set. */
+function OrgLogo() {
+  const { getAuthHeader } = useAuth();
+  const [org, setOrg] = useState(orgCache);
+  useEffect(() => {
+    if (orgCache) return;
+    axios.get(`${process.env.REACT_APP_BACKEND_URL}/api/organizations/my`, { headers: getAuthHeader() }).then((r) => { orgCache = r.data; setOrg(r.data); }).catch(() => {});
+  }, []);
+  const initials = (org?.name ?? "").split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
+  return (
+    <div className="flex h-9 w-12 shrink-0 items-center justify-center overflow-hidden rounded-md border border-line bg-white text-[10px] font-bold text-stone-600" data-testid="cbam-org-logo">
+      <SecureFileImage source={org?.logo} alt={`${org?.name ?? "Organization"} logo`} className="h-full w-full object-contain p-0.5" fallback={<span>{initials}</span>} />
+    </div>
+  );
+}
+
 export function DashboardHeader({ title, subtitle, onExport, right, onFilters, activeFilters = 0 }) {
   return (
     <div className="sticky top-0 z-40 -mx-4 border-b border-stone-200/70 bg-white px-6 pb-3 pt-3 lg:-mx-5 lg:px-8" data-testid="cbam-sticky-header">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
-          <div className="flex h-9 w-12 shrink-0 items-center justify-center rounded-md border border-line bg-black text-[9px] font-bold text-white">ORG1</div>
+          <OrgLogo />
           <div className="min-w-0">
             <h1 className="flex items-center truncate font-heading text-lg font-bold text-stone-900">{title}<ReadOnlyPill /></h1>
             {subtitle && <p className="truncate text-[11px] text-stone-500">{subtitle}</p>}

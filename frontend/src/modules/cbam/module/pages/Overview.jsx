@@ -56,7 +56,7 @@ export default function Overview() {
   const d = useDashboard();
   const runsQ = useQuery({ queryKey: ["runs-dashboard"], queryFn: () => api.get("/runs-dashboard") });
   const reqQ = useQuery({ queryKey: ["supplier-requests"], queryFn: () => api.get("/supplier-requests") });
-  const frame = (body) => <DashboardFrame title="CBAM Dashboard" d={d} hideFilters subtitle={`Your emissions reports for reporting year ${d.year}`}>{body}</DashboardFrame>;
+  const frame = (body) => <DashboardFrame title="CBAM Dashboard" d={d} hideFilters subtitle="">{body}</DashboardFrame>;
   if (runsQ.isLoading) return frame(<Loading />);
   if (runsQ.error) return frame(<div className="p-6"><ErrorNote error={runsQ.error} /></div>);
 

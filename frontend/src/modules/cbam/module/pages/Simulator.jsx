@@ -101,7 +101,7 @@ export default function Simulator() {
   };
 
   return (
-    <DashboardFrame title="CBAM · Cost simulator" d={d} hideFilters subtitle={`Certificate cost of your emissions reports, reporting year ${d.year}`}>
+    <DashboardFrame title="CBAM · Cost simulator" d={d} hideFilters subtitle="">
       {node}
       <datalist id="sim-countries">{(countries.data?.countries ?? []).map((c) => <option key={c} value={c} />)}</datalist>
       <div className="space-y-5 p-6">
@@ -128,10 +128,8 @@ export default function Simulator() {
                 </div>
                 <Slider label="Certificate price 2026" value={price} min={40} max={200} step={1} onChange={setPrice} show={`€${price}/t`} />
               </div>
-              <p className="rounded-lg bg-gray-50 px-3 py-2 text-xs leading-relaxed text-ink-soft" data-testid="sim-logic">Base is the reference certificate price for {d.year} (€{base}). Low is 25% below and High 50% above it. Each year's certificates are tonnes × (SEE − SEFA × free-allocation phase-in), with free allocation falling from 97.5% in 2026 to 0% in 2034.</p>
               <Slider label="Price growth per year" value={pg} min={-0.1} max={0.2} step={0.01} onChange={setPg} show={fmt.pct(pg, 0)} />
               <Slider label="Import volume growth per year" value={vg} min={-0.2} max={0.3} step={0.01} onChange={setVg} show={fmt.pct(vg, 0)} />
-              <p className="text-xs leading-relaxed text-ink-soft">CBAM factor, default mark-ups and benchmarks follow the adopted 2026–2034 schedule. Prices are your assumption, not a forecast.</p>
             </div>
           </ChartCard>
           <ChartCard title="Scenarios" subtitle="Save, reload and export" accent="slate">
