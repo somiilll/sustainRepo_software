@@ -103,3 +103,8 @@ memory/test_credentials.md
 /backups/
 .emergent/testing/
 memory/test_credentials.md
+
+# Runtime data is kept in object storage and MongoDB, never in the repository
+/backend/data/ai_docs/
+/backend/storage/
+/uploads/

@@ -11,7 +11,8 @@ import re
 from collections import defaultdict
 from datetime import date
 
-from shared.database.mongo import db as app_db
+from . import periods
+from .scoped import OrgDB
 
 DATASETS = {
     "ghg": "GHG emission records: one row per fuel or activity entered, with category, fuel type, quantity, unit, facility, month and tCO2e. Use for fuel consumed (diesel, petrol, gas, coal), activity data and emissions.",
@@ -19,9 +20,21 @@ DATASETS = {
     "water": "Water withdrawal and consumption totals.",
     "waste": "Waste generated and recovered totals.",
     "safety": "Safety: LTIFR and injuries.",
+    "environment": "Environment data entries as typed in: energy (electricity, fuel and heating, including renewable and non-renewable), water (withdrawal, discharge, consumption, recycled) and waste (generated, disposed, recovered), each with its quantity and unit, by month.",
     "social": "Social data entries: employees and workers (headcount by gender and type, diversity), training, wages, health and safety, community, human rights, grievances.",
     "governance": "Governance data entries: board, ethics, anti-corruption, policies, procurement, tax and financial governance metrics.",
     "responses": "Answers already written in the BRSR and GRI questionnaires (text and tables) for each financial year.",
+    "targets": "ESG targets: target value, goal, baseline, reporting period, status and the version history of each target.",
+    "approvals": "Approval requests and their status: who submitted, which level they are at, who approved or rejected, comments and dates.",
+    "assignments": "Assignments: who is assigned to fill which category and period, how often, due dates and the approval chain, with assignment history.",
+    "evidence": "Evidence files attached to data entries, BRSR/GRI answers and GHG logs: file names, who uploaded and when.",
+    "calculation": "How figures are calculated: the formula (methodology), emission factors, calorific value, density, conversion factors and the GWP values used.",
+    "organization": "The organisation's own profile: name, address, mission, vision, description, boundary approach, reporting frequency, base year and the person responsible.",
+    "facilities": "The organisation's facilities: how many there are, their names, locations, sectors, responsible people and reporting set-up.",
+    "base_year": "The configured GHG base year: its emissions by scope and category, status, justification and its change history.",
+    "sinks": "Carbon sinks: emissions removed or reduced, by facility and period, with evidence.",
+    "sbti": "Science Based Targets initiative (SBTi) targets: base year, target year, reduction, target value and status.",
+    "reporting_progress": "How complete the BRSR and GRI questionnaires are: answered of total questions, percent, by section and by status.",
     "history": "Version history of data entries and questionnaire answers: who changed what and when, earlier values, reasons.",
 }
 HISTORY_WORDS = ("history", "version", "changed", "change", "previous value", "earlier", "edited", "revised", "modified", "updated", "audit", "original value", "who entered", "who changed")
@@ -29,7 +42,7 @@ _UNITS = {"l": ("litres", 1), "litre": ("litres", 1), "litres": ("litres", 1), "
           "kilolitres": ("litres", 1000), "m3": ("litres", 1000), "m³": ("litres", 1000), "kg": ("kg", 1), "t": ("kg", 1000), "tonne": ("kg", 1000), "tonnes": ("kg", 1000), "tons": ("kg", 1000)}
 STOP = set("""what which where when who whom whose how much many does did the our this that these those have has had with from into for and are was were been being
 is of in on at to by an a as or it its their there than then any org organisation organization company entity total number value values data record records show tell give list please about during over under per""".split())
-MAX_FACTS = 30
+MAX_FACTS = 200      # a reader never cuts quietly; the answer step cuts and says so
 
 
 def terms_of(question: str) -> list[str]:
@@ -79,6 +92,7 @@ def _fmt(v) -> str:
 
 
 def _fact(fid: str, title: str, text: str, link: str, record_ids: list[str], filters: dict, evidence: list | None = None) -> dict:
+    text = re.sub(r"[\x00-\x1f\x7f]+", " ", text)      # text typed by users is data: no line breaks or control characters
     return {"kind": "record", "id": fid, "title": title, "text": text, "value": None, "unit": "", "filters": filters, "record_ids": record_ids,
             "link": link, "evidence_count": len(evidence or []), "evidence": evidence or []}
 
@@ -103,7 +117,7 @@ def fuel_facts(rows: list[dict], terms: list[str], fy: str | None) -> list[dict]
         scopes = ", ".join(sorted({r["scope"] for r in rs}))
         facts.append(_fact(f"r:fuel:{year}|{name}|{unit}", "SustainRepo GHG logs",
                            f"{name} consumed in SustainRepo GHG logs, {year}: {_fmt(qty)} {unit} ({len(rs)} records, {scopes}), {_fmt(sum(r['tco2e'] for r in rs))} tCO2e.".replace("  ", " "),
-                           "/environment/ghg/logs", [r["id"] for r in rs], {"fy": year, "fuel": name, "unit": unit},
+                           "/ghg", [r["id"] for r in rs], {"fy": year, "fuel": name, "unit": unit},
                            [{"record_id": r["id"], "url": r["evidence_url"]} for r in rs if r.get("evidence_url")][:25]))
     combined: dict[tuple, list] = defaultdict(list)
     for (year, name, unit), rs in groups.items():
@@ -116,7 +130,7 @@ def fuel_facts(rows: list[dict], terms: list[str], fy: str | None) -> list[dict]
             recs = [r for _, _, rs in parts for r in rs]
             facts.append(_fact(f"r:fuel:{year}|{name}|all", "SustainRepo GHG logs",
                                f"{name} consumed in SustainRepo GHG logs, {year}, all units combined (converted to {base}, {' and '.join(u for u, _, _ in parts)}): {_fmt(total)} {base} ({len(recs)} records).",
-                               "/environment/ghg/logs", [r["id"] for r in recs], {"fy": year, "fuel": name, "unit": base}))
+                               "/ghg", [r["id"] for r in recs], {"fy": year, "fuel": name, "unit": base}))
     return facts[:MAX_FACTS]
 
 
@@ -135,18 +149,20 @@ def _shares(values: dict) -> list[str]:
     return out
 
 
-async def record_facts(org_id: str, section: str, terms: list[str], fy: str | None, users: dict) -> list[dict]:
+async def record_facts(org_id: str, section: str, terms: list[str], fy: str | None, users: dict, window: tuple[str, str] | None = None) -> list[dict]:
     """Current social or governance data entries whose category, sub-category, field names or values match the question."""
     facts = []
-    async for r in app_db[f"{section}_records"].find({"org_id": org_id, "is_current": {"$ne": False}}, {"_id": 0}):
+    async for r in OrgDB(org_id).find(f"{section}_records", {"is_current": {"$ne": False}}):
         year = fy_of(r.get("reporting_period"))
-        if fy and year and year != fy:
+        if (fy and year and year != fy) or not periods.overlaps(periods.months_of(r.get("reporting_period")), window):
             continue
         fields = {k: v for k, v in (r.get("field_values") or {}).items() if v not in ("", None) and not k.endswith("_unit") and isinstance(v, (int, float, str))}
         head = f"{r.get('category')} / {r.get('subcategory')}"
         if terms and not _hit(head + " " + " ".join(_label(k) + " " + str(v) for k, v in fields.items() if isinstance(v, str)) + " " + " ".join(_label(k) for k in fields), terms):
             continue
-        body = "; ".join(f"{_label(k)} {_fmt(v) if isinstance(v, float) else v}" for k, v in list(fields.items())[:45])
+        units = {k[:-5]: u for k, u in (r.get("field_values") or {}).items() if k.endswith("_unit") and isinstance(u, str) and u}
+        units.setdefault("quantity", (r.get("field_values") or {}).get("quantity_unit", ""))
+        body = "; ".join(f"{_label(k)} {_fmt(v) if isinstance(v, float) else v}{' ' + units[k] if isinstance(v, (int, float)) and units.get(k) else ''}" for k, v in list(fields.items())[:45])
         shares = _shares(fields)
         who = users.get(r.get("updated_by") or r.get("created_by"), "")
         when = period_label(r.get("reporting_period"))
@@ -167,9 +183,9 @@ def _value_text(v) -> str:
 
 async def response_facts(org_id: str, terms: list[str], fy: str | None, strict: bool = False) -> list[dict]:
     """Answers written in the BRSR and GRI questionnaires. Matched on the full question wording and the answer; when strict, only questions whose wording shares at least two words with the user's question."""
-    rows = [r async for r in app_db.organization_esg_responses.find({"org_id": org_id, "value": {"$nin": [None, "", []]}}, {"_id": 0})]
-    labels = {c["question_key"]: (c.get("question") or c.get("description") or c.get("disclosure_name") or "") async for c in app_db.esg_question_configs.find(
-        {"question_key": {"$in": [r["question_key"] for r in rows]}}, {"_id": 0, "question_key": 1, "question": 1, "description": 1, "disclosure_name": 1})}
+    rows = [r async for r in OrgDB(org_id).find("organization_esg_responses", {"value": {"$nin": [None, "", []]}})]
+    labels = {c["question_key"]: (c.get("question") or c.get("description") or c.get("disclosure_name") or "") async for c in OrgDB(org_id).reference(
+        "esg_question_configs", {"question_key": {"$in": [r["question_key"] for r in rows]}}, {"question_key": 1, "question": 1, "description": 1, "disclosure_name": 1})}
     scored = []
     for r in rows:
         if fy and r.get("reporting_year") != fy:
@@ -177,13 +193,13 @@ async def response_facts(org_id: str, terms: list[str], fy: str | None, strict: 
         label = labels.get(r["question_key"]) or _label(re.sub(r"^(brsr|gri|env|soc|gov|p\d+)_", "", r["question_key"]))
         answer = _value_text(r["value"])
         in_question = sum(_hit(label, [t]) for t in terms)
-        if strict and in_question < min(2, len(terms)):
+        if strict and (not terms or in_question < min(2, len(terms))):
             continue
         if not strict and terms and not _hit(f"{label} {r['question_key']} {answer}", terms):
             continue
         scored.append((in_question, _fact(f"r:resp:{r['question_key']}:{r.get('reporting_year')}", f"{r['framework']} response",
                                           f"{r['framework']} answer in SustainRepo, {r.get('reporting_year')} ({r.get('section')}), question: {label[:300]} Answer: {answer} (status {r.get('status')}).",
-                                          "/esg-questionnaire", [r["question_key"]], {"fy": r.get("reporting_year"), "framework": r["framework"]})))
+                                          "/reporting/brsr", [r["question_key"]], {"fy": r.get("reporting_year"), "framework": r["framework"]})))
     scored.sort(key=lambda x: -x[0])
     return [f for _, f in scored[:8 if strict else MAX_FACTS]]
 
@@ -191,9 +207,9 @@ async def response_facts(org_id: str, terms: list[str], fy: str | None, strict: 
 async def history_facts(org_id: str, terms: list[str], fy: str | None, users: dict) -> list[dict]:
     """Who changed which data entry or questionnaire answer, when, and from which value to which."""
     facts = []
-    for section in ("social", "governance"):
+    for section in ("social", "governance", "environment"):
         by_record: dict[str, list[dict]] = defaultdict(list)
-        async for v in app_db[f"{section}_record_versions"].find({"organization_id": org_id}, {"_id": 0}):
+        async for v in OrgDB(org_id).find(f"{section}_record_versions"):
             by_record[v["record_id"]].append(v)
         for rid, vs in by_record.items():
             vs.sort(key=lambda x: int(x.get("version") or 0))
@@ -211,7 +227,7 @@ async def history_facts(org_id: str, terms: list[str], fy: str | None, users: di
             facts.append(_fact(f"r:hist:{section}:{rid}", f"SustainRepo {section} version history", f"Version history of {section} data {head}, {year or ''}{', entry for ' + period_label(snap.get('reporting_period')) if period_label(snap.get('reporting_period')) else ''}: " + "; ".join(lines) + ".",
                                f"/{section}", [rid], {"fy": year, "section": section}))
     by_q: dict[tuple, list[dict]] = defaultdict(list)
-    async for v in app_db.esg_responses_versions.find({"organization_id": org_id}, {"_id": 0}):
+    async for v in OrgDB(org_id).find("esg_responses_versions"):
         by_q[(v["record_id"], v.get("reporting_year"))].append(v)
     for (key, year), vs in by_q.items():
         if (terms and not _hit(_label(key), terms)) or (fy and year != fy):
@@ -220,8 +236,8 @@ async def history_facts(org_id: str, terms: list[str], fy: str | None, users: di
         lines = [f"{v.get('change_type')} on {str(v.get('created_at'))[:10]} by {v.get('actor_name') or 'a user'}: submitted {str(v.get('submitted_value'))[:120]}, final {str(v.get('final_value'))[:120]}"
                  + (f", rejected: {v['rejection_reason']}" if v.get("rejection_reason") else "") for v in vs]
         facts.append(_fact(f"r:hist:resp:{key}:{year}", f"{vs[0].get('framework')} answer history", f"Version history of the answer {_label(key)}, {year}: " + "; ".join(lines) + ".",
-                           "/esg-questionnaire", [key], {"fy": year, "framework": vs[0].get("framework")}))
-    async for h in app_db.emission_history.find({"organization_id": org_id}, {"_id": 0}).sort("changed_at", -1).limit(300):
+                           "/reporting/brsr", [key], {"fy": year, "framework": vs[0].get("framework")}))
+    async for h in OrgDB(org_id).find("emission_history").sort("changed_at", -1).limit(300):
         ch = h.get("changes") or {}
         old, new = ch.get("old_values") or {}, ch.get("new_values") or {}
         name = f"{new.get('fuel_type') or old.get('fuel_type') or ''} {new.get('sub_category') or old.get('sub_category') or ''}"
@@ -231,27 +247,12 @@ async def history_facts(org_id: str, terms: list[str], fy: str | None, users: di
         if diff:
             facts.append(_fact(f"r:hist:ghg:{h['id']}", "SustainRepo GHG log history",
                                f"GHG log edit, {name.strip()}, {str(new.get('reporting_period'))}, on {str(h.get('changed_at'))[:10]} by {users.get(h.get('changed_by'), 'a user')}: {'; '.join(diff)}.",
-                               "/environment/ghg/logs", [new.get("id") or old.get("id") or h["emission_id"]], {"fy": None, "section": "ghg"}))
+                               "/ghg", [new.get("id") or old.get("id") or h["emission_id"]], {"fy": None, "section": "ghg"}))
     return facts[:MAX_FACTS]
 
 
 async def user_names(org_id: str) -> dict:
-    return {u["id"]: (u.get("name") or u.get("email") or "") async for u in app_db.users.find({"organization_id": org_id}, {"_id": 0, "id": 1, "name": 1, "email": 1})}
-
-
-ROUTE_SYSTEM = """You choose which of SustainRepo's own data sets can answer a user's question. You only choose; you never answer.
-Return the keys of every data set that could hold the answer, and terms: the words to look for in record names (for example a fuel, a topic,
-a field), taken from the question or close synonyms. Return an empty list when none of the data sets can answer.
-
-Data sets:
-""" + "\n".join(f"- {k}: {v}" for k, v in DATASETS.items())
-ROUTE_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["datasets", "terms"],
-                "properties": {"datasets": {"type": "array", "items": {"type": "string", "enum": list(DATASETS)}}, "terms": {"type": "array", "items": {"type": "string"}}}}
-
-
-async def choose(question: str, call_json) -> tuple[dict, dict]:
-    raw, usage = await call_json(ROUTE_SYSTEM, f"Question: {question}", ROUTE_SCHEMA, mode="standard", feature="ask")
-    return {"datasets": [d for d in raw.get("datasets", []) if d in DATASETS], "terms": [t.lower() for t in raw.get("terms", []) if t][:8]}, usage
+    return {u["id"]: (u.get("name") or u.get("email") or "") async for u in OrgDB(org_id).find("users", None, {"id": 1, "name": 1, "email": 1})}
 
 
 def wants_history(question: str) -> bool:

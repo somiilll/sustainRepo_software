@@ -5,6 +5,8 @@ from datetime import date, datetime, timedelta
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 
+from r2_storage import get_r2_storage
+
 from ..adapters.base import get_adapter
 from ..core import db
 from ..core.auth import User, current_user, require_role
@@ -12,9 +14,11 @@ from ..core.config import settings
 from ..core.notifier import Message, get_notifier
 from ..engine.carbon_price import carbon_price_eur_per_t
 from ..engine.guards import CbamError
-from ..reference.loader import digits
+from ..engine.supplier_check import reference_check
+from ..reference.loader import digits, load_reference
 from ..reports import builders
 from .common import XLSX, _404, _store, download
+from .deps import get_factors
 
 router = APIRouter(prefix="/api/cbam")
 public = APIRouter(prefix="/api/cbam/public")
@@ -73,9 +77,48 @@ async def put_workflow_settings(body: dict, user: User = Depends(require_role("a
 
 
 # ---------------------------------------------------------------- requests
+def _checks(req: dict, ref, f) -> list[dict]:
+    """Reference check of each good of a submission: the default value, the benchmark-based SEFA ceiling, and what looks off."""
+    sub = req.get("submission") or {}
+    year = int(req.get("reporting_year") or date.today().year)
+    goods = sub.get("goods") or ([sub] if sub else [])
+    return [{"cn_code": g.get("cn_code") or "", **reference_check(ref, f, g.get("cn_code") or (req.get("cn_codes") or [""])[0], req.get("country"), g.get("route") or sub.get("route"), year,
+                                                                    float(g.get("see_direct") or 0) + float(g.get("see_indirect") or 0), float(g.get("sefa") or 0),
+                                                                    "B" if sub.get("precursors") else "A")} for g in goods]
+
+
 @router.get("/supplier-requests")
 async def list_requests(user: User = Depends(current_user)):
-    return [{**r, "link": _link(r["token"])} for r in await db.list_docs("supplier_requests", user.org_id)]
+    ref, f = load_reference(), await get_factors(user.org_id)
+    return [{**r, "link": _link(r["token"]), **({"checks": _checks(r, ref, f)} if r.get("submission") else {})} for r in await db.list_docs("supplier_requests", user.org_id)]
+
+
+@router.get("/supplier-comparison")
+async def supplier_comparison(year: int | None = None, user: User = Depends(current_user)):
+    """Verified suppliers side by side: SEE, SEFA and the default value for the same good."""
+    ref, f = load_reference(), await get_factors(user.org_id)
+    rows = []
+    for r in await db.list_docs("supplier_requests", user.org_id):
+        if r.get("status") != "Verified" or not r.get("submission") or (year and int(r.get("reporting_year") or 0) != year):
+            continue
+        for g, c in zip(r["submission"].get("goods") or [r["submission"]], _checks(r, ref, f)):
+            see = float(g.get("see_direct") or 0) + float(g.get("see_indirect") or 0)
+            rows.append({"supplier": r["supplier_name"], "installation": r["submission"].get("installation_name"), "country": r.get("country"), "year": r.get("reporting_year"),
+                         "cn_code": g.get("cn_code") or "", "see_direct": float(g.get("see_direct") or 0), "see_indirect": float(g.get("see_indirect") or 0), "see": see,
+                         "sefa": float(g.get("sefa") or 0), **{k: c[k] for k in ("default_see", "max_sefa", "max_sefa_column", "see_vs_default_pct", "flags")}})
+    return rows
+
+
+@router.get("/supplier-requests/{req_id}/report")
+async def supplier_report(req_id: str, user: User = Depends(current_user)):
+    req = _404(await db.get_doc("supplier_requests", user.org_id, req_id))
+    name = (req.get("submission") or {}).get("verification_report") or ""
+    key = f"cbam/{name}"
+    if not name or not await get_r2_storage().file_exists("esg_reporting_evidence", key):
+        raise HTTPException(404, "No verification report file was uploaded for this request")
+    shown = name.split("_", 1)[1] if "_" in name else name
+    url = get_r2_storage().generate_presigned_url("esg_reporting_evidence", key, 600, f'inline; filename="{shown}"')
+    return {"url": url, "name": shown}
 
 
 def _message(wf: dict, org: dict, req: dict, reminder: bool = False) -> Message:
@@ -91,12 +134,20 @@ async def create_request(body: dict, user: User = Depends(require_role("importer
     sup = sups.get(body.get("supplier_id"))
     if not sup:
         raise HTTPException(422, "Unknown supplier")
+    if not body.get("cn_codes"):
+        raise HTTPException(422, "Choose at least one CN code for the goods this supplier provides")
+    try:
+        year = int(body.get("reporting_year"))
+    except (TypeError, ValueError):
+        year = 0
+    if not 2026 <= year <= 2100:
+        raise HTTPException(422, "Choose a reporting year from 2026")
     wf = await get_workflow(user.org_id)
     token = secrets.token_urlsafe(16)
     doc = await db.insert_doc("supplier_requests", user.org_id, {
         "supplier_id": sup["id"], "supplier_name": sup["name"], "supplier_email": sup["email"], "country": sup["country"],
         "import_line_ids": body.get("import_line_ids", []), "cn_codes": body.get("cn_codes", []),
-        "reporting_year": int(body.get("reporting_year", 2026)),
+        "reporting_year": year,
         "due_date": body.get("due_date") or (date.today() + timedelta(days=wf["due_days"])).isoformat(),
         "message": body.get("message", ""), "token": token, "status": "Sent", "submission": None,
         "reminders": 0, "last_reminded": None, "history": [{"at": db.now(), "status": "Sent", "by": user.email}]}, user.email)

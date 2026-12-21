@@ -53,12 +53,11 @@ const TABS = [
   { to: "/cbam", label: "Overview", end: true },
   { to: "/cbam/emissions", label: "Direct vs Indirect" },
   { to: "/cbam/geography", label: "Supplier geography" },
-  { to: "/cbam/holdings", label: "Certificates" },
   { to: "/cbam/simulator", label: "Cost simulator" },
 ];
 
 /** Header + pill tabs + filter drawer + active-filter chips, shared by every dashboard tab. */
-export function DashboardFrame({ title, d, onExport, children, hideFilters = false, tabsRight = null }
+export function DashboardFrame({ title, d, onExport, children, hideFilters = false, tabsRight = null, subtitle }
 
 ) {
   const [open, setOpen] = useState(false);
@@ -68,7 +67,7 @@ export function DashboardFrame({ title, d, onExport, children, hideFilters = fal
   const label = (k, v) => (k === "supplier" ? s?.filter_options?.supplier.find((x) => x.id === v)?.name ?? v : v);
   return (
     <div>
-      <DashboardHeader title={title} subtitle={`Imports 1 Jan – 31 Dec ${d.year} · declaration due 30 Sep ${+d.year + 1}`}
+      <DashboardHeader title={title} subtitle={subtitle ?? `Imports 1 Jan – 31 Dec ${d.year} · declaration due 30 Sep ${+d.year + 1}`}
         onExport={onExport} onFilters={hideFilters ? undefined : () => setOpen(true)} activeFilters={d.active}
         right={<select className="input w-28 py-1.5" value={d.year} onChange={(e) => d.setYear(e.target.value)} aria-label="Reporting year">
           {["2026", "2027"].map((y) => <option key={y}>{y}</option>)}</select>} />

@@ -15,6 +15,7 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { useOrganization } from '../contexts/OrganizationContext';
 import { formatDateTime as formatDateTimeUtil } from '../utils/dateTimeUtils';
 import axios from 'axios';
+import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { Card } from './ui/card';
 import WorkforceDataTable from './WorkforceDataTable';
@@ -923,6 +924,19 @@ export default function ESGRecordsDataEntry({
   };
 
   // Open edit modal
+  // Deep link from Repo-Pilot: ?record=<id> opens that entry once the list has loaded, then removes the parameter.
+  const [deepLinkParams, setDeepLinkParams] = useSearchParams();
+  useEffect(() => {
+    const id = deepLinkParams.get('record');
+    if (!id || loading) return;
+    const target = records.find((r) => r.id === id);
+    if (target) openEditModal(target, !!target.is_locked || ['ghg_import', 'ghg_derived'].includes(target.source_type));
+    else toast.info('This record is not in the current list. Change the reporting year or filters to see it.');
+    const next = new URLSearchParams(deepLinkParams);
+    next.delete('record');
+    setDeepLinkParams(next, { replace: true });
+  }, [loading, records, deepLinkParams]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const openEditModal = async (record, readOnly = false) => {
     setSelectedRecord(record);
     setIsReadOnlyRecord(readOnly);
@@ -2099,14 +2113,14 @@ export default function ESGRecordsDataEntry({
               <div>
                 <DialogTitle className="flex items-center gap-2">
                   {isReadOnlyRecord ? <Lock className="w-5 h-5 text-emerald-600" /> : <Edit2 className="w-5 h-5 text-emerald-600" />}
-                  {isReadOnlyRecord ? 'Energy Record Details' : 'Edit Metric'}
+                  {isReadOnlyRecord ? `${selectedRecord?.category ?? 'Metric'} Record Details` : 'Edit Metric'}
                 </DialogTitle>
                 <DialogDescription>
                   {selectedRecord?.category}
                   {selectedRecord?.subcategory && ` → ${selectedRecord.subcategory}`}
                 </DialogDescription>
               </div>
-              {isReadOnlyRecord && (
+              {isReadOnlyRecord && ['ghg_import', 'ghg_derived'].includes(selectedRecord?.source_type) && (
                 <span className="text-xs text-emerald-700 sm:text-right" data-testid="ghg-derived-energy-read-only-notice">
                   Synced from GHG Module. Update the GHG source record to change these values.
                 </span>

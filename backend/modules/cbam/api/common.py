@@ -4,8 +4,9 @@ import re
 from fastapi import HTTPException, UploadFile
 from fastapi.responses import Response
 
+from r2_storage import get_r2_storage
+
 from ..core import db
-from ..core.config import settings
 
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
@@ -22,9 +23,10 @@ def _404(x):
 
 
 async def _store(file: UploadFile) -> str:
-    settings.storage_dir.mkdir(parents=True, exist_ok=True)
     name = f"{db.new_id()}_{''.join(c for c in file.filename if c.isalnum() or c in '._-')}"
-    (settings.storage_dir / name).write_bytes(await file.read())
+    up = await get_r2_storage().upload_file(await file.read(), name, "esg_reporting_evidence", file.content_type or "application/octet-stream", object_key=f"cbam/{name}")
+    if up.get("error"):
+        raise HTTPException(415, up["error"])
     return name
 
 

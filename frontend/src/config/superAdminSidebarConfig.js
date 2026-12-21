@@ -21,7 +21,6 @@ const superAdminSidebarConfig = [
         label: 'GHG Data',
         icon: 'HardDrive',
         children: [
-          { key: 'sa-emission-factors', label: 'Emission Factors', path: '/super-admin/emission-factors', icon: 'Flame' },
           { key: 'sa-fuel-db', label: 'Fuel Database', path: '/super-admin/fuel-database', icon: 'Database' },
           { key: 'sa-scope3-ef', label: 'Scope 3 EF', path: '/super-admin/scope3-ef', icon: 'FileSpreadsheet' },
           { key: 'sa-units', label: 'Units', path: '/super-admin/units', icon: 'Ruler' },

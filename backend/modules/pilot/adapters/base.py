@@ -5,7 +5,12 @@ import re
 
 from shared.database.mongo import db as app_db
 
-FY_DATES = lambda fy: (f"{fy[3:7]}-04-01", f"{int(fy[3:7]) + 1}-03-31")   # "FY 2025-26" -> April to March
+from ..engine import periods
+
+def FY_DATES(fy: str) -> tuple[str, str]:
+    """First and last day of "FY 2025-2026" (April to March) or of "CY 2025" (January to December)."""
+    year = int(fy[3:7])
+    return (f"{year}-01-01", f"{year}-12-31") if fy.startswith("CY") else (f"{year}-04-01", f"{year + 1}-03-31")
 
 
 _ACTIVITY_KEY = re.compile(r"qty|quantit|amount|consum|distance|spend|volume|mass|weight", re.I)
@@ -30,8 +35,7 @@ class AppAdapter:
                 tco2e = float(r.get("co2e_emissions") or r.get("total_emissions") or 0)
             except (TypeError, ValueError):
                 continue
-            start = year if month >= 4 else year - 1
-            rows.append({"id": r["id"], "facility": names.get(r.get("facility_id"), "Organization-level"), "fy": f"FY {start}-{start + 1}",
+            rows.append({"id": r["id"], "facility": names.get(r.get("facility_id"), "Organization-level"), "fy": periods.fy_of_month(year, month),
                          "period": r["reporting_period"][:7], "scope": {"scope1": "Scope 1", "scope2": "Scope 2", "scope3": "Scope 3"}.get(r.get("scope"), str(r.get("scope"))),
                          "category": r.get("category") or "", "sub_category": r.get("sub_category") or "", "tco2e": tco2e,
                          "fuel": r.get("fuel_type") or "", **_activity(r), "status": str(r.get("status") or ""),

@@ -1,3 +1,4 @@
+import { compactT } from "../components/resultsOverview";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bar, BarChart, CartesianGrid, Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
@@ -17,6 +18,8 @@ import RecordTransaction from "../components/RecordTransaction";
 const KINDS = new Set(["holding", "platform", "declaration", "repurchase"]);
 const BUDGET_PRICES = [60, 120];
 
+const compactEur = (v) => `€${compactT(v)}`;
+
 export default function CertificatesDashboard() {
   const d = useDashboard();
   const qc = useQueryClient();
@@ -26,7 +29,7 @@ export default function CertificatesDashboard() {
   const pos = useQuery({ queryKey: ["position", year], queryFn: () => api.get(`/certificates/position?year=${year}`) });
   const led = useQuery({ queryKey: ["ledger"], queryFn: () => api.get("/certificates") });
   const recordButton = <button className="btn-primary" onClick={() => setRecording(true)} data-testid="cbam-record-transaction"><Plus size={16} /> Record Transaction</button>;
-  const frame = (body) => <DashboardFrame title="Org1 · CBAM certificates" d={d} hideFilters tabsRight={recordButton}>{body}{node}</DashboardFrame>;
+  const frame = (body) => <DashboardFrame title="CBAM · Certificates" subtitle={`Certificates for the goods in your emissions reports, reporting year ${d.year}`} d={d} hideFilters tabsRight={recordButton}>{body}{node}</DashboardFrame>;
   if (pos.isLoading) return frame(<Loading />);
   if (pos.error) return frame(<div className="p-6"><ErrorNote error={pos.error} /></div>);
   const p = pos.data;
@@ -49,15 +52,14 @@ export default function CertificatesDashboard() {
   return frame(
     <div className="space-y-5 p-6">
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-3 xl:grid-cols-5">
-        <KpiCard label="Obligation" value={p.obligation_whole.toLocaleString("en-GB")} unit="certificates" icon={<Award size={18} />} accent="purple"
-          delta={<>{fmt.n(p.obligation, 1)} exact · imports of {year}</>} />
-        <KpiCard label="Held" value={p.held.toLocaleString("en-GB")} icon={<ShoppingCart size={18} />} accent="green"
+        <KpiCard label="Obligation" value={<span title={`${p.obligation_whole.toLocaleString("en-GB")} certificates`}>{compactT(p.obligation_whole)}</span>} unit="certificates" icon={<Award size={18} />} accent="purple" />
+        <KpiCard label="Held" value={<span title={p.held.toLocaleString("en-GB")}>{compactT(p.held)}</span>} icon={<ShoppingCart size={18} />} accent="green"
           delta={avgPrice ? <>Avg paid {fmt.eur(avgPrice, 2)}{p.price_hint ? ` vs ${fmt.eur(p.price_hint, 2)} market` : ""}</> : <>No purchases recorded</>} />
         <KpiCard label="Coverage" value={fmt.pct(coverage, 0)} icon={<Gauge size={18} />} accent="blue" bar={coverage}
-          delta={<>{p.surrendered.toLocaleString("en-GB")} already surrendered</>} />
-        <KpiCard label="Still to buy" value={p.to_buy.toLocaleString("en-GB")} icon={<Coins size={18} />} accent="amber"
-          delta={<>≈ {fmt.eur(p.to_buy * (p.price_hint || 0))} at {fmt.eur(p.price_hint, 2)}</>} />
-        <KpiCard label="Excess (repurchase)" value={p.excess.toLocaleString("en-GB")} icon={<Undo2 size={18} />} accent="teal"
+          delta={<>{compactT(p.surrendered)} already surrendered</>} />
+        <KpiCard label="Still to buy" value={<span title={p.to_buy.toLocaleString("en-GB")}>{compactT(p.to_buy)}</span>} icon={<Coins size={18} />} accent="amber"
+          delta={<>≈ {compactEur(p.to_buy * (p.price_hint || 0))} at {fmt.eur(p.price_hint, 2)} each</>} />
+        <KpiCard label="Excess (repurchase)" value={<span title={p.excess.toLocaleString("en-GB")}>{compactT(p.excess)}</span>} icon={<Undo2 size={18} />} accent="teal"
           delta={<>Request by {fmt.date(p.repurchase_deadline)}</>} />
       </div>
 
@@ -69,7 +71,7 @@ export default function CertificatesDashboard() {
               <BarChart data={p.quarters} barGap={2}>
                 <CartesianGrid strokeDasharray="4 4" vertical={false} stroke="#e5e7eb" />
                 <XAxis dataKey="quarter" tick={{ fontSize: 12, fill: "#64748b" }} tickLine={false} axisLine={{ stroke: "#e5e7eb" }} />
-                <YAxis tick={{ fontSize: 12, fill: "#64748b" }} tickLine={false} axisLine={false} width={56} tickFormatter={(v) => fmt.n(v, 0)} />
+                <YAxis tick={{ fontSize: 12, fill: "#64748b" }} tickLine={false} axisLine={false} width={72} tickFormatter={(v) => compactT(v)} />
                 <Tooltip formatter={(v) => fmt.n(v, 0)} cursor={{ fill: "#f1f5f9" }} />
                 <Legend wrapperStyle={{ fontSize: 12 }} />
                 <Bar dataKey="cumulative_net" name="Cumulative net emissions" fill="#334155" radius={[4, 4, 0, 0]} isAnimationActive={false} />

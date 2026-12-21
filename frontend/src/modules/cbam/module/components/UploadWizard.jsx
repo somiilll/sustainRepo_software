@@ -64,7 +64,7 @@ export function UploadWizard({ onClose, onDone }) {
             <label className="btn-primary cursor-pointer"><Upload size={15} /> Choose CSV / XLSX
               <input type="file" accept=".csv,.xlsx" hidden onChange={(e) => e.target.files?.[0] && pick(e.target.files[0])} disabled={busy} /></label>
           </div>
-          <p className="text-xs text-ink-soft">Required: CN code, country of origin, import date, net mass (t; MWh for electricity).</p>
+          <p className="text-xs text-ink-soft">Required: CN code, country of origin (name or ISO code, for example India or IN), import date (2026 or later), net mass (t; MWh for electricity). EU member states and Annex III countries are rejected.</p>
         </div>
       )}
       {step === 1 && ins && (

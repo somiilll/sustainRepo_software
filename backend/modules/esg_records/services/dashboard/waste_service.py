@@ -124,7 +124,7 @@ class WasteMetricsService:
                 val = fv.get(field_key)
                 if val is not None and val != "":
                     try:
-                        val_float = to_metric_tonnes(val, fv.get("unit"))
+                        val_float = to_metric_tonnes(val, fv.get(f"{field_key}_unit") or fv.get("quantity_unit") or fv.get("unit"))
                         if val_float > 0:
                             target = hazardous_waste if waste_type == "hazardous" else non_hazardous_waste
                             target[metric] += val_float
@@ -138,7 +138,7 @@ class WasteMetricsService:
                 qty = fv.get("quantity")
                 if qty is not None and qty != "":
                     try:
-                        qty_float = to_metric_tonnes(qty, fv.get("unit"))
+                        qty_float = to_metric_tonnes(qty, fv.get("quantity_unit") or fv.get("unit"))
                         if qty_float > 0:
                             # Determine if hazardous or not
                             waste_type_str = str(fv.get("waste_type") or "").lower()

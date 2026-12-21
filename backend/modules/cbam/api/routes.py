@@ -1,9 +1,9 @@
 """REST API for the CBAM add-on. Mounted at /api/cbam."""
+import base64
+import binascii
 import csv
 import io
 import json
-import re
-import secrets
 from datetime import date
 
 import openpyxl
@@ -13,17 +13,22 @@ from fastapi.responses import Response
 from ..adapters.base import get_adapter
 from ..core import db
 from ..core.auth import User, current_user, require_role
-from ..core.config import settings
 from ..engine.factors import Factors
+from ..engine import ef_resolver, model
 from ..engine.guards import CbamError
-from ..engine.lookups import lookup_benchmark, lookup_dv, sector_of
-from ..engine.pipeline import compute_import_line, compute_installation
+from ..engine.lookups import ROUTE_LABELS, clean_origin, lookup_benchmark, lookup_dv, route_options, sector_of
+from ..engine.periods import FIRST_YEAR
+from ..engine.pipeline import MAX_MASS, actual_values, compute_import_line, compute_installation, steel_category, table_3_1
 from ..engine.projection import project
+from ..engine.status import installation_status, run_status
 from ..reference.loader import OTHER, SECTORS, digits, load_reference
 from ..reports import builders, xml_export
 from .common import _404, _safe, _store
+from ..engine.exposure import certificates_owed
+from ..reference.countries import iso_of
 from .deps import analytics, computed_lines, filter_lines, get_factors, get_grid_ef, save_factors, summarise
 
+SALES_OPEN = date(2027, 2, 1)      # CBAM certificate sales start (Art 20, as amended by Regulation 2025/2083)
 REQUEST_STATUSES = ("Sent", "Opened", "Submitted", "Needs completion", "Verified", "Rejected")
 OPEN_REQ = ("Sent", "Opened", "Submitted", "Needs completion")
 
@@ -84,6 +89,18 @@ async def bm_search(q: str = "", user: User = Depends(current_user)):
     return out
 
 
+@router.get("/reference/benchmark-routes")
+async def benchmark_routes(cn: str, user: User = Depends(current_user)):
+    """For comma-separated CN codes: the routes a benchmark depends on, only for codes where it does."""
+    ref = load_reference()
+    out = {}
+    for code in filter(None, (c.strip() for c in cn.split(","))):
+        opts = route_options(ref, code)
+        if opts:
+            out[code] = [{"value": o, "label": ROUTE_LABELS.get(o, f"Route {o}")} for o in opts]
+    return out
+
+
 @router.get("/reference/resolve")
 async def resolve(cn: str, country: str | None = None, year: int = 2026, user: User = Depends(current_user)):
     """Quick lookup used by forms: sector, default value, route, Column A/B benchmarks."""
@@ -139,14 +156,48 @@ LINE_FIELDS = ("cn_code", "description", "country_of_origin", "import_date", "ne
                "carbon_price_paid", "carbon_price", "electricity_ef", "status", "evidence")
 
 
+def _checked_line(d: dict) -> dict:
+    """Validates one import line and returns it with a clean country, date and numbers. Raises CbamError with a message the user can act on."""
+    ref = load_reference()
+    if d.get("basis") not in ("default", "actual"):
+        raise CbamError("Basis must be 'default' or 'actual'")
+    if "net_mass" in d:
+        try:
+            d["net_mass"] = float(str(d["net_mass"]).replace(",", ""))
+        except (TypeError, ValueError) as e:
+            raise CbamError("Net mass must be a number") from e
+        if not 0 < d["net_mass"] <= MAX_MASS:
+            raise CbamError(f"Net mass must be greater than 0 and not more than {MAX_MASS:,.0f}")
+    if d.get("import_date") not in (None, ""):
+        try:
+            imp = date.fromisoformat(str(d["import_date"])[:10])
+        except ValueError as e:
+            raise CbamError("Import date must be a valid date (YYYY-MM-DD)") from e
+        if imp.year < FIRST_YEAR:
+            raise CbamError(f"Goods imported before 1 January {FIRST_YEAR} fall in the transitional period. They carry no certificate obligation, so they are not entered here.")
+        if imp.year > 2100:
+            raise CbamError("Import date is too far in the future")
+        d["import_date"] = imp.isoformat()
+    if d.get("country_of_origin") in (None, ""):
+        raise CbamError("Country of origin is required")
+    d["country_of_origin"] = clean_origin(ref, str(d["country_of_origin"]).strip())
+    if d["basis"] == "actual":
+        sector = sector_of(ref, d["cn_code"]) if d.get("cn_code") else None
+        see_dir, see_ind, sefa = actual_values(d, sector or "")
+        d.update(see_direct=see_dir, see_indirect=see_ind, sefa=sefa)
+    for k in ("carbon_price_paid", "carbon_price"):
+        if isinstance(d.get(k), (int, float)) and not 0 <= d[k] <= 10_000:
+            raise CbamError(f"{k.replace('_', ' ').capitalize()} must be between 0 and 10,000")
+    return d
+
+
 def _clean_line(body: dict) -> dict:
     d = {k: body.get(k) for k in LINE_FIELDS if k in body}
-    if "net_mass" in d:
-        d["net_mass"] = float(d["net_mass"])
     d.setdefault("basis", "default")
-    if d.get("basis") not in ("default", "actual"):
-        raise HTTPException(422, "basis must be 'default' or 'actual'")
-    return d
+    try:
+        return _checked_line(d)
+    except CbamError as e:
+        raise HTTPException(422, str(e)) from e
 
 
 @router.get("/imports")
@@ -175,7 +226,11 @@ async def delete_import(line_id: str, user: User = Depends(require_role("importe
 
 @router.post("/imports/preview")
 async def preview_line(body: dict, user: User = Depends(current_user)):
-    return compute_import_line(_clean_line(body), load_reference(), await get_factors(user.org_id))
+    try:
+        line = _clean_line(body)
+    except HTTPException as e:
+        return {"error": e.detail, "warnings": [], "steps": []}
+    return compute_import_line(line, load_reference(), await get_factors(user.org_id))
 
 
 UPLOAD_HEADERS = {"cn_code": ("cn", "cn code", "cn_code", "commodity code"), "description": ("description", "goods"),
@@ -245,9 +300,8 @@ async def upload_imports(file: UploadFile = File(...), mapping: str = Form(""), 
         try:
             d = rec["import_date"]
             rec["import_date"] = d.date().isoformat() if hasattr(d, "date") else date.fromisoformat(str(d)[:10]).isoformat()
-            rec["net_mass"] = float(str(rec["net_mass"]).replace(",", ""))
             rec["cn_code"] = str(rec["cn_code"])
-            doc = {"status": "Draft", "basis": "default", **{k: v for k, v in rec.items() if v not in (None, "")}}
+            doc = _checked_line({"status": "Draft", "basis": "default", **{k: v for k, v in rec.items() if v not in (None, "")}})
             if dry_run:
                 c = compute_import_line(doc, ref, f)
                 preview.append({"row": n, **doc, "certificates": c.get("certificates"), "sector": c.get("sector"), "error": c["error"]})
@@ -267,35 +321,193 @@ async def list_installations(user: User = Depends(current_user)):
     ref, f = load_reference(), await get_factors(user.org_id)
     out = []
     for inst in await db.list_docs("installations", user.org_id):
-        res = compute_installation(inst, ref, f)
-        out.append({**{k: inst[k] for k in inst if k not in ("source_streams", "precursors")},
-                    "summary": [{k: p.get(k) for k in ("name", "cn_code", "see", "sefa", "net_per_t", "error")} for p in res["processes"]]})
+        if not inst.get("run_of"):
+            out.append(_listed(inst, compute_installation(inst, ref, f)))
     return out
+
+
+def _status(doc: dict) -> str:
+    return run_status(doc) if doc.get("run_of") else installation_status(doc)
+
+
+def _run_cn_codes(inst: dict, res: dict) -> dict:
+    """A run lists the CN codes of the goods its processes make now, not the list saved when it was created."""
+    if not inst.get("run_of"):
+        return {}
+    return {"cn_codes": sorted({digits(g["cn_code"]) for p in res["processes"] for g in p.get("goods") or [] if g.get("cn_code")})}
+
+
+def _listed(inst: dict, res: dict) -> dict:
+    return {**{k: inst[k] for k in inst if k not in ("source_streams", "precursors")}, **_run_cn_codes(inst, res), "status": _status(inst),
+            "summary": [{k: p.get(k) for k in ("name", "cn_code", "see", "sefa", "net_per_t", "error")} for p in res["processes"] if not p.get("bubbled_into")]}
+
+
+# A emissions report is a copy of an installation's structure for one reporting year. It holds the quantities, steel data, results, report and verification.
+RUN_SKIP = ("id", "org_id", "created_by", "created_at", "updated_at", "results", "flow")
+
+
+@router.get("/runs")
+async def list_runs(user: User = Depends(current_user)):
+    ref, f = load_reference(), await get_factors(user.org_id)
+    return [_listed(r, compute_installation(r, ref, f)) for r in await db.list_docs("installations", user.org_id) if r.get("run_of")]
+
+
+@router.get("/runs-dashboard")
+async def runs_dashboard(user: User = Depends(current_user)):
+    """Every run with its full results, for the dashboard."""
+    ref, f = load_reference(), await get_factors(user.org_id)
+    out = []
+    for r in await db.list_docs("installations", user.org_id):
+        if r.get("run_of"):
+            res = compute_installation(r, ref, f)
+            out.append({**_listed(r, res), "results": res, **iso_of(r.get("country"))})
+    return out
+
+
+@router.post("/runs")
+async def create_run(body: dict, user: User = Depends(require_role("operator"))):
+    docs = await db.list_docs("installations", user.org_id)
+    src = next((d for d in docs if d["id"] == body.get("installation_id") and not d.get("run_of")), None)
+    if not src:
+        raise HTTPException(422, "Select an installation")
+    try:
+        year = int(body.get("reporting_year"))
+    except (TypeError, ValueError):
+        year = 0
+    if not 2023 <= year <= 2100:
+        raise HTTPException(422, "Enter a valid reporting year")
+    route_id = body.get("route_id") or None
+    if src.get("routes") and not route_id:
+        raise HTTPException(422, "Select a production route")
+    if any(d.get("run_of") == src["id"] and d.get("reporting_year") == year and d.get("route_id") == route_id for d in docs):
+        raise HTTPException(409, f"A run for {year} already exists for this production route")
+    data = {k: v for k, v in src.items() if k not in RUN_SKIP}
+    if route_id:
+        try:
+            data["products"], data["processes"], data["routes"] = model.route_scope(src.get("products", []), src.get("processes", []), src.get("routes", []), route_id)
+        except ValueError as e:
+            raise HTTPException(422, "Select a production route") from e
+        kept = {p["id"] for p in data["processes"]}
+        for key in ("source_streams", "precursors"):
+            data[key] = [x for x in src.get(key, []) if x.get("process_id") in kept]
+        data["route_name"] = data["routes"][0].get("name", "")
+    data.update(run_of=src["id"], route_id=route_id, reporting_year=year, verification_status="Draft", verifier="")
+    return await db.insert_doc("installations", user.org_id, data, user.email)
 
 
 @router.post("/installations")
 async def create_installation(body: dict, user: User = Depends(require_role("operator"))):
     fac = await get_adapter().get_facility(user.org_id, body.get("facility_id", ""))
-    data = {"name": body.get("name") or (fac or {}).get("name", "Installation"), "facility_id": body.get("facility_id"),
-            "country": body.get("country") or (fac or {}).get("country", ""), "reporting_year": int(body.get("reporting_year", 2026)),
-            "verification_status": "Not started", "verifier": "", "carbon_price_paid": 0,
-            "processes": body.get("processes", []), "source_streams": [], "precursors": []}
+    if not fac:
+        raise HTTPException(422, "Select a facility")
+    data = {"name": fac["name"], "facility_id": fac["id"], "country": fac.get("country", ""),
+            "cn_codes": [digits(c) for c in body.get("cn_codes", [])], "verification_status": "Draft", "verifier": "", "carbon_price_paid": 0,
+            "products": [], "processes": [], "routes": [], "source_streams": [], "precursors": []}
     return await db.insert_doc("installations", user.org_id, data, user.email)
+
+
+async def _calculated(user: User, doc: dict) -> dict:
+    """The document with its derived fields worked out again now, so results never rest on numbers saved by older logic."""
+    derived = model.derive(doc, await get_grid_ef(user.org_id))
+    await ef_resolver.fill_streams(user.org_id, doc.get("country"), derived["source_streams"])
+    return {**doc, **derived}
+
+
+async def _refreshed(user: User, run_id: str, route_id: str | None | bool = False, year: int | None = None) -> dict:
+    """Pull the installation's latest structure into a run, for a new production route or reporting year when given. Quantities stay."""
+    run = _404(await db.get_doc("installations", user.org_id, run_id))
+    if not run.get("run_of"):
+        raise HTTPException(422, "Only a emissions report can be refreshed")
+    inst = await db.get_doc("installations", user.org_id, run["run_of"])
+    if not inst:
+        raise HTTPException(404, "The installation of this run no longer exists")
+    if route_id is not False or year is not None:
+        route_id = run.get("route_id") if route_id is False else route_id
+        year = year or run.get("reporting_year")
+        if route_id is None and inst.get("routes"):
+            raise HTTPException(422, "Select a production route")
+        others = await db.list_docs("installations", user.org_id, {"run_of": run["run_of"]})
+        if any(d["id"] != run_id and d.get("reporting_year") == year and d.get("route_id") == route_id for d in others):
+            raise HTTPException(409, f"A run for {year} already exists for this production route")
+        run = {**run, "route_id": route_id, "reporting_year": year}
+    try:
+        body = model.refresh_structure(run, inst)
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from e
+    body.update(route_id=run.get("route_id"), reporting_year=run.get("reporting_year"), route_name=body["routes"][0].get("name", "") if run.get("route_id") else "")
+    derived = model.derive({**run, **body}, await get_grid_ef(user.org_id))
+    await ef_resolver.fill_streams(user.org_id, body.get("country"), derived["source_streams"])
+    updated = _404(await db.update_doc("installations", user.org_id, run_id, {**body, **derived}, user.email))
+    return {**updated, "status": _status(updated), "results": compute_installation(updated, load_reference(), await get_factors(user.org_id))}
+
+
+@router.post("/runs/{run_id}/refresh")
+async def refresh_run(run_id: str, user: User = Depends(require_role("operator"))):
+    """Pull the installation's latest products, processes and route into a run. The run keeps its quantities."""
+    return await _refreshed(user, run_id)
+
+
+@router.put("/runs/{run_id}/details")
+async def change_run_details(run_id: str, body: dict, user: User = Depends(require_role("operator"))):
+    """Change the production route and reporting year of a run. Quantities of processes that stay are kept."""
+    try:
+        year = int(body.get("reporting_year"))
+    except (TypeError, ValueError):
+        year = 0
+    if not 2023 <= year <= 2100:
+        raise HTTPException(422, "Enter a valid reporting year")
+    return await _refreshed(user, run_id, body.get("route_id") or None, year)
 
 
 @router.get("/installations/{inst_id}")
 async def get_installation(inst_id: str, user: User = Depends(current_user)):
-    inst = _404(await db.get_doc("installations", user.org_id, inst_id))
-    return {**inst, "results": compute_installation(inst, load_reference(), await get_factors(user.org_id))}
+    inst = await _calculated(user, _404(await db.get_doc("installations", user.org_id, inst_id)))
+    res = compute_installation(inst, load_reference(), await get_factors(user.org_id))
+    return {**inst, **_run_cn_codes(inst, res), "status": _status(inst), "results": res}
+
+
+@router.get("/ef/fuels")
+async def ef_fuels(q: str = "", stationary: bool = False, limit: int = 30, library_only: bool = False, user: User = Depends(current_user)):
+    return await ef_resolver.list_fuels(user.org_id, q, min(limit, 500), stationary, library_only)
+
+
+SCRAP_CN_CODES = [{"code": c, "description": f"Ferrous waste and scrap: {d} (not a CBAM good, zero embedded emissions)", "sector": "Scrap"} for c, d in (
+    ("72041000", "cast iron"), ("72042110", "stainless steel, 8% or more nickel"), ("72042190", "stainless steel, other"), ("72042900", "other alloy steel"),
+    ("72043000", "tinned iron or steel"), ("72044100", "turnings, shavings, chips and similar"), ("72044910", "other, fragmentised"),
+    ("72044990", "other"), ("72045000", "remelting scrap ingots"))]
+
+
+@router.get("/reference/cn-codes")
+async def cn_codes(scrap: bool = False, user: User = Depends(current_user)):
+    codes = [{"code": c, "description": r.description, "sector": r.sector} for c, r in sorted(load_reference().bm.items())]
+    return sorted(codes + SCRAP_CN_CODES, key=lambda o: o["code"]) if scrap else codes
+
+
+@router.get("/ef/resolve")
+async def ef_resolve(fuel: str, unit: str, country: str | None = None, user: User = Depends(current_user)):
+    """Factor for one fuel: organisation custom factor first, then the IPCC / DEFRA library."""
+    return await ef_resolver.resolve(user.org_id, fuel, unit, country)
 
 
 @router.put("/installations/{inst_id}")
 async def update_installation(inst_id: str, body: dict, user: User = Depends(require_role("operator"))):
-    for coll in ("processes", "source_streams", "precursors"):
-        for item in body.get(coll, []) or []:
-            item.setdefault("id", db.new_id())
-    inst = _404(await db.update_doc("installations", user.org_id, inst_id, body, user.email))
-    return {**inst, "results": compute_installation(inst, load_reference(), await get_factors(user.org_id))}
+    cur = _404(await db.get_doc("installations", user.org_id, inst_id))
+    model.assign_ids(body, db.new_id)
+    if body.get("facility_id") and body["facility_id"] != cur.get("facility_id"):
+        fac = await get_adapter().get_facility(user.org_id, body["facility_id"])
+        if not fac:
+            raise HTTPException(422, "Unknown facility")
+        body.update(name=fac["name"], country=fac.get("country", ""))
+    if "cn_codes" in body:
+        body["cn_codes"] = [digits(c) for c in body["cn_codes"]]
+    if "processes" in body:
+        body["processes"] = model.drop_stale_allocation(body["processes"])
+    merged = {**cur, **body}
+    derived = model.derive(merged, await get_grid_ef(user.org_id))
+    await ef_resolver.fill_streams(user.org_id, merged.get("country"), derived["source_streams"])
+    inst = _404(await db.update_doc("installations", user.org_id, inst_id, {**body, **derived}, user.email))
+    res = compute_installation(inst, load_reference(), await get_factors(user.org_id))
+    return {**inst, **_run_cn_codes(inst, res), "status": _status(inst), "results": res}
 
 
 @router.delete("/installations/{inst_id}")
@@ -304,34 +516,36 @@ async def delete_installation(inst_id: str, user: User = Depends(require_role("o
     return {"ok": True}
 
 
-@router.post("/installations/{inst_id}/import-ghg")
-async def import_ghg(inst_id: str, body: dict, user: User = Depends(require_role("operator"))):
-    """Copy selected SustainRepo GHG log records (combustion) into source streams of a process."""
-    inst = _404(await db.get_doc("installations", user.org_id, inst_id))
-    recs = await get_adapter().list_emission_records(user.org_id, inst.get("facility_id", ""))
-    chosen = [r for r in recs if r["id"] in set(body.get("record_ids", []))]
-    streams = inst.get("source_streams", [])
-    for r in chosen:
-        streams.append({"id": db.new_id(), "process_id": body["process_id"], "name": f"{r['sub_category']} (GHG log {r['id']})",
-                        "kind": "combustion" if r.get("ncv_tj_per_unit") else "process", "unit": r["unit"],
-                        "ncv": r.get("ncv_tj_per_unit"), "ef": r.get("ef_t_per_tj") or (r["tco2e"] / r["quantity"] if r["quantity"] else 0),
-                        "of": r.get("of") or 1.0, "source": "sustainrepo-ghg", "source_record": r["id"],
-                        "months": [{"month": "annual", "qty": r["quantity"]}]})
-    inst = await db.update_doc("installations", user.org_id, inst_id, {"source_streams": streams}, user.email)
-    return {"imported": len(chosen), "installation": inst}
-
-
 @router.get("/installations/{inst_id}/report.{fmt}")
 async def installation_report(inst_id: str, fmt: str, user: User = Depends(current_user)):
     inst = _404(await db.get_doc("installations", user.org_id, inst_id))
     res = compute_installation(inst, load_reference(), await get_factors(user.org_id))
     if fmt == "xlsx":
-        return Response(builders.operator_report_xlsx(inst, res), media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        verification = db.clean(await db.col("verifications").find_one({"org_id": user.org_id, "installation_id": inst_id})) or {}
+        return Response(builders.operator_report_xlsx(inst, res, verification), media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                         headers={"Content-Disposition": f'attachment; filename="CBAM_operator_report_{_safe(inst["name"])}_{res["reporting_year"]}.xlsx"'})
     if fmt == "pdf":
-        return Response(builders.operator_report_pdf(inst, res), media_type="application/pdf",
-                        headers={"Content-Disposition": f'attachment; filename="CBAM_operator_report_{_safe(inst["name"])}_{res["reporting_year"]}.pdf"'})
+        return await _operator_pdf(user, inst_id, inst, res, None)
     raise HTTPException(404, "Format must be xlsx or pdf")
+
+
+async def _operator_pdf(user: User, inst_id: str, inst: dict, res: dict, diagram: bytes | None) -> Response:
+    verification = db.clean(await db.col("verifications").find_one({"org_id": user.org_id, "installation_id": inst_id})) or {}
+    return Response(builders.operator_report_pdf(inst, res, verification, diagram), media_type="application/pdf",
+                    headers={"Content-Disposition": f'attachment; filename="CBAM_operator_report_{_safe(inst["name"])}_{res["reporting_year"]}.pdf"'})
+
+
+@router.post("/installations/{inst_id}/report.pdf")
+async def installation_report_with_diagram(inst_id: str, body: dict, user: User = Depends(current_user)):
+    """The operator report PDF with the production-route diagram exactly as the app draws it (a PNG data URL made in the browser)."""
+    inst = _404(await db.get_doc("installations", user.org_id, inst_id))
+    res = compute_installation(inst, load_reference(), await get_factors(user.org_id))
+    try:
+        head, data = str(body.get("diagram") or "").split(",", 1)
+        diagram = base64.b64decode(data) if head.startswith("data:image/png") and len(data) < 8_000_000 else None
+    except (ValueError, binascii.Error):
+        diagram = None
+    return await _operator_pdf(user, inst_id, inst, res, diagram)
 
 
 @router.post("/files")
@@ -350,12 +564,26 @@ async def add_cert(body: dict, user: User = Depends(require_role("importer"))):
     kind = body.get("kind", "purchase")
     if kind not in ("purchase", "surrender", "repurchase"):
         raise HTTPException(422, "kind must be purchase | surrender | repurchase")
-    qty = int(body.get("quantity", 0))
-    if qty <= 0:
+    try:
+        qty = int(body.get("quantity", 0))
+        if qty != float(body.get("quantity", 0)):
+            raise ValueError("whole certificates only")
+        price = float(body.get("price") or 0)
+        year = int(body.get("obligation_year", 2026))
+        when = date.fromisoformat(str(body.get("date"))[:10])
+    except (TypeError, ValueError) as e:
+        raise HTTPException(422, "Enter a valid date, quantity, price and obligation year") from e
+    if not 0 < qty <= 1_000_000_000:
         raise HTTPException(422, "quantity must be a positive whole number of certificates")
+    if not 0 <= price <= 1000:
+        raise HTTPException(422, "price must be between 0 and 1,000 EUR per certificate")
+    if not FIRST_YEAR <= year <= 2100:
+        raise HTTPException(422, f"obligation year must be {FIRST_YEAR} or later")
+    if kind == "purchase" and when < SALES_OPEN:
+        raise HTTPException(422, f"CBAM certificates can be bought from {SALES_OPEN.isoformat()}. Use a purchase date on or after that day.")
     return await db.insert_doc("certificates", user.org_id, {
-        "kind": kind, "quantity": qty, "price": float(body.get("price") or 0), "date": body["date"],
-        "obligation_year": int(body.get("obligation_year", 2026)), "note": body.get("note", "")}, user.email)
+        "kind": kind, "quantity": qty, "price": price, "date": when.isoformat(),
+        "obligation_year": year, "note": body.get("note", "")}, user.email)
 
 
 @router.delete("/certificates/{cid}")
@@ -366,24 +594,29 @@ async def del_cert(cid: str, user: User = Depends(require_role("importer"))):
 
 @router.get("/certificates/position")
 async def position(year: int = 2026, user: User = Depends(current_user)):
-    lines, f = await computed_lines(user.org_id, year)
+    f = await get_factors(user.org_id)
+    ref = load_reference()
+    owed = sum(certificates_owed(r, compute_installation(r, ref, f)) for r in await db.list_docs("installations", user.org_id)
+               if r.get("run_of") and str(r.get("reporting_year")) == str(year))
     led = await db.list_docs("certificates", user.org_id, {"obligation_year": year}, sort="date")
     held = sum(c["quantity"] * (1 if c["kind"] == "purchase" else -1) for c in led if c["kind"] != "surrender")
     surrendered = sum(c["quantity"] for c in led if c["kind"] == "surrender")
-    quarters, cum = [], 0.0
+    quarters = []
     for q in range(1, 5):
-        cum += sum(l["calc"]["certificates"] for l in lines if not l["calc"]["error"] and l["calc"]["quarter"] == q)
+        cum = owed * q / 4
         held_q = sum(c["quantity"] * (1 if c["kind"] == "purchase" else -1) for c in led
                      if c["kind"] != "surrender" and c["date"] <= f"{year}-{q * 3:02d}-31")
         required = f.holding_pct * cum if year >= 2027 else 0.0
         quarters.append({"quarter": f"Q{q}", "cumulative_net": cum, "required": required, "held": held_q, "gap": max(0.0, required - held_q)})
-    total = sum(l["calc"]["certificates"] for l in lines if not l["calc"]["error"])
+    total = owed
     need = int(-(-total // 1))
     return {"year": year, "holding_rule_applies": year >= 2027, "holding_pct": f.holding_pct, "quarters": quarters,
             "obligation": total, "obligation_whole": need, "held": held, "surrendered": surrendered,
             "to_buy": max(0, need - held - surrendered), "excess": max(0, held + surrendered - need),
+            "penalty_per_t": f.penalty_per_t(year), "penalty_indexed": year in f.penalty_index,
+            "penalty_exposure": max(0, need - held - surrendered) * f.penalty_per_t(year),
             "surrender_deadline": f"{year + 1}-09-30", "repurchase_deadline": f"{year + 1}-10-31",
-            "sales_open": "2027-02-01", "price_hint": f.reference_price(year)}
+            "sales_open": SALES_OPEN.isoformat(), "price_hint": f.reference_price(year)}
 
 
 # ---------------------------------------------------------------- dashboard, declaration, audit
@@ -394,7 +627,7 @@ async def dashboard(year: int = 2026, sector: str = "", country: str = "", suppl
     lines = filter_lines(all_lines, {"sector": sector, "country": country, "supplier": supplier, "quarter": quarter, "basis": basis})
     s = summarise(lines, f, year)
     reqs = await db.list_docs("supplier_requests", user.org_id)
-    insts = await db.list_docs("installations", user.org_id)
+    insts = [i for i in await db.list_docs("installations", user.org_id) if not i.get("run_of")]
     sups = await get_adapter().list_suppliers(user.org_id)
     s.update(analytics(lines, f, sups, reqs))
     s["supplier_requests"] = {st: sum(1 for r in reqs if r["status"] == st) for st in REQUEST_STATUSES}
@@ -438,7 +671,10 @@ def _sim_rows(rows: list[dict], force_default: bool, ref, f) -> list[dict]:
         if force_default:
             line["basis"] = "default"
         line["import_date"] = "2026-06-30"  # one reference year; the projection re-prices every later year
-        line["net_mass"] = float(line.get("net_mass") or 0)
+        try:
+            line["net_mass"] = float(line.get("net_mass") or 0)
+        except (TypeError, ValueError) as e:
+            raise HTTPException(422, f"Net mass '{line.get('net_mass')}' is not a number") from e
         out.append({**line, "label": r.get("label") or line.get("cn_code"), "calc": compute_import_line(line, ref, f)})
     return out
 
@@ -459,7 +695,7 @@ async def simulate(body: dict, user: User = Depends(current_user)):
     scenario = _sim_rows(rows, False, ref, f)
     default = _sim_rows(rows, True, ref, f)
     ok = lambda ls: [l for l in ls if not l["calc"]["error"]]
-    proj, proj_def = project(ok(scenario), f, price, pg, vg), project(ok(default), f, price, pg, vg)
+    proj, proj_def = project(ok(scenario), f, price, pg, vg, ref), project(ok(default), f, price, pg, vg, ref)
     for p, d in zip(proj, proj_def):
         p["certificates_default"], p["cost_default"] = d["certificates"], d["cost"]
     return {"rows": [{"label": l["label"], "cn_code": l.get("cn_code"), "country_of_origin": l.get("country_of_origin"),
@@ -544,7 +780,7 @@ async def export_declaration(year: int, fmt: str, user: User = Depends(current_u
     if fmt == "xml":
         xml, check = xml_export.build(org, year, lines, s)
         return Response(xml, media_type="application/xml", headers={
-            "Content-Disposition": f'attachment; filename="CBAM_declaration_{year}{"" if check["valid"] else "_DRAFT"}.xml"',
+            "Content-Disposition": f'attachment; filename="CBAM_declaration_{year}{"" if check["valid"] else "_draft_summary"}.xml"',
             "X-Schema-Status": check["status"]})
     raise HTTPException(404, "Format must be xlsx, pdf, json or xml")
 

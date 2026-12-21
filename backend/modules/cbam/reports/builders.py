@@ -10,6 +10,9 @@ from reportlab.lib.units import mm
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 from ..reference.loader import load_reference
+from ..engine.pipeline import TABLE_3_1_LABEL
+from .mmd import BASIS_LABEL
+from .pdf_route import process_sections, route_diagram
 
 GREEN = "14532D"
 MINT = "DCFCE7"
@@ -147,7 +150,7 @@ def declaration_pdf(org: dict, year: int, lines: list[dict], s: dict) -> bytes:
 
 
 # ---------------------------------------------------------------- operator report
-def operator_report_xlsx(inst: dict, res: dict) -> bytes:
+def operator_report_xlsx(inst: dict, res: dict, verification: dict | None = None) -> bytes:
     wb = Workbook()
     ws = wb.active
     ws.title = "Summary"
@@ -155,6 +158,14 @@ def operator_report_xlsx(inst: dict, res: dict) -> bytes:
              ("Verification status", inst.get("verification_status")), ("Verifier", inst.get("verifier") or "-"),
              ("Carbon price effectively paid (EUR/t)", inst.get("carbon_price_paid") or 0)],
         "CBAM operator emissions report (summary for declarants)")
+    v = verification or {}
+    _kv(wb.create_sheet("Verification"), [
+        ("Status", v.get("status") or inst.get("verification_status")), ("Verifier (body)", v.get("verifier_body") or inst.get("verifier")), ("Accreditation number", v.get("accreditation_no")),
+        ("Accreditation valid until", v.get("accreditation_expiry")), ("Lead auditor", v.get("lead_auditor")), ("Consecutive verifications by the lead auditor", v.get("lead_auditor_consecutive")),
+        ("Independent reviewer", v.get("independent_reviewer")), ("Verifier e-mail", v.get("verifier_email")), ("First verification", "Yes" if v.get("first_year") else "No"),
+        ("Site visit", (v.get("site_visit") or {}).get("type")), ("Report language", v.get("report_language")),
+        ("Verification report reference", v.get("report_ref") or v.get("verification_report") or inst.get("verification_report")), ("Opinion", (v.get("opinion") or {}).get("conclusion") if isinstance(v.get("opinion"), dict) else v.get("opinion"))],
+        "Verification of the report")
     ws2 = wb.create_sheet("Goods")
     hdr = ["Process", "CN code", "Sector", "Activity level (t)", "Attributed direct (tCO2e)", "SEE direct", "SEE indirect",
            "SEE total", "Indirect in scope", "BM* Column A", "SEFA", "Net per t", "Error"]
@@ -165,9 +176,28 @@ def operator_report_xlsx(inst: dict, res: dict) -> bytes:
     rows = []
     for p in res["processes"]:
         for q in p.get("precursors", []):
-            rows.append([p["name"], q.get("name"), q.get("cn_code"), q.get("supplier", ""), q.get("country", ""), q.get("mass_t"),
-                         q.get("basis"), q.get("see_direct_used"), q.get("see_indirect_used"), q.get("sefa_used"), q.get("default_source", "")])
-    _ws_table(ws3, ["Process", "Precursor", "CN", "Supplier", "Country", "Mass consumed (t)", "Basis", "SEE dir", "SEE indir", "SEFA", "Default source"], rows)
+            rows.append([p["name"], q.get("name"), q.get("cn_code"), q.get("supplier", ""), q.get("origin_installation", ""), q.get("country", ""), q.get("mass_t"),
+                         BASIS_LABEL.get(q.get("basis"), q.get("basis")), q.get("see_direct_used"), q.get("see_indirect_used"), q.get("sefa_used"), q.get("sefa_supplier", ""),
+                         q.get("default_source", ""), q.get("evidence", "")])
+    _ws_table(ws3, ["Process", "Precursor", "CN", "Supplier", "Installation of origin", "Country", "Mass consumed (t)", "Basis", "SEE dir", "SEE indir", "SEFA used",
+                    "SEFA reported by supplier (if capped)", "Default source", "Verification report"], rows)
+    params = []
+    for p in res["processes"]:
+        for g in p.get("goods") or []:
+            t = g.get("table_3_1")
+            if not t:
+                continue
+            for k in t["fields"]:
+                params.append([p["name"], g.get("name"), g.get("cn_code"), t["category"], TABLE_3_1_LABEL.get(k, k.replace("_", " ")), (t.get("values") or {}).get(k), "missing" if k in t.get("missing", []) else ""])
+    _ws_table(wb.create_sheet("Sector parameters"), ["Process", "Product", "CN code", "Category", "Parameter", "Value", "Note"], params)
+    srcs = []
+    for p in inst.get("processes", []):
+        for kind, key in (("Input", "inputs"), ("Output", "outputs")):
+            for row in p.get(key) or []:
+                srcs.append([p.get("name"), kind, row.get("type"), row.get("quantity"), row.get("unit") or "t",
+                             "GHG records" if row.get("quantity_source") == "ghg" else ("Stock calculation" if row.get("stock") else "Entered"),
+                             row.get("ef_source") or "", row.get("data_basis") or ""])
+    _ws_table(wb.create_sheet("Data sources"), ["Process", "Input / output", "Type", "Quantity", "Unit", "Quantity source", "Emission factor source", "Data basis"], srcs)
     ws4 = wb.create_sheet("Calculation trace")
     trows = []
     for p in res["processes"]:
@@ -178,13 +208,28 @@ def operator_report_xlsx(inst: dict, res: dict) -> bytes:
     return _bytes(wb)
 
 
-def operator_report_pdf(inst: dict, res: dict) -> bytes:
+def _route_picture(inst: dict, png: bytes | None):
+    """The browser's own picture of the route diagram when it is sent, otherwise a drawing of the route."""
+    if not png:
+        return route_diagram(inst)
+    from reportlab.lib.utils import ImageReader
+    from reportlab.platypus import Image
+    w, h = ImageReader(io.BytesIO(png)).getSize()
+    k = min(1.0, 255 * mm / w, 120 * mm / h)
+    return Image(io.BytesIO(png), width=w * k, height=h * k)
+
+
+def operator_report_pdf(inst: dict, res: dict, verification: dict | None = None, diagram_png: bytes | None = None) -> bytes:
+    v = verification or {}
     goods = [["Process", "CN", "Activity (t)", "SEE dir", "SEE indir", "SEE total", "SEFA", "Net / t"]]
     for p in res["processes"]:
         goods.append([p["name"], p["cn_code"], _n(p.get("activity_level_t"), 0), _n(p.get("see_direct"), 3), _n(p.get("see_indirect"), 3),
                       _n(p.get("see"), 3), _n(p.get("sefa"), 3), _n(p.get("net_per_t"), 3)])
     return _pdf("CBAM operator emissions report", f"{inst['name']} ({inst.get('country')}) · reporting period {res['reporting_year']} · "
-                f"verification: {inst.get('verification_status')}", [_table(goods)])
+                f"verification: {inst.get('verification_status')}",
+                [*([Paragraph("<b>Production route</b>", getSampleStyleSheet()["Heading3"]), diagram] if (diagram := _route_picture(inst, diagram_png)) else []),
+                 _table(goods), *process_sections(inst, res), _table([["Verification", ""], ["Verifier", v.get("verifier_body") or "-"], ["Accreditation no.", v.get("accreditation_no") or "-"],
+                                        ["Lead auditor", v.get("lead_auditor") or "-"], ["Independent reviewer", v.get("independent_reviewer") or "-"]])])
 
 
 # ---------------------------------------------------------------- templates

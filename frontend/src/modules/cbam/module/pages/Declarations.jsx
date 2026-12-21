@@ -40,7 +40,7 @@ export default function Declarations() {
             </div>
           </div>
         </>} />
-      <div className="space-y-5 p-6">
+      <div className="space-y-5 pt-6">
         <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
       <ChartCard title="Declaration summary" subtitle="Articles 6, 7, 9 and 31 of the CBAM Regulation" accent="green">
         <div className="grid grid-cols-3 gap-px overflow-hidden rounded-lg border border-line bg-line">
@@ -76,11 +76,11 @@ export default function Declarations() {
           <button className="btn-outline justify-center rounded-full" onClick={() => api.download(`/declarations/${year}/export.xlsx`, `CBAM_declaration_${year}.xlsx`)}><Download size={15} />Declaration workbook (XLSX)</button>
           <button className="btn-outline justify-center rounded-full" onClick={() => api.download(`/declarations/${year}/export.pdf`, `CBAM_declaration_${year}.pdf`)}><Download size={15} />Summary report (PDF)</button>
           <button className="btn-outline justify-center rounded-full" onClick={() => api.download(`/declarations/${year}/export.json`, `CBAM_declaration_${year}.json`)}><FileJson size={15} />Registry data (JSON)</button>
-          <button className="btn-outline justify-center rounded-full" onClick={() => api.download(`/declarations/${year}/export.xml`, `CBAM_declaration_${year}${xml.data?.valid ? "" : "_DRAFT"}.xml`)}><FileCode2 size={15} />Registry upload (XML)</button>
+          <button className="btn-outline justify-center rounded-full" onClick={() => api.download(`/declarations/${year}/export.xml`, `CBAM_declaration_${year}${xml.data?.valid ? "" : "_draft_summary"}.xml`)}><FileCode2 size={15} />{xml.data?.valid ? "Registry upload (XML)" : "Draft summary (XML)"}</button>
           {xml.data && (
             <div className={`rounded-lg px-3 py-2 text-xs ${xml.data.status === "valid" ? "bg-mint text-green-800" : xml.data.status === "invalid" ? "bg-red-50 text-red-700" : "bg-amber-50 text-amber-800"}`}>
-              <b>{xml.data.status === "valid" ? "Schema-valid" : xml.data.status === "invalid" ? "Schema errors" : "Draft XML"}</b> – {xml.data.status === "draft"
-                ? "the definitive-period declaration XSD is not published yet; drop it into reference/data/declaration.xsd to validate. Do not upload a draft to the Registry."
+              <b>{xml.data.status === "valid" ? "Schema-valid" : xml.data.status === "invalid" ? "Schema errors" : "Draft summary"}</b> – {xml.data.status === "draft"
+                ? "this XML is a draft summary, not the official Registry file. The official XSD is not loaded yet. Do not upload it to the CBAM Registry."
                 : xml.data.message}
               {xml.data.errors.slice(0, 3).map((e) => <div key={e} className="mt-1 font-mono">{e}</div>)}
             </div>

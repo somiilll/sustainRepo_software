@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight, Database, Download, FileText, Loader2, Maxim
 import { useAuthedImage } from "../api";
 import { groupSources } from "../lib/groups";
 import { SOURCE_LABEL } from "./AnswerCard";
+import { RecordsTable } from "./RecordsTable";
 function Row({ n, s, active, onPick }) {
     const lab = SOURCE_LABEL[s.status];
     return (<button type="button" onClick={() => onPick(n)} className={`flex w-full items-start gap-2.5 rounded-lg border px-3 py-2 text-left text-[13px] transition hover:bg-gray-50 ${active ? "border-brand bg-brand-50" : "border-line"}`}>
@@ -61,6 +62,7 @@ export function SourcePanel({ answer, n, onPick, onClose }) {
           </div>
           {!isPage && <p className="mt-2 text-[12px] text-ink-soft">Added up by SustainRepo from its log records, not by the AI.</p>}
         </div>
+        {!isPage && <RecordsTable sources={g.ns.map((i) => answer.sources[i - 1])}/>}
 
         {isPage && (<div>
             <div className="mb-2 flex items-center justify-between">

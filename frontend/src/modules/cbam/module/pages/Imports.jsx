@@ -1,3 +1,4 @@
+import { LEDGER_HEAD, LEDGER_ROW, LedgerToolbar, SortTh, useLedger } from "../components/ledger";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, CalendarDays, FileText, Filter, Globe2, Hash, MoreHorizontal, Plus, Search, Ship, Trash2, Upload } from "lucide-react";
@@ -31,6 +32,9 @@ export default function Imports() {
     (sector === "All" || l.calc.sector === sector) &&
     (!search || `${l.cn_code} ${l.description} ${l.country_of_origin} ${l.installation_name}`.toLowerCase().includes(search.toLowerCase()))), [q.data, sector, search]);
 
+  const L = useLedger(rows, { search: () => "", filter: (l) => l.status || "Draft",
+    sorts: { cn: (l) => l.cn_code, origin: (l) => l.country_of_origin ?? "", date: (l) => l.import_date ?? "", mass: (l) => +l.net_mass, basis: (l) => l.basis, see: (l) => l.calc.see ?? 0, sefa: (l) => l.calc.sefa ?? 0,
+      certs: (l) => l.calc.certificates ?? 0, cost: (l) => l.calc.cost ?? 0, status: (l) => l.status || "Draft", updated: (l) => l.updated_at ?? "" } });
   return (
     <div>
       <PageHeader icon={<Ship size={22} />} title="CBAM Import Lines" actions={<>
@@ -43,21 +47,22 @@ export default function Imports() {
         <button className="btn-primary" onClick={() => setOpen("new")}><Plus size={16} /> Add Import Line</button>
       </>} />
 
-      <div className="space-y-4 p-6">
+      <div className="space-y-4 pt-6">
         <div className="overflow-x-auto"><Segmented pill value={sector} onChange={setSector} options={SECTORS.map((s) => ({ value: s, label: s === "Iron and steel" ? "Iron & Steel" : s }))} /></div>
-        <div className="card overflow-x-auto">
+        <div className="card overflow-hidden">
           {q.isLoading ? <Loading /> : q.error ? <div className="p-5"><ErrorNote error={q.error} /></div> : rows.length === 0 ? (
             <Empty icon={<Ship size={22} />} title="No import lines" body="Add a line or upload a customs CSV/XLSX with CN code, Country of origin, Import date and Net mass columns." />
           ) : (
-            <table className="w-full">
-              <thead><tr className="bg-white">
-                {["CN code", "Origin", "Import date", "Net mass (t)", "Basis", "SEE", "SEFA", "Certificates", "Cost", "Status", "Updated", "Actions"].map((h) => (
-                  <th key={h} className="th">{h}{!["Actions"].includes(h) && <span className="ml-1 text-gray-300">⇅</span>}</th>
-                ))}
+            <>
+            <LedgerToolbar L={L} noSearch filterLabel="Status" tid="imports" />
+            <div className="overflow-x-auto"><table className="w-full">
+              <thead className={LEDGER_HEAD}><tr>
+                {[["cn", "CN code"], ["origin", "Origin"], ["date", "Import date"], ["mass", "Net mass (t)"], ["basis", "Basis"], ["see", "SEE"], ["sefa", "SEFA"], ["certs", "Certificates"], ["cost", "Cost"], ["status", "Status"], ["updated", "Updated"]].map(([k, h]) => <SortTh key={k} k={k} L={L}>{h}</SortTh>)}
+                <th className="th text-[11px] uppercase tracking-wider text-ink-soft">Actions</th>
               </tr></thead>
               <tbody>
-                {rows.map((l) => (
-                  <tr key={l.id} className="hover:bg-gray-50/70">
+                {L.rows.map((l) => (
+                  <tr key={l.id} className={LEDGER_ROW}>
                     <td className="td">
                       <button className="text-left" onClick={() => setTrace(l)}>
                         <div className="font-semibold">{l.cn_code}</div>
@@ -90,7 +95,8 @@ export default function Imports() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>
+            </>
           )}
         </div>
         <p className="text-xs text-ink-soft">* Cost uses the {new Date().getFullYear()} average where the quarter's certificate price is not yet published.</p>
@@ -148,13 +154,12 @@ function LineForm({ line, onClose, onSaved }) {
         <div className="grid grid-cols-3 gap-4">
           <Field label="CN code" required icon={<Hash size={15} />} hint="8-digit CN, e.g. 7208 51 20"><input className="input" value={f.cn_code} onChange={set("cn_code")} /></Field>
           <Field label="Description"><input className="input" value={f.description} onChange={set("description")} /></Field>
-          <Field label="Country of origin" required icon={<Globe2 size={15} />}>
-            <select className="input" value={f.country_of_origin} onChange={set("country_of_origin")}>
-              {(countries.data?.countries ?? [f.country_of_origin]).map((c) => <option key={c}>{c}</option>)}
-            </select>
+          <Field label="Country of origin" required icon={<Globe2 size={15} />} hint="Country name or ISO code, e.g. India or IN">
+            <input className="input" list="import-countries" value={f.country_of_origin} onChange={set("country_of_origin")} data-testid="import-country" />
+            <datalist id="import-countries">{(countries.data?.countries ?? []).map((c) => <option key={c} value={c} />)}</datalist>
           </Field>
-          <Field label="Import date" required icon={<CalendarDays size={15} />}><input type="date" className="input" value={f.import_date} onChange={set("import_date")} /></Field>
-          <Field label="Net mass (t)" required hint="MWh for electricity"><input type="number" step="any" className="input" value={f.net_mass} onChange={set("net_mass")} /></Field>
+          <Field label="Import date" required icon={<CalendarDays size={15} />}><input type="date" className="input" min="2026-01-01" value={f.import_date} onChange={set("import_date")} /></Field>
+          <Field label="Net mass (t)" required hint="MWh for electricity"><input type="number" step="any" min={0} max={50000000} className="input" value={f.net_mass} onChange={set("net_mass")} /></Field>
           <Field label="Customs reference (MRN)"><input className="input" value={f.customs_ref} onChange={set("customs_ref")} /></Field>
           <Field label="Supplier (SustainRepo)">
             <select className="input" value={f.supplier_id} onChange={set("supplier_id")}>
@@ -177,9 +182,9 @@ function LineForm({ line, onClose, onSaved }) {
         subtitle={actual ? "Copy from the operator's verified emissions report. SEFA = Column A benchmark + precursors." : "Taken automatically from Impl. Reg. 2025/2621 (corr. 2026/1740) with the year's mark-up and the Column B benchmark."}>
         {actual ? (
           <div className="grid grid-cols-3 gap-4">
-            <Field label="SEE direct (tCO₂e/t)" required><input type="number" step="any" className="input" value={f.see_direct} onChange={set("see_direct")} /></Field>
-            <Field label="SEE indirect (tCO₂e/t)" hint="Counted for cement & fertilisers only"><input type="number" step="any" className="input" value={f.see_indirect} onChange={set("see_indirect")} /></Field>
-            <Field label="SEFA (tCO₂e/t)" required><input type="number" step="any" className="input" value={f.sefa} onChange={set("sefa")} /></Field>
+            <Field label="SEE direct (tCO₂e/t)" required><input type="number" step="any" min={0} max={100} className="input" value={f.see_direct} onChange={set("see_direct")} /></Field>
+            <Field label="SEE indirect (tCO₂e/t)" hint="Counted for cement & fertilisers only"><input type="number" step="any" min={0} max={100} className="input" value={f.see_indirect} onChange={set("see_indirect")} /></Field>
+            <Field label="SEFA (tCO₂e/t)" required><input type="number" step="any" min={0} max={100} className="input" value={f.sefa} onChange={set("sefa")} /></Field>
             <Field label="Production date (evidence)" hint="Only from 2027 imports; never before 2026"><input type="date" className="input" value={f.production_date} onChange={set("production_date")} /></Field>
             <Field label="Verification report"><input className="input" placeholder="file name / reference" value={f.evidence} onChange={set("evidence")} /></Field>
             <div className="col-span-3 border-t border-line pt-4">

@@ -1,254 +1,236 @@
 {
-  "project_name": "SustainRepo - Materiality Assessment Results Redesign",
-  "archetype": "ARCHETYPE 1: ORGANIC & EARTHY paired with ARCHETYPE 2: TACTICAL ESG PRECISION",
-  "theme_mode": "light",
-  "context": "Enterprise ESG Materiality Results Hub (SaaS App Dashboard Step)",
-  "instructions_to_main_agent": [
-    "Refactor the Results step in /app/frontend/src/modules/materiality/module/components/Results.jsx, /app/frontend/src/modules/materiality/module/pages/Workspace.jsx, and /app/frontend/src/modules/materiality/module/components/Approval.jsx without breaking data logic, APIs, or testIds.",
-    "Implement the consolidated 7-card KPI row at the top of the Results view: 'Topics assessed', 'Material topics', 'High priority / Impact only / Risks', 'Judgement overrides', 'KPIs switched on', 'From material topics', 'Always required'. Consolidate from Results.jsx and Approval.jsx preview query data.",
-    "Remove the topic-code legend box below the scatter chart. Bubble details must be shown exclusively on hover tooltip (with formatted badge, clean coordinates, and status indicator) and click (driver inspection drawer/card).",
-    "Remove the 'What will be asked after publishing' table from the bottom of the section.",
-    "Remove all 'Approval' wording; the final section must strictly be titled 'Save and publish' with data-testid='materiality-publish-section'.",
-    "Keep all existing functionality: live what-if threshold sliders (Reset / Save cut-offs with reason modal), sector cross-check collapsible section, material topics chips, results table with score columns and Explain drawer with overrides, exports (PDF/Excel), draft disclosure text, and version history.",
-    "Apply premium SaaS styling: subtle 1px stone borders (border-stone-200/90), backdrop blur, pill-shaped tags, refined typography (Manrope headings, tabular JetBrains Mono numerals), micro-shadows, and smooth transitions.",
-    "Ensure all interactive items have strict data-testid attributes (kebab-case, role-based).",
-    "All file paths are JavaScript (.jsx / .js)."
-  ],
-  "typography": {
-    "font_family_headings": "Manrope, sans-serif",
-    "font_family_body": "Inter, -apple-system, BlinkMacSystemFont, sans-serif",
-    "font_family_numbers_code": "JetBrains Mono, monospace",
-    "scales": {
-      "section_title": "text-xl sm:text-2xl font-bold tracking-tight text-emerald-950 font-heading",
-      "card_title": "text-sm sm:text-base font-semibold tracking-tight text-stone-900 font-heading",
-      "card_subtitle": "text-xs text-stone-500 font-normal leading-relaxed",
-      "kpi_label": "text-[11px] font-semibold uppercase tracking-[0.08em] text-stone-500",
-      "kpi_value": "font-mono text-2xl sm:text-3xl font-bold tracking-tight text-stone-900 tabular-nums",
-      "kpi_unit": "text-xs font-medium text-stone-400 font-mono",
-      "table_header": "text-xs font-semibold text-stone-600 uppercase tracking-wider py-3 px-4",
-      "table_cell": "text-sm text-stone-800 py-3.5 px-4",
-      "table_mono": "font-mono text-xs font-medium text-stone-700 tabular-nums",
-      "chip_badge": "text-xs font-medium px-2.5 py-1 rounded-full",
-      "code_bubble": "font-mono text-[10px] sm:text-[11px] font-bold"
-    }
-  },
-  "colors": {
-    "palette": {
-      "canvas": "#F5F7F5",
-      "surface_white": "#FFFFFF",
-      "surface_subtle": "#F9FAF9",
-      "surface_muted": "#F0F3F0",
-      "surface_elevated": "#FFFFFF",
-      "border_subtle": "#E5E7EB",
-      "border_active": "#D1D5DB",
-      "stone_dark": "#1C1917",
-      "stone_muted": "#78716C",
-      "brand_emerald": "#1A4D2E",
-      "brand_emerald_hover": "#14532d",
-      "brand_emerald_light": "#ECFDF5",
-      "brand_emerald_border": "#A7F3D0",
-      "teal_primary": "#0D9488",
-      "teal_light": "#F0FDFA",
-      "amber_alert": "#D97706",
-      "amber_light": "#FFFBEB",
-      "amber_border": "#FDE68A",
-      "red_danger": "#DC2626",
-      "red_light": "#FEF2F2",
-      "blue_info": "#2563EB",
-      "blue_light": "#EFF6FF"
-    },
-    "kpi_accents": {
-      "topics_assessed": {
-        "color": "#16a34a",
-        "border": "border-t-4 border-emerald-600",
-        "bg_icon": "bg-emerald-50 text-emerald-700"
-      },
-      "material_topics": {
-        "color": "#0d9488",
-        "border": "border-t-4 border-teal-600",
-        "bg_icon": "bg-teal-50 text-teal-700"
-      },
-      "priority_risks": {
-        "color": "#dc2626",
-        "border": "border-t-4 border-rose-600",
-        "bg_icon": "bg-rose-50 text-rose-700"
-      },
-      "judgement_overrides": {
-        "color": "#f59e0b",
-        "border": "border-t-4 border-amber-500",
-        "bg_icon": "bg-amber-50 text-amber-700"
-      },
-      "kpis_switched_on": {
-        "color": "#0284c7",
-        "border": "border-t-4 border-sky-600",
-        "bg_icon": "bg-sky-50 text-sky-700"
-      },
-      "from_material_topics": {
-        "color": "#4f46e5",
-        "border": "border-t-4 border-indigo-600",
-        "bg_icon": "bg-indigo-50 text-indigo-700"
-      },
-      "always_required": {
-        "color": "#475569",
-        "border": "border-t-4 border-slate-600",
-        "bg_icon": "bg-slate-100 text-slate-700"
+  "design_system": {
+    "theme": "Light theme enterprise SaaS (ESG & EU CBAM Compliance System)",
+    "brand_identity": "SustainRepo - Enterprise Carbon & CBAM Border Adjustment Mechanism Registry",
+    "color_tokens": {
+      "brand_primary": "#14532d",
+      "brand_600": "#166534",
+      "brand_50": "#f0fdf4",
+      "brand_100": "#dcfce7",
+      "brand_200": "#bbf7d0",
+      "surface_card": "#ffffff",
+      "surface_page": "#F5F7F5",
+      "surface_elevated": "#f8fafc",
+      "border_default": "#e2e8f0",
+      "border_subtle": "#f1f5f9",
+      "border_active": "#166534",
+      "border_error": "#ef4444",
+      "text_heading": "#0f172a",
+      "text_body": "#334155",
+      "text_muted": "#64748b",
+      "text_caption": "#94a3b8",
+      "badge_inputs": {
+        "electricity": { "bg": "bg-amber-50", "text": "text-amber-700", "border": "border-amber-200", "icon": "text-amber-600" },
+        "fuel": { "bg": "bg-rose-50", "text": "text-rose-700", "border": "border-rose-200", "icon": "text-rose-600" },
+        "heat": { "bg": "bg-orange-50", "text": "text-orange-700", "border": "border-orange-200", "icon": "text-orange-600" },
+        "raw_material": { "bg": "bg-sky-50", "text": "text-sky-700", "border": "border-sky-200", "icon": "text-sky-600" },
+        "precursor": { "bg": "bg-purple-50", "text": "text-purple-700", "border": "border-purple-200", "icon": "text-purple-600" },
+        "shared": { "bg": "bg-emerald-50", "text": "text-emerald-800", "border": "border-emerald-200", "icon": "text-emerald-700" },
+        "output": { "bg": "bg-teal-50", "text": "text-teal-800", "border": "border-teal-200", "icon": "text-teal-700" }
       }
+    },
+    "typography": {
+      "font_family_heading": "Manrope, sans-serif",
+      "font_family_body": "Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
+      "font_family_mono": "JetBrains Mono, monospace",
+      "scale": {
+        "section_title": "text-base font-semibold text-slate-900 tracking-tight",
+        "section_kpi": "text-xs font-medium text-slate-500",
+        "group_label": "text-xs font-bold uppercase tracking-wider text-slate-500",
+        "card_title": "text-sm font-semibold text-slate-900",
+        "card_badge": "text-[11px] font-medium tracking-normal",
+        "field_label": "text-sm font-medium text-slate-800 leading-tight",
+        "field_hint": "text-xs text-slate-500 leading-relaxed mt-0.5",
+        "input_text": "text-sm font-normal text-slate-900",
+        "unit_adornment": "text-xs font-medium text-slate-400 font-mono",
+        "status_line": "text-xs font-normal"
+      }
+    },
+    "surface_elevation": {
+      "card_style": "bg-white rounded-xl border border-slate-200/80 shadow-[0_1px_3px_rgba(15,23,42,0.03),0_1px_2px_rgba(15,23,42,0.02)] transition-all duration-200 hover:border-slate-300",
+      "field_row": "grid gap-2 py-3.5 sm:grid-cols-[17rem_1fr] sm:items-start sm:gap-6 border-b border-slate-100 last:border-b-0",
+      "segmented_track": "inline-flex flex-wrap gap-1 rounded-lg bg-slate-100/90 p-1 border border-slate-200/60",
+      "segmented_active": "rounded-md bg-white px-3.5 py-1.5 text-xs font-semibold text-emerald-900 shadow-sm ring-1 ring-slate-200/70",
+      "segmented_inactive": "rounded-md px-3.5 py-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 transition-colors",
+      "option_card_active": "flex items-start gap-3 rounded-xl border-2 border-emerald-800 bg-emerald-50/40 p-3.5 text-left shadow-xs ring-1 ring-emerald-800/10",
+      "option_card_inactive": "flex items-start gap-3 rounded-xl border border-slate-200 bg-white p-3.5 text-left transition-all hover:border-slate-300 hover:bg-slate-50/60"
     }
   },
-  "layout_and_grids": {
-    "kpi_row": {
-      "container": "grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 gap-3 sm:gap-4",
-      "card_style": "dash-card p-4 flex flex-col justify-between bg-white border border-stone-200/80 rounded-xl shadow-card hover:shadow-md transition-all duration-200"
+  "layout_and_architecture": {
+    "scope": "Frontend redesign of the 'Configure data' tab inside SustainRepo CBAM Run page (files under /app/frontend/src/modules/cbam/module/components/{ConfigureDataTab,ProcessSection,InputConfig,OutputConfig,FuelConfig,TrackingBlock,Segmented}.jsx)",
+    "page_header_toolbar": {
+      "title": "Data Source & Method Configuration",
+      "description": "Establish measurement boundaries, emission factors, and allocation rules for process inputs and precursor outputs prior to activity data logging.",
+      "controls": {
+        "completeness_indicator": "Shows aggregate status: 'X of Y processes configured'",
+        "expand_collapse_all": "Quick toggle to expand or collapse all process sections simultaneously"
+      }
     },
-    "matrix_section": {
-      "container": "grid grid-cols-1 lg:grid-cols-12 gap-5 items-start",
-      "chart_column": "lg:col-span-8 bg-white border border-stone-200/80 rounded-2xl shadow-card p-5 sm:p-6",
-      "side_column": "lg:col-span-4 flex flex-col gap-5"
+    "process_section_anatomy": {
+      "outer_wrapper": "rounded-2xl border border-slate-200 bg-white shadow-xs mb-5 overflow-hidden transition-all duration-200 hover:shadow-sm",
+      "header_row": "flex w-full items-center justify-between gap-4 px-6 py-4.5 bg-slate-50/40 hover:bg-slate-50/80 transition-colors text-left",
+      "header_left": "flex items-center gap-3.5",
+      "process_avatar": "flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-100/80 text-emerald-900 font-semibold text-xs border border-emerald-200",
+      "process_meta": "flex flex-col gap-0.5",
+      "process_title": "text-base font-bold text-slate-900",
+      "process_badge_pills": "flex items-center gap-2 mt-0.5",
+      "summary_pill": "text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-600",
+      "chevron": "text-slate-400 transition-transform duration-200"
     },
-    "table_section": {
-      "container": "bg-white border border-stone-200/80 rounded-2xl shadow-card overflow-hidden"
-    },
-    "save_and_publish_section": {
-      "container": "flex flex-col gap-6 border-t border-stone-200 pt-8 mt-4",
-      "grid": "grid grid-cols-1 lg:grid-cols-2 gap-5"
+    "inputs_outputs_grouping": {
+      "group_divider": "flex items-center gap-2.5 my-4 first:mt-1",
+      "group_pill": "text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-md",
+      "group_pill_inputs": "bg-emerald-50 text-emerald-900 border border-emerald-200",
+      "group_pill_outputs": "bg-teal-50 text-teal-900 border border-teal-200",
+      "group_line": "h-px flex-1 bg-slate-200/80"
     }
   },
-  "component_specifications": {
-    "kpi_cards_consolidated_row": {
-      "description": "7 metric cards arranged horizontally across the top of the Results step.",
-      "items": [
-        {
-          "key": "topics_assessed",
-          "label": "Topics assessed",
-          "value": "res.summary.complete",
-          "unit": "of {res.summary.topics}",
-          "progress_bar": true,
-          "delta": null
-        },
-        {
-          "key": "material_topics",
-          "label": "Material topics",
-          "value": "res.summary.material",
-          "unit": null,
-          "progress_bar": false,
-          "delta": "changed ? 'What-if thresholds (unsaved)' : 'At saved thresholds'"
-        },
-        {
-          "key": "priority_risks",
-          "label": "High priority / Impact only / Risks",
-          "value": "single ? risks_count : dbl ? impact_only_count : high_priority_count",
-          "unit": null,
-          "progress_bar": false,
-          "delta": null
-        },
-        {
-          "key": "judgement_overrides",
-          "label": "Judgement overrides",
-          "value": "res.summary.overridden",
-          "unit": null,
-          "progress_bar": false,
-          "delta": "Written justification logged"
-        },
-        {
-          "key": "kpis_switched_on",
-          "label": "KPIs switched on",
-          "value": "sc ? active_kpis_count : '–'",
-          "unit": null,
-          "progress_bar": false,
-          "delta": "Active in scope"
-        },
-        {
-          "key": "from_material_topics",
-          "label": "From material topics",
-          "value": "sc?.counts?.material ?? '–'",
-          "unit": null,
-          "progress_bar": false,
-          "delta": "Triggered by matrix"
-        },
-        {
-          "key": "always_required",
-          "label": "Always required",
-          "value": "sc?.counts?.mandatory ?? '–'",
-          "unit": null,
-          "progress_bar": false,
-          "delta": "Universal ESG baselines"
-        }
-      ]
+  "copy_rewrites": {
+    "tracking_label_rewrites": {
+      "original": "Method to track [Item] Consumption",
+      "paraphrased": "Consumption Monitoring Methodology",
+      "item_context_title": "Monitoring Boundary for {name}",
+      "original_hint": null,
+      "paraphrased_hint": "Specify physical metering level: direct dedicated sub-metering or shared installation allocation"
     },
-    "matrix_scatter_chart": {
-      "description": "Scatter chart with coded bubbles (E1, S2, G1). No legend below. Interactive tooltip with full topic details on hover.",
-      "dimensions": "h-[450px] w-full",
-      "grid_style": "strokeDasharray='3 3' stroke='#E2E8F0'",
-      "bubble_styling": "Circle r=13, fill=themeColor when material, white with 2px stroke when not material; amber ring with 3px stroke when overridden. Centered label with code.",
-      "tooltip_design": "Modern floating card with bg-white/95 backdrop-blur-md border border-stone-200/90 shadow-xl rounded-xl p-3 min-w-[200px]. Shows theme dot, code, topic name, X and Y scores with 2 decimal precision, status badge (Material/Not material), and override note if applicable.",
-      "on_click_interaction": "Clicking bubble opens topic detail inspection or sets focused bubble for drivers inspection without needing an external legend box."
+    "monitoring_cards": {
+      "submetering": {
+        "label": "Process Level Monitoring",
+        "description": "Dedicated meter measuring consumption for this specific production node alone."
+      },
+      "allocation": {
+        "label": "Installation Level Monitoring",
+        "description": "Installation-wide master meter, apportioned between processes via percentage allocation."
+      }
     },
-    "thresholds_widget": {
-      "description": "Card with slider controls for what-if sensitivity analysis, Save cut-offs button, and Reset button.",
-      "styling": "bg-white border border-stone-200/80 rounded-xl p-5 shadow-card",
-      "slider_styling": "h-2 bg-stone-100 rounded-lg accent-emerald-800 cursor-pointer w-full",
-      "actions": "Primary pill button 'Save cut-offs' with Save icon, outline button 'Reset' that resets state to saved thresholds."
+    "allocation_field": {
+      "original_label": "Allocation % for this process",
+      "paraphrased_label": "Facility Allocation Share",
+      "original_hint": "Share of the total used by this process. All processes together cannot exceed 100%.",
+      "paraphrased_hint": "Percentage of the installation meter apportioned to this process node. Sum of all route processes must not exceed 100%."
     },
-    "material_topics_badge_cloud": {
-      "description": "Pill-style chips for all currently material topics.",
-      "chip_styling": "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border shadow-xs transition-all hover:scale-105",
-      "material_color": "bg-emerald-50 text-emerald-800 border-emerald-200/80",
-      "override_color": "bg-amber-50 text-amber-800 border-amber-200/80",
-      "empty_state": "text-sm text-stone-400 italic"
+    "emissions_worked_out_from": {
+      "original_label": "Emissions are worked out from",
+      "paraphrased_label": "Emission Factor & Carbon Accounting Basis",
+      "original_hint": "Leave the value empty if the material has no carbon",
+      "paraphrased_hint": "Select method for stoichiometric carbon mass balance, direct specific emission factor, or CBAM default value."
     },
-    "results_table": {
-      "description": "Comprehensive table showing each assessed topic with theme indicator, code badge, standard tags, score values, outcome chip, and Explain trigger.",
-      "styling": "w-full text-left border-collapse",
-      "row_styling": "border-t border-stone-100 hover:bg-stone-50/80 transition-colors cursor-pointer",
-      "explain_action": "inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 hover:text-emerald-900 group"
+    "raw_material_methods": {
+      "carbon": "Carbon Content (% C)",
+      "ef": "Emission Factor (tCO₂/t)",
+      "cbam": "CBAM Regulatory Value"
     },
-    "sector_cross_check": {
-      "description": "Collapsible section benchmarking topics against sector profile. Must preserve state and Comply-or-explain rationale inputs.",
-      "styling": "border border-stone-200/80 rounded-xl p-5 bg-white shadow-card mb-4"
+    "precursor_data": {
+      "original_label": "Emission data",
+      "paraphrased_label": "Precursor Embedded Emissions Basis",
+      "original_hint": "Where the embedded emissions come from",
+      "paraphrased_hint": "Choose third-party supplier verified declaration or official EU CBAM default standard values.",
+      "options": {
+        "verified": "Supplier Verified Declaration",
+        "default": "Official CBAM Default Benchmark"
+      }
     },
-    "save_and_publish": {
-      "description": "Clean final publish section replacing previous 'Approval' wording. Checklist of requirements, Save and publish CTA, report exports, and draft disclosure previews.",
-      "title": "Save and publish",
-      "checklist_icons": "CheckCircle2 in emerald-600 when fulfilled, Circle in stone-300 when pending",
-      "cta_button": "btn-primary rounded-full px-6 py-2.5 bg-emerald-800 hover:bg-emerald-900 text-white font-medium shadow-sm flex items-center gap-2",
-      "export_buttons": "btn-outline rounded-lg border-stone-200 text-stone-700 hover:bg-stone-50 flex items-center gap-2"
+    "precursor_verified_subfields": {
+      "see_direct": "Direct SEE (tCO₂e/t)",
+      "see_indirect": "Indirect SEE (tCO₂e/t)",
+      "sefa": "Specific Free Allocation (SEFA tCO₂e/t)"
+    },
+    "electricity_ef": {
+      "original_label": "Emission factor",
+      "paraphrased_label": "Electricity Grid vs. Contractual Factor",
+      "original_hint": "Default EF is the national grid factor (CEA for India). Custom EF is your supplier's factor, for a directly connected plant or a qualifying PPA",
+      "paraphrased_hint": "Select official national grid benchmark (CEA / ENTSO-E) or contractually verified direct supplier / PPA emission factor."
+    },
+    "fuel_config": {
+      "ef_source_label": "Thermal Emission Factor Source",
+      "ef_source_hint": "Authoritative standard values (IPCC / DEFRA) or laboratory-certified custom fuel coefficients.",
+      "calc_method_label": "Thermal Emission Calculation Protocol",
+      "calc_method_hint": "Tier 2/3 energy calculation (NCV × EF), mass-specific factor, or complete stoichiometric mass balance.",
+      "biomass_share_label": "Biomass Carbon Share",
+      "biomass_share_hint": "Zero-rated biogenic proportion (subject to EU RED II sustainability proof).",
+      "biomass_criteria_label": "RED II Sustainability Proof",
+      "biomass_criteria_options": {
+        "met": "Criteria Met (RED II Certified)",
+        "not_met": "Not Confirmed (Standard Accounting)"
+      }
+    },
+    "output_config": {
+      "use_scope_label": "Material Boundary & System Scope",
+      "use_scope_hint": "Designate whether intermediate output is completely consumed inside this route or partially transferred externally.",
+      "use_scope_options": {
+        "route": "Fully retained within production route",
+        "partial": "Partially exported beyond route boundary"
+      },
+      "carbon_content_label": "Deductible Carbon Content (Mass Balance)",
+      "carbon_content_hint": "Inherent carbon leaving with final product or by-product is deducted from process direct emissions."
     }
   },
-  "motion_and_microinteractions": {
-    "kpi_counter_hover": "hover:-translate-y-0.5 hover:shadow-md transition-all duration-200",
-    "bubble_hover": "cursor-pointer transform hover:scale-110 transition-transform duration-150",
-    "drawer_spring": "Drawer transitions smoothly with backdrop opacity blur",
-    "reduced_motion": "Wrap custom keyframes with @media (prefers-reduced-motion: reduce) { animation: none; }"
-  },
-  "accessibility_and_testing": {
-    "wcag": "AA contrast compliant, min 4.5:1 on text and 3:1 on icons and charts",
-    "test_id_mapping": {
-      "kpi_row": "materiality-results-kpi-row",
-      "kpi_topics_assessed": "kpi-topics-assessed",
-      "kpi_material_topics": "kpi-material-topics",
-      "kpi_priority_risks": "kpi-priority-risks",
-      "kpi_judgement_overrides": "kpi-judgement-overrides",
-      "kpi_switched_on": "kpi-switched-on",
-      "kpi_from_material": "kpi-from-material",
-      "kpi_always_required": "kpi-always-required",
-      "matrix_chart_card": "materiality-matrix-chart-card",
-      "scatter_chart": "materiality-scatter-chart",
-      "thresholds_card": "materiality-thresholds-card",
-      "material_topics_chips": "material-topics-chips-card",
-      "results_table": "materiality-results-table",
-      "sector_check_toggle": "sector-check-toggle",
-      "save_and_publish_section": "materiality-publish-section",
-      "publish_button": "materiality-publish-btn",
-      "export_pdf_button": "materiality-export-pdf-btn",
-      "export_excel_button": "materiality-export-excel-btn"
+  "component_blueprints": {
+    "ConfigureDataTab_jsx": {
+      "path": "/app/frontend/src/modules/cbam/module/components/ConfigureDataTab.jsx",
+      "implementation_instructions": "Add a top summary banner showing total processes and configured status. Add 'Expand All / Collapse All' toggle. Map each process to ProcessSection with index badge and input/output counts. Keep all data-testids intact (`configure-${index}`, `configure-${index}-${j}`, `configure-${index}-out-${j}`).",
+      "empty_state": "Render a high-aesthetic card with Settings2 icon in mint circle, title 'No Configurable Streams Detected', and clear instructional copy."
+    },
+    "ProcessSection_jsx": {
+      "path": "/app/frontend/src/modules/cbam/module/components/ProcessSection.jsx",
+      "implementation_instructions": "Transform header with rounded avatar displaying process letter/order, title in `text-base font-bold text-slate-900`, summary pill showing number of inputs and outputs. Include chevron with transition-transform. Preserve data-testids: `${tid}`, `${tid}-toggle`, `${tid}-body`."
+    },
+    "Segmented_jsx": {
+      "path": "/app/frontend/src/modules/cbam/module/components/Segmented.jsx",
+      "subcomponents": {
+        "Segmented": "Modern pill switch with `bg-slate-100 p-1 rounded-lg`. Active tab has white background, subtle drop shadow, emerald text (`text-emerald-900 font-semibold ring-1 ring-slate-200`). Inactive tab has `text-slate-600 hover:text-slate-900`.",
+        "OptionCards": "Two-column grid for monitoring method. Checked card has `border-2 border-emerald-800 bg-emerald-50/50 ring-1 ring-emerald-800/10`. Unchecked card has `border border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/50`. Includes custom radio pill.",
+        "ConfigField": "Grid with 17rem fixed left column: `<div className=\"grid gap-2 py-3 sm:grid-cols-[17rem_1fr] sm:items-start sm:gap-6 border-b border-slate-100 last:border-b-0\">`. Left column has label (`text-sm font-semibold text-slate-800`) and hint (`text-xs text-slate-500 leading-relaxed`). Right column contains controls with flexible wrap and gap-2.",
+        "ConfigCard": "Card wrapper with `rounded-xl border border-slate-200 bg-white p-5 shadow-xs mb-3.5`. Header contains category-specific icon container, stream title (`text-sm font-bold text-slate-900`), and subtle category badge pill. Content items divided by subtle divider."
+      }
+    },
+    "TrackingBlock_jsx": {
+      "path": "/app/frontend/src/modules/cbam/module/components/TrackingBlock.jsx",
+      "implementation_instructions": "Refactor monitoring selection to use paraphrased label 'Consumption Monitoring Methodology'. For allocation percentage, use modern input group with inset '%' badge on the right. When status has over-allocation (>100%), render an alert block with AlertCircle icon, red background (`bg-red-50 border border-red-200 text-red-800 p-2.5 rounded-lg`), highlighting exact overage. Preserve testids: `${tid}-tracking-select`, `${tid}-allocation-pct`, `${tid}-allocation-total`."
+    },
+    "InputConfig_jsx": {
+      "path": "/app/frontend/src/modules/cbam/module/components/InputConfig.jsx",
+      "implementation_instructions": "Render RawMaterial, PrecursorData, Electricity, Fuel, and Heat with distinct icons and colored icon badges (Zap for electricity with amber, Flame for fuel with rose, Thermometer for heat with orange, Boxes for raw material with sky blue, PackageCheck for precursor with purple). In PrecursorData, show direct/indirect/sefa inputs in a neat responsive input group with unit adornments. Preserve testids: `${tid}-ef-source`, `${tid}-own-ef`, `${tid}-own-ef-unit`, `${tid}-data-basis`, `${tid}-see-direct`, `${tid}-see-indirect`, `${tid}-sefa`, `${tid}-carbon`, `${tid}-rm-method`, `${tid}-rm-ef`."
+    },
+    "FuelConfig_jsx": {
+      "path": "/app/frontend/src/modules/cbam/module/components/FuelConfig.jsx",
+      "implementation_instructions": "Wrap fuel parameters inside clean fieldsets with mini labels. NCV, EF, Oxidation Factor, Carbon Content, and Density fields feature dedicated unit selectors or suffix tags (`TJ/unit`, `tCO2/TJ`, `%`, `kg/L`). Biomass section cleanly toggles RED II sustainability criteria. Preserve testids: `${tid}-ef-source`, `${tid}-calc-method`, `${tid}-fuel-${fuel}`, `${tid}-${fuel}-ncv`, `${tid}-${fuel}-ncv-unit`, `${tid}-${fuel}-ef`, `${tid}-${fuel}-ef-unit`, `${tid}-${fuel}-of`, `${tid}-${fuel}-cc`, `${tid}-${fuel}-density`, `${tid}-${fuel}-biomass`, `${tid}-${fuel}-criteria`."
+    },
+    "OutputConfig_jsx": {
+      "path": "/app/frontend/src/modules/cbam/module/components/OutputConfig.jsx",
+      "implementation_instructions": "Card styled with Cog icon in teal container. Use scope pill selector toggles between 'Fully retained within production route' and 'Partially exported beyond route boundary'. Carbon content percentage field formatted with clean input adornment. Preserve testids: `${tid}-output`, `${tid}-use-scope`, `${tid}-carbon`."
     }
   },
-  "UNIVERSAL GUIDELINES FOR MAIN AGENT": [
-    "Do NOT introduce AI generic gradients or centered alignments. Keep the dashboard left-aligned with clean rhythm.",
-    "Do NOT restore the topic-code legend beneath the scatter chart. Keep bubble identification on hover and on click.",
-    "Do NOT re-add the 'What will be asked after publishing' table at the bottom.",
-    "Ensure all 7 KPI cards sit together in a unified row at the top of the Results step.",
-    "Ensure the final section is explicitly titled 'Save and publish' and does NOT use 'Approval' or 'Approve' headings.",
-    "Maintain all existing testIds and add the specific role-based data-testids outlined in the mapping."
-  ]
+  "input_styling_and_adornments": {
+    "number_inputs": {
+      "base_class": "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 font-mono shadow-xs transition-colors placeholder:text-slate-400 focus:border-emerald-800 focus:outline-none focus:ring-2 focus:ring-emerald-100",
+      "container_adornment": "relative flex items-center",
+      "suffix_badge": "pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400 select-none font-mono"
+    },
+    "select_inputs": {
+      "base_class": "rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 shadow-xs transition-colors focus:border-emerald-800 focus:outline-none focus:ring-2 focus:ring-emerald-100 cursor-pointer"
+    },
+    "error_states": {
+      "input_error": "border-red-400 bg-red-50/20 text-red-900 focus:border-red-500 focus:ring-red-100",
+      "message_container": "mt-1.5 flex items-start gap-1.5 rounded-md bg-red-50 p-2 text-xs text-red-700 border border-red-200/60"
+    }
+  },
+  "micro_interactions_and_motion": {
+    "accordion_toggle": "Chevron rotation smoothly animates 180 degrees (`transition-transform duration-200 ease-out`). Content renders with opacity ease-in.",
+    "segmented_pill_hover": "Hovering inactive segmented items shifts text from slate-500 to slate-900 with a 150ms ease.",
+    "option_cards_selection": "Scale micro-bounce on click (`active:scale-[0.99]`), radio dot smoothly fills with emerald center dot.",
+    "number_focus": "Input field elevates on focus with 1px emerald border and 3px emerald-50 glow ring."
+  },
+  "accessibility": {
+    "color_contrast": "All text meets WCAG AA and APCA criteria: headers (slate-900 on white: 15.8:1), labels (slate-800 on white: 12.1:1), hints (slate-500 on white: 4.8:1), brand text (emerald-900 #14532d on white: 9.4:1).",
+    "keyboard_navigation": "Radiogroups in Segmented and OptionCards maintain standard `role='radiogroup'`, `role='radio'`, and `aria-checked` attributes.",
+    "data_testids": "Zero regressions: every existing data-testid specified in the codebase is preserved verbatim."
+  },
+  "UNIVERSAL GUIDELINES FOR MAIN AGENT": {
+    "rule_1": "Do not break any functional logic, state handler, or calculation formulas in the CBAM module.",
+    "rule_2": "Preserve all data-testid attributes exactly as they exist in the codebase.",
+    "rule_3": "Use only Lucide-react icons (Settings2, ChevronDown, Zap, Flame, Thermometer, Boxes, PackageCheck, Cog, AlertCircle, Info, CheckCircle2). Never use emoji characters.",
+    "rule_4": "Do not use full-screen dark gradients. Keep the clean enterprise white-and-slate card aesthetics with emerald brand accents (#14532d, #166534, #f0fdf4).",
+    "rule_5": "Keep layout responsive: stack controls on mobile (<640px) and maintain the clean 17rem fixed label column on desktop (sm:grid-cols-[17rem_1fr])."
+  }
 }

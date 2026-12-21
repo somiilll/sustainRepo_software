@@ -12,7 +12,7 @@ export default function Reference() {
   return (
     <div>
       <PageHeader icon={<BookOpen size={22} />} title="CBAM Reference Data" subtitle={f.data ? `${f.data.versions.default_values} · ${f.data.versions.benchmarks}` : undefined} />
-      <div className="space-y-5 p-6">
+      <div className="space-y-5 pt-6">
         <Segmented pill value={tab} onChange={setTab} options={(["Default values", "Benchmarks", "Factors & prices"] ).map((t) => ({ value: t, label: t }))} />
         {tab === "Default values" && <DVSearch />}
         {tab === "Benchmarks" && <BMSearch />}
@@ -96,13 +96,14 @@ function FactorsEditor({ data }) {
         </table>
       </FormSection>
       <FormSection title="Certificate prices & thresholds" subtitle="2026: quarterly averages of EU ETS auction prices. Q4 2026 is published 4 Jan 2027.">
-        <div className="grid grid-cols-7 gap-4">
+        <div className="grid grid-cols-4 gap-4 xl:grid-cols-8">
           {["2026-Q1", "2026-Q2", "2026-Q3", "2026-Q4"].map((k) => (
             <label key={k}><span className="label">{k} (€)</span><input type="number" step="any" className={`input ${!d.prices[k] ? "bg-yellow-50" : ""}`} value={d.prices[k] ?? ""} onChange={(e) => setD({ ...d, prices: { ...d.prices, [k]: e.target.value === "" ? undefined : Number(e.target.value) } })} /></label>
           ))}
           <label><span className="label">De minimis (t)</span><input type="number" className="input" value={d.deminimis_t} onChange={(e) => setD({ ...d, deminimis_t: Number(e.target.value) })} /></label>
           <label><span className="label">Holding</span><input type="number" step="any" className="input" value={d.holding_pct} onChange={(e) => setD({ ...d, holding_pct: Number(e.target.value) })} /></label>
           <label><span className="label">Penalty (€/t)</span><input type="number" className="input" value={d.penalty_eur_per_t} onChange={(e) => setD({ ...d, penalty_eur_per_t: Number(e.target.value) })} /></label>
+          <label title="EUR 100 raised by the EU consumer price index (HICP) since 2013. Enter the factor for the import year, for example 1.45."><span className="label">Penalty index 2026</span><input type="number" step="any" min={0.5} max={5} className={`input ${!d.penalty_index?.["2026"] ? "bg-yellow-50" : ""}`} data-testid="penalty-index-2026" value={d.penalty_index?.["2026"] ?? ""} onChange={(e) => setD({ ...d, penalty_index: { ...d.penalty_index, 2026: e.target.value === "" ? undefined : Number(e.target.value) } })} /></label>
         </div>
       </FormSection>
       <ErrorNote error={m.error} />

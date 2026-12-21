@@ -4,6 +4,7 @@
 - CBAM benchmarks: Impl. Reg. (EU) 2025/2620 (file of 6 Feb 2026)
 """
 from dataclasses import dataclass, field
+from decimal import ROUND_HALF_UP, Decimal
 from functools import lru_cache
 
 import openpyxl
@@ -36,6 +37,23 @@ def num(v) -> float | None:
         return None  # "-", "N/A", "see below", ""
 
 
+# Mark-up of the default values (Implementing Regulation 2025/2621): 10 % (2026), 20 % (2027), 30 % (2028 and later); fertilisers 1 %.
+REG_MARKUP = {2026: 0.10, 2027: 0.20, 2028: 0.30}
+REG_MARKUP_FERTILISERS = 0.01
+
+
+def marked_up(value: float | None, mu: float) -> float | None:
+    """A published default value with mark-up: rounded half-up to three decimals, as in the Regulation."""
+    if value is None:
+        return None
+    return float((Decimal(str(value)) * (Decimal(1) + Decimal(str(mu)))).quantize(Decimal("0.001"), ROUND_HALF_UP))
+
+
+def stored_columns(sector: str, direct, indirect, total) -> dict:
+    return {y: (marked_up(direct, 0.01 if sector == "Fertilisers" else mu), marked_up(indirect, 0.01 if sector == "Fertilisers" else mu),
+                marked_up(total, 0.01 if sector == "Fertilisers" else mu)) for y, mu in REG_MARKUP.items()}
+
+
 @dataclass
 class DVRow:
     code: str
@@ -45,6 +63,7 @@ class DVRow:
     indirect: float | None
     total: float | None
     route: str
+    mk: dict = field(default_factory=dict)  # published columns, stored at load: {2026|2027|2028: (direct, indirect, total)} with mark-up
 
 
 @dataclass
@@ -94,7 +113,7 @@ def _load_dv() -> dict[str, list[DVRow]]:
                 total, route, direct, indirect = num(r[2]), (r[3] or ""), None, None
             else:
                 direct, indirect, total, route = num(r[2]), num(r[3]), num(r[4]), (r[5] or "")
-            table.append(DVRow(digits(r[0]), str(r[1] or ""), sector, direct, indirect, total, str(route).strip()))
+            table.append(DVRow(digits(r[0]), str(r[1] or ""), sector, direct, indirect, total, str(route).strip(), stored_columns(sector, direct, indirect, total)))
         out[country] = table
     return out
 

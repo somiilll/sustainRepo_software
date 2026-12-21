@@ -52,6 +52,13 @@ export const api = {
     a.click();
     URL.revokeObjectURL(url);
   },
+  async downloadPost(path, body, filename) {
+    const r = await fetch(`${CBAM_API}${path}`, { method: "POST", headers: { Authorization: `Bearer ${await token()}`, "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    if (!r.ok) throw new ApiError(`Download failed: ${r.status}`);
+    const url = URL.createObjectURL(await r.blob());
+    Object.assign(document.createElement("a"), { href: url, download: filename }).click();
+    URL.revokeObjectURL(url);
+  },
   // Public supplier portal (no SustainRepo login)
   publicGet: async ( p) => {
     const r = await fetch(`${CBAM_API}/public${p}`);

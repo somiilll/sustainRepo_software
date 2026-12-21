@@ -1,4 +1,5 @@
 """Operator side: verification / assurance, per-shipment ledger, communication to EU importers, MMD document."""
+import asyncio
 import secrets
 from datetime import date
 
@@ -8,11 +9,13 @@ from ..core import db
 from ..core.auth import User, current_user, require_role
 from ..core.config import settings
 from ..core.notifier import Message, get_notifier
-from ..engine.pipeline import compute_installation
-from ..reference.loader import load_reference
-from ..reports import builders, mmd
+from ..engine import model
+from ..engine.pipeline import compute_installation, good_sefa
+from ..reference.loader import digits, load_reference
+from ..adapters.base import get_adapter
+from ..reports import builders, ec_template as ec_report, mmd
 from .common import DOCX, XLSX, _404, download
-from .deps import get_factors
+from .deps import get_factors, get_grid_ef
 
 router = APIRouter(prefix="/api/cbam")
 public = APIRouter(prefix="/api/cbam/public")
@@ -24,6 +27,7 @@ OPINIONS = ("positive", "positive_with_comments", "negative")
 
 async def _installation(org_id: str, inst_id: str) -> tuple[dict, dict]:
     inst = _404(await db.get_doc("installations", org_id, inst_id))
+    inst = {**inst, "precursors": model.derive(inst, await get_grid_ef(org_id))["precursors"]}      # reports use the precursors as the model builds them now
     return inst, compute_installation(inst, load_reference(), await get_factors(org_id))
 
 
@@ -161,40 +165,58 @@ async def verifier_opinion(token: str, body: dict):
 
 
 # ---------------------------------------------------------------- shipments and communication
-S_FIELDS = ("ref", "date", "buyer", "buyer_email", "process_id", "quantity_t", "note")
+S_FIELDS = ("ref", "date", "buyer", "buyer_email", "process_id", "cn_code", "quantity_t", "note")
 
 
-def _enrich(s: dict, res: dict, inst: dict) -> dict:
+async def _runs_by_year(org_id: str, inst_id: str) -> dict[int, list[tuple[dict, dict]]]:
+    """The emissions reports of an installation with their results, by reporting year. Shipments take SEE and SEFA from here."""
+    ref, f = load_reference(), await get_factors(org_id)
+    out: dict[int, list[tuple[dict, dict]]] = {}
+    for r in await db.list_docs("installations", org_id, {"run_of": inst_id}):
+        out.setdefault(int(r["reporting_year"]), []).append((r, compute_installation(r, ref, f)))
+    return out
+
+
+def _enrich(s: dict, runs: dict[int, list[tuple[dict, dict]]], inst: dict) -> dict:
+    year = int(str(s.get("date") or "0000")[:4] or 0)
+    if year not in runs:
+        proc = next((p for p in inst.get("processes", []) if p["id"] == s.get("process_id")), {})
+        return {**s, "year": year, "process_name": proc.get("name"), "see": None, "sefa": None, "embedded": None, "error": f"No Emissions Report for {year}"}
+    run, res = next((x for x in runs[year] if any(p["process_id"] == s.get("process_id") for p in x[1]["processes"])), runs[year][0])
     p = next((p for p in res["processes"] if p["process_id"] == s.get("process_id")), None) or {}
     q = float(s.get("quantity_t") or 0)
     see = p.get("see") or 0
-    return {**s, "process_name": p.get("name"), "cn_code": p.get("cn_code"), "route": p.get("route", ""),
-            "see_direct": p.get("see_direct"), "see_indirect": p.get("see_indirect"), "see": p.get("see"), "sefa": p.get("sefa"),
+    return {**s, "year": year, "process_name": p.get("name"), "cn_code": s.get("cn_code") or p.get("cn_code"), "route": p.get("route", ""),
+            "see_direct": p.get("see_direct"), "see_indirect": p.get("see_indirect"), "see": p.get("see"), "sefa": good_sefa(p, s.get("cn_code")) if p.get("goods") else p.get("sefa"),
             "indirect_in_scope": p.get("indirect_in_scope"), "embedded": see * q,
-            "carbon_price_eur_per_t": inst.get("carbon_price_paid") or 0,
-            "verification": inst.get("verification_status"), "error": p.get("error") if p else "Unknown process"}
+            "carbon_price_eur_per_t": run.get("carbon_price_paid") or 0,
+            "verification": run.get("verification_status"), "error": p.get("error") if p else "Unknown process"}
 
 
 @router.get("/installations/{inst_id}/shipments")
 async def list_shipments(inst_id: str, user: User = Depends(current_user)):
-    inst, res = await _installation(user.org_id, inst_id)
-    rows = await db.list_docs("shipments", user.org_id, {"installation_id": inst_id}, sort="date")
-    return [_enrich(s, res, inst) for s in rows]
+    inst = _404(await db.get_doc("installations", user.org_id, inst_id))
+    runs = await _runs_by_year(user.org_id, inst_id)
+    return [_enrich(s, runs, inst) for s in await db.list_docs("shipments", user.org_id, {"installation_id": inst_id}, sort="date")]
 
 
 @router.post("/installations/{inst_id}/shipments")
 async def add_shipment(inst_id: str, body: dict, user: User = Depends(require_role("operator"))):
-    inst, res = await _installation(user.org_id, inst_id)
+    inst = _404(await db.get_doc("installations", user.org_id, inst_id))
     data = {k: body.get(k) for k in S_FIELDS}
     if not data["ref"] or not data["date"] or not data["process_id"]:
         raise HTTPException(422, "Shipment / invoice number, date and product (process) are required")
     if float(data.get("quantity_t") or 0) <= 0:
         raise HTTPException(422, "Quantity must be > 0 tonnes")
-    if not any(p["process_id"] == data["process_id"] for p in res["processes"]):
+    proc = next((p for p in inst.get("processes", []) if p["id"] == data["process_id"]), None)
+    if proc is None:
         raise HTTPException(422, "Unknown process for this installation")
+    goods = {digits(g["cn_code"]) for g in proc.get("goods") or []}
+    if data.get("cn_code") and goods and digits(data["cn_code"]) not in goods:
+        raise HTTPException(422, "This CN code is not a good of the selected process")
     data["quantity_t"] = float(data["quantity_t"])
     doc = await db.insert_doc("shipments", user.org_id, {**data, "installation_id": inst_id}, user.email)
-    return _enrich(doc, res, inst)
+    return _enrich(doc, await _runs_by_year(user.org_id, inst_id), inst)
 
 
 @router.delete("/installations/{inst_id}/shipments/{sid}")
@@ -206,8 +228,9 @@ async def delete_shipment(inst_id: str, sid: str, user: User = Depends(require_r
 @router.get("/installations/{inst_id}/communication.{fmt}")
 async def communication(inst_id: str, fmt: str, buyer: str = "", period: str = "", user: User = Depends(current_user)):
     """Emissions data communication for one buyer and period (YYYY or YYYY-Qn)."""
-    inst, res = await _installation(user.org_id, inst_id)
-    rows = [_enrich(s, res, inst) for s in await db.list_docs("shipments", user.org_id, {"installation_id": inst_id}, sort="date")]
+    inst = _404(await db.get_doc("installations", user.org_id, inst_id))
+    runs = await _runs_by_year(user.org_id, inst_id)
+    rows = [_enrich(s, runs, inst) for s in await db.list_docs("shipments", user.org_id, {"installation_id": inst_id}, sort="date")]
 
     def in_period(d: str) -> bool:
         if not period:
@@ -218,7 +241,12 @@ async def communication(inst_id: str, fmt: str, buyer: str = "", period: str = "
         return d.startswith(period)
 
     rows = [r for r in rows if (not buyer or r.get("buyer") == buyer) and in_period(str(r.get("date", "")))]
-    label = period or str(inst.get("reporting_year"))
+    missing = sorted({r["year"] for r in rows if (r.get("error") or "").startswith("No Emissions Report")})
+    if missing:
+        raise HTTPException(409, f"Create a Emissions Report for {', '.join(map(str, missing))} first. Shipments take their SEE and SEFA from the run.")
+    year = int(period[:4]) if period[:4].isdigit() else None
+    inst = runs[year][0] if year in runs else inst
+    label = period or "all periods"
     name = f"CBAM_communication_{inst['name']}_{buyer or 'all'}_{label}"
     if fmt == "xlsx":
         return download(builders.communication_xlsx(inst, buyer, label, rows), XLSX, f"{name}.xlsx")
@@ -227,9 +255,22 @@ async def communication(inst_id: str, fmt: str, buyer: str = "", period: str = "
     raise HTTPException(404, "Format must be xlsx or pdf")
 
 
+# ---------------------------------------------------------------- EC operator emissions report template
+@router.get("/installations/{inst_id}/ec-template.xlsx")
+async def ec_template(inst_id: str, user: User = Depends(current_user)):
+    from shared.database.mongo import db as host_db
+
+    inst, res = await _installation(user.org_id, inst_id)
+    org = await host_db.organizations.find_one({"id": user.org_id}, {"_id": 0}) or {}
+    facility = (await host_db.facilities.find_one({"id": inst.get("facility_id"), "organization_id": user.org_id}, {"_id": 0})) or {}
+    verification = await _verification(user.org_id, inst_id)
+    return download(await asyncio.to_thread(ec_report.build, inst, org, facility, verification, res), XLSX, f"CBAM_operator_emissions_report_{inst['name']}_{res['reporting_year']}.xlsx")
+
+
 # ---------------------------------------------------------------- monitoring methodology document
 @router.get("/installations/{inst_id}/mmd.docx")
 async def mmd_docx(inst_id: str, user: User = Depends(current_user)):
     inst, res = await _installation(user.org_id, inst_id)
     v = await _verification(user.org_id, inst_id)
-    return download(mmd.build(inst, res, v), DOCX, f"CBAM_MMD_{inst['name']}_{res['reporting_year']}.docx")
+    facility = (await get_adapter().get_facility(user.org_id, inst["facility_id"])) if inst.get("facility_id") else None
+    return download(mmd.build(inst, res, v, facility or {}), DOCX, f"CBAM_MMD_{inst['name']}_{res['reporting_year']}.docx")

@@ -5,6 +5,7 @@ import { ReadOnlyContext } from "../ui";
 import Overview from "./pages/Overview";
 import Imports from "./pages/Imports";
 import Installations from "./pages/Installations";
+import Runs from "./pages/Runs";
 import InstallationDetail from "./pages/InstallationDetail";
 import Suppliers from "./pages/Suppliers";
 import Declarations from "./pages/Declarations";
@@ -42,6 +43,8 @@ export default function CbamModule() {
           <Route path="imports" element={<Imports />} />
           <Route path="installations" element={<Installations />} />
           <Route path="installations/:id" element={<InstallationDetail />} />
+          <Route path="runs" element={<Runs />} />
+          <Route path="runs/:id" element={<InstallationDetail mode="run" />} />
           <Route path="suppliers" element={<Suppliers />} />
           <Route path="declarations" element={<Declarations />} />
           <Route path="reference" element={<Reference />} />

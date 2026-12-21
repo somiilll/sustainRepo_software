@@ -4,10 +4,17 @@
  * and "New question" clears it. The host calls clearPilotSession() on sign-out.
  */
 import { useCallback, useState } from "react";
-const fresh = () => ({ thread: [], picked: null, question: "", chosen: null, docIds: [], appData: true });
+const fresh = () => ({ thread: [], picked: null, question: "", chosen: null, docIds: [], appData: true, sessionId: null });
 let session = fresh();
 export function clearPilotSession() {
     session = fresh();
+}
+/** The half-typed question is kept without re-rendering the page on every key. */
+export function rememberQuestion(text) {
+    session.question = text;
+}
+export function savedQuestion() {
+    return session.question ?? "";
 }
 /** useState that also keeps the value in the session, so it survives leaving and returning to the page. */
 export function useSessionState(key) {

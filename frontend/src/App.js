@@ -24,7 +24,6 @@ import OrganizationDetails from './pages/OrganizationDetails';
 import SuperAdminDashboard from './pages/SuperAdminDashboard';
 import OrganizationManagement from './pages/OrganizationManagement';
 import AdminManagement from './pages/AdminManagement';
-import EmissionFactors from './pages/EmissionFactors';
 import FuelDatabase from './pages/FuelDatabase';
 import Units from './pages/Units';
 import Sectors from './pages/Sectors';
@@ -229,11 +228,6 @@ const AppRoutes = () => {
             <Route path="admins" element={
               <SuperAdminRoute>
                 <AdminManagement />
-              </SuperAdminRoute>
-            } />
-            <Route path="emission-factors" element={
-              <SuperAdminRoute>
-                <EmissionFactors />
               </SuperAdminRoute>
             } />
             <Route path="fuel-database" element={

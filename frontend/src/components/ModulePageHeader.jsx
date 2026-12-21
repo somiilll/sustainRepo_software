@@ -5,7 +5,7 @@ export const ModulePageHeader = ({ title, icon: Icon, iconClassName, aside, test
     <div className="min-w-0 flex-1 basis-64">
       <div className="flex items-center gap-3">
         <div className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-lg border shadow-sm ${iconClassName}`} data-testid={`${testId}-heading-icon`}>
-          <Icon className="h-6 w-6" aria-hidden="true" />
+          {React.isValidElement(Icon) ? Icon : <Icon className="h-6 w-6" aria-hidden="true" />}
         </div>
         <div className="min-w-0">
           <h1 className="text-3xl font-bold text-emerald-950" data-testid={`${testId}-heading`}>{title}</h1>

@@ -4,6 +4,7 @@ import { Bar, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, T
 import { Coins, Copy, Download, Info, Plus, RotateCcw, Save, Scale, Trash2, TrendingDown, TrendingUp } from "lucide-react";
 import { api, fmt } from "../api";
 import { DashboardFrame, useDashboard } from "../dashboard";
+import { useRunRows } from "../runData";
 
 import { Badge, ChartCard, Empty, ErrorNote, KpiCard, Segmented, useToast } from "../../ui";
 
@@ -13,7 +14,7 @@ import { Badge, ChartCard, Empty, ErrorNote, KpiCard, Segmented, useToast } from
 
 
 const BLANK = { cn_code: "", country_of_origin: "", net_mass: 100, basis: "default" };
-const PRESETS = [{ label: "Low", v: 60 }, { label: "Base", v: 80 }, { label: "High", v: 120 }];
+const presetsFor = (base) => [{ label: "Low", v: Math.round(base * 0.75) }, { label: "Base", v: Math.round(base) }, { label: "High", v: Math.round(base * 1.5) }];
 
 function useDebounced(v, ms = 350) {
   const [x, setX] = useState(v);
@@ -37,17 +38,20 @@ export default function Simulator() {
   const { toast, node } = useToast();
   const [rows, setRows] = useState([]);
   const [price, setPrice] = useState(80);
+  const pos = useQuery({ queryKey: ["cert-position", d.year], queryFn: () => api.get(`/certificates/position?year=${d.year}`) });
+  const base = Math.round(pos.data?.price_hint ?? 80);
+  useEffect(() => { if (pos.data?.price_hint) setPrice(Math.round(pos.data.price_hint)); }, [pos.data?.price_hint]);
   const [pg, setPg] = useState(0.05);
   const [vg, setVg] = useState(0);
+  const [share, setShare] = useState(1);
   const [name, setName] = useState("");
   const [mode, setMode] = useState("annual");
-  const imports = useQuery({ queryKey: ["imports", d.year], queryFn: () => api.get(`/imports?year=${d.year}`) });
+  const { q: runsQ, goods } = useRunRows(d.year);
   const scenarios = useQuery({ queryKey: ["scenarios"], queryFn: () => api.get("/scenarios") });
   const countries = useQuery({ queryKey: ["countries"], queryFn: () => api.get("/reference/countries"), staleTime: Infinity });
-  const loadImports = () => setRows((imports.data ?? []).filter((l) => !l.calc.error).map((l) => ({
-    cn_code: l.cn_code, country_of_origin: l.country_of_origin ?? "", net_mass: l.net_mass, basis: l.basis,
-    see_direct: l.see_direct, see_indirect: l.see_indirect, sefa: l.sefa })));
-  useEffect(() => { if (imports.data && rows.length === 0) loadImports(); }, [imports.data]); // eslint-disable-line react-hooks/exhaustive-deps
+  const loadRuns = () => setRows(goods.filter((g) => g.type === "final_product").map((g) => ({ cn_code: g.cn, country_of_origin: g.country === "–" ? "" : g.country, net_mass: g.quantity, basis: "actual",
+    see_direct: g.seeDirect, see_indirect: g.seeIndirect, sefa: g.sefa })));
+  useEffect(() => { if (runsQ.data && rows.length === 0) loadRuns(); }, [runsQ.data, d.year]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const input = useDebounced({ rows, price_eur: price, price_growth: pg, volume_growth: vg });
   const sim = useQuery({ queryKey: ["simulate", input], queryFn: () => api.post("/simulate", input),
@@ -60,7 +64,7 @@ export default function Simulator() {
   const del = useMutation({ mutationFn: (id) => api.del(`/scenarios/${id}`), onSuccess: () => qc.invalidateQueries({ queryKey: ["scenarios"] }) });
   const set = (i, patch) => setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
   const r = sim.data;
-  const proj = r?.projection ?? [];
+  const proj = useMemo(() => (r?.projection ?? []).map((p) => ({ ...p, cost: p.cost * share, cost_default: p.cost_default * share })), [r, share]);
 
   const chartData = useMemo(() => {
     let a = 0, b = 0;
@@ -72,14 +76,14 @@ export default function Simulator() {
 
   // Total 2026-2034 cost if the EUA price path started at another level (certificates do not depend on price).
   const sensitivity = useMemo(() => {
-    const total = (p0) => proj.reduce((sum, p, k) => sum + p.certificates * p0 * (1 + pg) ** k, 0);
+    const total = (p0) => proj.reduce((sum, p, k) => sum + p.certificates * p0 * (1 + pg) ** k * share, 0);
     return [...new Set([40, 60, 80, 100, 120, 150, price])].sort((x, y) => x - y).map((p0) => ({ p0, total: total(p0) }));
-  }, [proj, pg, price]);
+  }, [proj, pg, price, share]);
   const maxSens = Math.max(...sensitivity.map((x) => x.total), 1);
 
   const c26 = proj[0]?.cost ?? 0, c34 = proj[proj.length - 1]?.cost ?? 0;
-  const saving = r ? r.total_cost_default - r.total_cost : 0;
-  const rowCost = (x) => (x?.certificates ?? 0) * price;
+  const saving = r ? (r.total_cost_default - r.total_cost) * share : 0;
+  const rowCost = (x) => (x?.certificates ?? 0) * price * share;
   const totals = (r?.rows ?? []).reduce((a, x) => ({ t: a.t + (x.net_mass || 0), c: a.c + (x.certificates ?? 0) }), { t: 0, c: 0 });
   const top = [...(r?.rows ?? [])].filter((x) => !x.error).sort((a, b) => (b.certificates ?? 0) - (a.certificates ?? 0))[0];
   const defaults = rows.filter((x) => x.basis === "default").length;
@@ -98,7 +102,7 @@ export default function Simulator() {
   };
 
   return (
-    <DashboardFrame title="Org1 · CBAM cost simulator" d={d} hideFilters>
+    <DashboardFrame title="CBAM · Cost simulator" d={d} hideFilters subtitle="">
       {node}
       <datalist id="sim-countries">{(countries.data?.countries ?? []).map((c) => <option key={c} value={c} />)}</datalist>
       <div className="space-y-5 p-6">
@@ -106,7 +110,7 @@ export default function Simulator() {
         <KpiCard label={`Cost ${proj[0]?.year ?? 2026}`} value={dirty ? fmt.eur(c26) : "–"} icon={<Coins size={18} />} accent="amber" delta={<>{fmt.n(proj[0]?.certificates, 0)} certificates</>} />
         <KpiCard label="Cost at full phase-in" value={dirty ? fmt.eur(c34) : "–"} icon={<TrendingUp size={18} />} accent="red"
           delta={<>{proj[proj.length - 1]?.year ?? 2034} · {c26 ? `×${(c34 / c26).toFixed(1)} vs 2026` : "–"}</>} />
-        <KpiCard label="Total 2026–2034" value={dirty ? fmt.eur(r.total_cost) : "–"} icon={<Scale size={18} />} accent="purple" delta={<>on your data basis per row</>} />
+        <KpiCard label="Total 2026–2034" value={dirty ? fmt.eur(r.total_cost * share) : "–"} icon={<Scale size={18} />} accent="purple" delta={<>{share < 1 ? `exporter pays ${fmt.pct(share, 0)} of ${fmt.eur(r?.total_cost ?? 0)}` : "on your data basis per row"}</>} />
         <KpiCard label="Saved by actual data" value={dirty ? fmt.eur(saving) : "–"} icon={<TrendingDown size={18} />} accent="green"
           delta={<>{r && r.total_cost_default ? fmt.pct(saving / r.total_cost_default, 0) : "–"} below the all-default cost</>} />
       </div>
@@ -116,7 +120,7 @@ export default function Simulator() {
             <div className="space-y-5">
               <div>
                 <div className="mb-2 flex gap-2">
-                  {PRESETS.map((p) => (
+                  {presetsFor(base).map((p) => (
                     <button key={p.label} onClick={() => setPrice(p.v)}
                       className={`flex-1 rounded-lg border px-2 py-1.5 text-xs font-medium transition ${price === p.v ? "border-brand bg-brand text-white" : "border-line bg-white hover:bg-gray-50"}`}>
                       {p.label} · €{p.v}
@@ -126,8 +130,8 @@ export default function Simulator() {
                 <Slider label="Certificate price 2026" value={price} min={40} max={200} step={1} onChange={setPrice} show={`€${price}/t`} />
               </div>
               <Slider label="Price growth per year" value={pg} min={-0.1} max={0.2} step={0.01} onChange={setPg} show={fmt.pct(pg, 0)} />
+              <Slider label="Exporter pays share of CBAM cost" value={share} min={0} max={1} step={0.05} onChange={setShare} show={fmt.pct(share, 0)} />
               <Slider label="Import volume growth per year" value={vg} min={-0.2} max={0.3} step={0.01} onChange={setVg} show={fmt.pct(vg, 0)} />
-              <p className="text-xs leading-relaxed text-ink-soft">CBAM factor, default mark-ups and benchmarks follow the adopted 2026–2034 schedule. Prices are your assumption, not a forecast.</p>
             </div>
           </ChartCard>
           <ChartCard title="Scenarios" subtitle="Save, reload and export" accent="slate">
@@ -149,7 +153,7 @@ export default function Simulator() {
               </div>
             )}
             <div className="mt-4 flex gap-2 border-t border-line pt-4">
-              <button className="btn-outline flex-1 justify-center py-1.5 text-xs" onClick={() => { loadImports(); setPrice(80); setPg(0.05); setVg(0); }}><RotateCcw size={13} /> Reset</button>
+              <button className="btn-outline flex-1 justify-center py-1.5 text-xs" onClick={() => { loadRuns(); setPrice(80); setPg(0.05); setVg(0); }}><RotateCcw size={13} /> Reset</button>
               <button className="btn-outline flex-1 justify-center py-1.5 text-xs" disabled={!r} onClick={exportCsv}><Download size={13} /> Export CSV</button>
             </div>
           </ChartCard>
@@ -159,6 +163,7 @@ export default function Simulator() {
           {dirty && (
             <div className="card flex flex-col gap-2 border-l-4 border-l-brand p-4 text-[13px]">
               {c26 > 0 && <div className="flex gap-2"><Info size={15} className="mt-0.5 shrink-0 text-brand" />Cost grows ×{(c34 / c26).toFixed(1)} between 2026 and 2034 as free allocation phases out (CBAM factor {fmt.pct(proj[0]?.cbam_factor, 1)} → {fmt.pct(proj[proj.length - 1]?.cbam_factor, 0)}).</div>}
+              {proj.some((p) => p.deminimis_exempt) && <div className="flex gap-2" data-testid="sim-deminimis-note"><Info size={15} className="mt-0.5 shrink-0 text-brand" />Years at or below the 50 t a year de minimis threshold show 0 certificates: importing less than 50 t of goods a year is exempt.</div>}
               {top && totals.c > 0 && <div className="flex gap-2"><Info size={15} className="mt-0.5 shrink-0 text-brand" />Biggest driver: {top.cn_code} from {top.country_of_origin || "unknown origin"} – {fmt.pct((top.certificates ?? 0) / totals.c, 0)} of the 2026 certificates.</div>}
               <div className="flex gap-2"><Info size={15} className="mt-0.5 shrink-0 text-brand" />{defaults
                 ? `${defaults} of ${rows.length} rows use default values with a 10–30% mark-up. Switch a row to Actual and enter the supplier's verified SEE and SEFA to see the saving.`
@@ -218,10 +223,10 @@ export default function Simulator() {
       </div>
       <ChartCard title="Goods in the scenario" subtitle="Edit tonnes, or switch a row to verified actual data to see the effect" accent="blue"
         right={<div className="flex gap-2">
-          <button className="btn-outline py-1.5 text-xs" onClick={loadImports}>Load {d.year} imports</button>
+          <button className="btn-outline py-1.5 text-xs" onClick={loadRuns}>Load {d.year} reports</button>
           <button className="btn-outline py-1.5 text-xs" onClick={() => setRows([...rows, { ...BLANK }])}><Plus size={13} /> Add row</button></div>}>
         {rows.length === 0 ? (
-          <Empty icon={<Coins size={22} />} title="No goods yet" body="Load your imports or add a row with a CN code, country of origin and tonnes." />
+          <Empty icon={<Coins size={22} />} title="No goods yet" body="Load your emissions reports or add a row with a CN code, country of origin and tonnes." />
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[980px]">

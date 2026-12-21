@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BellRing, CalendarDays, CheckCircle2, Copy, ExternalLink, Mail, Plus, RotateCcw, Send, Truck, XCircle } from "lucide-react";
 import { api, fmt } from "../api";
+import { CnSelect, fmtCn } from "../components/CnSelect";
 
 import { Badge, Drawer, Empty, ErrorNote, Field, FormSection, KpiCard, Loading, Modal, PageHeader, Segmented, statusTone, useToast } from "../../ui";
 
@@ -32,7 +33,7 @@ export default function Suppliers() {
   });
   const remind = useMutation({
     mutationFn: (id) => api.post(`/supplier-requests/${id}/remind`),
-    onSuccess: (r) => { qc.invalidateQueries(); toast("Reminder logged – opening your mail client"); window.open(r.mailto, "_blank"); },
+    onSuccess: (r) => { qc.invalidateQueries(); if (r.sent) toast("Reminder emailed to the supplier"); else { toast("E-mail could not be sent – opening your mail client"); window.open(r.mailto, "_blank"); } },
     onError: (e) => toast(String((e ).message)),
   });
   const count = (...s) => q.data?.filter((r) => s.includes(r.status)).length ?? 0;
@@ -44,7 +45,7 @@ export default function Suppliers() {
     <div>
       <PageHeader icon={<Truck size={22} />} title="Supplier Data Requests" subtitle="Collect verified SEE / SEFA from producers to replace marked-up default values"
         actions={<button className="btn-primary" onClick={() => setOpen(true)}><Plus size={16} /> New Request</button>} />
-      <div className="space-y-5 p-6">
+      <div className="space-y-5 pt-6">
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
           <KpiCard label="Sent / opened" value={count("Sent", "Opened")} icon={<Send size={18} />} accent="amber" />
           <KpiCard label="Awaiting review" value={count("Submitted")} icon={<Mail size={18} />} accent="blue" />
@@ -135,6 +136,15 @@ function RequestDrawer({ r, link, onClose, onReview, onRemind, busy }
   const [note, setNote] = useState("");
   const sub = r.submission;
   const cp = sub?.carbon_price;
+  const ReportLink = ({ reqId, file }) => {
+    const [msg, setMsg] = useState("");
+    const open = async () => {
+      setMsg("");
+      try { window.open((await api.get(`/supplier-requests/${reqId}/report`)).url, "_blank", "noopener"); } catch (e) { setMsg(e.message || "File not available"); }
+    };
+    return <><button type="button" className="break-all text-left font-medium text-blue-600 hover:underline" onClick={open} data-testid="open-verification-report">{file.includes("_") ? file.split("_").slice(1).join("_") : file}</button>
+      {msg && <div className="text-xs text-red-600" data-testid="verification-report-error">{msg}</div>}</>;
+  };
   return (
     <Drawer title={<>Request · {r.supplier_name}</>} onClose={onClose}>
       <div className="space-y-5 text-sm">
@@ -147,21 +157,29 @@ function RequestDrawer({ r, link, onClose, onReview, onRemind, busy }
         {sub ? (
           <>
             <div className="grid grid-cols-2 gap-2">
-              {[["Installation", sub.installation_name], ["Route", sub.route || "–"], ["Verifier", sub.verifier || "–"], ["Verification report", sub.verification_report || "– missing"],
+              {[["Installation", sub.installation_name], ["Verifier", sub.verifier || "–"], ["Verification report", sub.verification_report || "– missing"],
                 ["Submitted", fmt.dateTime(sub.submitted_at)]].map(([k, v]) => (
-                <div key={k} className="rounded-lg border border-line px-3 py-2"><div className="text-xs text-ink-soft">{k}</div><div className="font-medium">{v}</div></div>
+                <div key={k} className="rounded-lg border border-line px-3 py-2"><div className="text-xs text-ink-soft">{k}</div>
+                  {k === "Verification report" && sub.verification_report
+                    ? <ReportLink reqId={r.id} file={sub.verification_report} />
+                    : <div className="font-medium">{v}</div>}</div>
               ))}
             </div>
             <div>
               <h4 className="mb-2 font-semibold">Goods (tCO₂e per tonne)</h4>
               <table className="w-full overflow-hidden rounded-lg border border-line text-[13px]">
-                <thead className="bg-gray-50"><tr><th className="px-3 py-2 text-left">CN</th><th className="px-3 py-2 text-right">SEE dir</th><th className="px-3 py-2 text-right">SEE ind</th><th className="px-3 py-2 text-right">SEFA</th></tr></thead>
+                <thead className="bg-gray-50"><tr><th className="px-3 py-2 text-left">CN</th><th className="px-3 py-2 text-right">SEE dir</th><th className="px-3 py-2 text-right">SEE ind</th><th className="px-3 py-2 text-right">SEFA</th>
+                  <th className="px-3 py-2 text-right">Default SEE</th><th className="px-3 py-2 text-right">vs default</th><th className="px-3 py-2 text-right" title="CBAM factor × benchmark. Column A if no precursors were bought, Column B otherwise.">Max SEFA</th></tr></thead>
                 <tbody>{(sub.goods ?? [sub]).map((g, i) => (
                   <tr key={i} className="border-t border-line"><td className="px-3 py-2">{g.cn_code || r.cn_codes.join(", ")}</td>
                     <td className="px-3 py-2 text-right tabular-nums">{fmt.n(g.see_direct, 3)}</td><td className="px-3 py-2 text-right tabular-nums">{fmt.n(g.see_indirect, 3)}</td>
-                    <td className="px-3 py-2 text-right tabular-nums">{fmt.n(g.sefa, 3)}</td></tr>
+                    <td className={`px-3 py-2 text-right tabular-nums ${r.checks?.[i]?.flags?.some((f) => f.startsWith("SEFA")) ? "font-semibold text-red-600" : ""}`}>{fmt.n(g.sefa, 3)}</td>
+                    <td className="px-3 py-2 text-right tabular-nums text-ink-soft" data-testid={`review-default-see-${i}`}>{r.checks?.[i]?.default_see != null ? fmt.n(r.checks[i].default_see, 3) : "–"}</td>
+                    <td className={`px-3 py-2 text-right tabular-nums ${Math.abs(r.checks?.[i]?.see_vs_default_pct ?? 0) > 0.5 ? "font-semibold text-amber-700" : "text-ink-soft"}`}>{r.checks?.[i]?.see_vs_default_pct != null ? fmt.pct(r.checks[i].see_vs_default_pct, 0) : "–"}</td>
+                    <td className="px-3 py-2 text-right tabular-nums text-ink-soft" data-testid={`review-max-sefa-${i}`}>{r.checks?.[i]?.max_sefa != null ? fmt.n(r.checks[i].max_sefa, 3) : "–"}</td></tr>
                 ))}</tbody>
               </table>
+              {(r.checks ?? []).flatMap((c) => c.flags.map((fl) => <div key={c.cn_code + fl} className="mt-1.5 flex gap-1.5 text-xs text-amber-700" data-testid="review-flag">⚠ {c.cn_code}: {fl}</div>))}
             </div>
             {cp && <div className="rounded-lg border border-line p-3"><div className="text-xs text-ink-soft">Carbon price paid</div>
               <div className="font-medium">{cp.scheme || cp.type} · {cp.amount_per_t} {cp.currency}/t − {cp.rebate_per_t || 0} rebate → {fmt.eur(sub.carbon_price_paid, 2)}/t</div>
@@ -171,7 +189,7 @@ function RequestDrawer({ r, link, onClose, onReview, onRemind, busy }
               <div className="space-y-3 border-t border-line pt-4">
                 <Field label="Review note" hint="Sent to the supplier when you ask for completion or reject"><textarea className="input h-16" value={note} onChange={(e) => setNote(e.target.value)} /></Field>
                 <div className="flex flex-wrap gap-2">
-                  <button className="btn-primary" disabled={busy} onClick={() => onReview("accept", note)}>Accept & apply to {r.import_line_ids.length} line(s)</button>
+                  <button className="btn-primary" disabled={busy} onClick={() => onReview("accept", note)}>Accept Data</button>
                   <button className="btn-outline rounded-full" disabled={busy} onClick={() => onReview("complete", note)}><RotateCcw size={14} /> Needs completion</button>
                   <button className="btn-outline rounded-full text-red-600" disabled={busy} onClick={() => onReview("reject", note)}>Reject</button>
                 </div>
@@ -196,10 +214,12 @@ function NewRequest({ onClose, onDone }) {
   const sups = useQuery({ queryKey: ["suppliers"], queryFn: () => api.get("/platform/suppliers") });
   const lines = useQuery({ queryKey: ["imports"], queryFn: () => api.get("/imports") });
   const [f, setF] = useState({ supplier_id: "", due_date: "", message: "" });
+  const [cns, setCns] = useState([]);
   const [sel, setSel] = useState([]);
   const cand = (lines.data ?? []).filter((l) => l.supplier_id === f.supplier_id && l.basis === "default");
+  const year = Number(f.reporting_year ?? cand.find((l) => sel.includes(l.id))?.calc?.reporting_year ?? Math.max(2026, new Date().getFullYear()));
   const m = useMutation({
-    mutationFn: () => api.post("/supplier-requests", { ...f, import_line_ids: sel, cn_codes: [...new Set(cand.filter((l) => sel.includes(l.id)).map((l) => l.cn_code))], reporting_year: 2026 }),
+    mutationFn: () => api.post("/supplier-requests", { ...f, import_line_ids: sel, cn_codes: [...new Set([...cns.map(fmtCn), ...cand.filter((l) => sel.includes(l.id)).map((l) => l.cn_code)])], reporting_year: year }),
     onSuccess: onDone,
   });
   return (
@@ -207,21 +227,27 @@ function NewRequest({ onClose, onDone }) {
       <FormSection title="Primary information" subtitle="The supplier gets a secure link – no SustainRepo account needed. Wording comes from Workflow Settings.">
         <div className="grid grid-cols-2 gap-4">
           <Field label="Supplier" required icon={<Truck size={15} />}><select className="input" value={f.supplier_id} onChange={(e) => { setF({ ...f, supplier_id: e.target.value }); setSel([]); }}>
-            <option value="">Select supplier</option>{sups.data?.map((s) => <option key={s.id} value={s.id}>{s.name} ({s.country})</option>)}</select></Field>
+            <option value="">Select supplier</option>{sups.data?.map((s) => <option key={s.id} value={s.id}>{s.name}{s.country ? ` (${s.country})` : ""}</option>)}</select></Field>
           <Field label="Due date" hint="Empty = workflow default" icon={<CalendarDays size={15} />}><input type="date" className="input" value={f.due_date} onChange={(e) => setF({ ...f, due_date: e.target.value })} /></Field>
+          <Field label="Reporting year" required hint="The year the supplier reports its emissions for" icon={<CalendarDays size={15} />}>
+            <select className="input" value={year} onChange={(e) => setF({ ...f, reporting_year: Number(e.target.value) })} data-testid="request-reporting-year">
+              {Array.from({ length: 9 }, (_, k) => 2026 + k).map((y) => <option key={y} value={y}>{y}</option>)}
+            </select></Field>
+          <div className="col-span-2"><Field label="CN codes of the goods this supplier provides" required hint="The supplier will report emissions data for these goods">
+            <CnSelect multiple value={cns} onChange={setCns} testid="request-cn-codes" /></Field></div>
           <div className="col-span-2"><Field label="Additional note (optional)"><textarea className="input h-20" value={f.message} onChange={(e) => setF({ ...f, message: e.target.value })} /></Field></div>
         </div>
       </FormSection>
+      {cand.length > 0 && (
       <FormSection title="Import lines on default values" subtitle={`${sel.length} selected · accepted data will switch them to verified actual`}>
-        {!f.supplier_id ? <p className="text-sm text-ink-soft">Choose a supplier first.</p> : !cand.length ? <p className="text-sm text-ink-soft">No default-value lines for this supplier.</p> : (
           <table className="w-full"><tbody>{cand.map((l) => (
             <tr key={l.id}><td className="td w-8"><input type="checkbox" checked={sel.includes(l.id)} onChange={(e) => setSel(e.target.checked ? [...sel, l.id] : sel.filter((x) => x !== l.id))} /></td>
               <td className="td font-medium">{l.cn_code}</td><td className="td">{l.description}</td><td className="td">{fmt.n(l.net_mass, 1)} t</td><td className="td">{fmt.n(l.calc.certificates, 1)} certificates</td><td className="td">{fmt.eur(l.calc.cost)}</td></tr>
           ))}</tbody></table>
-        )}
       </FormSection>
+      )}
       <ErrorNote error={m.error} />
-      <div className="flex justify-end gap-3"><button className="btn-outline rounded-full" onClick={onClose}>Cancel</button><button className="btn-primary" disabled={!f.supplier_id || m.isPending} onClick={() => m.mutate()}><Send size={15} />Create & copy link</button></div>
+      <div className="flex justify-end gap-3"><button className="btn-outline rounded-full" onClick={onClose}>Cancel</button><button className="btn-primary" disabled={!f.supplier_id || !cns.length || m.isPending} onClick={() => m.mutate()}><Send size={15} />Create & copy link</button></div>
     </Modal>
   );
 }

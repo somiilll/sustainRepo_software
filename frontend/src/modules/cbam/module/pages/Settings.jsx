@@ -37,7 +37,7 @@ export default function Settings() {
           {dirty && <span className="text-xs text-amber-600">Unsaved changes</span>}
           <button className="btn-primary" disabled={!dirty || save.isPending} onClick={() => save.mutate()}>Save changes</button>
         </>} />
-      <div className="space-y-5 p-6">
+      <div className="space-y-5 pt-6">
         <ErrorNote error={save.error} />
         <FormSection title="Fixed steps" subtitle="The order follows the CBAM Regulation and cannot be changed. At review you accept, ask for completion, or reject.">
           <ol className="flex flex-wrap items-center gap-x-2 gap-y-2 text-sm">

@@ -538,6 +538,13 @@ async def delete_organization_account(
     return {"message": "Account deleted successfully"}
 
 
+@router.delete("/super-admin/organizations/{organization_id}/repo-pilot-data")
+async def delete_repo_pilot_data(organization_id: str, current_user: dict = Depends(get_super_admin_user)):
+    """For an organisation that has left SustainRepo: deletes its Repo-Pilot questions, answers, metrics, aliases and audit rows."""
+    from modules.pilot.core.retention import purge_org
+    return {"deleted": await purge_org(organization_id)}
+
+
 # Super Admin - Admin management
 @router.post("/super-admin/admins")
 async def create_admin(

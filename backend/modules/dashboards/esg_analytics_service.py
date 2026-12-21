@@ -322,9 +322,11 @@ async def get_esg_analytics(db, org_id: str, start_date: str, end_date: str, fac
             energy_rows[period]["renewable"] += renewable_mwh
             energy_rows[period]["nonRenewable"] += total_mwh - renewable_mwh
         elif category == "water":
+            unit = values.get("quantity_unit") or values.get("unit")
             if subcategory in ("recycle", "recycled"):
                 quantity = number(values.get("total_quantity_of_water_recycled", quantity))
-            value = water_kl(quantity, values.get("unit"))
+                unit = values.get("total_quantity_of_water_recycled_unit") or unit
+            value = water_kl(quantity, unit)
             key = {"withdrawal": "withdrawn", "consumption": "consumed", "discharge": "discharged", "recycle": "recycled", "recycled": "recycled"}.get(subcategory)
             if key:
                 water_rows[period][key] += value
@@ -339,14 +341,14 @@ async def get_esg_analytics(db, org_id: str, start_date: str, end_date: str, fac
             }
             found_mapped = False
             for field, key in mapped_fields.items():
-                value = waste_mt(values.get(field), values.get("unit"))
+                value = waste_mt(values.get(field), values.get(f"{field}_unit") or values.get("quantity_unit") or values.get("unit"))
                 if value > 0:
                     waste_rows[period][key] += value
                     found_mapped = True
             if not found_mapped:
                 key = {"generated": "generated", "recovered / diverted from disposal": "recovered", "disposal": "disposed"}.get(subcategory)
                 if key:
-                    waste_rows[period][key] += waste_mt(quantity, values.get("unit"))
+                    waste_rows[period][key] += waste_mt(quantity, values.get("quantity_unit") or values.get("unit"))
 
     months_set = set(months)
 
@@ -392,11 +394,11 @@ async def get_esg_analytics(db, org_id: str, start_date: str, end_date: str, fac
         previous = emission_rows.get(previous_key, {})
         emissions_current.append({**row, "previousTotal": sum(previous.get(scope, 0) for scope in ("scope1", "scope2", "scope3"))})
 
-    for rows in (energy_rows, water_rows, waste_rows, workforce_rows, finance_rows, incidents_rows):
+    for rows, places in ((energy_rows, 2), (water_rows, 6), (waste_rows, 6), (workforce_rows, 2), (finance_rows, 2), (incidents_rows, 2)):
         for row in rows.values():
             for key, value in row.items():
                 if key != "period":
-                    row[key] = round(value, 2)
+                    row[key] = round(value, places)
 
     return {
         "emissions": emissions_current,

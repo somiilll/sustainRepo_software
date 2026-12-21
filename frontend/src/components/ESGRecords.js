@@ -1055,6 +1055,8 @@ function AddRecordModal({ open, onClose, onSuccess, section, framework, categori
                     field={field}
                     value={formData.field_values[field.field_key]}
                     onChange={(val) => handleFieldChange(field.field_key, val)}
+                    unitValue={formData.field_values[`${field.field_key}_unit`]}
+                    onUnitChange={(u) => handleFieldChange(`${field.field_key}_unit`, u)}
                   />
                 ))}
               </div>
@@ -1509,6 +1511,8 @@ function EditRecordModal({ open, onClose, onSuccess, section, record, categories
                       field={field}
                       value={formData.field_values[field.field_key]}
                       onChange={(val) => handleFieldChange(field.field_key, val)}
+                      unitValue={formData.field_values[`${field.field_key}_unit`]}
+                      onUnitChange={(u) => handleFieldChange(`${field.field_key}_unit`, u)}
                     />
                   </div>
                 ))}
@@ -1643,7 +1647,11 @@ export function DynamicFieldRenderer({ field, value, onChange, unitValue, onUnit
                 type="number"
                 value={value ?? ''}
                 onKeyDown={blockInvalidKeys}
-                onChange={(e) => isAllowedNumber(e.target.value, maxValue) && onChange(parseFloat(e.target.value) || 0)}
+                onChange={(e) => {
+                  if (!isAllowedNumber(e.target.value, maxValue)) return;
+                  onChange(parseFloat(e.target.value) || 0);
+                  if (!unitValue && field.default_unit && onUnitChange) onUnitChange(field.default_unit);
+                }}
                 className="flex-1 rounded-[10px] border-stone-300"
                 min={0}
                 max={maxValue}

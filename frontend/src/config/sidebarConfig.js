@@ -178,11 +178,9 @@ const sidebarConfig = [
     icon: 'Ship',
     children: [
       { key: 'cbam.analytics', label: 'Analytics', icon: 'Gauge', path: '/cbam' },
-      { key: 'cbam.imports', label: 'Import Lines', icon: 'PackageOpen', path: '/cbam/imports' },
       { key: 'cbam.installations', label: 'Installations', icon: 'Factory', path: '/cbam/installations' },
+      { key: 'cbam.runs', label: 'Emissions Report', icon: 'Play', path: '/cbam/runs' },
       { key: 'cbam.suppliers', label: 'Supplier Requests', icon: 'Truck', path: '/cbam/suppliers' },
-      { key: 'cbam.declarations', label: 'Declarations', icon: 'Receipt', path: '/cbam/declarations' },
-      { key: 'cbam.reference', label: 'Reference Data', icon: 'BookOpen', path: '/cbam/reference' },
       { key: 'cbam.settings', label: 'Workflow Settings', icon: 'Settings2', path: '/cbam/settings' },
     ],
   },

@@ -1,5 +1,6 @@
 """Settings for Repo-Pilot and Peer Benchmarking, taken from the host app's environment."""
 import os
+import tempfile
 from pathlib import Path
 
 BACKEND_DIR = Path(__file__).resolve().parents[3]
@@ -8,7 +9,7 @@ BACKEND_DIR = Path(__file__).resolve().parents[3]
 class _Settings:
     adapter = "app"
     mongo_url = "app"                                  # always the host app's database (disables the in-memory restore paths)
-    data_dir: Path = BACKEND_DIR / "data" / "ai_docs"    # working cache only; the durable copy is in object storage (core/blobs.py)
+    data_dir: Path = Path(tempfile.gettempdir()) / "sustainrepo_pilot_scratch"    # scratch only, outside the project; every file is kept in object storage (core/blobs.py) and fetched back when missing
     reader_tier = os.environ.get("PILOT_READER_TIER", "agentic")     # cost_effective | agentic | agentic_plus
     reader_mode = os.environ.get("PILOT_READER_MODE", "auto")        # auto = only table / complex / scanned pages; all = every page
     max_upload_mb = 60

@@ -78,7 +78,7 @@ async def download(fid: str, p: Principal = Depends(customer_user)):
     f = await store.files.get(fid, customer_id=p.customer_id)
     if not f:
         raise HTTPException(404, "File not found")
-    return Response(read_file(fid), media_type=f["mime"], headers={"Content-Disposition": f'attachment; filename="{f["name"]}"',
+    return Response(await read_file(fid), media_type=f["mime"], headers={"Content-Disposition": f'attachment; filename="{f["name"]}"',
                                                                   "X-Content-Type-Options": "nosniff"})
 
 

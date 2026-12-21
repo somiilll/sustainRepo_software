@@ -29,34 +29,37 @@ class Result:
     warnings: list[str] = field(default_factory=list)
 
 
+CARBON_TO_CO2 = 3.664      # t CO2 per t carbon (Guidance 5d, Table 4-1, footnote 17)
+
+
 # ---------------------------------------------------------------- installation side
 def source_stream_emissions(kind: str, quantity: float, ncv: float | None = None, ef: float | None = None,
                             of: float | None = 1.0, carbon_content: float | None = None) -> float:
-    """combustion: AD x NCV x EF x OF; process: AD x EF; mass_balance: AD x C x 44/12 (signed AD)."""
+    """combustion: AD x NCV x EF x OF; process: AD x EF; mass_balance: AD x C x 3.664 (signed AD)."""
     if kind == "combustion":
         return quantity * (ncv or 0) * (ef or 0) * (of if of is not None else 1.0)
     if kind == "process":
         return quantity * (ef or 0)
     if kind == "mass_balance":
-        return quantity * (carbon_content or 0) * 44.0 / 12.0
+        return quantity * (carbon_content or 0) * CARBON_TO_CO2
     raise CbamError(f"Unknown source stream kind {kind}")
 
 
 def attributed_direct(dir_em: float, heat_imp_tj: float = 0, ef_heat_imp: float = 0, heat_exp_tj: float = 0,
                       ef_heat_exp: float = 0, wg_imp_tj: float = 0, wg_exp_tj: float = 0,
-                      el_prod_em: float = 0) -> Result:
+                      el_prod_em: float = 0, ef_wg_imp: float = EF_NATURAL_GAS, ef_wg_exp: float = EF_NATURAL_GAS, corr_wg_exp: float = WG_CORR) -> Result:
     """Eq. 55: max(0; DirEm* + Em_H,imp - Em_H,exp + WG_corr,imp - WG_corr,exp - Em_el,prod)."""
     h_imp = heat_imp_tj * ef_heat_imp
     h_exp = heat_exp_tj * ef_heat_exp
-    wg_imp = wg_imp_tj * EF_NATURAL_GAS
-    wg_exp = wg_exp_tj * EF_NATURAL_GAS * WG_CORR
+    wg_imp = wg_imp_tj * ef_wg_imp
+    wg_exp = wg_exp_tj * ef_wg_exp * corr_wg_exp
     raw = dir_em + h_imp - h_exp + wg_imp - wg_exp - el_prod_em
     r = Result(max(0.0, raw), [
         Step("Directly attributable emissions", "DirEm*", dir_em, "tCO2e"),
         Step("Heat imported", f"{heat_imp_tj} TJ x {ef_heat_imp}", h_imp, "tCO2e"),
         Step("Heat exported", f"-{heat_exp_tj} TJ x {ef_heat_exp}", -h_exp, "tCO2e"),
-        Step("Waste gas imported", f"{wg_imp_tj} TJ x {EF_NATURAL_GAS}", wg_imp, "tCO2e"),
-        Step("Waste gas exported", f"-{wg_exp_tj} TJ x {EF_NATURAL_GAS} x {WG_CORR}", -wg_exp, "tCO2e"),
+        Step("Waste gas imported", f"{wg_imp_tj} TJ x {ef_wg_imp}", wg_imp, "tCO2e"),
+        Step("Waste gas exported", f"-{wg_exp_tj} TJ x {ef_wg_exp} x {corr_wg_exp}", -wg_exp, "tCO2e"),
         Step("Electricity produced", f"-Em_el,prod", -el_prod_em, "tCO2e"),
         Step("AttrEm_dir", "max(0; sum)", max(0.0, raw), "tCO2e"),
     ])
@@ -78,6 +81,7 @@ class PrecursorInput:
     see_indir: float = 0.0
     annex_ii: bool = False  # iron & steel, aluminium, hydrogen precursor -> its indirect never counts
     sefa: float = 0.0
+    placeholder: bool = False  # the quantity is a 1 t stand-in (bubble approach), not a real mass
 
 
 def specific_embedded_emissions(attr_dir: float, attr_indir: float, activity_level_t: float,
@@ -105,7 +109,8 @@ def specific_embedded_emissions(attr_dir: float, attr_indir: float, activity_lev
         Step("SEE indirect", f"{ee_indir:,.1f} / {activity_level_t:,.0f}", see_indir, "tCO2e/t"),
         Step("SEE total", "SEE_dir + SEE_indir", see_dir + see_indir, "tCO2e/t"),
     ])
-    r.warnings += precursor_mass_hint(sum(p.mass_t for p in precursors), activity_level_t)
+    if not any(p.placeholder for p in precursors):
+        r.warnings += precursor_mass_hint(sum(p.mass_t for p in precursors), activity_level_t)
     r.see_dir, r.see_indir = see_dir, see_indir  # type: ignore[attr-defined]
     return r
 

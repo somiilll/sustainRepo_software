@@ -1,8 +1,8 @@
 /** Answer blocks: text, KPI tiles, table and charts. Every figure shown here was checked by the backend. */
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Hash } from "lucide-react";
 import { NameTick } from "./NameTick";
-import { Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis, } from "recharts";
+import { Bar, BarChart, CartesianGrid, Cell, ComposedChart, Legend, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis, } from "recharts";
 import { ChartCard, KpiCard, LegendRow, Segmented } from "../../ui";
 const SERIES = ["#10b981", "#3b82f6", "#8b5cf6", "#f59e0b", "#334155", "#0d9488"];
 const KPI_ACCENTS = ["green", "blue", "purple", "amber"];
@@ -68,23 +68,25 @@ function chartData(block) {
         return null;
     const data = block.rows.map((r) => {
         const row = { name: r[0] };
-        series.forEach((s, i) => { row[s] = parseNum(r[i + 1] ?? ""); });
+        series.forEach((s, i) => { row[s] = (r[i + 1] ?? "") === "" ? null : parseNum(r[i + 1]); });
         return row;
     });
-    return data.every((d) => series.every((s) => !Number.isNaN(d[s]))) ? { data, series } : null;
+    return data.every((d) => series.every((s) => d[s] === null || !Number.isNaN(d[s]))) && series.some((s) => data.some((d) => d[s] !== null)) ? { data, series } : null;
 }
-const VIEW_LABEL = { bar: "Bar", line: "Line", donut: "Donut", table: "Table" };
-const VIEW_ACCENT = { bar: "green", line: "blue", donut: "purple", table: "slate" };
+const VIEW_LABEL = { combo: "Two axes", bar: "Bar", line: "Line", donut: "Donut", table: "Table" };
+const VIEW_ACCENT = { combo: "green", bar: "green", line: "blue", donut: "purple", table: "slate" };
 const PERIOD = /^(fy|cy|q[1-4]|h[12])?\s*'?\d{2,4}([-/]\d{2,4})?$|^(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)/i;
 /** Which views a block of figures can be shown in, and which one to open with. */
 export function viewsFor(block) {
     const cd = chartData(block);
     if (!cd || cd.data.length < 2 && cd.series.length < 2)
         return { views: ["table"], initial: "table" };
+    if (block.type === "combo" && cd.series.length === 2)
+        return { views: ["combo", "table"], initial: "combo" };
     const views = ["bar"];
     if (cd.data.length >= 3)
         views.push("line");
-    const positive = cd.data.every((d) => d[cd.series[0]] > 0);
+    const positive = cd.data.every((d) => d[cd.series[0]] > 0 && d[cd.series[0]] !== null);
     if (cd.series.length === 1 && cd.data.length >= 2 && cd.data.length <= 8 && positive)
         views.push("donut");
     views.push("table");
@@ -95,8 +97,13 @@ export function viewsFor(block) {
         initial = "table"; // too many lines to read as a chart
     return { views, initial: views.includes(initial) ? initial : views[0] };
 }
+/** X labels for many points: turned so every label stays readable instead of being dropped. */
+function AngledTick({ x, y, payload }) {
+    const text = String(payload.value);
+    return (<g transform={`translate(${x},${y})`}><title>{text}</title><text transform="rotate(-40)" textAnchor="end" dy={10} fontSize={11} fill="#64748b">{text.length > 16 ? `${text.slice(0, 15)}…` : text}</text></g>);
+}
 function Chart({ block, kind }) {
-    const cd = chartData(block);
+    const cd = useMemo(() => chartData(block), [block]);
     if (!cd)
         return <DataTable block={block}/>; // values that are not plain numbers are shown as printed
     const { data, series } = cd;
@@ -105,9 +112,9 @@ function Chart({ block, kind }) {
         const total = data.reduce((a, d) => a + d[key], 0);
         return (<div className="grid items-center gap-4 sm:grid-cols-[220px_1fr]">
         <div className="relative h-[200px]">
-          <ResponsiveContainer>
+          <ResponsiveContainer minWidth={0} initialDimension={{ width: 640, height: 260 }}>
             <PieChart>
-              <Pie data={data} dataKey={key} nameKey="name" innerRadius={62} outerRadius={92} paddingAngle={2} stroke="none">
+              <Pie isAnimationActive={false} data={data} dataKey={key} nameKey="name" innerRadius={62} outerRadius={92} paddingAngle={2} stroke="none">
                 {data.map((_, i) => <Cell key={i} fill={SERIES[i % SERIES.length]}/>)}
               </Pie>
               <Tooltip formatter={(v) => tick(v)}/>
@@ -122,19 +129,36 @@ function Chart({ block, kind }) {
     const common = { data, margin: { top: 8, right: 12, left: 8, bottom: 0 } };
     const axes = (<>
       <CartesianGrid strokeDasharray="4 4" vertical={false} stroke="#e5e7eb"/>
-      <XAxis dataKey="name" tick={<NameTick max={data.length > 6 ? 9 : data.length > 4 ? 13 : 18} maxLines={3}/>} tickLine={false} axisLine={{ stroke: "#e5e7eb" }} interval={0} height={64}/>
+      <XAxis dataKey="name" tick={data.length > 8 ? <AngledTick/> : <NameTick max={data.length > 6 ? 9 : data.length > 4 ? 13 : 18} maxLines={3}/>} tickLine={false} axisLine={{ stroke: "#e5e7eb" }} interval={0} height={data.length > 8 ? 84 : 64}/>
       <YAxis tick={{ fontSize: 12, fill: "#64748b" }} tickLine={false} axisLine={false} tickFormatter={tick} width={70}/>
       <Tooltip formatter={(v) => tick(v)} cursor={{ fill: "rgba(16,185,129,.06)" }}/>
       {series.length > 1 && <Legend iconType="circle" wrapperStyle={{ fontSize: 12.5, paddingTop: 6 }}/>}
     </>);
+    if (kind === "combo") {
+        const [left, right] = series;
+        return (<div className="h-[280px]">
+        <ResponsiveContainer minWidth={0} initialDimension={{ width: 640, height: 260 }}>
+          <ComposedChart {...common} margin={{ top: 8, right: 8, left: 8, bottom: 0 }}>
+            <CartesianGrid strokeDasharray="4 4" vertical={false} stroke="#e5e7eb"/>
+            <XAxis dataKey="name" tick={data.length > 8 ? <AngledTick/> : <NameTick max={data.length > 6 ? 9 : 13} maxLines={3}/>} tickLine={false} axisLine={{ stroke: "#e5e7eb" }} interval={0} height={data.length > 8 ? 84 : 64}/>
+            <YAxis yAxisId="left" tick={{ fontSize: 12, fill: SERIES[0] }} tickLine={false} axisLine={false} tickFormatter={tick} width={70}/>
+            <YAxis yAxisId="right" orientation="right" tick={{ fontSize: 12, fill: SERIES[1] }} tickLine={false} axisLine={false} tickFormatter={tick} width={70}/>
+            <Tooltip formatter={(v) => tick(v)} cursor={{ fill: "rgba(16,185,129,.06)" }}/>
+            <Legend iconType="circle" wrapperStyle={{ fontSize: 12.5, paddingTop: 6 }}/>
+            <Bar isAnimationActive={false} yAxisId="left" dataKey={left} fill={SERIES[0]} radius={[5, 5, 0, 0]} maxBarSize={46}/>
+            <Line isAnimationActive={false} yAxisId="right" type="monotone" dataKey={right} stroke={SERIES[1]} strokeWidth={2.5} dot={{ r: 3 }} connectNulls={false}/>
+          </ComposedChart>
+        </ResponsiveContainer>
+      </div>);
+    }
     return (<div className="h-[260px]">
-      <ResponsiveContainer>
+      <ResponsiveContainer minWidth={0} initialDimension={{ width: 640, height: 260 }}>
         {kind === "line" ? (<LineChart {...common}>
             {axes}
-            {series.map((s, i) => <Line key={s} type="monotone" dataKey={s} stroke={SERIES[i % SERIES.length]} strokeWidth={2.5} dot={{ r: 3 }}/>)}
+            {series.map((s, i) => <Line isAnimationActive={false} key={s} type="monotone" dataKey={s} stroke={SERIES[i % SERIES.length]} strokeWidth={2.5} dot={{ r: 3 }} connectNulls={false}/>)}
           </LineChart>) : (<BarChart {...common} barCategoryGap="28%">
             {axes}
-            {series.map((s, i) => <Bar key={s} dataKey={s} fill={SERIES[i % SERIES.length]} radius={[5, 5, 0, 0]} maxBarSize={46}/>)}
+            {series.map((s, i) => <Bar isAnimationActive={false} key={s} dataKey={s} fill={SERIES[i % SERIES.length]} stackId={block.stacked ? "a" : undefined} radius={block.stacked ? 0 : [5, 5, 0, 0]} maxBarSize={46}/>)}
           </BarChart>)}
       </ResponsiveContainer>
     </div>);

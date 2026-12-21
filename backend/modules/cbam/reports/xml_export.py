@@ -12,7 +12,7 @@ from ..core.config import settings
 from ..reference.countries import iso_of
 
 MAPPING_FILE = Path(__file__).with_name("xml_mapping.json")
-DRAFT = "DRAFT - schema not validated"
+DRAFT = "DRAFT SUMMARY - not the official Registry schema. Do not upload to the CBAM Registry."
 
 
 def xsd_path() -> Path:
@@ -53,6 +53,8 @@ def build(org: dict, year: int, lines: list[dict], s: dict, mapping: dict | None
         el = ET.SubElement(root, m["goods_element"])
         for path, key in m["goods"].items():
             _set(el, path, good.get(key))
+    if not has_xsd:
+        root.insert(0, ET.Comment(" DRAFT SUMMARY of the declaration. This is not the official CBAM Registry XML. Do not upload it. "))
     ET.indent(root)
     xml = b'<?xml version="1.0" encoding="UTF-8"?>\n' + ET.tostring(root, encoding="utf-8")
     return xml, validate(xml)

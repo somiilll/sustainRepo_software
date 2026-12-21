@@ -27,6 +27,6 @@ class HttpAdapter:
 def get_adapter() -> SustainRepoAdapter:
     if settings.adapter == "http":
         return HttpAdapter(settings.sustainrepo_api_base)
-    from .mock import MockAdapter
+    from .host import HostAdapter
 
-    return MockAdapter()
+    return HostAdapter()
