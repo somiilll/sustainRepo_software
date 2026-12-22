@@ -1529,3 +1529,10 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 - PostHog opt-out by default + AnalyticsConsentBanner (localStorage `analytics_consent`).
 - Tenant fixes: approval proposals-for-record and assignment tasks endpoints now org-scoped (SEC-001/002).
 - Open: yarn audit (13 critical), access token still in localStorage, /reports/download/{token} unauthenticated (P3), gri/brsr generation internals and value_chain supplier-token flows only spot-audited.
+
+## 2026-12 Security round 2
+- BRSR stored XSS fixed: template helpers HTML-escape values; preview served with strict CSP; Chromium PDF context has JS disabled and external requests blocked. (Chromium not installed in preview - PDF path untested.)
+- /reports/download/{token} now requires login and matches the issuing organisation; Reports.js downloads through authenticated axios blob.
+- Value-chain XLSX export neutralises formula-leading cells.
+- Dependencies: axios >=1.22, zod 4.6.x, react-router-dom 7.18.8. Remaining yarn-audit criticals are build-tool only (react-scripts/craco), not shipped.
+- Supplier flows use platform login (no external tokens). Open P3: public /api/value-chain/verify/{code} loops all tenants; dompurify (via jspdf) 3.4.12 needs a resolutions pin >=3.5.0.

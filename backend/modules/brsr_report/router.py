@@ -338,7 +338,10 @@ async def preview_brsr_html(
         )
         
         # Return HTML
-        return HTMLResponse(content=template.render())
+        return HTMLResponse(
+            content=template.render(),
+            headers={"Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:"},
+        )
         
     except Exception as e:
         import traceback

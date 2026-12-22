@@ -133,19 +133,9 @@ export default function Reports({ showMISFoundation = false }) {
         }
       );
       
-      // Get download token and redirect to download URL
       const { download_token, filename } = response.data;
-      const downloadUrl = `${API}/reports/download/${download_token}`;
-      
-      // Detect iframe and handle download accordingly
-      const isInIframe = window.self !== window.top;
-      if (isInIframe) {
-        navigator.clipboard.writeText(downloadUrl).catch(() => {});
-        prompt("If download doesn't start, open this URL manually:", downloadUrl);
-      } else {
-        window.location.href = downloadUrl;
-        toast.success('Report download started');
-      }
+      await downloadAuthenticatedReport(download_token, filename);
+      toast.success('Report download started');
     } catch (error) {
       toast.error(getErrorMessage(error, 'Failed to download report'));
       console.error(error);
@@ -182,8 +172,7 @@ export default function Reports({ showMISFoundation = false }) {
       
       // Get download token and trigger download
       const { download_token, filename } = response.data;
-      const downloadUrl = `${API}/reports/download/${download_token}`;
-      window.location.href = downloadUrl;
+      await downloadAuthenticatedReport(download_token, filename);
       toast.success('Combined report download started');
     } catch (error) {
       toast.error(getErrorMessage(error, 'Failed to download combined report'));
@@ -246,7 +235,7 @@ export default function Reports({ showMISFoundation = false }) {
     }));
     const downloadLink = document.createElement('a');
     downloadLink.href = objectUrl;
-    downloadLink.download = filename || 'GHG_Inventory_Report.docx';
+    downloadLink.download = filename || 'report';
     document.body.appendChild(downloadLink);
     downloadLink.click();
     downloadLink.remove();
@@ -477,8 +466,7 @@ export default function Reports({ showMISFoundation = false }) {
       
       // Download the PDF
       if (response.data.download_token) {
-        const downloadUrl = `${API}/reports/download/${response.data.download_token}`;
-        window.location.href = downloadUrl;
+        await downloadAuthenticatedReport(response.data.download_token, response.data.filename);
         toast.success('AI Summary PDF downloaded successfully!');
         setAiDialogOpen(false);
       }
