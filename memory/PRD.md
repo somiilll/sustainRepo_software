@@ -1523,3 +1523,9 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 - app/logging `timed_op` decorator: duration + stack trace for GRI live-KPI compute/sync, linked-value sync, GRI/BRSR report generate/download, MIS reports, KPI batch calc, ESG targets with-progress.
 - Frontend lib/userFriendlyError.js: 5xx toasts show "(Ref: xxxxxxxx)" request id; failures console.logged with request_id.
 - Not done: GRI autofill performance fix (still blocking ~43s on staging); full OCR job E2E.
+
+## 2026-12 Security hardening
+- Source maps off in production build (package.json build script). API docs disabled unless ENABLE_API_DOCS=true. HSTS honours X-Forwarded-Proto. ExpensiveRouteLimiter (30 POST/min per IP) on OCR, GRI/BRSR generate, MIS reports, bulk upload.
+- PostHog opt-out by default + AnalyticsConsentBanner (localStorage `analytics_consent`).
+- Tenant fixes: approval proposals-for-record and assignment tasks endpoints now org-scoped (SEC-001/002).
+- Open: yarn audit (13 critical), access token still in localStorage, /reports/download/{token} unauthenticated (P3), gri/brsr generation internals and value_chain supplier-token flows only spot-audited.

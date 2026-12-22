@@ -1568,6 +1568,7 @@ async def get_assignment_tasks(
         assignment_id=assignment_id,
         status_filter=status,
         task_type_filter=task_type,
+        organization_id=org_id,
     )
     
     return {"tasks": tasks, "total": len(tasks)}

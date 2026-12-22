@@ -140,7 +140,8 @@ from modules.airports.router import router as airports_router
 # Set Playwright browsers path BEFORE any playwright imports
 os.environ['PLAYWRIGHT_BROWSERS_PATH'] = '/app/.playwright'
 
-app = FastAPI()
+_docs_on = os.environ.get("ENABLE_API_DOCS") == "true"
+app = FastAPI(docs_url="/docs" if _docs_on else None, redoc_url="/redoc" if _docs_on else None, openapi_url="/openapi.json" if _docs_on else None)
 register_exception_handlers(app)
 logger = get_logger(__name__)
 
@@ -4069,13 +4070,14 @@ app.include_router(vc_tasks.verify_router, tags=["Value Chain public"])
 for _cbam_public in (cbam_public, cbam_workflow.public, cbam_operator.public):
     app.include_router(_cbam_public, tags=["CBAM public portals"])
 
-from shared.security import limiter, rate_limit_exceeded_handler, SecurityHeadersMiddleware
+from shared.security import limiter, rate_limit_exceeded_handler, SecurityHeadersMiddleware, ExpensiveRouteLimiter
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, rate_limit_exceeded_handler)
 app.add_middleware(SecurityHeadersMiddleware)
+app.add_middleware(ExpensiveRouteLimiter)
 
 # CORS — restrict to trusted origins in production
 _cors_origins = os.environ["CORS_ORIGINS"].strip()

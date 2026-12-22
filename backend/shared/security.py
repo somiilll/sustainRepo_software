@@ -10,6 +10,7 @@ import uuid
 from typing import Optional
 from fastapi import Request, Response, UploadFile, HTTPException
 from starlette.middleware.base import BaseHTTPMiddleware
+from fastapi.responses import JSONResponse
 from slowapi import Limiter
 from slowapi.util import get_remote_address
 from slowapi.errors import RateLimitExceeded
@@ -48,9 +49,34 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
         response.headers["X-XSS-Protection"] = "1; mode=block"
         response.headers["Content-Security-Policy"] = "default-src 'self'; frame-ancestors 'none'"
-        if request.url.scheme == "https":
+        if request.url.scheme == "https" or request.headers.get("x-forwarded-proto") == "https":
             response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
         return response
+
+
+class ExpensiveRouteLimiter(BaseHTTPMiddleware):
+    """Per-client sliding-window limit on costly POST endpoints (OCR, report builds, bulk upload)."""
+
+    PREFIXES = ("/api/ocr-invoice", "/api/gri-report/generate", "/api/brsr-report/generate", "/api/mis-reports", "/api/bulk-upload")
+    LIMIT, WINDOW = 30, 60.0
+    _hits: dict = {}
+
+    async def dispatch(self, request: Request, call_next):
+        path = request.url.path
+        if request.method == "POST" and path.startswith(self.PREFIXES):
+            import time
+            now = time.monotonic()
+            ip = (request.headers.get("x-forwarded-for") or (request.client.host if request.client else "unknown")).split(",")[0].strip()
+            key = (ip, path.split("/")[2])
+            recent = [t for t in self._hits.get(key, []) if now - t < self.WINDOW]
+            if len(recent) >= self.LIMIT:
+                self._hits[key] = recent
+                message = "Too many requests. Please wait a minute and try again."
+                return JSONResponse(status_code=429, content={"error_code": "RATE_LIMITED", "message": message, "detail": message},
+                                    headers={"Retry-After": "60"})
+            recent.append(now)
+            self._hits[key] = recent
+        return await call_next(request)
 
 
 # =============================================================================

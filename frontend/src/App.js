@@ -5,6 +5,7 @@ import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-route
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { OrganizationProvider, useOrganization } from './contexts/OrganizationContext';
 import { Toaster } from './components/ui/sonner';
+import { AnalyticsConsentBanner } from './components/AnalyticsConsentBanner';
 import { AppErrorBoundary } from './components/AppErrorBoundary';
 import { installGlobalErrorFormatter } from './lib/userFriendlyError';
 import { LoadErrorState } from './components/LoadErrorState';
@@ -464,6 +465,7 @@ function App() {
               <ConnectivityStatusBanner />
               <OrganizationErrorGate />
               <Toaster position="top-right" />
+              <AnalyticsConsentBanner />
               <KpiOverrideHost />
             </div>
           </BrowserRouter>
