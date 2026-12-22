@@ -122,3 +122,51 @@ def log_event(
         },
         exc_info=exc_info,
     )
+
+def timed_op(event: str, *, slow_s: float = 3.0, action: str = "op"):
+    """Decorator: log how long a heavy operation took (warning when slow) and its stack trace when it fails. Works for sync and async functions."""
+    import asyncio
+    import functools
+    import time
+
+    def deco(fn):
+        log = logging.getLogger(fn.__module__)
+
+        def done(t0, ctx, exc=None):
+            secs = round(time.perf_counter() - t0, 2)
+            if exc:
+                log_event(log, logging.ERROR, f"{event}.failed", action=action, outcome="failed", error_code="OP_FAILED", exc_info=True,
+                          context={**ctx, "seconds": secs, "error": f"{type(exc).__name__}: {exc}"[:300]})
+            else:
+                log_event(log, logging.WARNING if secs >= slow_s else logging.INFO, f"{event}.slow" if secs >= slow_s else f"{event}.done", action=action,
+                          outcome="succeeded", error_code="SLOW_OP" if secs >= slow_s else None, context={**ctx, "seconds": secs})
+
+        def ctx_of(args, kwargs):
+            names = fn.__code__.co_varnames[: fn.__code__.co_argcount]
+            bound = {**dict(zip(names, args)), **kwargs}
+            return {k: str(v)[:80] for k, v in bound.items() if k in ("org_id", "reporting_period", "framework", "section", "target_id", "format", "year") and v is not None}
+
+        if asyncio.iscoroutinefunction(fn):
+            @functools.wraps(fn)
+            async def wrapper(*args, **kwargs):
+                t0, ctx = time.perf_counter(), ctx_of(args, kwargs)
+                try:
+                    out = await fn(*args, **kwargs)
+                except Exception as exc:
+                    done(t0, ctx, exc)
+                    raise
+                done(t0, ctx)
+                return out
+        else:
+            @functools.wraps(fn)
+            def wrapper(*args, **kwargs):
+                t0, ctx = time.perf_counter(), ctx_of(args, kwargs)
+                try:
+                    out = fn(*args, **kwargs)
+                except Exception as exc:
+                    done(t0, ctx, exc)
+                    raise
+                done(t0, ctx)
+                return out
+        return wrapper
+    return deco

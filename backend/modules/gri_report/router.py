@@ -16,6 +16,7 @@ from modules.esg_questionnaire.service import esg_questionnaire_service
 from modules.framework_links.service import sync_linked_values
 from shared.database.mongo import db
 from .templates import build_gri_html
+from app.logging import timed_op
 
 router = APIRouter(prefix="/gri-report", tags=["GRI Report"])
 SECTIONS = ("general", "environment", "social", "governance")
@@ -36,6 +37,7 @@ def _require_admin(current_user: dict) -> str:
 
 
 @router.post("/generate/{reporting_period}")
+@timed_op("gri_report.generate")
 async def generate_gri_report(reporting_period: str, format: str = FORMAT, current_user: dict = Depends(get_current_user)):
     if current_user.get("role") not in ("admin", "super_admin"):
         raise HTTPException(status_code=403, detail="Only admins can generate GRI reports")
@@ -74,6 +76,7 @@ async def list_gri_report_versions(reporting_period: str, current_user: dict = D
 
 
 @router.get("/versions/{reporting_period}/{version}/download")
+@timed_op("gri_report.download")
 async def download_gri_report_version(reporting_period: str, version: int, format: str = FORMAT, current_user: dict = Depends(get_current_user)):
     org_id = _require_admin(current_user)
     try:

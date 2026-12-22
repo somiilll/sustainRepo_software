@@ -26,6 +26,7 @@ from modules.mis_reports.contracts import (
 from shared.database.mongo import db
 from modules.mis_reports.service import ReportingPeriodService, aggregate_emissions, build_executive_excel, build_executive_mis_report, build_executive_pdf, next_run_at, now_iso, send_schedule
 from modules.entitlements.service import resolve_entitlements
+from app.logging import timed_op
 
 
 router = APIRouter()
@@ -111,6 +112,7 @@ async def require_mis_admin(current_user: dict) -> None:
 
 
 @router.post("/mis-reports/emissions-summary", response_model=EmissionsSummaryResponse)
+@timed_op("mis_report.emissions_summary")
 async def generate_emissions_summary(request: EmissionsSummaryRequest, current_user: dict = Depends(get_current_user)):
     await require_mis_admin(current_user)
     filters = request.model_dump()
@@ -119,12 +121,14 @@ async def generate_emissions_summary(request: EmissionsSummaryRequest, current_u
 
 
 @router.post("/mis-reports/executive-report")
+@timed_op("mis_report.executive")
 async def generate_executive_mis_report(request: EmissionsSummaryRequest, current_user: dict = Depends(get_current_user)):
     await require_mis_admin(current_user)
     return await build_executive_mis_report(request.model_dump(), current_user)
 
 
 @router.post("/mis-reports/emissions-summary/export/{output_format}")
+@timed_op("mis_report.export")
 async def export_emissions_summary(output_format: str, request: EmissionsSummaryRequest, current_user: dict = Depends(get_current_user)):
     await require_mis_admin(current_user)
     if output_format not in {"xlsx", "pdf"}:

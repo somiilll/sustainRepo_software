@@ -154,7 +154,15 @@ def _structured_log_area(path: str) -> str | None:
         return "supplier_assessment"
     if path.startswith("/api/ocr-invoice"):
         return "ocr"
-    return None
+    parts = path.strip("/").split("/")
+    if len(parts) < 2 or parts[0] != "api" or parts[1] in ("health", "ws", "docs", "openapi.json"):
+        return None
+    return parts[1].replace("-", "_")
+
+
+_FULL_LOG_AREAS = {"ghg", "bulk_upload", "supplier_assessment", "ocr"}
+_SLOW_REQUEST_MS = 3000
+_LOGGED_QUERY = ("reporting_period", "framework", "section", "year", "facility_id", "fy", "format")
 
 
 @app.middleware("http")
@@ -164,7 +172,7 @@ async def structured_request_logging(request: Request, call_next):
     area = _structured_log_area(request.url.path)
     started_at = time.perf_counter()
     try:
-        if area:
+        if area in _FULL_LOG_AREAS:
             log_event(logger, logging.INFO, "api.request.started", action=f"{area}.request", outcome="started",
                       context={"method": request.method, "path": request.url.path})
         try:
@@ -172,16 +180,20 @@ async def structured_request_logging(request: Request, call_next):
         except Exception:
             if area:
                 log_event(logger, logging.ERROR, "api.request.unhandled", action=f"{area}.request", outcome="failed",
-                          error_code="INTERNAL_ERROR", context={"method": request.method, "path": request.url.path}, exc_info=True)
+                          error_code="INTERNAL_ERROR", context={"method": request.method, "path": request.url.path,
+                                                                 "duration_ms": round((time.perf_counter() - started_at) * 1000, 2)}, exc_info=True)
             raise
         response.headers["X-Request-ID"] = request_id
         if area:
-            level = logging.ERROR if response.status_code >= 500 else logging.WARNING if response.status_code >= 400 else logging.INFO
-            log_event(logger, level, "api.request.completed", action=f"{area}.request",
-                      outcome="failed" if response.status_code >= 400 else "succeeded",
-                      error_code="REQUEST_FAILED" if response.status_code >= 400 else None,
-                      context={"method": request.method, "path": request.url.path, "status_code": response.status_code,
-                               "duration_ms": round((time.perf_counter() - started_at) * 1000, 2)})
+            ms = round((time.perf_counter() - started_at) * 1000, 2)
+            slow = ms >= _SLOW_REQUEST_MS
+            failed = response.status_code >= 400
+            level = logging.ERROR if response.status_code >= 500 else logging.WARNING if (failed or slow) else logging.INFO
+            log_event(logger, level, "api.request.slow" if slow and not failed else "api.request.completed", action=f"{area}.request",
+                      outcome="failed" if failed else "succeeded",
+                      error_code="REQUEST_FAILED" if failed else "SLOW_REQUEST" if slow else None,
+                      context={"method": request.method, "path": request.url.path, "status_code": response.status_code, "duration_ms": ms,
+                               **{k: request.query_params[k] for k in _LOGGED_QUERY if k in request.query_params}})
         return response
     finally:
         reset_request_context(context_tokens)

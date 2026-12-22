@@ -39,13 +39,18 @@ export const getUserFriendlyError = (error, fallbackMessage = '', { preferFallba
   const serverMessage = safeText(data?.message) || detailMessage(data?.detail);
   if (serverMessage && status < 500) return serverMessage;
   if ([401, 403, 422, 429].includes(status)) return STATUS_MESSAGES[status];
-  if (preferFallback && fallbackMessage) return fallbackMessage;
-  return fallbackMessage || STATUS_MESSAGES[status] || 'Unable to complete this request. Please try again.';
+  const requestId = error.response.headers?.['x-request-id'];
+  const ref = status >= 500 && requestId ? ` (Ref: ${String(requestId).slice(0, 8)})` : '';
+  if (preferFallback && fallbackMessage) return fallbackMessage + ref;
+  return (fallbackMessage || STATUS_MESSAGES[status] || 'Unable to complete this request. Please try again.') + ref;
 };
 
 let interceptorInstalled = false;
 
 export const normalizeAxiosError = (error) => {
+  if (!error.response || error.response.status >= 400) {
+    console.error('[api]', error.config?.method?.toUpperCase(), error.config?.url, error.response?.status ?? 'no response', 'request_id=', error.response?.headers?.['x-request-id'] || 'none');
+  }
   if (error.response && error.response.data && typeof error.response.data === 'object') {
     const message = getUserFriendlyError(error);
     error.response.data = { ...error.response.data, detail: message, message };

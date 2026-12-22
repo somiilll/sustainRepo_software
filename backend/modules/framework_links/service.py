@@ -9,6 +9,7 @@ from shared.audit_trail.diff import PathChange
 from shared.audit_trail.models import AuditAction, AuditActor, AuditSource
 from shared.audit_trail.service import audit_trail_service
 from shared.database.mongo import db
+from app.logging import timed_op
 
 SCALAR_TYPES = {"text", "textarea", "number", "url", "email", "date", "select", "yes_no"}
 UNSUPPORTED = object()
@@ -131,6 +132,7 @@ async def _write(org_id: str, period: str, direction: Dict[str, Any], new_value:
         action=AuditAction.FRAMEWORK_LINKED, actor=actor)
 
 
+@timed_op("framework_links.sync")
 async def sync_linked_values(org_id: str, period: str, triggered_by: Optional[str] = None) -> Dict[str, Any]:
     """Fill linked questions that have no answer of their own, and keep still-untouched auto-filled answers current."""
     actor = AuditActor(name="Framework link (System)")

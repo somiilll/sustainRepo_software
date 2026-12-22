@@ -30,6 +30,7 @@ from modules.framework_links.service import sync_linked_values
 from modules.esg_questionnaire.status_store import refresh_resolved_status
 from .version_service import CONTENT_TYPES
 from .docx_builder import html_to_docx
+from app.logging import timed_op
 
 router = APIRouter(prefix="/brsr-report", tags=["BRSR Report"])
 
@@ -136,6 +137,7 @@ async def get_organization(org_id: str) -> dict:
 
 
 @router.post("/generate/{reporting_period}")
+@timed_op("brsr_report.generate")
 async def generate_brsr_report(
     reporting_period: str,
     format: str = Query("pdf", pattern="^(pdf|docx)$"),
@@ -255,6 +257,7 @@ async def list_report_versions(reporting_period: str, current_user: dict = Depen
 
 
 @router.get("/versions/{reporting_period}/{version}/download")
+@timed_op("brsr_report.download")
 async def download_report_version(reporting_period: str, version: int, format: str = Query("pdf", pattern="^(pdf|docx)$"),
                                   current_user: dict = Depends(get_current_user)):
     org_id = _require_admin(current_user)

@@ -10,6 +10,7 @@ from shared.audit_trail.diff import PathChange
 from shared.audit_trail.models import AuditSource
 from shared.audit_trail.service import audit_trail_service
 from shared.database.mongo import db
+from app.logging import timed_op
 
 APPROACH_LABELS = {
     "equity_share": "Equity share approach",
@@ -47,6 +48,7 @@ def _boundaries(org: Dict[str, Any]) -> str:
     return "\n".join(parts) or "Organizational boundaries are not specified in the organization details."
 
 
+@timed_op("gri.live_values.compute")
 async def _compute_live_values(org_id: str, reporting_period: str):
     mappings = await db.kpi_framework_mappings.find(
         {"framework": "GRI", "is_active": True, "review_source": {"$in": REVIEW_SOURCES}}, {"_id": 0}).sort("display_order", 1).to_list(None)
@@ -118,6 +120,7 @@ async def _prefill_editable_answers(org_id: str, reporting_period: str, triggere
     return len([k for k in PREFILL_KEYS if k not in present])
 
 
+@timed_op("gri.live_values.sync")
 async def sync_gri_live_values(org_id: str, reporting_period: str, triggered_by: Optional[str] = None) -> Dict[str, Any]:
     """Persist KPI-derived GRI answers and log each change to the audit trail so version history shows them."""
     if not await mapping_enabled(org_id, "GRI"):
