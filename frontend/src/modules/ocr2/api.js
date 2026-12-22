@@ -7,6 +7,7 @@ export const makeOcrApi = (headers) => {
   const send = (method, path, data) => axios({ method, url: `${BASE}${path}`, data, headers }).then((r) => r.data);
   return {
     meta: () => get('/meta'),
+    limits: () => get('/limits'),
     usage: (days = 30) => get(`/usage?days=${days}`),
     grant: (credits, note) => send('post', '/usage/grant', { credits, note }),
     jobs: () => get('/jobs'),
@@ -48,8 +49,16 @@ export const makeOcrApi = (headers) => {
   };
 };
 
+const NO_REPLY = 'No reply from the server (network error). This usually means the upload is above the size limit of the host, the server is restarting, or the connection dropped. Try fewer or smaller files, then try again.';
+
 export const errText = (e, fallback = 'Something went wrong') => {
-  const d = e?.response?.data;
+  const res = e?.response;
+  const cfg = e?.config || {};
+  const d = res?.data;
+  const ref = res?.headers?.['x-request-id'] || (d && d.request_id);
+  console.error('[ocr] request failed', { method: cfg.method, url: cfg.url, status: res?.status ?? 'no response', code: e?.code, requestId: ref, detail: d instanceof Blob ? '(blob)' : d });
+  if (!res) return e?.request ? NO_REPLY : (e?.message || fallback);
   if (d instanceof Blob) return fallback;
-  return d?.detail || e?.message || fallback;
+  const text = d?.detail || d?.message || e?.message || fallback;
+  return `${typeof text === 'string' ? text : fallback}${ref ? ` (ref ${ref})` : ''}`;
 };

@@ -18,6 +18,8 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Uplo
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel
 
+from app.logging import log_event
+
 from modules.auth.dependencies import get_current_user
 from r2_storage import R2Storage
 
@@ -36,6 +38,11 @@ from extractor_core.validate import finish, plain, row_checks, trust as trust_of
 from .edit_override import Override, apply_override, drop_non_fuel, edit_config, factor_options, prefill  # noqa: E402
 
 logger = logging.getLogger(__name__)
+
+
+def _ev(level: int, event: str, outcome: str, error_code: str | None = None, exc_info: bool = False, **ctx) -> None:
+    """One structured OCR log line. Always carries job_id and org when known, so one search shows the whole story."""
+    log_event(logger, level, event, action="ocr", outcome=outcome, error_code=error_code, exc_info=exc_info, context=ctx)
 router = APIRouter()
 
 DB = store.DB
@@ -183,32 +190,45 @@ def _runner(job: dict, cancel: threading.Event, set_credits) -> dict:
             set_credits(p.get("credits") or 0)
 
     eng = None
+    t0 = time.time()
+    stage = "download"
+    _ev(logging.INFO, "ocr.job.started", "started", job_id=job_id, org=org, mode=mode, files=names, queued_s=round(t0 - created, 1))
     try:
         files = []
         for name, key in zip(names, job["paths"]):
             dest = tmp / name
             r2().client.download_file(_bucket(), key, str(dest))
             files.append(dest)
+        _ev(logging.INFO, "ocr.job.downloaded", "succeeded", job_id=job_id, org=org, sizes_mb={f.name: round(f.stat().st_size / 1048576, 2) for f in files},
+            seconds=round(time.time() - t0, 1))
+        stage = "setup"
         eng = _engine(org)
         remaining = LEDGER.balance(org)["remaining"]
         if remaining <= 0:
+            _ev(logging.WARNING, "ocr.job.no_credits", "failed", "OCR_NO_CREDITS", job_id=job_id, org=org)
             return {"status": "failed", "error": "No credits left. Add credits on the Credits & usage page, then retry.", "credits": 0}
+        stage = "extract"
         res = eng.run(files, mode=mode, progress=progress, job_id=job_id, budget=remaining, cancel=cancel, facility_choices=choices)
         res.update(status="done", created=created, names=names, finished=time.time(), facility_choices=choices)
         for r in res["rows"]:
             r["review"] = {"state": r["review_status"]}
+        stage = "save"
         LEDGER.record(org, job_id, res["usage"]["events"])
         _save_job(org, res)
+        _ev(logging.INFO, "ocr.job.finished", "succeeded", job_id=job_id, org=org, rows=len(res["rows"]), credits=res["usage"]["total"]["credits"],
+            seconds=round(time.time() - t0, 1))
         return {"status": "done", "credits": res["usage"]["total"]["credits"]}
     except JobCancelled:
+        _ev(logging.INFO, "ocr.job.cancelled", "cancelled", job_id=job_id, org=org, stage=stage, seconds=round(time.time() - t0, 1))
         if eng:
             _record_spent(eng, org, job_id)
         return {"status": "cancelled", "error": "Cancelled. Credits already used stay on the usage page."}
     except Exception as e:  # noqa: BLE001
-        logger.exception("OCR extraction job failed")
+        _ev(logging.ERROR, "ocr.job.failed", "failed", f"OCR_JOB_FAILED_{stage.upper()}", exc_info=True, job_id=job_id, org=org, stage=stage, files=names,
+            error=f"{type(e).__name__}: {e}"[:300], seconds=round(time.time() - t0, 1))
         if eng:
             _record_spent(eng, org, job_id)
-        return {"status": "failed", "error": f"{type(e).__name__}: {e}"}
+        return {"status": "failed", "error": f"{type(e).__name__}: {e} (failed during {stage})"}
     finally:
         with _live_lock:
             _live.pop(job_id, None)
@@ -299,6 +319,22 @@ def _find_earlier(org: str, hashes: set[str], choices: dict) -> dict | None:
 def create_job(files: list[UploadFile] = File(...), mode: str = Form("fast"), force: bool = Form(False), facilities: str = Form(""),
                user: dict = Depends(get_current_user)):
     org = _org(user)
+    t0 = time.time()
+    info = {"org": org, "mode": mode, "files": [{"name": Path(f.filename or "file").name, "mb": round((f.size or 0) / 1048576, 2)} for f in files]}
+    _ev(logging.INFO, "ocr.upload.received", "started", **info)
+    try:
+        out = _create_job(files, mode, force, facilities, org, user)
+    except HTTPException as e:
+        _ev(logging.WARNING, "ocr.upload.rejected", "failed", f"OCR_UPLOAD_{e.status_code}", status=e.status_code, detail=str(e.detail)[:300], **info)
+        raise
+    except Exception as e:  # noqa: BLE001
+        _ev(logging.ERROR, "ocr.upload.error", "failed", "OCR_UPLOAD_ERROR", exc_info=True, error=f"{type(e).__name__}: {e}"[:300], **info)
+        raise
+    _ev(logging.INFO, "ocr.upload.accepted", "succeeded", job_id=out.get("job_id"), reused=bool(out.get("reused")), seconds=round(time.time() - t0, 2), **info)
+    return out
+
+
+def _create_job(files: list[UploadFile], mode: str, force: bool, facilities: str, org: str, user: dict):
     if mode not in ("fast", "think"):
         raise HTTPException(400, "mode must be fast or think")
     lim = load().policy["limits"]
@@ -353,9 +389,19 @@ def create_job(files: list[UploadFile] = File(...), mode: str = Form("fast"), fo
     return {"job_id": job_id, "est_seconds": est, **QUEUE.wait_info(job_id)}
 
 
+@router.get("/limits")
+def limits(user: dict = Depends(get_current_user)):
+    """What an upload may contain, for a quick check when an upload fails."""
+    lim = load().policy["limits"]
+    return {"max_files": lim.get("max_files", 30), "max_file_mb": lim.get("max_file_mb", 25), "max_pages": lim.get("max_pages"),
+            "extensions": sorted(SHEET_EXT | DOC_EXT), "credits_remaining": LEDGER.balance(_org(user))["remaining"]}
+
+
 @router.post("/preview")
 def preview(files: list[UploadFile] = File(...), user: dict = Depends(get_current_user)):
     org = _org(user)
+    t0 = time.time()
+    _ev(logging.INFO, "ocr.preview.received", "started", org=org, files=[{"name": Path(f.filename or "file").name, "mb": round((f.size or 0) / 1048576, 2)} for f in files])
     facs = _facilities(org)
     tmp = Path(tempfile.mkdtemp(prefix="ocrx_pv_"))
     out = []
@@ -370,10 +416,12 @@ def preview(files: list[UploadFile] = File(...), user: dict = Depends(get_curren
                 try:
                     entry.update(fac_mod.peek_sheet(dest, facs, alias_of=lambda n: MEMORY.get_facility_alias(org, n)))
                 except Exception as e:  # noqa: BLE001
+                    _ev(logging.ERROR, "ocr.preview.sheet_failed", "failed", "OCR_PREVIEW_SHEET_FAILED", exc_info=True, org=org, file=name, error=f"{type(e).__name__}: {e}"[:300])
                     entry.update(tables=[], sheets=[], note=f"Could not read the sheet headers: {e}")
             out.append(entry)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+    _ev(logging.INFO, "ocr.preview.done", "succeeded", org=org, files=len(out), seconds=round(time.time() - t0, 2))
     return {"files": out, "facilities": [{"id": f["id"], "name": f["name"]} for f in facs]}
 
 

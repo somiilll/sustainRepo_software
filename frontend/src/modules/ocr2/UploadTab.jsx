@@ -176,7 +176,11 @@ export const UploadTab = ({ api, usage, refreshUsage, onOpenJob }) => {
       const sheets = chosen.filter((c) => fileKind(c.file.name) === 'sheet');
       const peek = sheets.length ? await api.preview(sheets.map((c) => c.file)) : { files: [], facilities: (await api.meta()).facilities };
       setFacAsk({ peek, files: chosen.map((c) => c.file.name) });
-    } catch (e) { toast.error(`Could not read the files: ${errText(e)}`); setBusy(false); }
+    } catch (e) {
+      const mb = chosen.reduce((a, c) => a + c.file.size, 0) / 1048576;
+      toast.error(`Could not read the files (${chosen.length} file(s), ${mb.toFixed(1)} MB): ${errText(e)}`);
+      setBusy(false);
+    }
   };
 
   const est = usage?.estimate || { per_page_fast: 1.2, per_page_think: 27, per_item: 0.05, sec_per_page_fast: 10, sec_per_page_think: 25, sec_per_sheet: 4 };

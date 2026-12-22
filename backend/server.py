@@ -152,6 +152,8 @@ def _structured_log_area(path: str) -> str | None:
         return "bulk_upload"
     if path.startswith("/api/supplier-assessment"):
         return "supplier_assessment"
+    if path.startswith("/api/ocr-invoice"):
+        return "ocr"
     return None
 
 
@@ -4075,7 +4077,7 @@ app.add_middleware(
     allow_origins=_allowed_origins,
     allow_methods=["*"],
     allow_headers=["*"],
-    expose_headers=["Content-Disposition", "Content-Type", "Content-Length"],
+    expose_headers=["Content-Disposition", "Content-Type", "Content-Length", "X-Request-ID"],
 )
 
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
