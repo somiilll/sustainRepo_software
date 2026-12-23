@@ -73,17 +73,18 @@ export const ReviewTab = ({ api, meta, goUpload }) => {
   useEffect(() => { setRows(null); setSel(new Set()); setPage(0); setFilter('pending'); setJobsSel(new Set()); load().catch((e) => toast.error(errText(e, 'Could not load the extraction'))); }, [load]);
 
   const inScope = useCallback((r) => !r.derived && (!jobsSel.size || jobsSel.has(r._job)), [jobsSel]);
+  const kids = useMemo(() => { const k = {}; (rows || []).filter((r) => r.derived).forEach((r) => { (k[r.parent_id] = k[r.parent_id] || []).push(r); }); return k; }, [rows]);
+  const linkedTodo = useCallback((r) => rstate(r) === 'approved' && (kids[r.row_id] || []).some((k) => !k.review?.saved && !['approved', 'rejected'].includes(rstate(k)) && !k.calc?.formula_id), [kids]);
   const [counts, scopes] = useMemo(() => {
     const c = { all: 0, ready: 0, check: 0, input: 0, unreadable: 0, approved: 0, rejected: 0, pending: 0 }; const sc = {};
-    (rows || []).filter(inScope).forEach((r) => { c.all++; c[rstate(r)] = (c[rstate(r)] || 0) + 1; if (PENDING.includes(rstate(r))) c.pending++; sc[scopeOf(r)] = (sc[scopeOf(r)] || 0) + 1; });
+    (rows || []).filter(inScope).forEach((r) => { c.all++; c[rstate(r)] = (c[rstate(r)] || 0) + 1; if (PENDING.includes(rstate(r)) || linkedTodo(r)) c.pending++; sc[scopeOf(r)] = (sc[scopeOf(r)] || 0) + 1; });
     return [c, sc];
-  }, [rows, inScope]);
+  }, [rows, inScope, linkedTodo]);
   const parents = useMemo(() => {
     const t = q.toLowerCase();
-    return (rows || []).filter((r) => inScope(r) && (filter === 'all' || (filter === 'pending' ? PENDING.includes(rstate(r)) : rstate(r) === filter)) && (scope === 'all' || scopeOf(r) === scope)
+    return (rows || []).filter((r) => inScope(r) && (filter === 'all' || (filter === 'pending' ? PENDING.includes(rstate(r)) || linkedTodo(r) : rstate(r) === filter)) && (scope === 'all' || scopeOf(r) === scope)
       && (!t || [r.extracted_item, r.original_text, r.vendor, r.file, r.activity_label, r.ghg?.subcategory_label, r.ghg?.category_label].join(' ').toLowerCase().includes(t)));
-  }, [rows, inScope, filter, scope, q]);
-  const kids = useMemo(() => { const k = {}; (rows || []).filter((r) => r.derived).forEach((r) => { (k[r.parent_id] = k[r.parent_id] || []).push(r); }); return k; }, [rows]);
+  }, [rows, inScope, linkedTodo, filter, scope, q]);
   const pages = Math.max(1, Math.ceil(parents.length / PER));
   const slice = parents.slice(Math.min(page, pages - 1) * PER, (Math.min(page, pages - 1) + 1) * PER);
 
@@ -205,12 +206,15 @@ export const ReviewTab = ({ api, meta, goUpload }) => {
         <td className="min-w-[200px] max-w-[260px] p-2"><div className="flex flex-wrap items-center gap-1"><span className={`rounded-full border px-2 py-0.5 text-xs font-medium ${STATUS_CLASS[st]}`} title={(r.trust?.reasons || []).join('\n')} data-testid={`ocr-status-${r.row_id}`}>{STATUS_LABEL[st] || st}</span>{!child && answerUi(r)}{r.review?.saved && <span className="rounded-full border border-emerald-300 bg-emerald-600 px-2 py-0.5 text-xs text-white" data-testid={`ocr-saved-${r.row_id}`}>Saved</span>}{r.review?.edited && <span className="text-[10px] text-stone-500">edited</span>}</div>
           {!child && !r.decision?.question && ['input', 'check', 'unreadable'].includes(st) && (r.state?.state === 'couldnt_read' || r.state?.state === 'failed' ? r.state.reason : r.trust?.reasons?.[0]) && <div className="mt-1 text-xs text-stone-600" data-testid={`ocr-need-${r.row_id}`}>{r.state?.state === 'couldnt_read' || r.state?.state === 'failed' ? r.state.reason : r.trust.reasons[0]}</div>}
           {!r.facility?.id && !child && <div className="text-xs text-amber-700">Facility not set</div>}
+          {!child && linkedTodo(r) && <div className="mt-1 text-xs font-medium text-amber-700" data-testid={`ocr-linked-todo-${r.row_id}`}>A linked line below still needs a factor - approve or reject it</div>}
           {child && !r.review?.saved && ['input', 'check'].includes(st) && <div className="mt-1 text-xs text-amber-700" data-testid={`ocr-linked-needs-${r.row_id}`}>Not added yet. <button type="button" className="font-semibold underline" onClick={() => setDlg({ type: 'factor', row: r })} data-testid={`ocr-linked-choose-factor-${r.row_id}`}>Choose factor</button> to add it.</div>}
           {r.review?.save_error && !r.review?.saved && <div className="mt-1 rounded border border-rose-200 bg-rose-50 p-1.5 text-xs text-rose-800" data-testid={`ocr-save-error-${r.row_id}`}>{r.review.save_error}{/factor/i.test(r.review.save_error) && <button type="button" className="ml-1 font-semibold underline" onClick={() => setDlg({ type: 'factor', row: r })}>Choose factor</button>}</div>}
           <ul className="mt-1 space-y-0.5 text-xs">{checks.map((c) => <li key={c.message} className={c.level === 'error' ? 'text-rose-700' : 'text-amber-700'}>{c.message}</li>)}</ul></td>
         <td className="p-2"><div className="flex gap-1">
-          {child && !r.review?.saved && !['input', 'check', 'unreadable', 'approved', 'rejected'].includes(st) && rows.find((x) => x.row_id === r.parent_id)?.review?.saved && (
-            <button type="button" className="rounded p-1 text-emerald-700 hover:bg-emerald-50" title="Add this line" onClick={() => askReview([r.row_id], 'approved')} data-testid={`ocr-approve-linked-${r.row_id}`}><Check className="h-4 w-4" /></button>)}
+          {child && !r.review?.saved && <>
+            {st !== 'approved' && r.calc?.formula_id && <button type="button" className="rounded p-1 text-emerald-700 hover:bg-emerald-50" title="Approve this linked line" onClick={() => askReview([r.row_id], 'approved')} data-testid={`ocr-approve-linked-${r.row_id}`}><Check className="h-4 w-4" /></button>}
+            {st !== 'rejected' && <button type="button" className="rounded p-1 text-rose-600 hover:bg-rose-50" title="Reject this linked line" onClick={() => askReview([r.row_id], 'rejected')} data-testid={`ocr-reject-linked-${r.row_id}`}><X className="h-4 w-4" /></button>}
+            <button type="button" className="rounded p-1 hover:bg-stone-100" title="Edit this linked line (factor, quantity, unit)" onClick={() => setDlg({ type: 'factor', row: r })} data-testid={`ocr-edit-linked-${r.row_id}`}><Pencil className="h-4 w-4" /></button></>}
           {!child && !r.review?.saved && <>
             {st !== 'approved' && <button type="button" className="rounded p-1 text-emerald-700 hover:bg-emerald-50" title="Approve" onClick={() => askReview([r.row_id], 'approved')} data-testid={`ocr-approve-${r.row_id}`}><Check className="h-4 w-4" /></button>}
             {st !== 'rejected' && <button type="button" className="rounded p-1 text-rose-600 hover:bg-rose-50" title="Reject" onClick={() => askReview([r.row_id], 'rejected')} data-testid={`ocr-reject-${r.row_id}`}><X className="h-4 w-4" /></button>}

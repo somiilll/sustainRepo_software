@@ -29,7 +29,7 @@ from . import energy_preview, factor_inputs, factor_source, store  # noqa: F401 
 from extractor_core import audit, facilities as fac_mod, llm, normalise, plausibility, usage  # noqa: E402
 from extractor_core.config import load  # noqa: E402
 from extractor_core.decider.factors import FactorIndex, slim  # noqa: E402
-from extractor_core.export import approval_blockers, optional_unresolved  # noqa: E402
+from extractor_core.export import approval_blockers, optional_unresolved, with_linked  # noqa: E402
 from extractor_core.group import memory_keys  # noqa: E402
 from extractor_core.normalise import DOC_EXT, SHEET_EXT  # noqa: E402
 from extractor_core import rowstate  # noqa: E402
@@ -107,8 +107,12 @@ def _ensure_trial(org: str) -> None:
 # ------------------------------------------------------------------ job storage
 def _review_counts(rows: list[dict]) -> dict:
     c: dict[str, int] = {}
+    state = {r["row_id"]: (r.get("review") or {}).get("state") for r in rows}
     for r in rows:
         if r.get("derived"):
+            rv = r.get("review") or {}      # an unfinished linked line of an approved main line is still a to-do
+            if state.get(r.get("parent_id")) == "approved" and not rv.get("saved") and rv.get("state") != "rejected" and not (r.get("calc") or {}).get("formula_id"):
+                c["input"] = c.get("input", 0) + 1
             continue
         k = (r.get("review") or {}).get("state", r.get("review_status"))
         if k not in ("approved", "rejected"):
@@ -655,7 +659,7 @@ def _apply_review(org: str, job_id: str, a: ReviewAction, user: dict):
     job = _read_job(org, job_id)
     who = _actor(user)
     ids = set(a.row_ids)
-    ids |= {r["row_id"] for r in job["rows"] if r.get("parent_id") in ids}
+    ids = with_linked(job["rows"], ids, a.state)
     n, blocked, locked, not_added = 0, [], [], []
     if a.state in ("rejected", "reset"):
         saved_ids = {r["row_id"] for r in job["rows"] if (r.get("review") or {}).get("saved")}

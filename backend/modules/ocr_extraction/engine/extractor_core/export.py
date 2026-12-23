@@ -39,6 +39,13 @@ def to_record(row: dict) -> dict:
     }
 
 
+def with_linked(rows: list[dict], ids: set[str], state: str) -> set[str]:
+    """`ids` plus their linked lines, except a linked line already decided the opposite way (rejected stays out of an approval,
+    approved stays out of a rejection), so a decision made on the linked line itself is never overruled from its main line."""
+    keep = "rejected" if state == "approved" else "approved"
+    return set(ids) | {r["row_id"] for r in rows if r.get("parent_id") in ids and (r.get("review") or {}).get("state") != keep}
+
+
 def optional_unresolved(rows: list[dict], ids: set[str]) -> set[str]:
     """Linked (added-automatically) lines that only lack a calculation. They are left out when their main line is approved
     instead of blocking it, and can be completed and added later."""

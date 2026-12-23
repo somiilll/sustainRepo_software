@@ -30,3 +30,20 @@ def test_linked_line_without_facility_or_period_still_blocks():
     r = rows()
     r[1]["reporting_period"] = None
     assert approval_blockers(r, {"r0", "r1"}) == {"r0", "r1"} and optional_unresolved(r, {"r0", "r1"}) == set()
+
+
+def linked(state_of_child):
+    return [{"row_id": "p", "review": {}}, {"row_id": "c", "parent_id": "p", "derived": True, "review": {"state": state_of_child}}]
+
+
+def test_approving_the_main_line_leaves_a_rejected_linked_line_out():
+    from extractor_core.export import with_linked
+    assert with_linked(linked("rejected"), {"p"}, "approved") == {"p"}
+    assert with_linked(linked(None), {"p"}, "approved") == {"p", "c"}
+
+
+def test_rejecting_the_main_line_leaves_an_approved_linked_line_alone():
+    from extractor_core.export import with_linked
+    assert with_linked(linked("approved"), {"p"}, "rejected") == {"p"}
+    assert with_linked(linked(None), {"p"}, "rejected") == {"p", "c"}
+    assert with_linked(linked("approved"), {"p", "c"}, "rejected") == {"p", "c"}
