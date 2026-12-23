@@ -28,6 +28,7 @@ from . import plausibility
 from .facilities import apply_choice, resolve as resolve_facility
 from .periods import fy_start_year
 from .units import detect_decimal_comma, to_canonical
+from . import fuelfit
 from .validate import doc_key, finish, resolve_period, row_checks
 
 UNREADABLE_KEY = "__unreadable__"
@@ -245,6 +246,10 @@ class Engine:
             named = load().factor_name_list(ghg.get("subcategory"), (calc or {}).get("ef_method"))
             if named:
                 r["ghg"] = {**ghg, "subcategory_label": named[0]}
+            if ghg.get("scope") == "scope_1" and not derived and activity_id:
+                idx = self.classifier._index()
+                if idx:
+                    fuelfit.apply(r, idx.fuel_entry(r["ghg"].get("subcategory_label"), ghg.get("category_label")))
             r["checks"] = row_checks(r, item)
             return finish(r, item)
 

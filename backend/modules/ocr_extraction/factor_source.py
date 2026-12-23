@@ -41,7 +41,7 @@ def _build() -> FactorIndex:
         if k not in best or _rank(e) < _rank(best[k]):
             best[k] = e
     for d in db.fuel_database.find({"scope": {"$in": list(FUEL_CATEGORIES)}, "is_active": {"$ne": False}},
-                                   {"_id": 0, "id": 1, "fuel_name": 1, "scope": 1, "category": 1, "categories": 1, "allowed_units": 1, "region": 1, "year_applicable": 1, "density": 1}):
+                                   {"_id": 0, "id": 1, "fuel_name": 1, "scope": 1, "category": 1, "categories": 1, "allowed_units": 1, "region": 1, "year_applicable": 1, "density": 1, "calorific_value": 1, "calorific_value_unit": 1}):
         scope = d["scope"]
         for cat in set(d.get("categories") or [d.get("category")]) & set(FUEL_CATEGORIES[scope]):
             cid = cat_id.get((scope, cat.lower()))
@@ -49,7 +49,8 @@ def _build() -> FactorIndex:
                 continue
             e = {"collection": "fuel_database", "id": d["id"], "name": d["fuel_name"], "scope": scope, "category": cat, "category_id": cid,
                  "method": "activity", "allowed_units": d.get("allowed_units") or [], "activity_type": None,
-                 "region": d.get("region"), "year": d.get("year_applicable"), "density": d.get("density")}
+                 "region": d.get("region"), "year": d.get("year_applicable"), "density": d.get("density"),
+                 "calorific_value": d.get("calorific_value"), "calorific_value_unit": d.get("calorific_value_unit")}
             k = (e["name"].lower(), scope, cat, "activity")
             if k not in best or _rank(e) < _rank(best[k]):
                 best[k] = e

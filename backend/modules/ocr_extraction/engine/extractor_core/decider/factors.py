@@ -145,6 +145,13 @@ class FactorIndex:
             elif e["scope"] == "scope1":
                 self.fuel.setdefault((e["name"].lower(), "activity"), {})[e["category"]] = Rec(e)
 
+    def fuel_entry(self, name: str | None, category: str | None) -> dict | None:
+        """The fuel factor of this name (and category, 'C1 - ' prefix ignored) the main line is saved against."""
+        by = self.fuel.get(((name or "").lower(), "activity")) or {}
+        cat = re.sub(r"^C\d+ - ", "", category or "").strip().lower()
+        hit = next((r for c, r in by.items() if c.lower() == cat), None) or (next(iter(by.values())) if len(by) == 1 else None)
+        return hit.entry if hit else None
+
     def candidates(self, item: dict, domain: str) -> list[dict]:
         """Every factor an item of this domain could use and that its data can feed (spend needs an amount, a physical factor needs a quantity)."""
         prefs = DOMAIN_CATS.get(domain)
