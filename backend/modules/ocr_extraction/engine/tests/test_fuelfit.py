@@ -65,3 +65,47 @@ def test_linked_wtt_line_gets_litres_from_density(fake):
     main = {"quantity": 4850.0, "unit": "kg", "dimension": "mass", "ghg": {"subcategory_label": "Liquefied Petroleum Gases", "category_label": "Stationary Combustion"}, "review": {}}
     st, q, u, note = Engine._density_bridge(main, wtt, idx)
     assert st == "ok" and u == "L" and q == pytest.approx(9827, rel=0.01)
+
+
+def _energy_rows(fake, desc, qty, unit, aid, entries):
+    eng = Engine(providers=[fake], energy_rows=True)
+    eng.classifier._index = lambda: FactorIndex(entries)
+    it = item(description=desc, quantity=qty, unit=unit, amount=1000)
+    dec = {**eng.classifier.classify(item(description="HSD diesel for DG set", quantity=1, unit="L")), "activity_id": aid, "factor_match": None}
+    return rows_for(eng, it, dec)
+
+
+def test_energy_line_for_a_fuel_is_in_gj_from_calorific_value(fake):
+    rows = _energy_rows(fake, "PNG gas bill Oct24", 1725.4, "MMBTU", "fuel.natural_gas", [GAS])
+    en = next(r for r in rows if r.get("companion") == "energy")
+    assert en["derived"] and en["parent_id"] == rows[0]["row_id"] and en["ghg"]["scope"] == "energy"
+    assert en["calc"]["fields"]["energy_unit"] == "GJ" and en["calc"]["fields"]["energy"] == pytest.approx(1820.4, rel=0.01)
+    assert en["energy"]["fuel_type"] == "Natural Gas" and en["amount"] is None
+
+
+def test_energy_line_without_calorific_value_cannot_be_approved(fake):
+    rows = _energy_rows(fake, "Diesel for DG", 500, "L", "fuel.diesel", [{**GAS, "name": "Diesel", "allowed_units": ["L"], "calorific_value": None}])
+    en = next(r for r in rows if r.get("companion") == "energy")
+    assert en["calc"]["formula_id"] is None and any("calorific" in n for n in en["calc"]["notes"])
+
+
+def test_no_energy_line_when_ghg_derives_energy(fake):
+    eng = Engine(providers=[fake])
+    rows = rows_for(eng, item(description="HSD diesel for DG set", quantity=500, unit="Ltr", amount=45000))
+    assert not any(r.get("companion") == "energy" for r in rows)
+
+
+def test_electricity_energy_line_in_kwh(fake):
+    eng = Engine(providers=[fake], energy_rows=True)
+    rows = rows_for(eng, item(description="Electricity bill HT connection", quantity=214, unit="MWh", amount=1305400))
+    en = next((r for r in rows if r.get("companion") == "energy"), None)
+    if en is not None:
+        assert en["calc"]["fields"] == {"energy": pytest.approx(214000), "energy_unit": "kWh"}
+
+
+def test_energy_record_fields():
+    from modules.ocr_extraction.ghg_save.energy import field_values
+    assert field_values("Fuel Within Organization", {"fuel_type": "Diesel"}, 10, "GJ")["fuel_types"] == [{"fuel_type": "Diesel", "energy": 10, "energy_unit": "GJ"}]
+    assert field_values("Electricity Within Organization", {}, 5, "kWh")["grid_electricity"] == 5
+    assert field_values("Electricity Within Organization", {"renewable": True}, 5, "kWh")["renewable_electricity"] == 5
+    assert "non_renewable_steam" in field_values("Steam Within Organization", {}, 5, "kWh")

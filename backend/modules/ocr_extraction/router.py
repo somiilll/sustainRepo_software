@@ -96,8 +96,16 @@ def _org_context(org: str) -> dict:
             "overview": o.get("general_description"), "process": o.get("process_description"), "facilities": facs}
 
 
+def _energy_rows_wanted(org: str) -> bool:
+    """OCR adds its own Energy lines only for orgs that do not derive Energy from GHG records."""
+    from modules.entitlements.service import normalize_entitlement_config
+    cfg = normalize_entitlement_config((DB.organization_config.find_one({"organization_id": org}, {"_id": 0, "entitlements": 1}) or {}).get("entitlements"))
+    energy = cfg["environment"]["energy"]
+    return bool(energy.get("enabled", True)) and not energy.get("import_from_ghg", True)
+
+
 def _engine(org: str, facilities: list[dict] | None = None) -> Engine:
-    return Engine(MEMORY, org=org, org_context=_org_context(org), facilities=facilities if facilities is not None else _facilities(org), use_ai=True, factors=factor_source.get_index, factor_inputs=factor_inputs.required_inputs)
+    return Engine(MEMORY, org=org, energy_rows=_energy_rows_wanted(org), org_context=_org_context(org), facilities=facilities if facilities is not None else _facilities(org), use_ai=True, factors=factor_source.get_index, factor_inputs=factor_inputs.required_inputs)
 
 
 def _ensure_trial(org: str) -> None:
@@ -955,7 +963,7 @@ def memory_clear(user: dict = Depends(get_current_user)):
 
 
 # ------------------------------------------------------------------ save to GHG records
-from .ghg_save import saver, water  # noqa: E402
+from .ghg_save import energy as energy_save, saver, water  # noqa: E402
 
 
 def _raw_rec(row: dict) -> dict:
@@ -1118,6 +1126,8 @@ async def _save_rows(org: str, user: dict, job_id: str, job: dict, only: set | N
         try:
             if rec["scope"] == "water":
                 ids = await water.save_water_record(mongo_db, org, user, rec, fkey, cache)
+            elif rec["scope"] == "energy":
+                ids = await energy_save.save_energy_record(mongo_db, org, user, rec, fkey, cache)
             else:
                 ids = await saver.save_ghg_record(mongo_db, org, user, rec, rv.get("factor"), fkey, cache)
             row["review"] = {**rv, "saved": {"record_ids": ids, "at": time.time(), "by": _actor(user)}}

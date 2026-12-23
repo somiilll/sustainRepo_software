@@ -22,7 +22,7 @@ def to_record(row: dict) -> dict:
         "scope": g.get("scope"), "category": g.get("category"), "subcategory": g.get("subcategory"),
         "scope_label": g.get("scope_label"), "category_label": g.get("category_label"), "subcategory_label": g.get("subcategory_label"),
         "category_id": g.get("category_id"), "subcategory_id": g.get("subcategory_id"),
-        "modules": row.get("modules", []),
+        "modules": row.get("modules", []), "energy": row.get("energy"),
         "activity_id": row.get("activity_id"),
         "formula_id": c.get("formula_id"), "emergent_formula_id": c.get("emergent_formula_id"),
         "ef_method": c.get("ef_method"),

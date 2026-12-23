@@ -1565,3 +1565,7 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 
 ## OCR fuel unit fit (latest)
 - Fuel lines (Scope 1) are now converted into a unit their factor accepts (energy->mass via calorific value, mass<->volume via density); otherwise Needs input. Module: engine/extractor_core/fuelfit.py. Tests: engine/tests/test_fuelfit.py (183 pass). Browser verification pending.
+
+## OCR -> Energy lines when GHG-to-Energy mapping is OFF
+- Engine adds a linked "Energy" line (engine/extractor_core/energyrow.py) per Scope 1/2 energy line: fuels in GJ (qty x calorific value), electricity/heat/steam/cooling in kWh. Saved independently to Environment > Energy (ghg_save/energy.py). Edit is hidden on Energy lines; approve/reject works like other linked lines.
+- Tests: engine/tests/test_fuelfit.py (190 pass); direct save verified on local DB. Browser flow not yet verified.

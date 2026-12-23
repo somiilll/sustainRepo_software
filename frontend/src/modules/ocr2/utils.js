@@ -11,8 +11,8 @@ export const STATUS_CLASS = {
   rejected: 'bg-stone-100 text-stone-500 border-stone-200',
 };
 export const STATUS_BAR = { approved: '#059669', ready: '#4ade80', check: '#f59e0b', input: '#f43f5e', unreadable: '#78716c', rejected: '#a8a29e' };
-export const SCOPE_LABEL = { scope_1: 'Scope 1', scope_2: 'Scope 2', scope_3: 'Scope 3', biogenic: 'Biogenic', water: 'Water', waste: 'Waste', none: 'Other' };
-export const SCOPE_COLOR = { scope_1: '#10b981', scope_2: '#3b82f6', scope_3: '#8b5cf6', biogenic: '#f59e0b', water: '#0ea5e9', waste: '#a16207', none: '#94a3b8' };
+export const SCOPE_LABEL = { scope_1: 'Scope 1', scope_2: 'Scope 2', scope_3: 'Scope 3', biogenic: 'Biogenic', water: 'Water', waste: 'Waste', energy: 'Energy', none: 'Other' };
+export const SCOPE_COLOR = { scope_1: '#10b981', scope_2: '#3b82f6', scope_3: '#8b5cf6', biogenic: '#f59e0b', water: '#0ea5e9', waste: '#a16207', energy: '#f97316', none: '#94a3b8' };
 export const SOURCE_LABEL = { memory: 'Remembered', user: 'You', rules: 'Rules', jev: 'Jev', openai_decisions: 'OpenAI', claude: 'Claude', 'rules+jev': 'Rules + Jev', 'rules+claude': 'Rules + Claude', 'rules+openai_decisions': 'Rules + OpenAI' };
 export const TRUST_CLASS = { high: 'bg-emerald-50 text-emerald-700 border-emerald-200', check: 'bg-amber-50 text-amber-800 border-amber-200', needs_you: 'bg-rose-50 text-rose-700 border-rose-200' };
 export const PENDING = ['input', 'check', 'unreadable', 'ready'];

@@ -28,7 +28,7 @@ from . import plausibility
 from .facilities import apply_choice, resolve as resolve_facility
 from .periods import fy_start_year
 from .units import detect_decimal_comma, to_canonical
-from . import fuelfit
+from . import energyrow, fuelfit
 from .validate import doc_key, finish, resolve_period, row_checks
 
 UNREADABLE_KEY = "__unreadable__"
@@ -46,7 +46,7 @@ class OutOfCredits(Exception):
 
 class Engine:
     def __init__(self, memory=None, org: str = "default", org_context: dict | None = None,
-                 facilities: list[dict] | None = None, use_ai: bool = True, providers=None, reference_date=None, factors=None, factor_inputs=None):
+                 facilities: list[dict] | None = None, use_ai: bool = True, providers=None, reference_date=None, factors=None, factor_inputs=None, energy_rows: bool = False):
         self.memory, self.org = memory, org
         self.reference_date = reference_date          # "today" for date checks; tests pin it
         self.org_context = org_context or {}
@@ -54,6 +54,7 @@ class Engine:
         self.use_ai = use_ai
         self.classifier = Classifier(memory, org, self.org_context, use_ai=use_ai, providers=providers, factors=factors)
         self.factor_inputs = factor_inputs
+        self.energy_rows = energy_rows
         self._alias_of = (lambda name: memory.get_facility_alias(org, name)) if memory is not None else None
 
     # ------------------------------------------------------------------ ingest
@@ -212,6 +213,17 @@ class Engine:
 
     # ------------------------------------------------------------------ rows
     def rows_for_item(self, item: dict, decision: dict) -> list[dict]:
+        rows = self._rows_core(item, decision)
+        if self.energy_rows:
+            idx = self.classifier._index()
+            for main in [r for r in rows if not r.get("derived")]:
+                er = energyrow.build(main, item, idx)
+                if er:
+                    er["checks"] = row_checks(er, item)
+                    rows.append(finish(er, item))
+        return rows
+
+    def _rows_core(self, item: dict, decision: dict) -> list[dict]:
         tax = load().taxonomy
         aid = decision.get("activity_id")
         if decision.get("factor_match"):
