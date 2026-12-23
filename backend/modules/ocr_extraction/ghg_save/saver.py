@@ -247,6 +247,7 @@ async def save_ghg_record(db, org: str, user: dict, rec: dict, chosen: dict | No
             record_source=rec.get("invoice_number") or "",
             notes="\n".join(x for x in (f"Vendor: {rec['vendor']}" if rec.get("vendor") else "", f"Item: {rec.get('description') or ''}") if x),
             upload_source="ocr_upload", ocr_line_item_id=rec["row_id"],
+            exclude_from_energy=bool(rec.get("exclude_from_energy")),
         )
         emission = await create_emission_record(payload, user)
         data = emission.model_dump() if hasattr(emission, "model_dump") else emission

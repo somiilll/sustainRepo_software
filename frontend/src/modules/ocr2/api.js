@@ -39,6 +39,8 @@ export const makeOcrApi = (headers) => {
     factorOptions: (id, rowId, params) => get(`/jobs/${id}/rows/${encodeURIComponent(rowId)}/factor-options`, { params }),
     factorPrefill: (id, rowId, params) => get(`/jobs/${id}/rows/${encodeURIComponent(rowId)}/factor-prefill`, { params }),
     formConfig: (categoryId, scope) => axios.get(`${process.env.REACT_APP_BACKEND_URL}/api/calc-engine/form-config/${categoryId}`, { headers, params: { scope } }).then((r) => r.data),
+    energyPreview: (id) => get(`/jobs/${id}/energy-preview`),
+    energyChoice: (id, row_ids, include) => send('post', `/jobs/${id}/energy-choice`, { row_ids, include }),
     saveToGhg: (id, row_ids, pending_only = false) => send('post', `/jobs/${id}/save`, { row_ids, pending_only }),
     memory: () => get('/memory'),
     memoryFactors: (q) => get(`/memory/factors?q=${encodeURIComponent(q)}`),

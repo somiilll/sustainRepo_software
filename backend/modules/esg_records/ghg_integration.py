@@ -527,7 +527,7 @@ class GHGIntegrationService:
         
         # Query emission_records by facility_id
         emissions = await self.db.emission_records.find(
-            {"facility_id": {"$in": org_facility_ids}, **eligible_ghg_record_filter()},
+            {"facility_id": {"$in": org_facility_ids}, "exclude_from_energy": {"$ne": True}, **eligible_ghg_record_filter()},
             {"_id": 0}
         ).to_list(100000)
         

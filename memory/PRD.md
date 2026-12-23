@@ -1541,3 +1541,8 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 - Org Entitlements → Environment → Energy: "Import energy from GHG" (`environment.energy.import_from_ghg`, default true).
 - Off: `get_energy_from_ghg` returns nothing, sync deletes the org's `ghg_derived` Energy records (BRSR/GRI/KPIs then use manual Energy entries only); saving the entitlements runs the sync immediately. On: rows are recreated.
 - Tested at service level on local DB (22 rows deleted then restored); UI toggle not browser-tested.
+
+## 2026-12 OCR Review: Energy preview + "Include in Energy"
+- GET /api/ocr-invoice/jobs/{id}/energy-preview (per Scope 1/2 row: kind, GJ, manual_exists) and POST /jobs/{id}/energy-choice; choice stored as review.include_energy and written to the GHG record as `exclude_from_energy` on save; GHG→Energy sync skips flagged records.
+- Review table shows the checkbox + amount + manual-energy double-count warning (not browser-tested).
+- Note: OCR save already runs the Energy sync via create_emission_record (earlier claim that it did not was wrong).
