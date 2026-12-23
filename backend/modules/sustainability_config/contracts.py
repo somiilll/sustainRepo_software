@@ -247,6 +247,10 @@ class MonthlyEntryEntitlement(BaseModel):
     monthly_rows_allowed: Optional[int] = Field(default=None, ge=1)
 
 
+class EnergyEntitlement(MonthlyEntryEntitlement):
+    import_from_ghg: bool = True
+
+
 class GhgEntitlement(MonthlyEntryEntitlement):
     coverage: Literal["scope_1_2", "scope_3", "scope_1_2_3"] = "scope_1_2_3"
 
@@ -254,7 +258,7 @@ class GhgEntitlement(MonthlyEntryEntitlement):
 class EnvironmentEntitlement(BaseModel):
     model_config = ConfigDict(extra="forbid")
     ghg: GhgEntitlement = Field(default_factory=GhgEntitlement)
-    energy: MonthlyEntryEntitlement = Field(default_factory=MonthlyEntryEntitlement)
+    energy: EnergyEntitlement = Field(default_factory=EnergyEntitlement)
     water: MonthlyEntryEntitlement = Field(default_factory=MonthlyEntryEntitlement)
     waste: MonthlyEntryEntitlement = Field(default_factory=MonthlyEntryEntitlement)
     biodiversity: MonthlyEntryEntitlement = Field(default_factory=MonthlyEntryEntitlement)

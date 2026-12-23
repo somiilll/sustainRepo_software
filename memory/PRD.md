@@ -1536,3 +1536,8 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 - Value-chain XLSX export neutralises formula-leading cells.
 - Dependencies: axios >=1.22, zod 4.6.x, react-router-dom 7.18.8. Remaining yarn-audit criticals are build-tool only (react-scripts/craco), not shipped.
 - Supplier flows use platform login (no external tokens). Open P3: public /api/value-chain/verify/{code} loops all tenants; dompurify (via jspdf) 3.4.12 needs a resolutions pin >=3.5.0.
+
+## 2026-12 Per-org GHG→Energy import switch
+- Org Entitlements → Environment → Energy: "Import energy from GHG" (`environment.energy.import_from_ghg`, default true).
+- Off: `get_energy_from_ghg` returns nothing, sync deletes the org's `ghg_derived` Energy records (BRSR/GRI/KPIs then use manual Energy entries only); saving the entitlements runs the sync immediately. On: rows are recreated.
+- Tested at service level on local DB (22 rows deleted then restored); UI toggle not browser-tested.
