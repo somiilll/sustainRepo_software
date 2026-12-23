@@ -177,7 +177,7 @@ export const ReviewTab = ({ api, meta, goUpload }) => {
   const energyEl = (r) => {
     const e = energy[r.row_id];
     if (!e || e.gj == null || r.parent_id) return null;
-    return <div className="mt-1 text-xs font-medium text-emerald-700" data-testid={`ocr-energy-${r.row_id}`}>{r.review?.saved ? 'Included in Energy' : 'Will be included in Energy'}</div>;
+    return <div className="mt-1 inline-block rounded border border-sky-200 bg-sky-50 px-1.5 py-0.5 text-xs font-medium text-sky-800" data-testid={`ocr-energy-${r.row_id}`}>{r.review?.saved ? 'Included in Energy' : 'Will be included in Energy'}</div>;
   };
 
   const rowEl = (r, child = false) => {
