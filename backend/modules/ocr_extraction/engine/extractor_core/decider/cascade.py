@@ -157,8 +157,30 @@ class Classifier:
                 "freight_direction": (a1["freight_direction"].choice, a1["freight_direction"].confidence),
                 "alternatives": [{"activity_id": k, "p": round(v, 3)} for k, v in alts]}
 
-    def pick_wtt(self, item: dict, fuel_label: str | None, candidates: list[dict]) -> tuple[dict | None, float]:
+    def wtt_same_fuel(self, idx, activity_id: str | None, main_name: str | None) -> list[dict]:
+        """The well-to-tank factors that are the same kind of fuel as the line, found by running the SAME rules over the factor names
+        (so 'Gas oil' and 'Diesel (100% mineral diesel)' both read as diesel, with no separate link table)."""
+        fuel = activity_id
+        if not fuel and main_name:
+            fuel = self._rules_activity(main_name)
+        if not fuel:
+            return []
+        return [e for e in idx.wtt_entries() if self._rules_activity(e["name"]) == fuel]
+
+    def _rules_activity(self, text: str) -> str | None:
+        cache = self.__dict__.setdefault("_rules_cache", {})
+        if text not in cache:
+            try:
+                r = rules.evaluate({"description": text})
+                cache[text] = r["activity_id"] if r.get("activity_id") and r.get("confidence", 0) >= 0.5 else None
+            except Exception:  # noqa: BLE001
+                cache[text] = None
+        return cache[text]
+
+    def pick_wtt(self, item: dict, fuel_label: str | None, candidates: list[dict], same_fuel: bool = False) -> tuple[dict | None, float]:
         """The well-to-tank factor of the fuel a line burns, chosen by the AI from a closed list (never invented). (entry, confidence)."""
+        if same_fuel and len(candidates) == 1:
+            return candidates[0], 0.95
         if not candidates or not self.use_ai:
             return None, 0.0
         state = build_state(item, self.org_context) + f"\nThe line burns: {fuel_label or 'a fuel'}"
@@ -179,7 +201,7 @@ class Classifier:
                 mass[fam(names[k])] = mass.get(fam(names[k]), 0.0) + v
         top = max(mass.values(), default=a.confidence)
         # near-duplicate variants split the probability, so judge the fuel (family) as well as the single factor
-        sure = pick and (a.confidence >= 0.4 or (fam(pick["name"]) in mass and mass[fam(pick["name"])] >= 0.6))
+        sure = pick and (same_fuel or a.confidence >= 0.4 or (fam(pick["name"]) in mass and mass[fam(pick["name"])] >= 0.6))
         return (pick, max(a.confidence, top)) if sure else (None, a.confidence)
 
     # ------------------------------------------------------------------ DB factor names first
