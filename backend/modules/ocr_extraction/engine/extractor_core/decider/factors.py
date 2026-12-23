@@ -477,10 +477,19 @@ def row_parts(fm: dict, item: dict, spec: list[dict] | None = None) -> dict:
     `spec` = the inputs the factor's formula declares as required (from the calculation engine's decision tree)."""
     from ..config import load
     sk = SCOPE_CODE[fm["scope"]]
-    qty, unit, dim = display_quantity(item)
     spend = fm["method"] == "spend"
+    pack_note = None
+    if not spend and fm.get("allowed_units"):
+        from ..packsize import apply as pack_apply
+        from ..units import normalize_unit
+        dims = {n["dimension"] for n in (normalize_unit(a) for a in fm["allowed_units"]) if n}
+        item, pack_note, pack_kind = pack_apply(item, dims or None)
+        pack_note = pack_note if pack_kind else None
+    qty, unit, dim = display_quantity(item)
     ef_method = "spend" if spend else "activity"
     notes, missing, fields, shown_q, shown_u = [], [], {}, qty, unit
+    info_notes = [pack_note] if pack_note and "pack size read" in pack_note else []
+    notes += [pack_note] if pack_note and not info_notes else []
     if spend:
         if item.get("amount") is not None:
             fields = {"spent_value": item.get("spend_amount") or item["amount"], "spent_value_unit": item.get("currency") or load().policy["currency_default"]}
@@ -507,7 +516,7 @@ def row_parts(fm: dict, item: dict, spec: list[dict] | None = None) -> dict:
            "category_label": fm["category"], "subcategory_label": fm["name"], "category_id": fm["category_id"], "subcategory_id": fm["id"]}
     required = [i["variable"] for i in spec] if spec and not spend else None
     calc = {"formula_id": "reviewer_selection" if fields else None, "formula_label": "Matched to the emission factor name - calculated when saved",
-            "ef_method": ef_method, "fields": fields, "missing": missing, "notes": notes, "info": [],
+            "ef_method": ef_method, "fields": fields, "missing": missing, "notes": notes, "info": info_notes,
             "status": "ok" if fields else "incomplete", "emergent_formula_id": None, "required_inputs": required}
     ref = {"collection": fm["collection"], "id": fm["id"]}
     review = {"factor": ref, "override": {"scope": fm["scope"], "category_id": fm["category_id"], "ef_method": ef_method, "factor": ref, "dynamic": None}}

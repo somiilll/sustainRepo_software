@@ -223,7 +223,7 @@ class Engine:
         fac = resolve_facility(item, self.facilities, self._alias_of)
         per = resolve_period(item)
         if aid:
-            conv, _ = capacity_conversion(tax.get(aid), item)
+            conv, _, _ = capacity_conversion(tax.get(aid), item)
             if conv is not item:              # show the converted quantity (22.5 kg CO2); raw_quantity keeps the printed one
                 qty, unit, dim = display_quantity(conv)
 

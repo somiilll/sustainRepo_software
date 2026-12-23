@@ -1547,3 +1547,7 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 - Review table shows the checkbox + amount + manual-energy double-count warning (not browser-tested).
 - Note: OCR save already runs the Energy sync via create_emission_record (earlier claim that it did not was wrong).
 - Update: checkbox/exclude flag removed. Review's Line Item column shows "Will be included in Energy" (fuel CV resolved from the same fuel factor the save uses); hidden when org's GHG→Energy import is off or no energy can be computed.
+
+## 2026-12 OCR pack-size conversion
+- extractor_core/packsize.py: count of packs (Number, container, cylinder, drum, barrel, bag, bottle ...) x ONE size in the description (kg/L/m3/kWh...) -> physical quantity, only when the activity/factor cannot take a count; ambiguous or missing size gives a clear note. Wired into fields.capacity_conversion (taxonomy path) and decider/factors.row_parts (matched-factor path). Tests: engine/tests/test_packsize.py (150 engine tests pass).
+- Not built: "size per unit" field in Edit, org-memory of confirmed sizes (not needed: the size is re-read from the description each time).
