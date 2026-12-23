@@ -174,28 +174,10 @@ export const ReviewTab = ({ api, meta, goUpload }) => {
     );
   };
 
-  const setInclude = async (r, include) => {
-    try {
-      await api.energyChoice(r._job, [r._rid], include);
-      setRows((list) => list.map((x) => (x.row_id === r.row_id ? { ...x, review: { ...(x.review || {}), include_energy: include } } : x)));
-    } catch (e) { toast.error(errText(e, 'Could not change the Energy choice')); }
-  };
-
   const energyEl = (r) => {
     const e = energy[r.row_id];
-    if (!e || r.parent_id) return null;
-    const off = r.review?.include_energy === false;
-    const amount = e.gj != null ? `about ${fmtN(e.gj)} GJ` : e.note;
-    if (r.review?.saved) return <div className="mt-1 text-xs text-stone-500" data-testid={`ocr-energy-saved-${r.row_id}`}>{off ? 'Not added to Energy' : `Energy: ${e.gj != null ? `added ${amount}` : e.note}`}</div>;
-    return (
-      <div className="mt-2 rounded border border-stone-200 bg-stone-50 p-1.5 text-xs" data-testid={`ocr-energy-${r.row_id}`}>
-        <label className="flex cursor-pointer items-start gap-1.5">
-          <input type="checkbox" className="mt-0.5" checked={!off} disabled={e.gj == null} onChange={(ev) => setInclude(r, ev.target.checked)} data-testid={`ocr-energy-include-${r.row_id}`} />
-          <span><span className="font-medium text-stone-800">Include in Energy</span> <span className="text-stone-500">({e.kind.toLowerCase()}: {amount})</span></span>
-        </label>
-        {e.manual_exists && !off && <div className="mt-1 text-amber-700" data-testid={`ocr-energy-manual-warning-${r.row_id}`}>Energy for this facility and month was already entered by hand. Including this may count it twice.</div>}
-      </div>
-    );
+    if (!e || e.gj == null || r.parent_id) return null;
+    return <div className="mt-1 text-xs font-medium text-emerald-700" data-testid={`ocr-energy-${r.row_id}`}>{r.review?.saved ? 'Included in Energy' : 'Will be included in Energy'}</div>;
   };
 
   const rowEl = (r, child = false) => {
@@ -210,13 +192,12 @@ export const ReviewTab = ({ api, meta, goUpload }) => {
           <div>{child && <CornerDownRight className="mr-1 inline h-3.5 w-3.5 text-stone-400" />}<span className="font-medium text-stone-900">{r.extracted_item}</span>
             {child ? <div className="inline-block rounded border border-sky-200 bg-sky-50 px-1.5 py-0.5 text-xs font-medium text-sky-800" data-testid={`ocr-linked-${r.row_id}`}>Added automatically · linked to the line above</div> : <>
               {r.original_text && r.original_text !== r.extracted_item && <div className="text-xs italic text-stone-500">"{r.original_text.slice(0, 90)}"</div>}
-              <div className="text-xs text-stone-500" title={r.file}>{r.file}{where ? ` · ${where}` : ''}{r.vendor ? ` · ${r.vendor}` : ''}</div></>}</div></div></td>
+              <div className="text-xs text-stone-500" title={r.file}>{r.file}{where ? ` · ${where}` : ''}{r.vendor ? ` · ${r.vendor}` : ''}</div></>}{energyEl(r)}</div></div></td>
         <td className="p-2"><QtyCell r={r} /></td>
         <td className="min-w-[200px] p-2"><span className="rounded-full px-2 py-0.5 text-xs font-medium text-white" style={{ background: SCOPE_COLOR[sc] }}>{g.scope_label || SCOPE_LABEL[sc] || 'Unclassified'}</span>
           {r.calc?.ef_method === 'activity' && <span className="ml-1 rounded bg-indigo-100 px-1.5 py-0.5 text-[10px] text-indigo-800" title="Physical quantity multiplied by an average emission factor" data-testid={`ocr-method-tag-${r.row_id}`}>Average Data Based</span>}
           {r.calc?.ef_method === 'spend' && <span className="ml-1 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] text-amber-800" title="No physical quantity - calculated from the amount spent">Spend-based</span>}
           <div className="mt-1 text-xs text-stone-700">{(g.category_label || '').replace(/^C\d+ - /, '')}</div><div className="text-xs text-stone-500">{g.subcategory_label}</div>
-          {energyEl(r)}
         </td>
         <td className="min-w-[140px] p-2 text-sm">{r.facility?.id ? <div className="font-medium">{r.facility.name}</div> : <div className="font-medium text-amber-700">No facility</div>}
           <div className="text-xs text-stone-500">{r.reporting_period || 'No period'}{r.period?.allocation ? ` · split ${r.period.allocation.map((a) => `${a.period.slice(5)} ${Math.round(a.share * 100)}%`).join(' / ')}` : ''}</div></td>

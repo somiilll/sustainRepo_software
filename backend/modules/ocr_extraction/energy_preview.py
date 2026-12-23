@@ -31,18 +31,28 @@ def _mwh(value: float, unit: str) -> float:
     return value / 1000
 
 
-def _fuel_gj(row: dict, fuels: dict) -> tuple[float | None, str | None]:
+async def _fuel_gj(db, org: str, row: dict, chosen: dict | None) -> tuple[float | None, str | None]:
+    from extractor_core.export import to_record
+    from .ghg_save import saver
     fields = (row.get("calc") or {}).get("fields") or {}
     qty, unit = float(fields.get("qty") or 0), (fields.get("qty_unit") or "").lower()
-    fuel = fuels.get(_clean((row.get("ghg") or {}).get("subcategory_label")))
-    if qty <= 0 or not fuel or not fuel.get("cv"):
-        return None, "No calorific value for this fuel, so nothing will be added to Energy"
-    density = fuel.get("density") or 0.85
+    doc = None
+    try:
+        rec = to_record(row)
+        factor = await saver.resolve_factor(db, org, rec, await saver.resolve_category(db, rec), chosen)
+        if factor.get("collection") == "fuel_database":
+            doc = await db.fuel_database.find_one({"id": factor["id"]}, {"_id": 0, "calorific_value": 1, "calorific_value_unit": 1, "density": 1})
+    except Exception:  # noqa: BLE001
+        doc = None
+    if not doc or not doc.get("calorific_value") or qty <= 0:
+        return None, "No calorific value for this fuel"
+    cv = _cv_to_tj_per_kg(float(doc["calorific_value"]), (doc.get("calorific_value_unit") or "TJ/kg").lower())
+    density = float(doc["density"]) if doc.get("density") else 0.85
     kg = qty * 1000 if ("tonne" in unit or unit == "t") else qty * density if ("litre" in unit or unit == "l") else qty
-    return kg * fuel["cv"] * TJ_TO_GJ, None
+    return kg * cv * TJ_TO_GJ, None
 
 
-async def build(db, org: str, rows: list[dict]) -> dict:
+async def build(db, org: str, rows: list[dict], chosen_by_row: dict | None = None) -> dict:
     todo = [(r, _kind(r)) for r in rows if not r.get("derived") and (r.get("facility") or {}).get("id")]
     todo = [(r, k) for r, k in todo if k]
     if not todo:
@@ -50,12 +60,6 @@ async def build(db, org: str, rows: list[dict]) -> dict:
     fac_ids = list({r["facility"]["id"] for r, _ in todo})
     equity = {f["id"]: (f.get("equity_share_percentage") or 100) / 100
               async for f in db.facilities.find({"id": {"$in": fac_ids}, "organization_id": org}, {"_id": 0, "id": 1, "equity_share_percentage": 1})}
-    fuels = {}
-    if any(k == "Fuel" for _, k in todo):
-        async for f in db.fuel_database.find({}, {"_id": 0, "fuel_name": 1, "calorific_value": 1, "calorific_value_unit": 1, "density": 1}):
-            if f.get("fuel_name") and f.get("calorific_value"):
-                fuels[f["fuel_name"].strip().lower()] = {"cv": _cv_to_tj_per_kg(float(f["calorific_value"]), (f.get("calorific_value_unit") or "TJ/kg").lower()),
-                                                           "density": float(f["density"]) if f.get("density") else None}
     manual = {}
     async for m in db.environment_records.find({"org_id": org, "category": "Energy", "facility_id": {"$in": fac_ids}, "source_type": {"$ne": "ghg_derived"},
                                                 "is_current": {"$ne": False}}, {"_id": 0, "facility_id": 1, "subcategory": 1, "reporting_period": 1}):
@@ -65,7 +69,7 @@ async def build(db, org: str, rows: list[dict]) -> dict:
     for row, kind in todo:
         fields = (row.get("calc") or {}).get("fields") or {}
         if kind == "Fuel":
-            gj, note = _fuel_gj(row, fuels)
+            gj, note = await _fuel_gj(db, org, row, (chosen_by_row or {}).get(row["row_id"]))
         else:
             qty = float(fields.get("qty_energy") or 0)
             gj, note = (_mwh(qty, fields.get("qty_energy_unit") or "") * MWH_TO_GJ, None) if qty > 0 else (None, "No quantity to add to Energy")

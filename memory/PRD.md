@@ -1546,3 +1546,4 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 - GET /api/ocr-invoice/jobs/{id}/energy-preview (per Scope 1/2 row: kind, GJ, manual_exists) and POST /jobs/{id}/energy-choice; choice stored as review.include_energy and written to the GHG record as `exclude_from_energy` on save; GHG→Energy sync skips flagged records.
 - Review table shows the checkbox + amount + manual-energy double-count warning (not browser-tested).
 - Note: OCR save already runs the Energy sync via create_emission_record (earlier claim that it did not was wrong).
+- Update: checkbox/exclude flag removed. Review's Line Item column shows "Will be included in Energy" (fuel CV resolved from the same fuel factor the save uses); hidden when org's GHG→Energy import is off or no energy can be computed.

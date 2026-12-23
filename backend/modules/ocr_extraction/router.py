@@ -473,27 +473,11 @@ def get_source_rows(job_id: str, user: dict = Depends(get_current_user)):
 @router.get("/jobs/{job_id}/energy-preview")
 async def energy_preview_route(job_id: str, user: dict = Depends(get_current_user)):
     org = _org(user)
+    from modules.entitlements.service import ghg_energy_import_enabled
+    if not await ghg_energy_import_enabled(org):
+        return {}
     job = await asyncio.to_thread(_read_job, org, job_id)
-    return await energy_preview.build(mongo_db, org, job.get("rows", []))
-
-
-class EnergyChoice(BaseModel):
-    row_ids: list[str]
-    include: bool
-
-
-@router.post("/jobs/{job_id}/energy-choice")
-async def energy_choice(job_id: str, c: EnergyChoice, user: dict = Depends(get_current_user)):
-    org = _org(user)
-    job = await asyncio.to_thread(_read_job, org, job_id)
-    changed = 0
-    for r in job["rows"]:
-        if r["row_id"] in c.row_ids and not (r.get("review") or {}).get("saved"):
-            r["review"] = {**(r.get("review") or {}), "include_energy": c.include}
-            changed += 1
-    if changed:
-        await asyncio.to_thread(_save_job, org, job)
-    return {"ok": True, "changed": changed}
+    return await energy_preview.build(mongo_db, org, job.get("rows", []), (job.get("rows") and {r["row_id"]: (r.get("review") or {}).get("factor") for r in job["rows"]}) or {})
 
 
 @router.get("/jobs/{job_id}/rows")
@@ -1079,7 +1063,6 @@ async def _save_rows(org: str, user: dict, job_id: str, job: dict, only: set | N
         if time.time() - t0 > SAVE_BUDGET_S or (pending_only and rv.get("save_error")):
             continue
         rec = _raw_rec(row)
-        rec["exclude_from_energy"] = rv.get("include_energy") is False
         if rec["scope"] == "none" or not rec.get("scope"):
             failed.append({"row_id": row["row_id"], "label": rec["description"], "reason": "This is not a GHG or Water activity, so there is no record to create", "needs_factor": False})
             continue

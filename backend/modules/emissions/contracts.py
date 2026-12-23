@@ -24,7 +24,6 @@ class DynamicFieldValue(BaseModel):
 
 
 class EmissionRecordCreate(BaseModel):
-    exclude_from_energy: bool = False
     facility_id: str
     organization_id: Optional[str] = None
     reporting_period: str  # Monthly: "2025-03", Yearly: "CY2025" or "FY 2025-2026"
