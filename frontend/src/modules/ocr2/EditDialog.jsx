@@ -125,7 +125,8 @@ export const EditDialog = ({ row, meta, jobOf, api, onClose, onSaved }) => {
   const dynOk = dynFields.every((x) => !x.required || (f.dyn[x.variable]?.value ?? '') !== '');
   const fieldsOk = dynFields.length ? dynOk : isSpend ? num(f.a) != null && !!f.cur : num(f.q) != null && !!f.u;
   const cascadeChanged = cascade && (f.scope !== base.scope || f.cat !== base.cat || f.method !== base.method || f.factor !== base.factor || JSON.stringify(f.dyn) !== JSON.stringify(base.dyn));
-  const useOverride = cascade && (cascadeChanged || cfg.current.from_override);
+  const linked = !!row.derived;
+  const useOverride = cascade && (linked || cascadeChanged || cfg.current.from_override);
   const blocked = useOverride && (!f.cat || !f.factor || !fieldsOk);
 
   const save = async () => {
@@ -140,13 +141,14 @@ export const EditDialog = ({ row, meta, jobOf, api, onClose, onSaved }) => {
         quantity: num(f.q), unit: f.u || null, amount: num(f.a), currency: f.cur || null, dynamic: dynFields.length ? Object.fromEntries(dynFields.filter((x) => f.dyn[x.variable]).map((x) => [x.variable, f.dyn[x.variable]])) : null };
     }
     setBusy(true);
-    try { await api.edit(job, row.item_id, body); toast.success('Saved. Emissions are calculated when the row is saved to GHG records.'); onSaved(); } catch (e) { toast.error(`Could not save: ${errText(e)}`); setBusy(false); }
+    try { await (linked ? api.editLinked(job, rid, body) : api.edit(job, row.item_id, body)); toast.success('Saved. Emissions are calculated when the row is saved to GHG records.'); onSaved(); } catch (e) { toast.error(`Could not save: ${errText(e)}`); setBusy(false); }
   };
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto bg-white" data-testid="ocr-edit-dialog">
-        <DialogHeader><DialogTitle>Edit record</DialogTitle></DialogHeader>
+        <DialogHeader><DialogTitle>{linked ? 'Edit linked line' : 'Edit record'}</DialogTitle></DialogHeader>
+        {linked && <p className="rounded-md bg-sky-50 p-2 text-xs text-sky-800" data-testid="ocr-edit-linked-note">Changes here apply to this linked line only. The main line is not changed.</p>}
         {row.decision?.question && <div className="rounded-md border-l-4 border-sky-500 bg-sky-50 p-2 text-sm"><b>Question:</b> {row.decision.question}</div>}
         <p className="text-sm text-stone-600">{row.extracted_item}{row.original_text && !same(row.original_text, row.extracted_item) ? ` · "${row.original_text.slice(0, 100)}"` : ''}</p>
         {err && <p className="text-sm text-rose-700" data-testid="ocr-edit-error">{err}</p>}

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import copy
 import io
 import json
 import logging
@@ -563,6 +564,48 @@ class ItemEdit(BaseModel):
     factor_id: str | None = None
     remember: bool = True
     scope: str = "vendor"
+
+
+@router.patch("/jobs/{job_id}/rows/{row_id}/linked")
+def edit_linked_row(job_id: str, row_id: str, e: ItemEdit, user: dict = Depends(get_current_user)):
+    """Edit one linked ("added automatically") line on its own: the main line and the other linked lines are left exactly as they are."""
+    org = _org(user)
+    job = _read_job(org, job_id)
+    row = next((r for r in job["rows"] if r["row_id"] == row_id and r.get("derived")), None)
+    if row is None:
+        raise HTTPException(404, "No such linked line")
+    if (row.get("review") or {}).get("saved"):
+        raise HTTPException(409, "This line is already saved to GHG records. Change the emission record there instead.")
+    item = copy.deepcopy(next(i for i in job["items"] if i["item_id"] == row["item_id"]))
+    before = audit.snapshot(row)
+    if e.facility_id:
+        fac = next((f for f in _facilities(org) if f["id"] == e.facility_id), None)
+        if not fac:
+            raise HTTPException(400, "Unknown facility")
+        row["facility"] = {"id": fac["id"], "name": fac["name"], "method": "set by reviewer", "confidence": 0.99}
+        item["facility_hint"] = fac["name"]
+    if e.reporting_period:
+        if not re.fullmatch(r"\d{4}-\d{2}", e.reporting_period):
+            raise HTTPException(400, "Period must be YYYY-MM")
+        row["reporting_period"] = e.reporting_period
+        item["period_hint"], item["period_start"], item["period_end"], item["date"] = e.reporting_period, None, None, None
+    if e.override:
+        apply_override(row, item, e.override, False, org)
+        if e.remember and row.get("companion") == "c3_wtt":
+            wtt_item = next(i for i in job["items"] if i["item_id"] == row["item_id"])
+            DB.ocr_ext_factor_choices.update_one({"organization_id": org, "key": FactorIndex.wtt_key(wtt_item)},
+                                                 {"$set": {"collection": e.override.factor_collection, "factor_id": e.override.factor_id}}, upsert=True)
+    elif e.quantity is not None or e.unit is not None or e.amount is not None:
+        raise HTTPException(400, "Choose the emission factor together with the quantity and unit for this linked line")
+    else:
+        row["checks"] = row_checks(row, item)
+        finish(row, item)
+    row["review"] = {**(row.get("review") or {}), "state": row["review_status"], "edited": True}
+    row["shown"] = rowstate.shown(row)
+    _save_job(org, job)
+    AUDIT.record(org, job_id, "edited", _actor(user), item_id=row["item_id"], row_id=row_id, label=row.get("extracted_item"),
+                 changes=audit.diff(before, audit.snapshot(row)), note="Linked line edited on its own")
+    return row
 
 
 @router.patch("/jobs/{job_id}/items/{item_id}")

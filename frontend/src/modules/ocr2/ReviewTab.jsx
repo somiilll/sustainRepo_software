@@ -214,7 +214,7 @@ export const ReviewTab = ({ api, meta, goUpload }) => {
           {child && !r.review?.saved && <>
             {st !== 'approved' && r.calc?.formula_id && <button type="button" className="rounded p-1 text-emerald-700 hover:bg-emerald-50" title="Approve this linked line" onClick={() => askReview([r.row_id], 'approved')} data-testid={`ocr-approve-linked-${r.row_id}`}><Check className="h-4 w-4" /></button>}
             {st !== 'rejected' && <button type="button" className="rounded p-1 text-rose-600 hover:bg-rose-50" title="Reject this linked line" onClick={() => askReview([r.row_id], 'rejected')} data-testid={`ocr-reject-linked-${r.row_id}`}><X className="h-4 w-4" /></button>}
-            <button type="button" className="rounded p-1 hover:bg-stone-100" title="Edit this linked line (factor, quantity, unit)" onClick={() => setDlg({ type: 'factor', row: r })} data-testid={`ocr-edit-linked-${r.row_id}`}><Pencil className="h-4 w-4" /></button></>}
+            <button type="button" className="rounded p-1 hover:bg-stone-100" title="Edit this linked line" onClick={() => setDlg({ type: 'edit', row: r })} data-testid={`ocr-edit-linked-${r.row_id}`}><Pencil className="h-4 w-4" /></button></>}
           {!child && !r.review?.saved && <>
             {st !== 'approved' && <button type="button" className="rounded p-1 text-emerald-700 hover:bg-emerald-50" title="Approve" onClick={() => askReview([r.row_id], 'approved')} data-testid={`ocr-approve-${r.row_id}`}><Check className="h-4 w-4" /></button>}
             {st !== 'rejected' && <button type="button" className="rounded p-1 text-rose-600 hover:bg-rose-50" title="Reject" onClick={() => askReview([r.row_id], 'rejected')} data-testid={`ocr-reject-${r.row_id}`}><X className="h-4 w-4" /></button>}
