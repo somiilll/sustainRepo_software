@@ -27,7 +27,7 @@ from .group import group_items
 from . import plausibility
 from .facilities import apply_choice, resolve as resolve_facility
 from .periods import fy_start_year
-from .units import detect_decimal_comma
+from .units import detect_decimal_comma, to_canonical
 from .validate import doc_key, finish, resolve_period, row_checks
 
 UNREADABLE_KEY = "__unreadable__"
@@ -314,6 +314,25 @@ class Engine:
                              dec={**decision, "reason": f"Auto-added companion of {main['row_id']} ({c['kind']})"}))
         return rows
 
+    @staticmethod
+    def _density_bridge(main: dict, wtt: dict, idx) -> tuple[str, float | None, str | None, str | None]:
+        """(status, qty, unit, note) after converting the main fuel's mass to volume (or back) with its own density (kg/L)."""
+        ref = (main.get("review") or {}).get("factor") or {}
+        ent = idx.entry_by_id(ref["id"]) if ref.get("id") else None
+        dens = float((ent or {}).get("density") or 0)
+        q, u, dim, _ = to_canonical(main["quantity"], main["unit"])
+        if not dens or q is None:
+            return "mismatch", None, None, None
+        if dim == "mass":
+            st, q2, u2 = _fit(wtt["allowed_units"], q / dens, "L", "volume")
+            note = f"{q:,.0f} kg / {dens:.4g} kg/L = {q / dens:,.0f} L (density of {ent['name']})"
+        elif dim == "volume":
+            st, q2, u2 = _fit(wtt["allowed_units"], q * dens, "kg", "mass")
+            note = f"{q:,.0f} L x {dens:.4g} kg/L = {q * dens:,.0f} kg (density of {ent['name']})"
+        else:
+            return "mismatch", None, None, None
+        return (st, q2, u2, note) if st == "ok" else ("mismatch", None, None, None)
+
     def _wtt_row(self, make, item: dict, main: dict, k: int, aid: str | None, decision: dict, label: str) -> dict:
         """Scope 3 Cat 3 well-to-tank row of a fuel row: the C3 factor named after the fuel, or 'needs input' listing the equally close ones."""
         tax = load().taxonomy
@@ -327,12 +346,15 @@ class Engine:
         if idx and not wtt:                    # words alone cannot tell (ties, abbreviations): the AI picks from the real WTT factors, once, and it is remembered
             cands = [e for e in idx.wtt_entries() if e["name"] in tied] if tied else idx.wtt_entries()
             wtt, conf = self.classifier.pick_wtt(item, (main.get("ghg") or {}).get("subcategory_label"), cands)
-            if wtt and conf >= 0.9 and hasattr(mem, "save_factor_choice"):
+            if wtt and hasattr(mem, "save_factor_choice"):
                 mem.save_factor_choice(self.classifier.org, idx.wtt_key(item), wtt["id"], wtt["collection"])
         sub = wtt["name"] if wtt else pol["subcategory_label"]
         cg = {"scope": "scope_3", "category": "cat_3", "subcategory": sub, "subcategory_label": sub, "scope_label": tax.raw["scope_labels"]["scope_3"],
               "category_label": tax.raw["category_labels"].get("cat_3", "cat_3"), "category_id": wtt["category_id"] if wtt else None, "subcategory_id": wtt["id"] if wtt else None}
         st, q2, u2 = _fit(wtt["allowed_units"], main["quantity"], main["unit"], main.get("dimension")) if wtt and main["quantity"] is not None else ("mismatch", None, None)
+        bridge = None
+        if wtt and st == "mismatch" and main["quantity"] is not None:      # mass vs volume: the fuel's own density bridges them (kg of LPG -> litres)
+            st, q2, u2, bridge = self._density_bridge(main, wtt, idx)
         ok = bool(wtt) and st == "ok" and bool(main["calc"].get("formula_id"))
         fields = {key: q2, f"{key}_unit": u2} if ok else {}
         if not wtt:
@@ -340,9 +362,9 @@ class Engine:
         else:
             missing = [] if ok else [f"Quantity in {', '.join(wtt['allowed_units'])}" if st != "details" else "Activity details for this factor - use Edit"]
         calc = {"formula_id": "s3_activity" if ok else None, "formula_label": f["label"], "ef_method": "activity", "fields": fields, "missing": missing,
-                "notes": [], "status": "ok", "emergent_formula_id": f.get("emergent_formula_id")}
+                "notes": [], "info": [bridge] if bridge and ok else [], "status": "ok", "emergent_formula_id": f.get("emergent_formula_id")}
         row = make(f"{main['row_id'].rsplit('-', 1)[0]}-{k}", aid, cg, calc, label, derived=True, parent=main["row_id"], amount=None,
-                   dec={**decision, "reason": f"Auto-added companion of {main['row_id']} (c3_wtt)"})
+                   quantity=main["quantity"], unit_=main["unit"], dec={**decision, "reason": f"Auto-added companion of {main['row_id']} (c3_wtt)"})
         row["companion"] = "c3_wtt"
         if wtt:
             ref = {"collection": wtt["collection"], "id": wtt["id"]}

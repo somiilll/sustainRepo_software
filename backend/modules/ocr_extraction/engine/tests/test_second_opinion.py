@@ -47,15 +47,15 @@ def test_remembered_confident_answer_needs_no_glance():
 
 
 class WttProvider(FakeProvider):
-    def __init__(self, pick, conf=0.95):
+    def __init__(self, pick, conf=0.95, probs=None):
         super().__init__({}, name="wtt", conf=conf)
-        self.pick = pick
+        self.pick, self.probs = pick, probs
 
     def decide(self, state, questions):
         from extractor_core.decider.base import Answer
         q = questions[0]
         assert q.name == "wtt_factor" and "none" in q.choices
-        return {"wtt_factor": Answer(self.pick, self.conf)}, {"provider": "wtt", "cost_usd": 0.0}
+        return {"wtt_factor": Answer(self.pick, self.conf, self.probs)}, {"provider": "wtt", "cost_usd": 0.0}
 
 
 CANDS = [{"id": "w1", "name": "Fuel oil"}, {"id": "w2", "name": "Gas oil"}, {"id": "w3", "name": "Burning oil"}]
@@ -69,10 +69,39 @@ def test_ai_picks_wtt_factor_from_the_closed_list():
 
 def test_wtt_none_or_unsure_gives_no_factor():
     assert Classifier(providers=[WttProvider("none")]).pick_wtt({"description": "Captive power"}, None, CANDS)[0] is None
-    assert Classifier(providers=[WttProvider("w1", conf=0.4)]).pick_wtt({"description": "x"}, None, CANDS)[0] is None
+    assert Classifier(providers=[WttProvider("w1", conf=0.3)]).pick_wtt({"description": "x"}, None, CANDS)[0] is None
     assert Classifier(providers=[WttProvider("w9")]).pick_wtt({"description": "x"}, None, CANDS)[0] is None
 
 
 def test_likely_message_hides_the_two_ai_tag():
     from extractor_core.validate import plain
     assert plain(["two_ai_agree"]) == ["two AI models agree"]
+
+
+PETROL = [{"id": "p1", "name": "Petrol (average biofuel blend)"}, {"id": "p2", "name": "Petrol (100% mineral petrol)"}, {"id": "d1", "name": "Diesel (100% mineral diesel)"}]
+
+
+def test_split_between_variants_of_one_fuel_is_accepted():
+    prov = WttProvider("p1", conf=0.35, probs={"p1": 0.35, "p2": 0.33, "d1": 0.02})
+    entry, _ = Classifier(providers=[prov]).pick_wtt({"description": "Petrol - company vehicle"}, "Petrol/Motor Gasoline", PETROL)
+    assert entry["id"] == "p1"
+
+
+def test_split_between_different_fuels_is_not_accepted():
+    prov = WttProvider("p1", conf=0.3, probs={"p1": 0.3, "d1": 0.28})
+    assert Classifier(providers=[prov]).pick_wtt({"description": "oil"}, None, PETROL)[0] is None
+
+
+def test_density_bridges_mass_to_volume_for_wtt_units():
+    from extractor_core.pipeline import Engine
+
+    class Idx:
+        def entry_by_id(self, i):
+            return {"name": "LPG", "density": 0.5}
+
+    main = {"quantity": 684.0, "unit": "kg", "review": {"factor": {"id": "x"}}}
+    st, q, u, note = Engine._density_bridge(main, {"allowed_units": ["L", "kl", "m3"]}, Idx())
+    assert st == "ok" and u == "L" and q == 1368 and "0.5 kg/L" in note
+    main = {"quantity": 1000.0, "unit": "L", "review": {"factor": {"id": "x"}}}
+    st, q, u, _ = Engine._density_bridge(main, {"allowed_units": ["t", "kg"]}, Idx())
+    assert st == "ok" and u == "kg" and q == 500

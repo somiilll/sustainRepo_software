@@ -171,7 +171,16 @@ class Classifier:
             return None, 0.0
         a = ans["wtt_factor"]
         pick = next((c for c in candidates if c["id"] == a.choice), None)
-        return (pick, a.confidence) if pick and a.confidence >= self.policy["review"]["ask_below"] else (None, a.confidence)
+        fam = lambda n: re.split(r"\s*[(\-]", n)[0].strip().lower()     # noqa: E731  'Petrol (average...)' / 'Petrol (100%...)' are one fuel
+        names = {c["id"]: c["name"] for c in candidates}
+        mass: dict[str, float] = {}
+        for k, v in (a.probabilities or {}).items():
+            if k in names:
+                mass[fam(names[k])] = mass.get(fam(names[k]), 0.0) + v
+        top = max(mass.values(), default=a.confidence)
+        # near-duplicate variants split the probability, so judge the fuel (family) as well as the single factor
+        sure = pick and (a.confidence >= 0.4 or (fam(pick["name"]) in mass and mass[fam(pick["name"])] >= 0.6))
+        return (pick, max(a.confidence, top)) if sure else (None, a.confidence)
 
     # ------------------------------------------------------------------ DB factor names first
     def _index(self):
