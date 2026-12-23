@@ -158,7 +158,7 @@ def _worse(a: str, b: str) -> str:
     return max(a, b, key=ORDER.index)
 
 
-TAG_TEXT = {"unknown_brand": "brand not recognised", "material_inferred": "material guessed from the name", "ambiguous_between_options": "more than one option fits",
+TAG_TEXT = {"remembered_ai_answer": "remembered from an earlier confident answer", "two_ai_agree": "two AI models agree", "unknown_brand": "brand not recognised", "material_inferred": "material guessed from the name", "ambiguous_between_options": "more than one option fits",
             "spend_proxy": "estimated from the amount spent", "no_good_option": "no clear match", "variant_unspecified": "variant not stated",
             "unit_printed": "unit is printed", "currency_printed": "currency is printed", "column_pattern": "same as the other rows", "spec_in_name": "number is part of the item name",
             "only_number_in_row": "only number on the row", "code_or_serial": "looks like a code or serial number", "unit_assumed": "unit was assumed", "brand_unknown": "brand not recognised", "product_inferred": "product guessed from the name",
@@ -179,10 +179,10 @@ def decision_basis(d: dict) -> dict:
     if src == "user" or (src == "memory" and d.get("memory_source") == "user"):
         return {"level": "certain", "tags": ["confirmed_by_you"]}
     if src == "memory":
-        return {"level": "likely", "tags": ["remembered_ai_answer"]}
+        return {"level": "certain", "tags": ["remembered_ai_answer"]}
     if src == "none" or not d.get("activity_id"):
         return {"level": "none", "tags": ["no_match"]}
-    tags = ["rules_and_ai_agree"] if src.startswith("rules+") else [SOURCE_NAME.get(src, src)]
+    tags = ["rules_and_ai_agree"] if src.startswith("rules+") else ["two_ai_agree"] if "+" in src else [SOURCE_NAME.get(src, src)]
     rev = load().policy["review"]
     return {"level": "certain" if c >= rev["ready_threshold"] else "likely" if c >= rev["ask_below"] else "uncertain", "tags": tags}
 

@@ -69,7 +69,27 @@ def _clean(u: str) -> str:
     u = str(u).strip().lower().replace("³", "3").replace("²", "2")
     u = re.sub(r"^(in|per)\s+", "", u)
     u = u.strip(" .()[]")
-    return re.sub(r"\s+", " ", u)
+    u = re.sub(r"\s+", " ", u)
+    return _spelled_out(u)
+
+
+_SPELLED = [
+    (r"\b(kilo|mega|giga)[\s\-]*watt[\s\-]*(?:hours?|hrs?|h)\b", lambda m: {"kilo": "kwh", "mega": "mwh", "giga": "gwh"}[m.group(1)]),
+    (r"\bk[\s\-]*w[\s\-/]*(?:hours?|hrs?|h)\b", lambda m: "kwh"),
+    (r"\bm[\s\-]*w[\s\-/]*(?:hours?|hrs?|h)\b", lambda m: "mwh"),
+    (r"\bgiga[\s\-]*joules?\b", lambda m: "gj"),
+    (r"\bmetric[\s\-]*tonnes?\b", lambda m: "tonne"),
+    (r"\b(?:standard|normal)[\s\-]*cubic[\s\-]*met(?:re|er)s?\b", lambda m: "scm"),
+    (r"\bcubic[\s\-]*met(?:re|er)s?\b", lambda m: "cubic metre"),
+    (r"\bkilo[\s\-]*(?:litre|liter)s?\b", lambda m: "kl"),
+]
+
+
+def _spelled_out(u: str) -> str:
+    """'Kilowatt Hour', 'kw-hr', 'Metric Tonne' -> the short forms the alias table knows."""
+    for rx, fn in _SPELLED:
+        u = re.sub(rx, fn, u)
+    return u
 
 
 def normalize_unit(raw) -> dict | None:

@@ -1551,3 +1551,8 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 ## 2026-12 OCR pack-size conversion
 - extractor_core/packsize.py: count of packs (Number, container, cylinder, drum, barrel, bag, bottle ...) x ONE size in the description (kg/L/m3/kWh...) -> physical quantity, only when the activity/factor cannot take a count; ambiguous or missing size gives a clear note. Wired into fields.capacity_conversion (taxonomy path) and decider/factors.row_parts (matched-factor path). Tests: engine/tests/test_packsize.py (150 engine tests pass).
 - Not built: "size per unit" field in Edit, org-memory of confirmed sizes (not needed: the size is re-read from the description each time).
+
+## 2026-12 OCR: spelled-out units + fewer "likely" glances
+- units.py: "Kilowatt Hour", "kW-hr", "Megawatt hour", "Metric Tonne", "Standard Cubic Metre", "Kilo Litre", "Giga Joule" etc. now normalise to the short forms (regex on prefix+base, not a per-string list).
+- Remembered auto (confident >=0.95) answers are "certain" (tag: remembered from an earlier confident answer). A lone AI answer below the ready level (0.84) asks a second, different model: agree -> certain (tag "two AI models agree"), disagree -> check. Tests: engine/tests/test_second_opinion.py, test_units_spelled.py (166 engine tests pass).
+- Open: WTT factor picking still by word overlap (ties for petrol/coal/fuel oil; abbreviations HSD/LDO/PNG/pet coke) - proposed: AI picks among the tied candidates (closed list) and remembers it, no static crosswalk; bare number with no unit on electricity rows.

@@ -103,10 +103,10 @@ class Classifier:
         self.disabled: dict[str, str] = {}   # provider -> why it was switched off for the rest of this job
 
     # ------------------------------------------------------------------ AI
-    def _ask(self, state: str, questions: list[Question], only: list[str] | None = None):
+    def _ask(self, state: str, questions: list[Question], only: list[str] | None = None, exclude: str | None = None):
         errors = []
         for p in ([PROVIDERS[n]() for n in only] if only else self.providers):
-            if not p.available() or p.name in self.disabled:
+            if not p.available() or p.name in self.disabled or p.name == exclude:
                 continue
             try:
                 with limits.gate("classifier"):
@@ -126,12 +126,12 @@ class Classifier:
                         self.disabled.setdefault(p.name, msg[:160])
         raise ProviderError("; ".join(errors) or "no classifier available (set OPENROUTER_API_KEY / OPENAI_API_KEY / ANTHROPIC_API_KEY)")
 
-    def _ai(self, item: dict, rules_pick: dict) -> dict:
+    def _ai(self, item: dict, rules_pick: dict, exclude: str | None = None) -> dict:
         state = build_state(item, self.org_context)
         q1 = [Question("domain", "Which kind of activity is this line item?", self.tax.domains),
               Question("use_context", "If this is a fuel, where was it burned? (choose the closest even if not a fuel)", USE_CONTEXT_Q),
               Question("freight_direction", "If this is goods transport, which direction and who pays?", DIRECTION_Q)]
-        a1, p1 = self._ask(state, q1)
+        a1, p1 = self._ask(state, q1, exclude=exclude)
         dom = a1["domain"].choice
         reader = rules.NATURE_TO_DOMAIN.get(item.get("nature"))
         if {reader, dom} == {"freight", "waste"}:
@@ -147,7 +147,7 @@ class Classifier:
             act, p_act, probs, prov = r_act, 0.9, {}, p1
         else:
             a2, prov = self._ask(state, [Question("activity", f"Which specific activity is it? ({self.tax.domains[dom]})",
-                                                  {a["id"]: a["label"] for a in acts})])
+                                                  {a["id"]: a["label"] for a in acts})], exclude=exclude)
             act, p_act, probs = a2["activity"].choice, a2["activity"].confidence, a2["activity"].probabilities
         conf = a1["domain"].confidence * p_act
         alts = sorted(((k, v) for k, v in probs.items() if k != act and v), key=lambda kv: -kv[1])[:3]
@@ -257,7 +257,7 @@ class Classifier:
                     idx = self._index()
                     ent = idx.entry_by_id(m["activity_id"][7:]) if idx else None
                     if ent:
-                        mem = {**self._factor_decision(ent, "memory", "Remembered factor choice", [], "certain" if m["source"] == "user" else "likely",
+                        mem = {**self._factor_decision(ent, "memory", "Remembered factor choice", [], "certain",
                                                        ["confirmed_by_you"] if m["source"] == "user" else ["remembered_ai_answer"]),
                                "memory_source": m["source"], "memory_scope": "all vendors" if key == dk else "this vendor"}
                         break
@@ -318,6 +318,19 @@ class Classifier:
         elif ai:
             act, conf, source = ai["activity_id"], ai["confidence"], ai["provider"]
             reason = f"{ai['provider']}: domain {ai['domain']} ({ai['domain_confidence']:.0%})"
+            if act and conf < self.policy["review"]["ready_threshold"]:
+                try:                                    # one model alone is not sure: a second, different model decides if a person must look
+                    ai2 = self._ai(item, r, exclude=ai["provider"])
+                except ProviderError:
+                    ai2 = None
+                if ai2 and ai2.get("activity_id") and ai2["provider"] != ai["provider"]:
+                    if ai2["activity_id"] == act:
+                        conf = min(0.99, 1 - (1 - conf) * (1 - ai2["confidence"]))
+                        source, reason = f"{ai['provider']}+{ai2['provider']}", f"{ai['provider']} and {ai2['provider']} agree on {act}"
+                    else:
+                        conf = max(conf, ai2["confidence"]) * 0.75
+                        reason = f"{ai['provider']} chose {act}, {ai2['provider']} chose {ai2['activity_id']} - please check"
+                        ai["alternatives"] = [{"activity_id": ai2["activity_id"], "p": round(ai2["confidence"], 3)}] + ai["alternatives"]
         elif r["activity_id"]:
             act, conf, source = r["activity_id"], r["confidence"] if rules_enough else min(r["confidence"], 0.8), "rules"
             reason = "; ".join(r["reasons"]) + (f" (AI unavailable: {ai_err[:80]})" if ai_err else "")

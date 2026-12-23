@@ -47,4 +47,6 @@ def apply(item: dict, allowed_dims: set[str] | None = None) -> tuple[dict, str |
         return {**item, "quantity": total, "unit": unit}, f"{label} x {size:g} {unit} per pack = {total:g} {unit} (pack size read from the description - confirm)", "converted"
     if len(found) > 1:
         return item, f"{label} is a count of packs and the description gives more than one size ({', '.join(f'{s:g} {u}' for s, u in found)}) - enter the total in Edit", "ambiguous"
+    if allowed_dims and allowed_dims <= {"energy"}:
+        return item, f"{label} is a count, but this needs an energy unit such as kWh - add the unit", "missing"
     return item, f"{label} is a count of packs but this needs a weight or volume - the pack size (e.g. kg per container) is not in the description; enter the total in Edit", "missing"
