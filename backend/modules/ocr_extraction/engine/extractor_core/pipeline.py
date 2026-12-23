@@ -324,6 +324,11 @@ class Engine:
         mem = self.classifier.memory
         remembered = mem.get_factor_choice(self.classifier.org, idx.wtt_key(item)) if idx and mem is not None else None
         wtt, tied = idx.fuel_wtt_factor(item, remembered) if idx else (None, [])
+        if idx and not wtt:                    # words alone cannot tell (ties, abbreviations): the AI picks from the real WTT factors, once, and it is remembered
+            cands = [e for e in idx.wtt_entries() if e["name"] in tied] if tied else idx.wtt_entries()
+            wtt, conf = self.classifier.pick_wtt(item, (main.get("ghg") or {}).get("subcategory_label"), cands)
+            if wtt and conf >= 0.9 and hasattr(mem, "save_factor_choice"):
+                mem.save_factor_choice(self.classifier.org, idx.wtt_key(item), wtt["id"], wtt["collection"])
         sub = wtt["name"] if wtt else pol["subcategory_label"]
         cg = {"scope": "scope_3", "category": "cat_3", "subcategory": sub, "subcategory_label": sub, "scope_label": tax.raw["scope_labels"]["scope_3"],
               "category_label": tax.raw["category_labels"].get("cat_3", "cat_3"), "category_id": wtt["category_id"] if wtt else None, "subcategory_id": wtt["id"] if wtt else None}

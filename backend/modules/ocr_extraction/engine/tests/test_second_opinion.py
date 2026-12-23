@@ -44,3 +44,35 @@ def test_remembered_confident_answer_needs_no_glance():
     mem.save_decision("default", memory_keys(x)[0], "fuel.diesel", {"use_context": "stationary_equipment"}, "auto")
     d = Classifier(memory=mem, providers=[]).classify(x)
     assert d["source"] == "memory" and decision_basis(d) == {"level": "certain", "tags": ["remembered_ai_answer"]}
+
+
+class WttProvider(FakeProvider):
+    def __init__(self, pick, conf=0.95):
+        super().__init__({}, name="wtt", conf=conf)
+        self.pick = pick
+
+    def decide(self, state, questions):
+        from extractor_core.decider.base import Answer
+        q = questions[0]
+        assert q.name == "wtt_factor" and "none" in q.choices
+        return {"wtt_factor": Answer(self.pick, self.conf)}, {"provider": "wtt", "cost_usd": 0.0}
+
+
+CANDS = [{"id": "w1", "name": "Fuel oil"}, {"id": "w2", "name": "Gas oil"}, {"id": "w3", "name": "Burning oil"}]
+
+
+def test_ai_picks_wtt_factor_from_the_closed_list():
+    c = Classifier(providers=[WttProvider("w1")])
+    entry, conf = c.pick_wtt({"description": "F.O. (Furnace Oil) 180 CST"}, "Residual Fuel Oil", CANDS)
+    assert entry["name"] == "Fuel oil" and conf == 0.95
+
+
+def test_wtt_none_or_unsure_gives_no_factor():
+    assert Classifier(providers=[WttProvider("none")]).pick_wtt({"description": "Captive power"}, None, CANDS)[0] is None
+    assert Classifier(providers=[WttProvider("w1", conf=0.4)]).pick_wtt({"description": "x"}, None, CANDS)[0] is None
+    assert Classifier(providers=[WttProvider("w9")]).pick_wtt({"description": "x"}, None, CANDS)[0] is None
+
+
+def test_likely_message_hides_the_two_ai_tag():
+    from extractor_core.validate import plain
+    assert plain(["two_ai_agree"]) == ["two AI models agree"]

@@ -310,11 +310,16 @@ class FactorIndex:
     def wtt_key(item: dict) -> str:
         return "wtt|" + " ".join(sorted(words(item_text(item))))
 
+    def wtt_entries(self) -> list[dict]:
+        return [r.entry for (n, m), by in self.scope3.items() if m == "activity" for c, r in by.items()
+                if c == "C3" and not re.search(r"t&d|loss and generation", n)]
+
     def fuel_wtt_factor(self, item: dict, remembered_id: str | None = None) -> tuple[dict | None, list[str]]:
         """(the C3 'fuel and energy-related' factor named after this fuel, []) or (None, names of the equally close factors)."""
         dw = words(item_text(item))
-        entries = [r.entry for (n, m), by in self.scope3.items() if m == "activity" for c, r in by.items()
-                   if c == "C3" and not re.search(r"t&d|loss and generation", n)]
+        entries = self.wtt_entries()
+        if remembered_id and (chosen := next((e for e in entries if e["id"] == remembered_id), None)):
+            return chosen, []
         scored = sorted(((len(name_parts(e["name"])[0] & dw), e) for e in entries), key=lambda t: t[0], reverse=True)
         if not scored or scored[0][0] == 0:
             return None, []

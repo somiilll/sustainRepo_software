@@ -66,6 +66,10 @@ class MongoMemory:
         d = DB.ocr_ext_factor_choices.find_one({"organization_id": org, "key": key}, {"_id": 0, "factor_id": 1})
         return d["factor_id"] if d else None
 
+    def save_factor_choice(self, org, key, factor_id, collection="scope3_ef"):
+        """An AI pick never overwrites a person's choice."""
+        DB.ocr_ext_factor_choices.update_one({"organization_id": org, "key": key}, {"$setOnInsert": {"collection": collection, "factor_id": factor_id}}, upsert=True)
+
     def save_decision(self, org, key, activity_id, context, source):
         with self._lock:
             cur = DB.ocr_ext_decisions.find_one({"organization_id": org, "key": key}, {"source": 1})

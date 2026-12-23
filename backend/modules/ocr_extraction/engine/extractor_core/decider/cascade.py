@@ -157,6 +157,22 @@ class Classifier:
                 "freight_direction": (a1["freight_direction"].choice, a1["freight_direction"].confidence),
                 "alternatives": [{"activity_id": k, "p": round(v, 3)} for k, v in alts]}
 
+    def pick_wtt(self, item: dict, fuel_label: str | None, candidates: list[dict]) -> tuple[dict | None, float]:
+        """The well-to-tank factor of the fuel a line burns, chosen by the AI from a closed list (never invented). (entry, confidence)."""
+        if not candidates or not self.use_ai:
+            return None, 0.0
+        state = build_state(item, self.org_context) + f"\nThe line burns: {fuel_label or 'a fuel'}"
+        q = Question("wtt_factor", "Which upstream (well-to-tank) emission factor belongs to the fuel this line burns? Choose the closest fuel. "
+                                   "Answer 'none' only if no option can be that fuel (for example the line is electricity, not a fuel).",
+                     {**{c["id"]: c["name"] for c in candidates}, "none": "None of these"})
+        try:
+            ans, _ = self._ask(state, [q])
+        except ProviderError:
+            return None, 0.0
+        a = ans["wtt_factor"]
+        pick = next((c for c in candidates if c["id"] == a.choice), None)
+        return (pick, a.confidence) if pick and a.confidence >= self.policy["review"]["ask_below"] else (None, a.confidence)
+
     # ------------------------------------------------------------------ DB factor names first
     def _index(self):
         try:

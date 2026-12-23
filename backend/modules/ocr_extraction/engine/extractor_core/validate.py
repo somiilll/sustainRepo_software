@@ -256,7 +256,8 @@ def trust(row: dict) -> dict:
     if cl["level"] == "certain":
         good = "Matched exactly" if "exact_name" in cl["tags"] else "You confirmed this item before" if "confirmed_by_you" in cl["tags"] else f"Clearly identified ({tags})" if tags else "Clearly identified"
     elif cl["level"] == "likely":
-        look.append(f"Likely match ({tags}) - worth a glance" if tags else "Likely match - worth a glance")
+        shown = ", ".join(t for t in plain([t for t in cl["tags"] if t != "two_ai_agree"])[:3])
+        look.append(f"Likely match ({shown}) - worth a glance" if shown else "Likely match - worth a glance")
     look += [c["message"] for c in checks if c["level"] == "warn" and c["code"] != "facility_unmatched"]
     if b["quantity"]["level"] in ("uncertain", "guess"):
         look.append("The quantity was hard to read")
