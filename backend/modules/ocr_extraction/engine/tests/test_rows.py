@@ -192,3 +192,9 @@ def test_job_stops_when_the_credit_budget_is_exceeded(fake, tmp_path):
     eng = Engine(providers=[fake])
     with pytest.raises(OutOfCredits):
         eng.run([f], budget=-1)         # any spend (even 0) is over a negative budget
+
+
+@pytest.mark.parametrize("q,a", [(-500, 45000), (500, -45000), (-500, None)])
+def test_negative_quantity_or_amount_is_ignored(fake, q, a):
+    eng = Engine(providers=[fake])
+    assert rows_for(eng, item(description="HSD diesel for DG set", quantity=q, unit="Ltr", amount=a)) == []

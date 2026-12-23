@@ -212,7 +212,14 @@ class Engine:
         return [x for i in range(len(invs)) for x in out[i]]
 
     # ------------------------------------------------------------------ rows
+    @staticmethod
+    def is_negative(item: dict) -> bool:
+        """A credit note / reversal line: it is ignored, not turned into a record."""
+        return any(isinstance(item.get(k), (int, float)) and item[k] < 0 for k in ("quantity", "amount"))
+
     def rows_for_item(self, item: dict, decision: dict) -> list[dict]:
+        if self.is_negative(item):
+            return []
         rows = self._rows_core(item, decision)
         if self.energy_rows:
             idx = self.classifier._index()
@@ -494,7 +501,8 @@ class Engine:
             rs = self.rows_for_item(it, dec)
             if not rs:
                 skipped.append({"item_id": it["item_id"], "file": it["source"]["file"], "text": it.get("description_en") or it.get("description"),
-                                "amount": it.get("amount"), "reason": "Not an emissions activity (tax/fee/permit)"})
+                                "amount": it.get("amount"),
+                                "reason": "Negative quantity or amount (credit note or reversal) - ignored" if self.is_negative(it) else "Not an emissions activity (tax/fee/permit)"})
             rows += rs
             by_doc[it["item_id"].split("-")[0]] = by_doc.get(it["item_id"].split("-")[0], 0) + len(rs)
 
