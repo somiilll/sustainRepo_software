@@ -29,7 +29,7 @@ from . import energy_preview, factor_inputs, factor_source, store  # noqa: F401 
 from extractor_core import audit, facilities as fac_mod, llm, normalise, plausibility, usage  # noqa: E402
 from extractor_core.config import load  # noqa: E402
 from extractor_core.decider.factors import FactorIndex, slim  # noqa: E402
-from extractor_core.export import approval_blockers  # noqa: E402
+from extractor_core.export import approval_blockers, optional_unresolved  # noqa: E402
 from extractor_core.group import memory_keys  # noqa: E402
 from extractor_core.normalise import DOC_EXT, SHEET_EXT  # noqa: E402
 from extractor_core import rowstate  # noqa: E402
@@ -656,7 +656,7 @@ def _apply_review(org: str, job_id: str, a: ReviewAction, user: dict):
     who = _actor(user)
     ids = set(a.row_ids)
     ids |= {r["row_id"] for r in job["rows"] if r.get("parent_id") in ids}
-    n, blocked, locked = 0, [], []
+    n, blocked, locked, not_added = 0, [], [], []
     if a.state in ("rejected", "reset"):
         saved_ids = {r["row_id"] for r in job["rows"] if (r.get("review") or {}).get("saved")}
         saved_ids |= {r["row_id"] for r in job["rows"] if r.get("parent_id") in saved_ids}
@@ -664,12 +664,13 @@ def _apply_review(org: str, job_id: str, a: ReviewAction, user: dict):
         ids -= saved_ids
     if a.state == "approved":
         bad = approval_blockers(job["rows"], ids)
+        not_added = sorted(optional_unresolved(job["rows"], ids) - bad)
         blocked = sorted(bad)
         for r in job["rows"]:
             if r["row_id"] in bad and not r.get("derived"):
                 AUDIT.record(org, job_id, "approval_blocked", who, item_id=r["item_id"], row_id=r["row_id"], label=r.get("extracted_item"),
                              note="Not approved: needs a formula, facility and period first")
-        ids -= bad
+        ids -= bad | set(not_added)
     for r in job["rows"]:
         if r["row_id"] in ids:
             before = (r.get("review") or {}).get("state") or r.get("review_status")
@@ -685,7 +686,7 @@ def _apply_review(org: str, job_id: str, a: ReviewAction, user: dict):
                     if (r.get("quantity") or 0) > 0 and r.get("reporting_period"):
                         MEMORY.add_history(org, plausibility.history_key(r), r["reporting_period"], r["quantity"], r.get("unit"), job_id, r["row_id"])
     _save_job(org, job)
-    return job, ids, {"updated": n, "blocked": blocked, "locked": locked}
+    return job, ids, {"updated": n, "blocked": blocked, "locked": locked, "not_added": not_added}
 
 
 @router.post("/jobs/{job_id}/review")

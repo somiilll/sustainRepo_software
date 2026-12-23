@@ -90,11 +90,11 @@ export const ReviewTab = ({ api, meta, goUpload }) => {
   const setReview = async (ids, state) => {
     const byJob = {};
     ids.forEach((id) => { const r = rows.find((x) => x.row_id === id); if (r) (byJob[jobOf(r)] = byJob[jobOf(r)] || []).push(r._rid || r.row_id); });
-    let blocked = 0; let updated = 0; let locked = 0; let saved = 0; const failed = [];
+    let blocked = 0; let notAdded = 0; let updated = 0; let locked = 0; let saved = 0; const failed = [];
     try {
       for (const [j, list] of Object.entries(byJob)) {
         const res = await api.review(j, list, state);
-        blocked += res.blocked?.length || 0; updated += res.updated || 0; locked += res.locked?.length || 0;
+        blocked += res.blocked?.length || 0; notAdded += res.not_added?.length || 0; updated += res.updated || 0; locked += res.locked?.length || 0;
         let sv = res.save;
         for (let i = 0; sv && i < 60; i += 1) {
           saved += sv.saved; failed.push(...sv.failed);
@@ -103,6 +103,7 @@ export const ReviewTab = ({ api, meta, goUpload }) => {
         }
       }
       if (blocked) toast.warning(`${blocked} record(s) not approved yet: they need a quantity, facility and period first (use Edit)`);
+      if (notAdded) toast.info(`${notAdded} linked line(s) were not added because they still need a factor. The main line was saved. Use "Choose factor" on the linked line to add it.`);
       if (locked) toast.warning(`${locked} line(s) already saved to GHG records can't be rejected`);
       if (state === 'approved' && updated) {
         if (saved) toast.success(`${saved} line(s) approved and saved to GHG records`);
@@ -204,9 +205,12 @@ export const ReviewTab = ({ api, meta, goUpload }) => {
         <td className="min-w-[200px] max-w-[260px] p-2"><div className="flex flex-wrap items-center gap-1"><span className={`rounded-full border px-2 py-0.5 text-xs font-medium ${STATUS_CLASS[st]}`} title={(r.trust?.reasons || []).join('\n')} data-testid={`ocr-status-${r.row_id}`}>{STATUS_LABEL[st] || st}</span>{!child && answerUi(r)}{r.review?.saved && <span className="rounded-full border border-emerald-300 bg-emerald-600 px-2 py-0.5 text-xs text-white" data-testid={`ocr-saved-${r.row_id}`}>Saved</span>}{r.review?.edited && <span className="text-[10px] text-stone-500">edited</span>}</div>
           {!child && !r.decision?.question && ['input', 'check', 'unreadable'].includes(st) && (r.state?.state === 'couldnt_read' || r.state?.state === 'failed' ? r.state.reason : r.trust?.reasons?.[0]) && <div className="mt-1 text-xs text-stone-600" data-testid={`ocr-need-${r.row_id}`}>{r.state?.state === 'couldnt_read' || r.state?.state === 'failed' ? r.state.reason : r.trust.reasons[0]}</div>}
           {!r.facility?.id && !child && <div className="text-xs text-amber-700">Facility not set</div>}
+          {child && !r.review?.saved && ['input', 'check'].includes(st) && <div className="mt-1 text-xs text-amber-700" data-testid={`ocr-linked-needs-${r.row_id}`}>Not added yet. <button type="button" className="font-semibold underline" onClick={() => setDlg({ type: 'factor', row: r })} data-testid={`ocr-linked-choose-factor-${r.row_id}`}>Choose factor</button> to add it.</div>}
           {r.review?.save_error && !r.review?.saved && <div className="mt-1 rounded border border-rose-200 bg-rose-50 p-1.5 text-xs text-rose-800" data-testid={`ocr-save-error-${r.row_id}`}>{r.review.save_error}{/factor/i.test(r.review.save_error) && <button type="button" className="ml-1 font-semibold underline" onClick={() => setDlg({ type: 'factor', row: r })}>Choose factor</button>}</div>}
           <ul className="mt-1 space-y-0.5 text-xs">{checks.map((c) => <li key={c.message} className={c.level === 'error' ? 'text-rose-700' : 'text-amber-700'}>{c.message}</li>)}</ul></td>
         <td className="p-2"><div className="flex gap-1">
+          {child && !r.review?.saved && !['input', 'check', 'unreadable', 'approved', 'rejected'].includes(st) && rows.find((x) => x.row_id === r.parent_id)?.review?.saved && (
+            <button type="button" className="rounded p-1 text-emerald-700 hover:bg-emerald-50" title="Add this line" onClick={() => askReview([r.row_id], 'approved')} data-testid={`ocr-approve-linked-${r.row_id}`}><Check className="h-4 w-4" /></button>)}
           {!child && !r.review?.saved && <>
             {st !== 'approved' && <button type="button" className="rounded p-1 text-emerald-700 hover:bg-emerald-50" title="Approve" onClick={() => askReview([r.row_id], 'approved')} data-testid={`ocr-approve-${r.row_id}`}><Check className="h-4 w-4" /></button>}
             {st !== 'rejected' && <button type="button" className="rounded p-1 text-rose-600 hover:bg-rose-50" title="Reject" onClick={() => askReview([r.row_id], 'rejected')} data-testid={`ocr-reject-${r.row_id}`}><X className="h-4 w-4" /></button>}
