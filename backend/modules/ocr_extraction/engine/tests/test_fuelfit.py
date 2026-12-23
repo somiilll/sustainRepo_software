@@ -46,3 +46,22 @@ def test_png_row_without_calorific_value_needs_input(fake):
     dec = {**eng.classifier.classify(item(description="HSD diesel for DG set", quantity=1, unit="L")), "activity_id": "fuel.natural_gas", "factor_match": None}
     main = rows_for(eng, it, dec)[0]
     assert main["calc"]["missing"] and main["review_status"] != "ready"
+
+
+def test_converted_quantity_is_what_the_row_shows(fake):
+    eng = Engine(providers=[fake])
+    eng.classifier._index = lambda: FactorIndex([GAS])
+    it = item(description="PNG gas bill Oct24", quantity=1725.4, unit="MMBTU", amount=2225766)
+    dec = {**eng.classifier.classify(item(description="HSD diesel for DG set", quantity=1, unit="L")), "activity_id": "fuel.natural_gas", "factor_match": None}
+    main = rows_for(eng, it, dec)[0]
+    assert main["unit"] == "kg" and main["quantity"] == pytest.approx(37925, rel=0.01) and main["dimension"] == "mass"
+
+
+def test_linked_wtt_line_gets_litres_from_density(fake):
+    eng = Engine(providers=[fake])
+    lpg = {**GAS, "id": "lpg", "name": "Liquefied Petroleum Gases", "allowed_units": ["L", "kg"], "density": 0.4935}
+    wtt = {**GAS, "id": "w", "name": "LPG", "scope": "scope3", "category": "C3 - Fuel and energy-related activities", "allowed_units": ["L", "kl"]}
+    idx = FactorIndex([lpg, wtt])
+    main = {"quantity": 4850.0, "unit": "kg", "dimension": "mass", "ghg": {"subcategory_label": "Liquefied Petroleum Gases", "category_label": "Stationary Combustion"}, "review": {}}
+    st, q, u, note = Engine._density_bridge(main, wtt, idx)
+    assert st == "ok" and u == "L" and q == pytest.approx(9827, rel=0.01)

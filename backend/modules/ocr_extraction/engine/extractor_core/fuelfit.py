@@ -56,6 +56,9 @@ def apply(row: dict, entry: dict | None) -> None:
     st, q2, u2, note = convert(entry, float(f["qty"]), f["qty_unit"])
     if st == "ok":
         calc["fields"] = {**f, "qty": q2, "qty_unit": u2}
+        if (q2, u2) != (f["qty"], f["qty_unit"]):
+            row["quantity"], row["unit"] = q2, u2
+            row["dimension"] = to_canonical(q2, u2)[2]
         if note:
             calc["info"] = [*(calc.get("info") or []), note]
         return

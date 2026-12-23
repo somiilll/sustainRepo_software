@@ -323,7 +323,8 @@ class Engine:
     def _density_bridge(main: dict, wtt: dict, idx) -> tuple[str, float | None, str | None, str | None]:
         """(status, qty, unit, note) after converting the main fuel's mass to volume (or back) with its own density (kg/L)."""
         ref = (main.get("review") or {}).get("factor") or {}
-        ent = idx.entry_by_id(ref["id"]) if ref.get("id") else None
+        g = main.get("ghg") or {}
+        ent = idx.entry_by_id(ref["id"]) if ref.get("id") else idx.fuel_entry(g.get("subcategory_label"), g.get("category_label"))
         dens = float((ent or {}).get("density") or 0)
         q, u, dim, _ = to_canonical(main["quantity"], main["unit"])
         if not dens or q is None:
