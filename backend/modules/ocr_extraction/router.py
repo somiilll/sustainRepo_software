@@ -171,8 +171,9 @@ def _read_job(org: str, job_id: str) -> dict:
     j = JOBS.read(org, job_id)
     if not j:
         raise HTTPException(404, "This extraction has no saved result")
+    by_id = {r["row_id"]: r for r in j.get("rows", [])}
     for r in j.get("rows", []):
-        energyrow.ensure_options(r)
+        energyrow.ensure_options(r, by_id.get(r.get("parent_id")))
         if r.get("basis") and r.get("decision") and r.get("calc") and r.get("period"):
             for v in r["basis"].values():
                 v["notes"] = plain(v.get("tags") or [])

@@ -28,11 +28,20 @@ def source_options(tag: str) -> list[list[str]]:
     return [list(x) for x in (ELECTRICITY_SOURCES if tag == "electricity" else HEAT_SOURCES)]
 
 
-def default_source(tag: str, text: str) -> str:
-    low = text.lower()
+def is_renewable_label(label: str | None) -> bool:
+    """What the classification itself says: 'renewable' and not 'non-renewable' (same rule as the GHG-to-Energy sync)."""
+    low = (label or "").lower()
+    return "renewable" in low and "non" not in low
+
+
+def default_source(tag: str, class_label: str, text: str) -> str:
+    """Renewable or not comes from the classification; the line's own words only choose the renewable type."""
     if tag == "electricity":
-        return "solar" if re.search(r"solar|\bspv\b", low) else "wind" if "wind" in low else "other_renewable" if RENEWABLE.search(low) else "grid"
-    return "renewable" if RENEWABLE.search(low) else "non_renewable"
+        if not is_renewable_label(class_label):
+            return "grid"
+        low = text.lower()
+        return "solar" if re.search(r"solar|\bspv\b|photovoltaic|rooftop", low) else "wind" if "wind" in low else "other_renewable"
+    return "renewable" if is_renewable_label(class_label) else "non_renewable"
 
 
 def _clean(label: str | None) -> str:
@@ -113,9 +122,10 @@ def build(main: dict, item: dict, idx) -> dict | None:
                    "fields": {"energy": round(value, 6), "energy_unit": vunit} if ok else {}, "missing": [] if ok else ["Energy value"], "notes": [note] if note else [],
                    "info": [f"{float(qty):,.2f} {unit} x calorific value = {value:,.2f} GJ"] if ok and tag == "fuel" else [], "status": "ok" if ok else "incomplete",
                    "emergent_formula_id": None}
-    text = f"{g.get('subcategory_label') or ''} {main.get('extracted_item') or ''}"
+    class_label = f"{g.get('subcategory_label') or ''} {g.get('category_label') or ''}"
+    text = main.get("extracted_item") or ""
     row["energy"] = ({"tag": tag, "field_label": "Fuel type", "fuel_type": fuel_type_of(f"{fuel or ''} {main.get('extracted_item') or ''}"), "options": [[o, o] for o in FUEL_TYPES]} if tag == "fuel"
-                     else {"tag": tag, "field_label": "Source", "source": default_source(tag, text), "options": source_options(tag)})
+                     else {"tag": tag, "field_label": "Source", "source": default_source(tag, class_label, text), "options": source_options(tag), "source_basis": "classification"})
     row["decision"] = {**main["decision"], "reason": f"Auto-added Energy line of {main['row_id']}"}
     return row
 
@@ -140,14 +150,15 @@ def set_value(row: dict, qty: float | None, unit: str | None, source: str | None
     row.update(quantity=round(float(qty), 6), unit=u, dimension="energy")
 
 
-def ensure_options(row: dict) -> None:
-    """Energy lines made before the fuel-type / source choices existed get them (from what the line already says)."""
+def ensure_options(row: dict, parent: dict | None = None) -> None:
+    """Energy lines made before the fuel-type / source choices existed (or with the old renewable guess) get them from the main line's classification."""
     en = row.get("energy")
-    if row.get("companion") != "energy" or not en or en.get("options"):
+    if row.get("companion") != "energy" or not en or (en.get("options") and en.get("source_basis") == "classification" or en.get("tag") == "fuel" and en.get("options")):
         return
-    text = f"{en.get('fuel_type') or ''} {row.get('extracted_item') or ''}"
+    g = (parent or {}).get("ghg") or {}
+    class_label = f"{g.get('subcategory_label') or ''} {g.get('category_label') or ''}"
+    row["energy"] = {**en, "field_label": "Source", "source": default_source(en.get("tag"), class_label, row.get("extracted_item") or ""),
+                     "options": source_options(en.get("tag")), "source_basis": "classification"}
     if en.get("tag") == "fuel":
+        text = f"{en.get('fuel_type') or ''} {row.get('extracted_item') or ''}"
         row["energy"] = {**en, "field_label": "Fuel type", "fuel_type": fuel_type_of(text), "options": [[o, o] for o in FUEL_TYPES]}
-    else:
-        src = default_source(en.get("tag"), text) if not en.get("renewable") else ("solar" if en.get("tag") == "electricity" else "renewable")
-        row["energy"] = {**en, "field_label": "Source", "source": src, "options": source_options(en.get("tag"))}
