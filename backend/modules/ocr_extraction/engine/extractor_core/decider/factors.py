@@ -25,6 +25,11 @@ NATURE_INTENT = {"waste": "waste", "freight": "freight", "travel": "travel"}
 MASS = {"kg": 1.0, "g": 0.001, "t": 1000.0, "tonne": 1000.0, "tonnes": 1000.0, "mt": 1000.0}
 VOLUME = {"l": 1.0, "ml": 0.001, "kl": 1000.0, "m3": 1000.0}
 UNIT_TABLE = {"mass": MASS, "volume": VOLUME}
+FUEL_ALIASES = {"gas diesel oil": ["diesel"], "motor gasoline": ["petrol motor gasoline"], "natural gas": ["natural gas"], "mixed solid waste landfill": ["mixed msw municipal solid waste landfilled"]}
+
+
+def _norm(text) -> str:
+    return re.sub(r"[^a-z0-9]+", " ", str(text or "").lower()).strip()
 MAIN_FIELD = {"scope_1": "qty", "biogenic": "qty", "scope_2": "qty_energy", "scope_3": "activity_value"}
 SCOPE_CODE = {"scope1": "scope_1", "scope2": "scope_2", "scope3": "scope_3", "biogenic": "biogenic"}
 FUEL_CATEGORY = {"stationary_equipment": "Stationary Combustion", "company_vehicle": "Mobile Combustion", "offroad_equipment": "Mobile Combustion"}
@@ -146,11 +151,13 @@ class FactorIndex:
                 self.fuel.setdefault((e["name"].lower(), "activity"), {})[e["category"]] = Rec(e)
 
     def fuel_entry(self, name: str | None, category: str | None) -> dict | None:
-        """The fuel factor of this name (and category, 'C1 - ' prefix ignored) the main line is saved against."""
-        by = self.fuel.get(((name or "").lower(), "activity")) or {}
+        """The fuel factor the main line is saved against: same name rules as the save step (aliases and the factor-name list), 'C1 - ' prefix of the category ignored."""
+        from ..config import load
+        want = _norm(name)
+        names = {want, *FUEL_ALIASES.get(want, []), *(_norm(x) for x in load().factor_name_list(name, "activity"))}
         cat = re.sub(r"^C\d+ - ", "", category or "").strip().lower()
-        hit = next((r for c, r in by.items() if c.lower() == cat), None) or (next(iter(by.values())) if len(by) == 1 else None)
-        return hit.entry if hit else None
+        hits = [(c, r.entry) for (n, _m), by in self.fuel.items() if _norm(n) in names for c, r in by.items()]
+        return next((e for c, e in hits if c.lower() == cat), None) or (hits[0][1] if len(hits) == 1 else None)
 
     def candidates(self, item: dict, domain: str) -> list[dict]:
         """Every factor an item of this domain could use and that its data can feed (spend needs an amount, a physical factor needs a quantity)."""

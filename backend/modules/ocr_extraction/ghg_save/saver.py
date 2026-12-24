@@ -10,6 +10,7 @@ from modules.emissions.router import create_emission_record
 from r2_storage import get_r2_storage
 
 from extractor_core.config import load
+from extractor_core.decider.factors import FUEL_ALIASES
 from .ghg_save_service import execute_ocr_calculation
 from .units import canonicalize_calc_engine_unit
 
@@ -139,7 +140,7 @@ def wanted_names(rec: dict) -> list[str]:
     return [want, *ALIASES.get(want, []), *(norm(x) for x in load().factor_name_list(rec.get("subcategory"), rec.get("ef_method")))]
 
 
-ALIASES = {"gas diesel oil": ["diesel"], "motor gasoline": ["petrol motor gasoline"], "natural gas": ["natural gas"], "mixed solid waste landfill": ["mixed msw municipal solid waste landfilled"]}
+ALIASES = FUEL_ALIASES
 
 
 def factor_key(rec: dict) -> str:
