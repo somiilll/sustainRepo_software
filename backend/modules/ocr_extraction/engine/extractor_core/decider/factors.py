@@ -159,6 +159,14 @@ class FactorIndex:
         hits = [(c, r.entry) for (n, _m), by in self.fuel.items() if _norm(n) in names for c, r in by.items()]
         return next((e for c, e in hits if c.lower() == cat), None) or (hits[0][1] if len(hits) == 1 else None)
 
+    @staticmethod
+    def physical_first(entries: list[dict], qty, unit, dim) -> list[dict]:
+        """A category with a physical (activity) factor the line's quantity fits keeps no spend factor: the quantity is better data than the amount."""
+        if qty is None:
+            return entries
+        physical = {e["category"] for e in entries if e["method"] == "activity" and e["allowed_units"] and _fit(e["allowed_units"], qty, unit, dim)[0] == "ok"}
+        return [e for e in entries if not (e["method"] == "spend" and e["category"] in physical)]
+
     def candidates(self, item: dict, domain: str) -> list[dict]:
         """Every factor an item of this domain could use and that its data can feed (spend needs an amount, a physical factor needs a quantity)."""
         prefs = DOMAIN_CATS.get(domain)
@@ -168,6 +176,7 @@ class FactorIndex:
         entries = [r.entry for r in self._pool(self.scope3, prefs, qty, unit, dim, item.get("amount"))]
         if qty is not None:          # a physical factor whose units cannot take this quantity (litres for a tonnage) cannot be calculated
             entries = [e for e in entries if e["method"] == "spend" or _fit(e["allowed_units"], qty, unit, dim)[0] != "mismatch"] or entries
+        entries = self.physical_first(entries, qty, unit, dim) or entries
         if item.get("amount") is not None and qty is None and not item.get("distance_km"):
             entries = [e for e in entries if e["method"] == "spend"] or entries      # money only: the spend-based factor is the one that can be calculated
         elif domain == "freight" and dim == "mass" and item.get("amount") is not None:
@@ -306,6 +315,8 @@ class FactorIndex:
                 scored.append(s)
         if not scored:
             return None
+        keep = {e["id"] for e in self.physical_first([s["rec"].entry for s in scored], qty, unit, dim)}
+        scored = [s for s in scored if s["rec"].entry["id"] in keep] or scored
         scored.sort(key=lambda s: -s["score"])
         if scored[0]["common"] >= 2:
             scored = [s for s in scored if s["common"] >= 2]
