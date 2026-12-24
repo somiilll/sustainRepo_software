@@ -127,3 +127,20 @@ def test_reviewer_can_set_the_energy_value(fake):
 def test_fuel_type_matches_the_energy_form_options(text, opt):
     from extractor_core.energyrow import fuel_type_of
     assert fuel_type_of(text) == opt
+
+
+def _f(name):
+    return {"collection": "scope3_ef", "id": name, "name": name, "scope": "scope3", "category": "C1 - Purchased Goods and Services", "category_id": "c", "method": "activity", "allowed_units": ["kg"]}
+
+
+def test_generic_factor_needs_no_variant_word():
+    metals, scrap, rec = _f("Metals"), _f("scrap metal"), _f("Recycled scrap metal")
+    idx = FactorIndex([metals, scrap, rec])
+    assert idx.variants(metals, [metals, scrap, rec], "Copper Rod 8 mm")[1] is False
+
+
+def test_variant_factor_still_needs_its_variant_named():
+    scrap, rec = _f("scrap metal"), _f("Recycled scrap metal")
+    idx = FactorIndex([scrap, rec])
+    assert idx.variants(rec, [scrap, rec], "Copper Rod 8 mm")[1] is True
+    assert idx.variants(rec, [scrap, rec], "recycled scrap copper")[1] is False

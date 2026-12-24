@@ -223,8 +223,8 @@ class FactorIndex:
                 sibs.append(e)
         if not sibs:
             return [], False
-        others = frozenset().union(*(cls._core_words(x) for x in sibs))
-        return sibs, not ((fw - others) & words(text))
+        own = fw - frozenset().union(*(cls._core_words(x) for x in sibs))
+        return sibs, bool(own) and not (own & words(text))      # a generic factor (its words all appear in its siblings) has nothing the line must name
 
     def entry_by_id(self, factor_id: str) -> dict | None:
         return self._by_id.get(factor_id)
