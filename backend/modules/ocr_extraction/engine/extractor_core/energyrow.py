@@ -138,3 +138,16 @@ def set_value(row: dict, qty: float | None, unit: str | None, source: str | None
     row["calc"] = {**row["calc"], "formula_id": "energy_direct", "fields": {"energy": round(float(qty), 6), "energy_unit": u}, "missing": [], "notes": [],
                    "info": ["Energy value entered by the reviewer"], "status": "ok"}
     row.update(quantity=round(float(qty), 6), unit=u, dimension="energy")
+
+
+def ensure_options(row: dict) -> None:
+    """Energy lines made before the fuel-type / source choices existed get them (from what the line already says)."""
+    en = row.get("energy")
+    if row.get("companion") != "energy" or not en or en.get("options"):
+        return
+    text = f"{en.get('fuel_type') or ''} {row.get('extracted_item') or ''}"
+    if en.get("tag") == "fuel":
+        row["energy"] = {**en, "field_label": "Fuel type", "fuel_type": fuel_type_of(text), "options": [[o, o] for o in FUEL_TYPES]}
+    else:
+        src = default_source(en.get("tag"), text) if not en.get("renewable") else ("solar" if en.get("tag") == "electricity" else "renewable")
+        row["energy"] = {**en, "field_label": "Source", "source": src, "options": source_options(en.get("tag"))}

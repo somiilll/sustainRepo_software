@@ -172,6 +172,7 @@ def _read_job(org: str, job_id: str) -> dict:
     if not j:
         raise HTTPException(404, "This extraction has no saved result")
     for r in j.get("rows", []):
+        energyrow.ensure_options(r)
         if r.get("basis") and r.get("decision") and r.get("calc") and r.get("period"):
             for v in r["basis"].values():
                 v["notes"] = plain(v.get("tags") or [])
