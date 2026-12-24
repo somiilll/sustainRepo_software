@@ -80,7 +80,7 @@ def test_energy_line_for_a_fuel_is_in_gj_from_calorific_value(fake):
     en = next(r for r in rows if r.get("companion") == "energy")
     assert en["derived"] and en["parent_id"] == rows[0]["row_id"] and en["ghg"]["scope"] == "energy"
     assert en["calc"]["fields"]["energy_unit"] == "GJ" and en["calc"]["fields"]["energy"] == pytest.approx(1820.4, rel=0.01)
-    assert en["energy"]["fuel_type"] == "Natural Gas" and en["amount"] is None
+    assert en["energy"]["fuel_type"] == "Natural Gas" and en["amount"] is None and "Diesel" in [o[0] for o in en["energy"]["options"]]
 
 
 def test_energy_line_without_calorific_value_cannot_be_approved(fake):
@@ -107,7 +107,8 @@ def test_energy_record_fields():
     from modules.ocr_extraction.ghg_save.energy import field_values
     assert field_values("Fuel Within Organization", {"fuel_type": "Diesel"}, 10, "GJ")["fuel_types"] == [{"fuel_type": "Diesel", "energy": 10, "energy_unit": "GJ"}]
     assert field_values("Electricity Within Organization", {}, 5, "kWh")["grid_electricity"] == 5
-    assert field_values("Electricity Within Organization", {"renewable": True}, 5, "kWh")["renewable_electricity"] == 5
+    assert field_values("Electricity Within Organization", {"source": "solar"}, 5, "kWh")["solar_electricity"] == 5
+    assert field_values("Fuel Within Organization", {"fuel_type": "LPG"}, 1, "GJ")["fuel_types"][0]["fuel_type"] == "LPG"
     assert "non_renewable_steam" in field_values("Steam Within Organization", {}, 5, "kWh")
 
 
@@ -119,3 +120,10 @@ def test_reviewer_can_set_the_energy_value(fake):
     assert en["calc"]["fields"] == {"energy": 1800, "energy_unit": "MWh"} and en["calc"]["formula_id"] == "energy_direct"
     with pytest.raises(ValueError):
         set_value(en, 5, "kg")
+
+
+@pytest.mark.parametrize("text,opt", [("Liquefied Petroleum Gases", "LPG"), ("LDO for thermic fluid heater", "Diesel"), ("Other Bituminous Coal", "Coal"), ("Petrol - company vehicle", "Petrol / Gasoline"),
+                                       ("Natural Gas", "Natural Gas"), ("F.O. (Furnace Oil) 180 CST", "Furnace Oil"), ("Biodiesel B20", "Biodiesel"), ("Pet coke for kiln", "Coal"), ("Argon", "Other")])
+def test_fuel_type_matches_the_energy_form_options(text, opt):
+    from extractor_core.energyrow import fuel_type_of
+    assert fuel_type_of(text) == opt

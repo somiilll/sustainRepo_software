@@ -569,6 +569,7 @@ class ItemEdit(BaseModel):
     amount: float | None = None
     facility_id: str | None = None
     reporting_period: str | None = None
+    energy_source: str | None = None
     override: Override | None = None
     factor_id: str | None = None
     remember: bool = True
@@ -598,9 +599,9 @@ def edit_linked_row(job_id: str, row_id: str, e: ItemEdit, user: dict = Depends(
             raise HTTPException(400, "Period must be YYYY-MM")
         row["reporting_period"] = e.reporting_period
         item["period_hint"], item["period_start"], item["period_end"], item["date"] = e.reporting_period, None, None, None
-    if row.get("companion") == "energy" and (e.quantity is not None or e.unit):
+    if row.get("companion") == "energy" and (e.quantity is not None or e.unit or e.energy_source):
         try:
-            energyrow.set_value(row, e.quantity, e.unit)
+            energyrow.set_value(row, e.quantity, e.unit, e.energy_source)
         except ValueError as err:
             raise HTTPException(400, str(err)) from err
         row["checks"] = row_checks(row, item)

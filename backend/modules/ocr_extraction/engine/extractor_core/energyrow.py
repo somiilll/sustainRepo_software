@@ -11,6 +11,30 @@ RENEWABLE = re.compile(r"renewable|solar|\bspv\b|wind|hydro", re.I)
 KIND_OF = (("steam", "Steam Within Organization", "steam"), ("cool", "Cooling Within Organization", "cooling"), ("heat", "Heating Within Organization", "heating"))
 
 
+FUEL_TYPES = ["Coal", "Diesel", "Petrol / Gasoline", "Natural Gas", "LPG", "CNG", "LNG", "Fuel Oil", "Furnace Oil", "Kerosene", "Biomass", "Biogas", "Biodiesel", "Wood / Wood Waste", "Other"]
+FUEL_RULES = ((r"biodiesel", "Biodiesel"), (r"biogas", "Biogas"), (r"\bcng\b|compressed natural", "CNG"), (r"\blng\b|liquefied natural", "LNG"), (r"\blpg\b|liquefied petroleum|propane|butane", "LPG"),
+              (r"natural gas|\bpng\b", "Natural Gas"), (r"furnace oil|\bf\.?o\.?\b", "Furnace Oil"), (r"diesel|\bhsd\b|\bldo\b|gas oil", "Diesel"), (r"petrol|gasoline", "Petrol / Gasoline"),
+              (r"kerosene", "Kerosene"), (r"wood", "Wood / Wood Waste"), (r"biomass|bagasse|husk|briquette", "Biomass"), (r"fuel oil|residual", "Fuel Oil"), (r"coal|lignite|coke|anthracite", "Coal"))
+ELECTRICITY_SOURCES = [("grid", "Grid electricity"), ("solar", "Solar"), ("wind", "Wind"), ("other_renewable", "Other renewable")]
+HEAT_SOURCES = [("non_renewable", "Non-renewable"), ("renewable", "Renewable")]
+
+
+def fuel_type_of(text: str | None) -> str:
+    t = (text or "").lower()
+    return next((opt for rx, opt in FUEL_RULES if re.search(rx, t)), "Other")
+
+
+def source_options(tag: str) -> list[list[str]]:
+    return [list(x) for x in (ELECTRICITY_SOURCES if tag == "electricity" else HEAT_SOURCES)]
+
+
+def default_source(tag: str, text: str) -> str:
+    low = text.lower()
+    if tag == "electricity":
+        return "solar" if re.search(r"solar|\bspv\b", low) else "wind" if "wind" in low else "other_renewable" if RENEWABLE.search(low) else "grid"
+    return "renewable" if RENEWABLE.search(low) else "non_renewable"
+
+
 def _clean(label: str | None) -> str:
     return re.sub(r"^C\d+ - ", "", label or "").strip().lower()
 
@@ -89,7 +113,9 @@ def build(main: dict, item: dict, idx) -> dict | None:
                    "fields": {"energy": round(value, 6), "energy_unit": vunit} if ok else {}, "missing": [] if ok else ["Energy value"], "notes": [note] if note else [],
                    "info": [f"{float(qty):,.2f} {unit} x calorific value = {value:,.2f} GJ"] if ok and tag == "fuel" else [], "status": "ok" if ok else "incomplete",
                    "emergent_formula_id": None}
-    row["energy"] = {"tag": tag, "fuel_type": fuel, "renewable": bool(RENEWABLE.search(f"{g.get('subcategory_label') or ''} {main.get('extracted_item') or ''}"))}
+    text = f"{g.get('subcategory_label') or ''} {main.get('extracted_item') or ''}"
+    row["energy"] = ({"tag": tag, "field_label": "Fuel type", "fuel_type": fuel_type_of(f"{fuel or ''} {main.get('extracted_item') or ''}"), "options": [[o, o] for o in FUEL_TYPES]} if tag == "fuel"
+                     else {"tag": tag, "field_label": "Source", "source": default_source(tag, text), "options": source_options(tag)})
     row["decision"] = {**main["decision"], "reason": f"Auto-added Energy line of {main['row_id']}"}
     return row
 
@@ -97,13 +123,18 @@ def build(main: dict, item: dict, idx) -> dict | None:
 ENERGY_UNITS = {u.lower(): u for u in ("J", "kJ", "MJ", "GJ", "TJ", "kWh", "MWh", "GWh")}
 
 
-def set_value(row: dict, qty: float | None, unit: str | None) -> None:
-    """Reviewer's own Energy value for this line (unit as the Energy module accepts it)."""
+def set_value(row: dict, qty: float | None, unit: str | None, source: str | None = None) -> None:
+    """Reviewer's own Energy value (and fuel type / source) for this line; the unit is one the Energy module accepts."""
     cur = (row.get("calc") or {}).get("fields") or {}
     qty = cur.get("energy") if qty is None else qty
     u = ENERGY_UNITS.get(str(unit or cur.get("energy_unit") or "").lower())
     if qty is None or qty < 0 or not u:
         raise ValueError(f"Enter an Energy value of 0 or more in one of: {', '.join(ENERGY_UNITS.values())}")
+    en = row.get("energy") or {}
+    if source:
+        if source not in {o[0] for o in en.get("options") or []}:
+            raise ValueError(f"'{source}' is not an option for {en.get('field_label', 'this line')}")
+        row["energy"] = {**en, "fuel_type" if en.get("tag") == "fuel" else "source": source}
     row["calc"] = {**row["calc"], "formula_id": "energy_direct", "fields": {"energy": round(float(qty), 6), "energy_unit": u}, "missing": [], "notes": [],
                    "info": ["Energy value entered by the reviewer"], "status": "ok"}
     row.update(quantity=round(float(qty), 6), unit=u, dimension="energy")

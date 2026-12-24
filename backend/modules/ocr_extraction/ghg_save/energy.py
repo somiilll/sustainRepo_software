@@ -14,12 +14,18 @@ PARTS = {"Steam Within Organization": ("non_renewable_steam", "renewable_steam")
 def field_values(sub: str, info: dict, value: float, unit: str) -> dict:
     v = round(value, 6)
     if sub == "Fuel Within Organization":
-        return {"quantity": v, "quantity_unit": unit, "fuel_types": [{"fuel_type": info.get("fuel_type") or "Fuel", "energy": v, "energy_unit": unit}]}
+        return {"quantity": v, "quantity_unit": unit, "fuel_types": [{"fuel_type": info.get("fuel_type") or "Other", "energy": v, "energy_unit": unit}]}
+    src = info.get("source")
     if sub == "Electricity Within Organization":
-        part = "renewable_electricity" if info.get("renewable") else "grid_electricity"
-        return {"quantity": v, "quantity_unit": unit, part: v, f"{part}_unit": unit}
-    part = PARTS[sub][1 if info.get("renewable") else 0]
-    return {"quantity": v, "quantity_unit": unit, part: v, f"{part}_unit": unit}
+        parts = {"grid": ["grid_electricity"], "solar": ["renewable_electricity", "solar_electricity"], "wind": ["renewable_electricity", "wind_electricity"],
+                 "other_renewable": ["renewable_electricity", "other_renewable_electricity"]}.get(src or "grid", ["grid_electricity"])
+    else:
+        parts = [PARTS[sub][1 if src == "renewable" else 0]]
+    out = {"quantity": v, "quantity_unit": unit}
+    for p in parts:
+        out[p] = v
+        out[f"{p}_unit"] = unit
+    return out
 
 
 async def save_energy_record(db, org: str, user: dict, rec: dict, file_key: str | None, cache: dict) -> list[str]:
