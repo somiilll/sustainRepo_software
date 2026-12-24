@@ -92,3 +92,18 @@ def build(main: dict, item: dict, idx) -> dict | None:
     row["energy"] = {"tag": tag, "fuel_type": fuel, "renewable": bool(RENEWABLE.search(f"{g.get('subcategory_label') or ''} {main.get('extracted_item') or ''}"))}
     row["decision"] = {**main["decision"], "reason": f"Auto-added Energy line of {main['row_id']}"}
     return row
+
+
+ENERGY_UNITS = {u.lower(): u for u in ("J", "kJ", "MJ", "GJ", "TJ", "kWh", "MWh", "GWh")}
+
+
+def set_value(row: dict, qty: float | None, unit: str | None) -> None:
+    """Reviewer's own Energy value for this line (unit as the Energy module accepts it)."""
+    cur = (row.get("calc") or {}).get("fields") or {}
+    qty = cur.get("energy") if qty is None else qty
+    u = ENERGY_UNITS.get(str(unit or cur.get("energy_unit") or "").lower())
+    if qty is None or qty < 0 or not u:
+        raise ValueError(f"Enter an Energy value of 0 or more in one of: {', '.join(ENERGY_UNITS.values())}")
+    row["calc"] = {**row["calc"], "formula_id": "energy_direct", "fields": {"energy": round(float(qty), 6), "energy_unit": u}, "missing": [], "notes": [],
+                   "info": ["Energy value entered by the reviewer"], "status": "ok"}
+    row.update(quantity=round(float(qty), 6), unit=u, dimension="energy")

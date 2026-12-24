@@ -30,6 +30,7 @@ from . import energy_preview, factor_inputs, factor_source, store  # noqa: F401 
 from extractor_core import audit, facilities as fac_mod, llm, normalise, plausibility, usage  # noqa: E402
 from extractor_core.config import load  # noqa: E402
 from extractor_core.decider.factors import FactorIndex, slim  # noqa: E402
+from extractor_core import energyrow  # noqa: E402
 from extractor_core.export import approval_blockers, optional_unresolved, with_linked  # noqa: E402
 from extractor_core.group import memory_keys  # noqa: E402
 from extractor_core.normalise import DOC_EXT, SHEET_EXT  # noqa: E402
@@ -597,7 +598,14 @@ def edit_linked_row(job_id: str, row_id: str, e: ItemEdit, user: dict = Depends(
             raise HTTPException(400, "Period must be YYYY-MM")
         row["reporting_period"] = e.reporting_period
         item["period_hint"], item["period_start"], item["period_end"], item["date"] = e.reporting_period, None, None, None
-    if e.override:
+    if row.get("companion") == "energy" and (e.quantity is not None or e.unit):
+        try:
+            energyrow.set_value(row, e.quantity, e.unit)
+        except ValueError as err:
+            raise HTTPException(400, str(err)) from err
+        row["checks"] = row_checks(row, item)
+        finish(row, item)
+    elif e.override:
         apply_override(row, item, e.override, False, org)
         if e.remember and row.get("companion") == "c3_wtt":
             wtt_item = next(i for i in job["items"] if i["item_id"] == row["item_id"])

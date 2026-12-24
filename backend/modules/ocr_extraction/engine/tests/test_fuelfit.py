@@ -109,3 +109,13 @@ def test_energy_record_fields():
     assert field_values("Electricity Within Organization", {}, 5, "kWh")["grid_electricity"] == 5
     assert field_values("Electricity Within Organization", {"renewable": True}, 5, "kWh")["renewable_electricity"] == 5
     assert "non_renewable_steam" in field_values("Steam Within Organization", {}, 5, "kWh")
+
+
+def test_reviewer_can_set_the_energy_value(fake):
+    from extractor_core.energyrow import set_value
+    rows = _energy_rows(fake, "PNG gas bill Oct24", 1725.4, "MMBTU", "fuel.natural_gas", [GAS])
+    en = next(r for r in rows if r.get("companion") == "energy")
+    set_value(en, 1800, "mwh")
+    assert en["calc"]["fields"] == {"energy": 1800, "energy_unit": "MWh"} and en["calc"]["formula_id"] == "energy_direct"
+    with pytest.raises(ValueError):
+        set_value(en, 5, "kg")

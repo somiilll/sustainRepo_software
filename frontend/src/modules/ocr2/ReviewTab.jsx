@@ -6,6 +6,7 @@ import { Button } from '../../components/ui/button';
 import { errText } from './api';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '../../components/ui/alert-dialog';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../../components/ui/dialog';
+import { EnergyEditDialog } from './EnergyEditDialog';
 import { EditDialog } from './EditDialog';
 import { Popover, PopoverContent, PopoverTrigger } from '../../components/ui/popover';
 import { EvidenceDialog, FactorDialog, WhyDialog } from './RowDialogs';
@@ -197,7 +198,7 @@ export const ReviewTab = ({ api, meta, goUpload }) => {
               <div className="text-xs text-stone-500" title={r.file}>{r.file}{where ? ` · ${where}` : ''}{r.vendor ? ` · ${r.vendor}` : ''}</div></>}{energyEl(r)}</div></div></td>
         <td className="p-2"><QtyCell r={r} /></td>
         <td className="min-w-[200px] p-2"><span className="rounded-full px-2 py-0.5 text-xs font-medium text-white" style={{ background: SCOPE_COLOR[sc] }}>{g.scope_label || SCOPE_LABEL[sc] || 'Unclassified'}</span>
-          {r.calc?.ef_method === 'activity' && <span className="ml-1 rounded bg-indigo-100 px-1.5 py-0.5 text-[10px] text-indigo-800" title="Physical quantity multiplied by an average emission factor" data-testid={`ocr-method-tag-${r.row_id}`}>Average Data Based</span>}
+          {r.calc?.ef_method === 'activity' && !['scope_1', 'scope_2', 'energy'].includes(sc) && <span className="ml-1 rounded bg-indigo-100 px-1.5 py-0.5 text-[10px] text-indigo-800" title="Physical quantity multiplied by an average emission factor" data-testid={`ocr-method-tag-${r.row_id}`}>Average Data Based</span>}
           {r.calc?.ef_method === 'spend' && <span className="ml-1 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] text-amber-800" title="No physical quantity - calculated from the amount spent">Spend-based</span>}
           <div className="mt-1 text-xs text-stone-700">{(g.category_label || '').replace(/^C\d+ - /, '')}</div><div className="text-xs text-stone-500">{g.subcategory_label}</div>
         </td>
@@ -214,7 +215,7 @@ export const ReviewTab = ({ api, meta, goUpload }) => {
           {child && !r.review?.saved && <>
             {st !== 'approved' && r.calc?.formula_id && <button type="button" className="rounded p-1 text-emerald-700 hover:bg-emerald-50" title="Approve this linked line" onClick={() => askReview([r.row_id], 'approved')} data-testid={`ocr-approve-linked-${r.row_id}`}><Check className="h-4 w-4" /></button>}
             {st !== 'rejected' && <button type="button" className="rounded p-1 text-rose-600 hover:bg-rose-50" title="Reject this linked line" onClick={() => askReview([r.row_id], 'rejected')} data-testid={`ocr-reject-linked-${r.row_id}`}><X className="h-4 w-4" /></button>}
-            {r.companion !== 'energy' && <button type="button" className="rounded p-1 hover:bg-stone-100" title="Edit this linked line" onClick={() => setDlg({ type: 'edit', row: r })} data-testid={`ocr-edit-linked-${r.row_id}`}><Pencil className="h-4 w-4" /></button>}</>}
+            {<button type="button" className="rounded p-1 hover:bg-stone-100" title="Edit this linked line" onClick={() => setDlg({ type: 'edit', row: r })} data-testid={`ocr-edit-linked-${r.row_id}`}><Pencil className="h-4 w-4" /></button>}</>}
           {!child && !r.review?.saved && <>
             {st !== 'approved' && <button type="button" className="rounded p-1 text-emerald-700 hover:bg-emerald-50" title="Approve" onClick={() => askReview([r.row_id], 'approved')} data-testid={`ocr-approve-${r.row_id}`}><Check className="h-4 w-4" /></button>}
             {st !== 'rejected' && <button type="button" className="rounded p-1 text-rose-600 hover:bg-rose-50" title="Reject" onClick={() => askReview([r.row_id], 'rejected')} data-testid={`ocr-reject-${r.row_id}`}><X className="h-4 w-4" /></button>}
@@ -272,7 +273,8 @@ export const ReviewTab = ({ api, meta, goUpload }) => {
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>)}
-      {dlg?.type === 'edit' && <EditDialog row={dlg.row} meta={meta} jobOf={jobOf} api={api} onClose={() => setDlg(null)} onSaved={() => { setDlg(null); load(); }} />}
+      {dlg?.type === 'edit' && dlg.row.companion === 'energy' && <EnergyEditDialog row={dlg.row} meta={meta} jobOf={jobOf} api={api} onClose={() => setDlg(null)} onSaved={() => { setDlg(null); load(); }} />}
+      {dlg?.type === 'edit' && dlg.row.companion !== 'energy' && <EditDialog row={dlg.row} meta={meta} jobOf={jobOf} api={api} onClose={() => setDlg(null)} onSaved={() => { setDlg(null); load(); }} />}
       {dlg?.type === 'factor' && <FactorDialog row={dlg.row} jobOf={jobOf} api={api} onClose={() => setDlg(null)} onSaved={() => { setDlg(null); load(); }} />}
       {saveRes && (
         <Dialog open onOpenChange={(o) => !o && setSaveRes(null)}>
