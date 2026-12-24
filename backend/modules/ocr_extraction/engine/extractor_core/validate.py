@@ -164,7 +164,7 @@ TAG_TEXT = {"remembered_ai_answer": "remembered from an earlier confident answer
             "only_number_in_row": "only number on the row", "code_or_serial": "looks like a code or serial number", "unit_assumed": "unit was assumed", "brand_unknown": "brand not recognised", "product_inferred": "product guessed from the name",
             "missing_value": "value is missing", "needs_disposal_route": "disposal route not stated", "ai_read": "read by AI",
             "ambiguous_between_roles": "could be a quantity or an amount", "no_context": "nothing nearby to confirm it"}
-TAG_HIDDEN = {"haiku_final", "jev_pick", "org_context_used", "exact_name", "none", "rules_and_ai_agree"}
+TAG_HIDDEN = {"haiku_final", "jev_pick", "org_context_used", "exact_name", "none"}
 
 
 def plain(tags: list) -> list[str]:
@@ -172,7 +172,7 @@ def plain(tags: list) -> list[str]:
 
 
 def decision_basis(d: dict) -> dict:
-    """What the classification rests on. Factor decisions carry the AI's own level and tags; the older flows (rules, Jev, memory) are described by method."""
+    """What the classification rests on. Factor decisions carry the AI's own level and tags; the other flows (Jev, OpenAI, memory) are described by method."""
     if d.get("level"):
         return {"level": d["level"], "tags": d.get("tags") or []}
     src, c = d.get("source") or "", d.get("confidence") or 0
@@ -182,7 +182,7 @@ def decision_basis(d: dict) -> dict:
         return {"level": "certain", "tags": ["remembered_ai_answer"]}
     if src == "none" or not d.get("activity_id"):
         return {"level": "none", "tags": ["no_match"]}
-    tags = ["rules_and_ai_agree"] if src.startswith("rules+") else ["two_ai_agree"] if "+" in src else [SOURCE_NAME.get(src, src)]
+    tags = ["two_ai_agree"] if "+" in src else [SOURCE_NAME.get(src, src)]
     rev = load().policy["review"]
     return {"level": "certain" if c >= rev["ready_threshold"] else "likely" if c >= rev["ask_below"] else "uncertain", "tags": tags}
 

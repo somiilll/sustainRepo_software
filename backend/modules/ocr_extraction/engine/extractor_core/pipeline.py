@@ -370,9 +370,8 @@ class Engine:
         wtt, tied = idx.fuel_wtt_factor(item, remembered) if idx else (None, [])
         if idx and not wtt:                    # words alone cannot tell (ties, abbreviations): the AI picks from the real WTT factors, once, and it is remembered
             fm = (decision or {}).get("factor_match") or {}
-            same = self.classifier.wtt_same_fuel(idx, aid, fm.get("name") or (main.get("ghg") or {}).get("subcategory_label"))
-            cands = same or ([e for e in idx.wtt_entries() if e["name"] in tied] if tied else idx.wtt_entries())
-            wtt, conf = self.classifier.pick_wtt(item, (main.get("ghg") or {}).get("subcategory_label"), cands, same_fuel=bool(same))
+            cands = [e for e in idx.wtt_entries() if e["name"] in tied] if tied else idx.wtt_entries()
+            wtt, conf = self.classifier.pick_wtt(item, fm.get("name") or (main.get("ghg") or {}).get("subcategory_label"), cands)
             if wtt and hasattr(mem, "save_factor_choice"):
                 mem.save_factor_choice(self.classifier.org, idx.wtt_key(item), wtt["id"], wtt["collection"])
         sub = wtt["name"] if wtt else pol["subcategory_label"]
@@ -542,7 +541,7 @@ class Engine:
                         self.memory.mark_seen(self.org, "doc:" + k, d["file"], job_id)
             for g in groups:     # confident AI decisions speed up the next upload
                 dec = decisions[g["key"]]
-                if dec.get("activity_id") and dec["source"] not in ("memory", "rules") and (dec.get("confidence") or 0) >= 0.95:
+                if dec.get("activity_id") and dec["source"] != "memory" and (dec.get("confidence") or 0) >= 0.95:
                     self.classifier.remember(g["rep"], dec, "auto")
 
         calls = self.classifier.calls

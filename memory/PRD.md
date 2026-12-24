@@ -1569,3 +1569,10 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 ## OCR -> Energy lines when GHG-to-Energy mapping is OFF
 - Engine adds a linked "Energy" line (engine/extractor_core/energyrow.py) per Scope 1/2 energy line: fuels in GJ (qty x calorific value), electricity/heat/steam/cooling in kWh. Saved independently to Environment > Energy (ghg_save/energy.py). Edit is hidden on Energy lines; approve/reject works like other linked lines.
 - Tests: engine/tests/test_fuelfit.py (190 pass); direct save verified on local DB. Browser flow not yet verified.
+
+## OCR: keyword rules classifier removed (Dec 2026, user request)
+- Deleted decider/rules.py and hsn_sac_rules.csv. Flow: memory -> exact factor name -> Jev -> second model (below 0.84) -> Haiku for Scope 3 factor pick. Fuel use comes from the AI (accepted at 0.7+).
+- No AI answer or no matching factor -> the row asks the user. WTT: factor-name match first, otherwise AI picks from all WTT factors.
+- 205 engine tests pass; live AI smoke run on 8 lines correct. Browser flow not re-tested.
+- Open: an AI-vs-AI disagreement scoring 0.60-0.75 can still show Ready (rowstate.shown ignores trust=needs_you).
+

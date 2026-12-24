@@ -1,7 +1,7 @@
 """Golden-set evaluation: run the engine on real client files and score it against expected rows.
 
     py -3.11 golden/evaluate.py            # with AI (needs the API keys)
-    py -3.11 golden/evaluate.py --no-ai    # rules only, free, for a quick regression check
+    py -3.11 golden/evaluate.py --no-ai    # no AI, free, for a quick regression check
 
 Inputs
   golden/manifest.csv       file (relative to the source folder), expected (json in golden/expected/ or blank), notes
@@ -202,7 +202,7 @@ def markdown(o: dict) -> str:
     s = o["summary"]
     pct = lambda v: "-" if v is None else f"{round(100 * v)}%"
     L = [f"# Golden-set report", "",
-         f"Run {time.strftime('%d %b %Y %H:%M', time.localtime(o['ran_at']))}, {'with AI' if o['use_ai'] else 'rules only (no AI)'}, {o['seconds']} s. "
+         f"Run {time.strftime('%d %b %Y %H:%M', time.localtime(o['ran_at']))}, {'with AI' if o['use_ai'] else 'no AI'}, {o['seconds']} s. "
          f"{s['files']} files, {s['rows']} rows, {s['ready']} Ready.", "",
          "Expected rows marked **draft** were written from the documents by the engineer and must be confirmed by the "
          "product owner before these numbers are used to tune the Ready threshold.", "",

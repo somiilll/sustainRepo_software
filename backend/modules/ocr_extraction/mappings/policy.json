@@ -3,8 +3,7 @@
   "review": {
     "ready_threshold": 0.84,
     "ask_below": 0.60,
-    "ready_requires_no_warnings": true,
-    "rules_skip_ai_at": 0.95
+    "ready_requires_no_warnings": true
   },
   "no_quantity": {
     "scope_3": "spend_based_flagged",
@@ -46,7 +45,7 @@
     "flight_distance_uplift": 1.08
   },
   "currency_default": "INR",
-  "classifier_chain": ["memory", "rules", "jev", "openai_decisions"],
+  "classifier_chain": ["memory", "jev", "openai_decisions"],
   "models": {
     "extract_fast": "claude-haiku-5-5",
     "extract_think": "claude-sonnet-5-5",

@@ -87,7 +87,7 @@ def test_engine_never_adds_its_own_waste_transport_row():
 def test_all_providers_down_still_gives_rows():
     clf = Classifier(providers=[FakeProvider(FAKE_TABLE, fail=True)])
     d = clf.classify(item(description="HSD diesel for DG set", quantity=100, unit="L"))
-    assert d["activity_id"] == "fuel.diesel" and d["confidence"] <= 0.8 and "AI unavailable" in d["reason"]
+    assert d["activity_id"] is None and d["question"] and "AI unavailable" in d["reason"]
 
 
 def test_fuel_without_use_context_asks():
@@ -152,8 +152,8 @@ def test_big_sheet_classifies_unique_items_only(tmp_path, fake):
     assert fake.calls <= 6                              # two-stage questions at most, per unique item
 
 
-def test_extinguisher_row_shows_kg(fake):
-    eng = Engine(use_ai=False)
+def test_extinguisher_row_shows_kg():
+    eng = Engine(providers=[FakeProvider({"extinguisher": ("industrial_gas", "gas.co2_process", None)})])
     [r] = rows_for(eng, item(description="Refilling of CO2 type 4.5 kg fire extinguisher", quantity=5, unit="Nos"))
     assert r["quantity"] == pytest.approx(22.5) and r["unit"] == "kg" and r["raw_quantity"] == 5
 
