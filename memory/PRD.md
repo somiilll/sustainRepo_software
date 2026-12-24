@@ -1576,3 +1576,9 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 - 205 engine tests pass; live AI smoke run on 8 lines correct. Browser flow not re-tested.
 - Open: an AI-vs-AI disagreement scoring 0.60-0.75 can still show Ready (rowstate.shown ignores trust=needs_you).
 
+
+## OCR: fewer false Check / Needs input (Dec 2026, user asked: no tests)
+- Likely classification can be Ready (small "Likely" tag). Disagreement between two models now shows Check (fixes the old Ready bug).
+- Duplicate memory of a deleted extraction is ignored (store.seen: kept only if the job exists or has saved lines); saved lines claim their file/invoice keys.
+- Variant question removed for spend (industry class) factors. Shortlist: full Jev-chosen sectors (max 250 choices) instead of word-overlap cut; "no factor fits" shows Jev's own pick, not the first word match.
+- NOT TESTED (compile only). Some engine tests may need updating. Existing jobs need a new upload.

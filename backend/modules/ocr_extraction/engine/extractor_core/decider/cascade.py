@@ -20,6 +20,7 @@ from .providers import PROVIDERS
 
 SHORTLIST = 6
 ALTERNATIVES = 8
+MAX_CHOICES = 250        # Jev takes at most 255 choices
 USE_CONTEXT_Q = {
     "stationary_equipment": "Burned in fixed equipment we own or control: DG set, boiler, furnace, kiln, heater, canteen",
     "company_vehicle": "Fuel for vehicles we own or lease (cars, trucks, buses in our fleet)",
@@ -218,15 +219,15 @@ class Classifier:
             a, _ = self._ask(state, [q])
             sec = a["sector"].choice
             near = list(dict.fromkeys([sec, *(k for k, v in sorted(a["sector"].probabilities.items(), key=lambda kv: -kv[1]) if k in by_sec and v)]))[:3]
-            # sector is a hint, not a gate: best names anywhere + best names in Jev's likeliest sectors
-            merged = [*idx.rank(item, cands, extra)[:20]]
-            for k, n in zip(near, (25, 10, 5)):
-                merged += idx.rank(item, by_sec[k], extra)[:n]
-            pool = list({c["id"]: c for c in merged}.values())[:60]
+            # sector is a hint, not a gate: names sharing a word anywhere + every name in Jev's likeliest sectors, so the choice is by meaning
+            merged = [*idx.rank(item, cands, extra, matching_only=True)[:20]]
+            for k in near:
+                merged += idx.rank(item, by_sec[k], extra)
+            pool = list({c["id"]: c for c in merged}.values())[:MAX_CHOICES]
         elif len(by_sec) == 1:
             sec = next(iter(by_sec))                   # freight, waste and travel lists are short and are not grouped by industry
         if sec == "all" or len(by_sec) == 1:
-            pool = idx.rank(item, cands, extra)[:60]
+            pool = idx.rank(item, cands, extra)[:MAX_CHOICES]
         show_sector = len(by_sec) > 1 and sec != "all"
         choices = {f"f{i}": f"{c['name']} ({c['category'].split(' - ')[0]}, {c['method']}" + (f", {sectors.get(idx.sector_of(c) or '', '')[:40]}" if show_sector else "") + ")"
                    for i, c in enumerate(pool)}
@@ -239,6 +240,7 @@ class Classifier:
         order = [k for k, v in sorted(ans.probabilities.items(), key=lambda kv: -kv[1]) if k in choices and k != "none" and v]
         short_keys = list(dict.fromkeys(([ans.choice] if ans.choice in choices and ans.choice != "none" else []) + order))[:SHORTLIST]
         short_keys = short_keys or [f"f{i}" for i in range(min(SHORTLIST, len(pool)))]
+        jev_top = int(short_keys[0][1:])
         hq_choices = {k: choices[k] for k in short_keys}
         hq_choices["none"] = choices["none"]
         hq = Question("factor", q.instructions + " Jev has already narrowed the list; you make the final choice.", hq_choices)
@@ -252,7 +254,8 @@ class Classifier:
             c = ans.confidence or 0
             level = "certain" if c >= rev["ready_threshold"] else "likely" if c >= rev["ask_below"] else "uncertain"
         if ans.choice == "none" or ans.choice not in choices:
-            return self._factor_decision(pool[0], p.name, f"{p.name}: no factor name clearly fits - best guess shown", pool[1:4], "guess",
+            return self._factor_decision(pool[jev_top], p.name, f"{p.name}: no factor name clearly fits - best guess shown",
+                                         [pool[int(k[1:])] for k in short_keys[1:]], "guess",
                                          ["no_good_option", *tags], "Please confirm what this item is.")
         picked = pool[int(ans.choice[1:])]
         alts = [pool[int(k[1:])] for k in (short_keys + order) if k != ans.choice and k in choices and k != "none"]

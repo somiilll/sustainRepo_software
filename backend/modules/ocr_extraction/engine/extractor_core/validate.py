@@ -201,6 +201,10 @@ def read_basis(row: dict, item: dict) -> dict:
     return {"level": level, "tags": tags}
 
 
+def disagreed(decision: dict) -> bool:
+    return "please check" in (decision.get("reason") or "")
+
+
 def finish(row: dict, item: dict) -> dict:
     pol = load().policy["review"]
     fm, pm = row["facility"].get("method") or "", row["period"].get("method") or ""
@@ -218,7 +222,7 @@ def finish(row: dict, item: dict) -> dict:
     good = lambda k: basis[k]["level"] in ("certain", "likely")      # noqa: E731
     if row["decision"].get("question") or basis["classification"]["level"] in ("uncertain", "guess", "none"):
         row["review_status"] = "ask"
-    elif good("classification") and good("quantity") and basis["facility"]["level"] != "none" and basis["period"]["level"] != "none" \
+    elif not disagreed(row["decision"]) and good("classification") and good("quantity") and basis["facility"]["level"] != "none" and basis["period"]["level"] != "none" \
             and not ({"warn", "error"} & levels if pol["ready_requires_no_warnings"] else {"error"} & levels):
         row["review_status"] = "ready"
     else:
@@ -233,8 +237,8 @@ TRUST_LABEL = {"high": "High", "check": "Check", "needs_you": "Needs you"}
 def trust(row: dict) -> dict:
     """A plain label with reasons, no percentages: {'level': high | check | needs_you, 'label', 'reasons': [..]}.
 
-    High      identified outright (exact name, your confirmation, or the AI says certain) and nothing looks odd.
-    Check     the AI says likely, only one method decided, or there is a warning.
+    High      identified (exact name, your confirmation, or the AI says certain or likely) and nothing looks odd.
+    Check     the two models disagreed, or there is a warning.
     Needs you a question is open, a value is missing, or a check failed."""
     d, b, checks = row["decision"], row["basis"], row.get("checks") or []
     needs: list[str] = []
@@ -250,14 +254,14 @@ def trust(row: dict) -> dict:
     if not row["period"].get("reporting_period"):
         needs.append("No period found")
     needs += [c["message"] for c in checks if c["level"] == "error"]
-    if "please check" in (d.get("reason") or ""):
-        needs.append("Two methods gave different answers")
+    if disagreed(d):
+        look.append("Two methods gave different answers")
 
     if cl["level"] == "certain":
         good = "Matched exactly" if "exact_name" in cl["tags"] else "You confirmed this item before" if "confirmed_by_you" in cl["tags"] else f"Clearly identified ({tags})" if tags else "Clearly identified"
     elif cl["level"] == "likely":
         shown = ", ".join(t for t in plain([t for t in cl["tags"] if t != "two_ai_agree"])[:3])
-        look.append(f"Likely match ({shown}) - worth a glance" if shown else "Likely match - worth a glance")
+        good = f"Likely match ({shown})" if shown else "Likely match"
     look += [c["message"] for c in checks if c["level"] == "warn" and c["code"] != "facility_unmatched"]
     if b["quantity"]["level"] in ("uncertain", "guess"):
         look.append("The quantity was hard to read")

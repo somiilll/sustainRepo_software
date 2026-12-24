@@ -16,6 +16,8 @@ import certifi
 import gridfs
 from pymongo import ASCENDING, DESCENDING, MongoClient, ReturnDocument
 
+from extractor_core.validate import doc_key
+
 _url, _name = os.environ["MONGO_URL"], os.environ["DB_NAME"]
 _client = MongoClient(_url, tlsCAFile=certifi.where()) if _url.startswith("mongodb+srv://") else MongoClient(_url)
 DB = _client[_name]
@@ -144,7 +146,21 @@ class MongoMemory:
 
     def seen(self, org, doc_key):
         d = DB.ocr_ext_seen_docs.find_one({"organization_id": org, "doc_key": doc_key})
-        return {"file_name": d["file_name"], "job_id": d["job_id"], "seen_at": d["seen_at"]} if d else None
+        if not d:
+            return None
+        job = {"organization_id": org, "job_id": d["job_id"]}
+        if not DB.ocr_ext_jobs.find_one(job, {"_id": 1}) and not DB.ocr_ext_audit.find_one({**job, "action": "saved"}, {"_id": 1}):
+            DB.ocr_ext_seen_docs.delete_one({"_id": d["_id"]})      # that extraction was deleted with nothing saved
+            return None
+        return {"file_name": d["file_name"], "job_id": d["job_id"], "seen_at": d["seen_at"]}
+
+    def mark_saved(self, org, item, job_id):
+        """A saved line owns its file and invoice keys, so a later upload is flagged even if this extraction is removed."""
+        src = item.get("source") or {}
+        invoice = doc_key(item)
+        for key in filter(None, [src.get("file_hash") and "file:" + src["file_hash"], invoice and "doc:" + invoice]):
+            DB.ocr_ext_seen_docs.update_one({"organization_id": org, "doc_key": key},
+                                            {"$set": {"file_name": src.get("file"), "job_id": job_id, "seen_at": time.time()}}, upsert=True)
 
     def mark_seen(self, org, doc_key, file_name, job_id):
         DB.ocr_ext_seen_docs.update_one({"organization_id": org, "doc_key": doc_key},

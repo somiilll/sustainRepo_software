@@ -1153,6 +1153,11 @@ async def _save_rows(org: str, user: dict, job_id: str, job: dict, only: set | N
             logger.exception("OCR save to GHG failed")
             row["review"] = {**rv, "save_error": f"{type(e).__name__}: {e}"}
             failed.append({"row_id": row["row_id"], "label": rec["description"], "reason": f"{type(e).__name__}: {e}", "needs_factor": False})
+    items = {i["item_id"]: i for i in job.get("items", [])}
+    done = {s["row_id"] for s in saved}
+    for row in job["rows"]:
+        if row["row_id"] in done and row["item_id"] in items:
+            MEMORY.mark_saved(org, items[row["item_id"]], job_id)
     await asyncio.to_thread(_save_job, org, job)
     remaining = sum(1 for r in job["rows"] if (r.get("review") or {}).get("state") == "approved" and not (r.get("review") or {}).get("saved")
                     and not (r.get("review") or {}).get("save_error") and (not only or r["row_id"] in only))

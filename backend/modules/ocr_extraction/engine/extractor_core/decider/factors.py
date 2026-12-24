@@ -192,7 +192,7 @@ class FactorIndex:
         return sector_map()[1].get(entry["name"].strip().lower())
 
     @staticmethod
-    def rank(item: dict, entries: list[dict], extra: str = "") -> list[dict]:
+    def rank(item: dict, entries: list[dict], extra: str = "", matching_only: bool = False) -> list[dict]:
         """Closest name first (most shared words, fewest unrelated words); at equal closeness the physical (activity) factor beats the spend one."""
         dw = words(item_text(item) + " " + extra)
 
@@ -200,7 +200,7 @@ class FactorIndex:
             fw = name_parts(e["name"])[0]
             common = len(fw & dw)
             return (-common, len(fw) - common, 0 if e["method"] == "activity" else 1)
-        return sorted(entries, key=key)
+        return sorted((e for e in entries if key(e)[0]) if matching_only else entries, key=key)
 
     @staticmethod
     def _core_words(entry: dict) -> frozenset:
@@ -211,6 +211,8 @@ class FactorIndex:
         """Factors whose names are almost the same words as `entry` (same category and method) differ only in a few words (a treatment,
         a fuel, a class, 'Recycled'...). Returns (siblings, unresolved): unresolved when the row's own wording names none of the picked
         factor's distinguishing words, so the choice between the variants is a guess."""
+        if entry["method"] == "spend":      # industry class names: their words are not variants a line would print
+            return [], False
         fw = cls._core_words(entry)
         sibs = []
         for e in entries:
