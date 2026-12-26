@@ -1589,3 +1589,10 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 - Not done: splitting one job across slots, per-page storage/loading of review rows.
 - Next (user-approved order): facility-read fix in preview (read once, streaming, scan all rows).
 - Testing: in-process API with a temp org + fake-provider 12k-line stop/resume. Admin password is removed from test_credentials.md, so no browser test.
+
+## OCR: remaining large-file items (Dec 2026)
+- Preview: python-calamine, one read per file, all rows searched for facility names, one request per file (10k x 36 rows 11.5s -> 2.3s; 50k 7s).
+- Meaning (describe) batches run 4 at a time.
+- Review page: alternatives trimmed in rows payload; after approve/reject/edit only the changed items are fetched (POST /jobs/{id}/rows/query).
+- Still: first load fetches all rows; server rewrites the whole job on each change (~1.4s read + 1.2s save at 10k lines). Per-row storage would be needed to change that.
+- UI tested with Playwright and mocked API responses (no admin password available).

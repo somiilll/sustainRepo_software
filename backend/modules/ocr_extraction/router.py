@@ -512,12 +512,46 @@ async def energy_preview_route(job_id: str, user: dict = Depends(get_current_use
     return await energy_preview.build(mongo_db, org, job.get("rows", []), (job.get("rows") and {r["row_id"]: (r.get("review") or {}).get("factor") for r in job["rows"]}) or {})
 
 
-@router.get("/jobs/{job_id}/rows")
-def get_rows(job_id: str, request: Request, user: dict = Depends(get_current_user)):
-    body = json.dumps(_read_job(_org(user), job_id).get("rows", []), default=str).encode("utf-8")
+def _row_view(rows: list[dict]) -> list[dict]:
+    """What the review table needs: alternative factors carry only their id and name (they are half of every row otherwise)."""
+    out = []
+    for r in rows:
+        alts = (r.get("decision") or {}).get("alternatives")
+        if alts:
+            alts = [{**a, "factor": {"id": a["factor"]["id"], "name": a["factor"]["name"]}} if a.get("factor") else a for a in alts]
+            r = {**r, "decision": {**r["decision"], "alternatives": alts}}
+        out.append(r)
+    return out
+
+
+def _zipped_json(request: Request, data) -> Response:
+    body = json.dumps(data, default=str).encode("utf-8")
     if "gzip" not in request.headers.get("accept-encoding", ""):
         return Response(body, media_type="application/json")
     return Response(gzip.compress(body, 5), media_type="application/json", headers={"Content-Encoding": "gzip"})
+
+
+class RowsQuery(BaseModel):
+    item_ids: list[str]
+
+
+@router.post("/jobs/{job_id}/rows/query")
+async def query_rows(job_id: str, q: RowsQuery, request: Request, user: dict = Depends(get_current_user)):
+    """Only the lines of the given items (with their linked lines), so the review page refreshes what changed instead of everything."""
+    org = _org(user)
+    from modules.entitlements.service import ghg_energy_import_enabled
+    job = await asyncio.to_thread(_read_job, org, job_id)
+    wanted = set(q.item_ids)
+    rows = [r for r in job.get("rows", []) if r["item_id"] in wanted]
+    energy = {}
+    if await ghg_energy_import_enabled(org):
+        energy = await energy_preview.build(mongo_db, org, rows, {r["row_id"]: (r.get("review") or {}).get("factor") for r in rows})
+    return _zipped_json(request, {"rows": _row_view(rows), "energy": energy})
+
+
+@router.get("/jobs/{job_id}/rows")
+def get_rows(job_id: str, request: Request, user: dict = Depends(get_current_user)):
+    return _zipped_json(request, _row_view(_read_job(_org(user), job_id).get("rows", [])))
 
 
 def _remove_job(org: str, job_id: str) -> None:

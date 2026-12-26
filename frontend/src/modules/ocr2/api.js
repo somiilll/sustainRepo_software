@@ -12,6 +12,7 @@ export const makeOcrApi = (headers) => {
     grant: (credits, note) => send('post', '/usage/grant', { credits, note }),
     jobs: () => get('/jobs'),
     rows: (id) => get(`/jobs/${id}/rows`),
+    rowsFor: (id, item_ids) => send('post', `/jobs/${id}/rows/query`, { item_ids }),
     audit: (id, itemId) => get(`/jobs/${id}/audit`, { params: { item_id: itemId } }),
     preview: (files) => {
       const fd = new FormData();

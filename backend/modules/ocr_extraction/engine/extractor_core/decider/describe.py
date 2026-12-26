@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import re
 import threading
+from concurrent.futures import ThreadPoolExecutor
 
 from .. import llm
 
 BATCH = 10
+PARALLEL = 4
 SYSTEM = ("You help a carbon-accounting tool understand purchase descriptions. For each numbered line item write what it is in plain words "
           "(what the product, material, equipment or service is, what it is made of and what it is used for), plus up to 6 synonyms or "
           "alternative names a catalogue of industries or materials might use. Use the company context to interpret abbreviations. "
@@ -34,8 +36,11 @@ def lookup(text: str) -> dict | None:
 
 def describe_missing(texts: list[str], context: str) -> None:
     todo = list(dict.fromkeys(t for t in texts if norm(t) and lookup(t) is None))
-    for k in range(0, len(todo), BATCH):
-        chunk = todo[k:k + BATCH]
+    if len(_CACHE) > 20000:
+        with _LOCK:
+            _CACHE.clear()
+
+    def ask(chunk: list[str]) -> None:
         content = (f"Company context: {context}\n\nLine items:\n" if context else "Line items:\n") + "\n".join(f"{i}: {t[:300]}" for i, t in enumerate(chunk))
         try:
             data, _ = llm.call_json("classify_fallback", SYSTEM, content, SCHEMA, max_tokens=3000)
@@ -45,6 +50,5 @@ def describe_missing(texts: list[str], context: str) -> None:
             for r in data.get("items", []):
                 if 0 <= r["i"] < len(chunk):
                     _CACHE[norm(chunk[r["i"]])] = {"plain": r["plain"], "synonyms": r.get("synonyms") or [], "unknown": bool(r.get("unknown"))}
-        if len(_CACHE) > 20000:
-            with _LOCK:
-                _CACHE.clear()
+    with ThreadPoolExecutor(max_workers=PARALLEL) as ex:
+        list(ex.map(ask, [todo[k:k + BATCH] for k in range(0, len(todo), BATCH)]))

@@ -13,6 +13,8 @@ import { EvidenceDialog, FactorDialog, WhyDialog } from './RowDialogs';
 import { PENDING, SCOPE_COLOR, SCOPE_LABEL, STATUS_BAR, STATUS_CLASS, STATUS_LABEL, STATUS_ORDER, fmtCr, fmtN, rstate, scopeOf } from './utils';
 
 const PER = 50;
+const tagRows = (jobId, list) => list.map((r) => ({ ...r, _job: jobId, _rid: r.row_id, row_id: `${jobId}:${r.row_id}`, parent_id: r.parent_id ? `${jobId}:${r.parent_id}` : r.parent_id }));
+const tagKeys = (jobId, map) => Object.fromEntries(Object.entries(map).map(([k, v]) => [`${jobId}:${k}`, v]));
 const TABS = ['pending', 'all', 'ready', 'check', 'input', 'unreadable', 'approved', 'rejected'];
 
 const Ring = ({ pct }) => {
@@ -65,11 +67,22 @@ export const ReviewTab = ({ api, meta, goUpload }) => {
 
   const load = useCallback(async () => {
     const jobs = (await api.jobs()).filter((j) => j.status === 'done').sort((a, b) => (b.created || 0) - (a.created || 0));
-    const lists = await Promise.all(jobs.map(async (j) => (await api.rows(j.job_id)).map((r) => ({ ...r, _job: j.job_id, _rid: r.row_id, row_id: `${j.job_id}:${r.row_id}`, parent_id: r.parent_id ? `${j.job_id}:${r.parent_id}` : r.parent_id }))));
+    const lists = await Promise.all(jobs.map(async (j) => tagRows(j.job_id, await api.rows(j.job_id))));
     setJobList(jobs); setRows(lists.flat());
-    const previews = await Promise.all(jobs.map((j) => api.energyPreview(j.job_id).then((p) => Object.fromEntries(Object.entries(p).map(([k, v]) => [`${j.job_id}:${k}`, v]))).catch(() => ({}))));
+    const previews = await Promise.all(jobs.map((j) => api.energyPreview(j.job_id).then((p) => tagKeys(j.job_id, p)).catch(() => ({}))));
     setEnergy(Object.assign({}, ...previews));
   }, [api]);
+
+  const refresh = useCallback(async (jobId, itemIds) => {
+    const wanted = new Set(itemIds);
+    const res = await api.rowsFor(jobId, [...wanted]);
+    const fresh = {};
+    tagRows(jobId, res.rows).forEach((r) => { (fresh[r.item_id] = fresh[r.item_id] || []).push(r); });
+    const changed = (r) => r._job === jobId && wanted.has(r.item_id);
+    setRows((prev) => { const done = new Set(); return (prev || []).flatMap((r) => { if (!changed(r)) return [r]; if (done.has(r.item_id)) return []; done.add(r.item_id); return fresh[r.item_id] || []; }); });
+    setEnergy((prev) => ({ ...Object.fromEntries(Object.entries(prev).filter(([k]) => !res.rows.some((r) => k === `${jobId}:${r.row_id}`))), ...tagKeys(jobId, res.energy) }));
+  }, [api]);
+  const refreshRow = useCallback((r) => refresh(r._job, [r.item_id]).catch(() => load()), [refresh, load]);
 
   useEffect(() => { setRows(null); setSel(new Set()); setPage(0); setFilter('pending'); setJobsSel(new Set()); load().catch((e) => toast.error(errText(e, 'Could not load the extraction'))); }, [load]);
 
@@ -111,8 +124,9 @@ export const ReviewTab = ({ api, meta, goUpload }) => {
         if (saved) toast.success(`${saved} line(s) approved and saved to GHG records`);
         if (failed.length) { toast.error(`${failed.length} approved line(s) could not be saved - see why and retry`); setSaveRes({ saved, failed }); }
       }
-      setSel(new Set()); await load();
-    } catch (e) { toast.error(errText(e)); }
+      setSel(new Set());
+      for (const [j, list] of Object.entries(byJob)) await refresh(j, rows.filter((x) => x._job === j && list.includes(x._rid)).map((x) => x.item_id));
+    } catch (e) { toast.error(errText(e)); await load().catch(() => {}); }
   };
   const askReview = (ids, state) => setConfirm({ ids, state });
   const selStates = [...sel].map((id) => rstate((rows || []).find((r) => r.row_id === id) || {}));
@@ -131,7 +145,7 @@ export const ReviewTab = ({ api, meta, goUpload }) => {
   const answer = async (r, kind, val) => {
     const body = kind === 'factor' ? { remember: true, scope: 'vendor', factor_id: val } : { remember: true, scope: 'vendor', activity_id: kind === 'act' ? val : r.activity_id };
     if (kind === 'ctx') body.use_context = val;
-    try { await api.edit(jobOf(r), r.item_id, body); toast.success('Answered - similar lines will be classified this way'); await load(); } catch (e) { toast.error(`Could not save: ${errText(e)}`); }
+    try { await api.edit(jobOf(r), r.item_id, body); toast.success('Answered - similar lines will be classified this way'); await refreshRow(r); } catch (e) { toast.error(`Could not save: ${errText(e)}`); }
   };
 
   const saveGhg = async (ids) => {
@@ -273,9 +287,9 @@ export const ReviewTab = ({ api, meta, goUpload }) => {
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>)}
-      {dlg?.type === 'edit' && dlg.row.companion === 'energy' && <EnergyEditDialog row={dlg.row} meta={meta} jobOf={jobOf} api={api} onClose={() => setDlg(null)} onSaved={() => { setDlg(null); load(); }} />}
-      {dlg?.type === 'edit' && dlg.row.companion !== 'energy' && <EditDialog row={dlg.row} meta={meta} jobOf={jobOf} api={api} onClose={() => setDlg(null)} onSaved={() => { setDlg(null); load(); }} />}
-      {dlg?.type === 'factor' && <FactorDialog row={dlg.row} jobOf={jobOf} api={api} onClose={() => setDlg(null)} onSaved={() => { setDlg(null); load(); }} />}
+      {dlg?.type === 'edit' && dlg.row.companion === 'energy' && <EnergyEditDialog row={dlg.row} meta={meta} jobOf={jobOf} api={api} onClose={() => setDlg(null)} onSaved={() => { setDlg(null); refreshRow(dlg.row); }} />}
+      {dlg?.type === 'edit' && dlg.row.companion !== 'energy' && <EditDialog row={dlg.row} meta={meta} jobOf={jobOf} api={api} onClose={() => setDlg(null)} onSaved={() => { setDlg(null); refreshRow(dlg.row); }} />}
+      {dlg?.type === 'factor' && <FactorDialog row={dlg.row} jobOf={jobOf} api={api} onClose={() => setDlg(null)} onSaved={() => { setDlg(null); refreshRow(dlg.row); }} />}
       {saveRes && (
         <Dialog open onOpenChange={(o) => !o && setSaveRes(null)}>
           <DialogContent className="max-h-[85vh] max-w-xl overflow-y-auto" data-testid="ocr-save-result">

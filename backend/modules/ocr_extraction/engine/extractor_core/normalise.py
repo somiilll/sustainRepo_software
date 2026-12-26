@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import base64
 import csv
+import datetime
 import hashlib
 import io
 import re
@@ -220,6 +221,37 @@ def read_grids(path: str | Path) -> list[tuple[str, list[list], bool]]:
     import openpyxl
     wb = openpyxl.load_workbook(p, data_only=True)
     return [(ws.title, _grid_from_openpyxl(ws), ws.sheet_state != "visible") for ws in wb.worksheets]
+
+
+def _calamine_value(v):
+    if v == "":
+        return None
+    if isinstance(v, float) and v.is_integer():
+        return int(v)
+    if type(v) is datetime.date:
+        return datetime.datetime(v.year, v.month, v.day)
+    return v
+
+
+def read_preview_grids(path: str | Path) -> list[tuple[str, list[list], bool]]:
+    """Same shape as read_grids through a much faster reader, for the quick look at facility names before a job starts."""
+    if Path(path).suffix.lower() in (".csv", ".tsv"):
+        return read_grids(path)
+    try:
+        from python_calamine import CalamineWorkbook
+        wb, out = CalamineWorkbook.from_path(str(path)), []
+        for name in wb.sheet_names:
+            sheet = wb.get_sheet_by_name(name)
+            grid = [[_calamine_value(v) for v in row] for row in sheet.to_python(skip_empty_area=False)]
+            for (r0, c0), (r1, c1) in sheet.merged_cell_ranges or []:      # fill merged areas with the top-left value
+                if r0 < len(grid) and c0 < len(grid[r0]):
+                    for r in range(r0, min(r1 + 1, len(grid))):
+                        for c in range(c0, min(c1 + 1, len(grid[r]))):
+                            grid[r][c] = grid[r0][c0]
+            out.append((name, grid, False))
+        return out
+    except Exception:                       # a file the fast reader cannot open is read the usual way
+        return read_grids(path)
 
 
 def read_tables(path: str | Path) -> list[Table]:

@@ -128,6 +128,7 @@ export const UploadTab = ({ api, usage, refreshUsage, onOpenJob }) => {
   const [chosen, setChosen] = useState([]);
   const [mode, setMode] = useState('fast');
   const [busy, setBusy] = useState(false);
+  const [reading, setReading] = useState('');
   const [jobs, setJobs] = useState(null);
   const [fresh, setFresh] = useState(new Set());
   const [facAsk, setFacAsk] = useState(null);
@@ -170,17 +171,31 @@ export const UploadTab = ({ api, usage, refreshUsage, onOpenJob }) => {
     finally { setBusy(false); }
   };
 
+  // one request per file, so no single request has to read every spreadsheet before the server answers
+  const previewEach = async (sheets) => {
+    const out = { files: [], facilities: [], estimate: null };
+    for (let i = 0; i < sheets.length; i += 1) {
+      setReading(`Reading file ${i + 1} of ${sheets.length}...`);
+      let res;
+      try { res = await api.preview([sheets[i]]); } catch (e) { e.fileName = sheets[i].name; throw e; }
+      out.files.push(...res.files); out.facilities = res.facilities;
+      const a = out.estimate; const b = res.estimate;
+      out.estimate = !a ? b : { ...b, lines: a.lines + b.lines, items: a.items + b.items, seconds: a.seconds + b.seconds, credits: a.credits + b.credits };
+    }
+    return out;
+  };
+
   const start = async () => {
     setBusy(true);
     try {
       const sheets = chosen.filter((c) => fileKind(c.file.name) === 'sheet');
-      const peek = sheets.length ? await api.preview(sheets.map((c) => c.file)) : { files: [], facilities: (await api.meta()).facilities };
+      const peek = sheets.length ? await previewEach(sheets.map((c) => c.file)) : { files: [], facilities: (await api.meta()).facilities };
       setFacAsk({ peek, files: chosen.map((c) => c.file.name) });
     } catch (e) {
       const mb = chosen.reduce((a, c) => a + c.file.size, 0) / 1048576;
-      toast.error(`Could not read the files (${chosen.length} file(s), ${mb.toFixed(1)} MB): ${errText(e)}`);
+      toast.error(`Could not read ${e.fileName || 'the files'} (${chosen.length} file(s), ${mb.toFixed(1)} MB): ${errText(e)}`);
       setBusy(false);
-    }
+    } finally { setReading(''); }
   };
 
   const est = usage?.estimate || { per_page_fast: 1.2, per_page_think: 27, per_item: 0.05, sec_per_page_fast: 10, sec_per_page_think: 25, sec_per_sheet: 4 };
@@ -239,7 +254,7 @@ export const UploadTab = ({ api, usage, refreshUsage, onOpenJob }) => {
             <div className="text-sm text-stone-500" data-testid="ocr-estimate">
               {!chosen.length ? 'Add files to see the estimated time and credits' : <><b>{chosen.length} file{chosen.length > 1 ? 's' : ''}</b>{pages ? ` · ${pages} page${pages > 1 ? 's' : ''}` : ''} · about <b>{fmtWait(secs)}</b> · estimated <b>{fmtCr(Math.max(lo, 0.1))}{hi > lo * 1.05 ? `-${fmtCr(hi)}` : ''} credits</b></>}
             </div>
-            <Button size="lg" className="mt-4 h-11 w-full rounded-xl text-sm" disabled={!chosen.length || busy} onClick={start} data-testid="ocr-start-button">{busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Start extraction</Button>
+            <Button size="lg" className="mt-4 h-11 w-full rounded-xl text-sm" disabled={!chosen.length || busy} onClick={start} data-testid="ocr-start-button">{busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}{reading || 'Start extraction'}</Button>
           </div>
         </div>
       </div>
