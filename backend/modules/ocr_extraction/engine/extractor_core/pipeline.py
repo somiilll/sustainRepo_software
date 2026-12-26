@@ -8,6 +8,8 @@ background-job runner and stores the returned rows in its staging collection.
 """
 from __future__ import annotations
 
+from functools import lru_cache
+
 import re
 import time
 import uuid
@@ -44,6 +46,14 @@ class OutOfCredits(Exception):
     """The customer's balance ran out during a job."""
 
 
+CHECKPOINT_EVERY = 200      # distinct items classified between two saves of the decisions
+
+
+def _answered(decision: dict) -> bool:
+    """Only real answers are kept for a retry; a line the AI could not be reached for is tried again."""
+    return decision.get("source") != "none" and "AI unavailable" not in (decision.get("reason") or "")
+
+
 class Engine:
     def __init__(self, memory=None, org: str = "default", org_context: dict | None = None,
                  facilities: list[dict] | None = None, use_ai: bool = True, providers=None, reference_date=None, factors=None, factor_inputs=None, energy_rows: bool = False):
@@ -64,7 +74,11 @@ class Engine:
         info = {"tables": [], "warnings": [], "sheets": [], "source_rows": []}
         items: list[dict] = []
         is_facility = lambda s: fac_mod.names_a_facility(s, self.facilities, self._alias_of)   # noqa: E731
-        for sheet, grid, hidden in normalise.read_grids(path):
+        grids = normalise.read_grids(path)
+        limit = load().policy["limits"]["max_excel_rows"]
+        if (total := sum(len(normalise.non_empty_rows(g)) for _, g, _ in grids)) > limit:
+            raise ValueError(f"This file has {total:,} rows. The limit is {limit:,} rows - split the file.")
+        for sheet, grid, hidden in grids:
             rows = normalise.non_empty_rows(grid)
             text_of = {no: " | ".join(str(v).strip() for v in cells if v is not None and str(v).strip()) for no, cells in rows}
             ctx = rowscan.Context(sheet=sheet, source=src, hidden=hidden, fy0=fy_start_year(sheet), facilities=self.facilities, alias_of=self._alias_of,
@@ -399,7 +413,8 @@ class Engine:
 
     # ------------------------------------------------------------------ run
     def run(self, files: list[str | Path], mode: str = "fast", progress=None, job_id: str | None = None,
-            budget: float | None = None, cancel=None, facility_choices: dict | None = None) -> dict:
+            budget: float | None = None, cancel=None, facility_choices: dict | None = None,
+            checkpoint=None) -> dict:
         """budget: stop (OutOfCredits) once this many credits are spent. Calls made so far stay in self.metrics.
         cancel: a threading.Event; when set the job stops at the next safe point (JobCancelled)."""
         t0 = time.time()
@@ -465,6 +480,7 @@ class Engine:
         groups_by_key: dict[str, dict] = {}
         decisions: dict[str, dict] = {UNREADABLE_KEY: UNREADABLE_DECISION}
         say("reading", 0, len(paths))
+        saved = checkpoint.load() if checkpoint else {}      # decisions already paid for by an earlier run of this job
         with ThreadPoolExecutor(max_workers=4) as ex:
             for n, (d, its) in enumerate(ex.map(ingest, paths), start=1):
                 for k, it in enumerate(its):
@@ -485,8 +501,14 @@ class Engine:
                     else:
                         groups_by_key[g["key"]] = g
                         fresh.append(g)
-                if fresh:
-                    decisions.update(self.classifier.classify_groups(fresh))
+                decisions.update({g["key"]: saved[g["key"]] for g in fresh if g["key"] in saved})
+                todo = [g for g in fresh if g["key"] not in saved]
+                for at in range(0, len(todo), CHECKPOINT_EVERY):
+                    part = self.classifier.classify_groups(todo[at:at + CHECKPOINT_EVERY])
+                    decisions.update(part)
+                    if checkpoint:
+                        checkpoint.save({k: v for k, v in part.items() if _answered(v)})
+                    say("classifying", min(at + CHECKPOINT_EVERY, len(todo)), len(todo), d["file"])
                 say("reading", n, len(paths), d["file"])
 
         groups = list(groups_by_key.values())
@@ -507,24 +529,27 @@ class Engine:
 
         # duplicates across this upload and earlier uploads
         dk_first: dict[str, str] = {}
+        rows_of: dict[str, list[dict]] = {}
+        for r in rows:
+            rows_of.setdefault(r["item_id"], []).append(r)
+        seen = lru_cache(maxsize=None)(lambda key: self.memory.seen(self.org, key) if self.memory is not None else None)
         for it in items:
             k = doc_key(it)
             if not k:
                 continue
             first = dk_first.setdefault(k, it["source"]["file"])
-            prev = self.memory.seen(self.org, "doc:" + k) if self.memory is not None else None
+            prev = seen("doc:" + k)
             msg = None
             if first != it["source"]["file"]:
                 msg = f"Same invoice ({it.get('invoice_number')}) also in {first}"
             elif prev and prev["job_id"] != job_id:
                 msg = f"Invoice {it.get('invoice_number')} was already uploaded ({prev['file_name']})"
             if msg:
-                for r in rows:
-                    if r["item_id"] == it["item_id"]:
-                        r["checks"].append({"code": "duplicate", "level": "warn", "message": msg})
-                        finish(r, it)
+                for r in rows_of.get(it["item_id"], []):
+                    r["checks"].append({"code": "duplicate", "level": "warn", "message": msg})
+                    finish(r, it)
         item_of = {it["item_id"]: it for it in items}
-        plausibility.apply(items, rows, docs, history=(lambda k: self.memory.get_history(self.org, k)) if self.memory is not None else None,
+        plausibility.apply(items, rows, docs, history=lru_cache(maxsize=None)(lambda k: self.memory.get_history(self.org, k)) if self.memory is not None else None,
                            today=self.reference_date)
         for r in rows:
             r["state"] = rowstate.of(r, item_of[r["item_id"]])
@@ -533,12 +558,16 @@ class Engine:
         for d in docs:
             d["rows"] = by_doc.get(d["doc_id"], 0)
         if self.memory is not None:
-            for d in docs:
-                for it in (i for i in items if i["item_id"].startswith(d["doc_id"] + "-")):
-                    if (h := it["source"].get("file_hash")):
-                        self.memory.mark_seen(self.org, "file:" + h, d["file"], job_id)
-                    if (k := doc_key(it)):
-                        self.memory.mark_seen(self.org, "doc:" + k, d["file"], job_id)
+            names = {d["doc_id"]: d["file"] for d in docs}
+            marks: dict[str, str] = {}
+            for it in items:
+                name = names.get(it["item_id"].split("-")[0])
+                if (h := it["source"].get("file_hash")):
+                    marks.setdefault("file:" + h, name)
+                if (k := doc_key(it)):
+                    marks.setdefault("doc:" + k, name)
+            for key, name in marks.items():
+                self.memory.mark_seen(self.org, key, name, job_id)
             for g in groups:     # confident AI decisions speed up the next upload
                 dec = decisions[g["key"]]
                 if dec.get("activity_id") and dec["source"] != "memory" and (dec.get("confidence") or 0) >= 0.95:

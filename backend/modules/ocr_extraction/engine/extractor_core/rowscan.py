@@ -11,6 +11,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from functools import lru_cache
 from typing import Callable
 
@@ -24,7 +25,7 @@ from .config import load
 from .units import normalize_unit, parse_locale_number
 
 ROLES = ["quantity", "amount", "distance", "weight", "count", "identifier", "unclear"]
-BATCH, MAX_AI_ROWS = 10, 400
+BATCH, MAX_AI_ROWS, PARALLEL = 10, 5000, 4
 LEVELS = ["certain", "likely", "uncertain", "guess"]
 TAGS = ["unit_printed", "currency_printed", "column_pattern", "spec_in_name", "only_number_in_row", "code_or_serial", "unit_assumed", "ambiguous_between_roles", "no_context"]
 LEVEL_CAP = {"certain": 0.95, "likely": 0.8}
@@ -386,8 +387,7 @@ def interpret(items: list[dict], metrics: dict, use_ai: bool = True) -> None:
             it["read_notes"].append("AI is switched off, so the meaning of the unlabelled numbers needs your confirmation")
         todo = []
     hints = column_hints(items)
-    for chunk_at in range(0, min(len(todo), MAX_AI_ROWS), BATCH):
-        chunk = todo[chunk_at:chunk_at + BATCH]
+    def ask(chunk: list[dict]) -> None:
         try:
             if not llm.enabled():
                 raise llm.AIUnavailable("No AI provider is configured", "auth")
@@ -401,6 +401,8 @@ def interpret(items: list[dict], metrics: dict, use_ai: bool = True) -> None:
             metrics.setdefault("ai_failures", []).extend(e.failures)
             for it in chunk:
                 it["processing_error"] = f"AI could not interpret this row ({e.kind.replace('_', ' ')}) - the numbers found are kept for review"
+    with ThreadPoolExecutor(max_workers=PARALLEL) as ex:
+        list(ex.map(ask, [todo[at:at + BATCH] for at in range(0, min(len(todo), MAX_AI_ROWS), BATCH)]))
     for it in todo[MAX_AI_ROWS:]:
         it["read_notes"].append("Too many unstructured rows in this upload for AI to interpret - please check the numbers")
     for it in items:

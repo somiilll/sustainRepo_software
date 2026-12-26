@@ -81,17 +81,19 @@ def peek_sheet(path, facilities: list[dict], alias_of=None) -> dict:
     tables, sheets = [], {}
     for t in normalise.read_tables(path):
         names: Counter = Counter()
-        col = None
         try:
-            col = (layout.heuristic_spec(t).get("columns") or {}).get("facility")
+            cols = layout.heuristic_spec(t).get("columns") or {}
         except Exception:                                    # a strange table must not block the upload
-            col = None
+            cols = {}
+        col = cols.get("facility")
+        key = [cols[k] for k in ("description", "unit", "vendor", "hsn") if cols.get(k) is not None]
+        items = len({tuple(layout._cell_str(layout._get(r, c)).lower() for c in key) for r in t.rows}) if "description" in cols else len(t.rows)
         if col is not None and col < t.ncols:
             for r in t.rows:
                 v = layout._cell_str(layout._get(r, col))
                 if v:
                     names[v] += 1
-        tables.append({"sheet": t.sheet, "first_row": t.first_row, "rows": len(t.rows),
+        tables.append({"sheet": t.sheet, "first_row": t.first_row, "rows": len(t.rows), "items": items,
                        "facility_column": t.header[col] if col is not None and col < t.ncols else None,
                        "names": [{"name": n, "count": c, "suggestion": suggest(n, facilities, alias_of)} for n, c in names.most_common(40)]})
         sheets.setdefault(t.sheet, suggest(t.sheet, facilities, alias_of))

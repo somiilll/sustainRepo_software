@@ -1582,3 +1582,10 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 - Duplicate memory of a deleted extraction is ignored (store.seen: kept only if the job exists or has saved lines); saved lines claim their file/invoice keys.
 - Variant question removed for spend (industry class) factors. Shortlist: full Jev-chosen sectors (max 250 choices) instead of word-overlap cut; "no factor fits" shows Jev's own pick, not the first word match.
 - NOT TESTED (compile only). Some engine tests may need updating. Existing jobs need a new upload.
+
+## OCR: large spreadsheet handling (Dec 2026)
+- Decisions saved every 200 items (ocr_ext_checkpoints); Retry after restart/no credits does not reclassify them. Unclear rows: 5000 per sheet, 4 parallel AI batches.
+- 50,000 row limit enforced; time/credit estimate (500+ lines) in FacilityDialog; duplicate check and history lookups are no longer per-row; results and rows response gzipped; 3 spreadsheet job slots (2 per org).
+- Not done: splitting one job across slots, per-page storage/loading of review rows.
+- Next (user-approved order): facility-read fix in preview (read once, streaming, scan all rows).
+- Testing: in-process API with a temp org + fake-provider 12k-line stop/resume. Admin password is removed from test_credentials.md, so no browser test.

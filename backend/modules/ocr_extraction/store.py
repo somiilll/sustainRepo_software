@@ -4,6 +4,7 @@ Sync pymongo is used on purpose: the engine and job queue run on worker threads.
 """
 from __future__ import annotations
 
+import gzip
 import io
 import json
 import os
@@ -14,7 +15,7 @@ import uuid
 
 import certifi
 import gridfs
-from pymongo import ASCENDING, DESCENDING, MongoClient, ReturnDocument
+from pymongo import ASCENDING, DESCENDING, MongoClient, ReturnDocument, UpdateOne
 
 from extractor_core.validate import doc_key
 
@@ -54,6 +55,7 @@ def ensure_indexes() -> None:
     DB.ocr_ext_queue.create_index([("status", ASCENDING), ("queued_at", ASCENDING)])
     DB.ocr_ext_jobs.create_index([("organization_id", ASCENDING), ("created", DESCENDING)])
     DB.ocr_ext_jobs.create_index([("job_id", ASCENDING)], unique=True)
+    DB.ocr_ext_checkpoints.create_index([("organization_id", ASCENDING), ("job_id", ASCENDING), ("key", ASCENDING)], unique=True)
 
 
 class MongoMemory:
@@ -240,18 +242,39 @@ class JobStore:
         self.fs = gridfs.GridFS(DB, collection="ocr_ext_results")
 
     def write(self, org: str, job: dict) -> None:
-        blob = json.dumps(job, default=str).encode("utf-8")
+        blob = gzip.compress(json.dumps(job, default=str).encode("utf-8"), 5)
         for old in self.fs.find({"filename": job["job_id"]}):
             self.fs.delete(old._id)
         self.fs.put(io.BytesIO(blob), filename=job["job_id"], organization_id=org)
 
     def read(self, org: str, job_id: str) -> dict | None:
         f = self.fs.find_one({"filename": job_id, "organization_id": org})
-        return json.loads(f.read().decode("utf-8")) if f else None
+        if not f:
+            return None
+        blob = f.read()
+        return json.loads((gzip.decompress(blob) if blob[:2] == b"\x1f\x8b" else blob).decode("utf-8"))
 
     def delete(self, job_id: str) -> None:
         for old in self.fs.find({"filename": job_id}):
             self.fs.delete(old._id)
+
+
+class Checkpoint:
+    """Classification decisions of a job that has not finished, so a retry does not pay for them again."""
+
+    def __init__(self, org: str, job_id: str):
+        self.q = {"organization_id": org, "job_id": job_id}
+
+    def load(self) -> dict:
+        return {d["key"]: json.loads(d["decision"]) for d in DB.ocr_ext_checkpoints.find(self.q, _NOID)}
+
+    def save(self, decisions: dict) -> None:
+        ops = [UpdateOne({**self.q, "key": k}, {"$set": {"decision": json.dumps(v, default=str)}}, upsert=True) for k, v in decisions.items()]
+        if ops:
+            DB.ocr_ext_checkpoints.bulk_write(ops, ordered=False)
+
+    def clear(self) -> None:
+        DB.ocr_ext_checkpoints.delete_many(self.q)
 
 
 class MongoJobQueue:

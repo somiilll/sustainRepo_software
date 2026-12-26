@@ -27,6 +27,19 @@ const Suggestion = ({ s, onUse }) => {
   return <div className="flex items-center gap-1 text-xs text-emerald-700"><Check className="h-3 w-3" />{SUGGEST[s.method] || s.method}</div>;
 };
 
+const duration = (s) => (s < 90 ? `${s} seconds` : s < 5400 ? `${Math.round(s / 60)} minutes` : `${(s / 3600).toFixed(1)} hours`);
+
+const Estimate = ({ e }) => {
+  if (!e || e.lines < 500) return null;
+  const short = e.credits > e.credits_remaining;
+  return (
+    <div className={`rounded-lg border p-3 text-sm ${short ? 'border-amber-300 bg-amber-50 text-amber-800' : 'border-stone-200 bg-stone-50 text-stone-700'}`} data-testid="ocr-upload-estimate">
+      About <b>{e.lines.toLocaleString()}</b> spreadsheet lines, {e.items.toLocaleString()} different items: up to about <b>{duration(e.seconds)}</b> and <b>{e.credits.toLocaleString()} credits</b> (you have {Math.floor(e.credits_remaining).toLocaleString()}).
+      {short && <div>Credits may run out. The job then stops; add credits and press Retry - finished items are not charged again.</div>}
+    </div>
+  );
+};
+
 export const FacilityDialog = ({ files, peek, onCancel, onConfirm }) => {
   const facs = peek.facilities || [];
   const info = useMemo(() => Object.fromEntries((peek.files || []).map((f) => [f.file, f])), [peek]);
@@ -71,6 +84,7 @@ export const FacilityDialog = ({ files, peek, onCancel, onConfirm }) => {
         <DialogContent data-testid="ocr-facility-dialog">
           <DialogHeader><DialogTitle>Assign facilities</DialogTitle></DialogHeader>
           <p className="text-sm text-stone-600">You have not added any facilities yet, so extracted lines cannot be assigned to one. Add your sites in Facilities, or continue and assign them later in Review.</p>
+          <Estimate e={peek.estimate} />
           <DialogFooter><Button variant="outline" onClick={onCancel}>Cancel</Button><Button onClick={() => onConfirm({})} data-testid="ocr-facility-continue">Continue without</Button></DialogFooter>
         </DialogContent>
       </Dialog>
@@ -81,6 +95,7 @@ export const FacilityDialog = ({ files, peek, onCancel, onConfirm }) => {
       <DialogContent className="max-h-[85vh] max-w-3xl overflow-y-auto" data-testid="ocr-facility-dialog">
         <DialogHeader><DialogTitle>Assign facilities</DialogTitle></DialogHeader>
         <p className="text-sm text-stone-500">A facility named in a row is always used. Names we only partly recognise need your confirmation. The default below is used only for rows that name no facility.</p>
+        <Estimate e={peek.estimate} />
         <label className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-stone-200 bg-stone-50 p-3 text-sm">
           <b>{DEFAULT_LABEL} (all files)</b>
           <FacSelect facs={facs} value={all} onChange={setAll} noneLabel="Leave unassigned" placeholder="No default" testId="ocr-fac-all" />
