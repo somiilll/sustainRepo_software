@@ -134,6 +134,14 @@ def _gas_tokens(text: str) -> list[str]:
     return [re.sub(r"[^a-z0-9]", "", m.group(0).lower()) for m in _GAS.finditer(text.replace("/", " / "))]
 
 
+# factors for water itself: water is reported as a Water KPI, never as a Scope 3 emission
+WATER_FACTORS = frozenset({"water supply and irrigation systems", "sewage treatment facilities", "waste water treatment", "bottled water manufacturing"})
+
+
+def is_water_factor(name: str | None) -> bool:
+    return str(name or "").strip().lower() in WATER_FACTORS
+
+
 class FactorIndex:
     def __init__(self, entries: list[dict]):
         self.scope3: dict[tuple, dict[str, Rec]] = {}
@@ -143,7 +151,7 @@ class FactorIndex:
         for e in entries:
             if e["collection"] == "scope3_ef":
                 m = re.match(r"C(\d+)\b", e["category"])
-                if m:
+                if m and not is_water_factor(e["name"]):
                     self.scope3.setdefault((e["name"].lower(), e["method"]), {})[f"C{m.group(1)}"] = Rec(e)
             elif e["scope"] == "scope1" and e["category"] == "Fugitive Emissions":
                 self.gases.append((frozenset(_gas_tokens(e["name"])), e))

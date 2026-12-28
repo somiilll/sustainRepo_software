@@ -282,8 +282,7 @@ class Engine:
             }
             if not derived and (env := environment.for_row(item, r["decision"], activity_id, ghg)):
                 r["env"] = env
-                if ghg.get("scope") == "water" and env.get("stream"):
-                    r["ghg"] = {**ghg, "category_label": f"Water {env['stream']}"}
+                r["ghg"] = environment.labelled(r["ghg"], env)
             named = load().factor_name_list(ghg.get("subcategory"), (calc or {}).get("ef_method"))
             if named:
                 r["ghg"] = {**ghg, "subcategory_label": named[0]}
@@ -527,6 +526,7 @@ class Engine:
 
         say("building rows")
         metrics["llm_calls"] += environment.read(items, decisions) if self.use_ai else []
+        environment.route_water(items, decisions)
         rows, skipped = [], []
         by_doc: dict[str, int] = {}
         for it in items:

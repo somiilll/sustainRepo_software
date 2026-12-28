@@ -31,6 +31,8 @@ VOLUME_UNITS = {"l": "Litres", "litre": "Litres", "litres": "Litres", "ltr": "Li
                 "m³": "KiloLitres", "ml": "MegaLitres"}
 MASS_UNITS = {"kg": "kg", "kgs": "kg", "mt": "MT", "t": "MT", "ton": "MT", "tonne": "MT", "tonnes": "MT"}
 BATCH = 20
+PLACE_LABELS = {"surface": "Surface water", "ground": "Groundwater", "seawater": "Seawater / desalinated", "produced": "Produced water",
+                "third_party": "Third party", "others": "Others"}
 PARALLEL = 4
 
 SYSTEM = (
@@ -115,13 +117,37 @@ def read(items: list[dict], decisions: dict) -> list[dict]:
     return [usage for _answers, usage in results if usage]
 
 
+def _water_activity(env: dict) -> str:
+    return "wastewater.discharge" if env.get("stream") == "discharge" else "water.municipal"
+
+
+def route_water(items: list[dict], decisions: dict) -> None:
+    """A line read as water that was classified as waste becomes a water line: water is never a Scope 3 emission."""
+    for it in items:
+        env, decision = it.get("env"), decisions.get(it.get("group_key"), {})
+        if env and env["kind"] == "water" and candidate(decision) == "waste":
+            decisions[it["group_key"]] = {"activity_id": _water_activity(env), "factor_match": None, "confidence": None, "level": "likely",
+                                          "tags": ["water_line"], "source": "environment", "context": {}, "alternatives": [], "question": None,
+                                          "reason": "Water is reported as a Water KPI, not as a Scope 3 emission"}
+
+
+def labelled(ghg: dict, env: dict) -> dict:
+    """The classification shown for a water line: its record, and its source or destination."""
+    stream = env.get("stream")
+    if ghg.get("scope") != "water" or not stream:
+        return ghg
+    place = env.get("destination" if stream == "discharge" else "source")
+    detail = PLACE_LABELS.get(place) or (ghg.get("subcategory_label") if stream == "withdrawal" else "")
+    return {**ghg, "category": f"water_{stream}", "category_label": f"Water {stream}", "subcategory_label": detail}
+
+
 def for_row(item: dict, decision: dict, activity_id: str | None, ghg: dict) -> dict | None:
     """The environment facts of a main row: the line's reading, else what the classification alone shows."""
     kind = candidate(decision, activity_id)
     if not kind:
         return None
     env = item.get("env")
-    if env is None:
+    if env is None or (kind == "water" and env.get("kind") != "water"):
         stream = "discharge" if str(activity_id or "").startswith("wastewater") else "withdrawal"
         env = {"kind": kind, **({"stream": stream} if kind == "water" and activity_id else {})}
     env = clean(env)

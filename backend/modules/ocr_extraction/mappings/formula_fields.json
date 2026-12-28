@@ -106,7 +106,7 @@
     },
     "water_volume": {
       "label": "Water volume (Water module)", "status": "TBD", "scopes": ["water"], "categories": ["water_withdrawal", "water_discharge"],
-      "fields": [{"key": "qty", "label": "Volume", "dimension": ["volume"], "required": true}],
+      "fields": [{"key": "qty", "label": "Volume", "dimension": ["volume", "gas_volume"], "required": true}],
       "ef_method": "none", "emergent_formula_id": null,
       "note": "Placeholder: Emergent has not reported the Water module record schema yet."
     },

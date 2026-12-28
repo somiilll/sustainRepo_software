@@ -20,7 +20,7 @@ const SOURCES = ['surface', 'ground', 'seawater', 'produced', 'third_party', 'ot
 const STRESS = ['water_stress', 'Water-stress area', ['yes']];
 const TDS = ['tds', 'Water quality', ['freshwater', 'other_water']];
 
-const fieldsFor = (env) => {
+const fieldsFor = (env, streamLabel) => {
   if (env.kind === 'waste') {
     return [['category', 'Waste type', [...HAZARDOUS, 'plastic', 'c_and_d', 'other_non_hazardous']],
       ['outcome', 'What happens to it', ['generated_only', 'recovered', 'disposed']],
@@ -34,7 +34,7 @@ const fieldsFor = (env) => {
       ['treatment', 'Treatment', ['no_treatment', 'with_treatment', 'primary', 'secondary', 'tertiary']], STRESS, TDS, ['sent_to_other_org', 'Sent to another organisation', ['yes']]],
     consumption: [['source', 'Source', ['surface', 'ground', 'seawater', 'third_party']], STRESS],
   };
-  return [['stream', 'Water record', ['withdrawal', 'discharge', 'consumption', 'recycled']], ...(extra[env.stream] || [])];
+  return [['stream', streamLabel, ['withdrawal', 'discharge', 'consumption', 'recycled']], ...(extra[env.stream] || [])];
 };
 
 const summary = (env) => {
@@ -57,6 +57,16 @@ export const EnvSummary = ({ row, onEdit }) => {
   );
 };
 
+export const EnvFields = ({ env, onChange, streamLabel = 'Water record' }) => fieldsFor(env, streamLabel).map(([key, label, options]) => (
+  <label key={key} className="block text-xs font-semibold uppercase tracking-wider text-stone-500">{label}
+    <select className="mt-1 w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm font-normal normal-case text-stone-900" value={env[key] || ''}
+      onChange={(e) => onChange(key === 'stream' ? { kind: env.kind, stream: e.target.value } : { ...env, [key]: e.target.value || undefined })} data-testid={`ocr-env-field-${key}`}>
+      {!['outcome', 'stream'].includes(key) && <option value="">Not stated</option>}
+      {options.map((o) => <option key={o} value={o}>{LABELS[o]}</option>)}
+    </select>
+  </label>
+));
+
 export const EnvDialog = ({ row, jobOf, api, onClose, onSaved }) => {
   const [env, setEnv] = useState(row.env);
   const [busy, setBusy] = useState(false);
@@ -73,15 +83,7 @@ export const EnvDialog = ({ row, jobOf, api, onClose, onSaved }) => {
       <DialogContent className="max-h-[88vh] max-w-md overflow-y-auto" data-testid="ocr-env-dialog">
         <DialogHeader><DialogTitle>{env.kind === 'water' ? 'Water record' : 'Waste record'}</DialogTitle></DialogHeader>
         <p className="text-sm text-stone-600">{row.extracted_item}</p>
-        {fieldsFor(env).map(([key, label, options]) => (
-          <label key={key} className="text-xs font-semibold uppercase tracking-wider text-stone-500">{label}
-            <select className="mt-1 w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm font-normal normal-case text-stone-900" value={env[key] || ''}
-              onChange={(e) => setEnv({ ...env, [key]: e.target.value || undefined })} data-testid={`ocr-env-field-${key}`}>
-              {key !== 'outcome' && <option value="">Not stated</option>}
-              {options.map((o) => <option key={o} value={o}>{LABELS[o]}</option>)}
-            </select>
-          </label>
-        ))}
+        <EnvFields env={env} onChange={setEnv} />
         <Button disabled={busy} onClick={save} data-testid="ocr-env-save">{busy ? 'Saving...' : 'Save'}</Button>
       </DialogContent>
     </Dialog>

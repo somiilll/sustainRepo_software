@@ -11,7 +11,7 @@ from fastapi import HTTPException
 from pydantic import BaseModel
 
 from extractor_core.config import load
-from extractor_core.decider.factors import FactorIndex, _fit, bind_inputs
+from extractor_core.decider.factors import FactorIndex, _fit, bind_inputs, is_water_factor
 from extractor_core.fields import display_quantity
 from extractor_core.export import to_record
 from extractor_core.validate import finish, row_checks
@@ -118,7 +118,8 @@ async def factor_options(db, row: dict, scope: str, category_id: str, method: st
     rec = {"scope": SCOPE_KEY[scope], "ef_method": method if scope == "scope3" else "activity", "subcategory": (row.get("ghg") or {}).get("subcategory")}
     fid = facility_id or (row.get("facility") or {}).get("id")
     fac = await db.facilities.find_one({"id": fid, "organization_id": org}, {"_id": 0, "sector": 1}) if fid else None
-    return drop_non_fuel(row, await saver.search_factors(db, rec, cat, q, limit=300, sector=(fac or {}).get("sector") or None, unique=True))
+    found = await saver.search_factors(db, rec, cat, q, limit=300, sector=(fac or {}).get("sector") or None, unique=True)
+    return drop_non_fuel(row, [o for o in found if not is_water_factor(o["label"])])
 
 
 def apply_override(row: dict, item: dict, ov: Override, remember: bool, org: str) -> dict:

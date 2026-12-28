@@ -118,6 +118,10 @@ REFRIGERANTS = [
 ]
 
 
+# water is billed in litres, kL or m3; m3 is read as a gas volume elsewhere
+WATER_VOLUME = ["volume", "gas_volume"]
+
+
 def A(id, domain, label, keywords, dims, ghg, formulas, modules=(), companions=(), **extra):
     rec = {"id": id, "domain": domain, "label": label, "keywords": list(keywords), "dimensions": list(dims),
            "ghg": ghg, "formulas": list(formulas), "modules": list(modules), "companions": list(companions)}
@@ -205,13 +209,13 @@ for slug, sub, desc, kw in [
     ("recycled", "Recycled / treated water", "Recycled or treated water bought or reused (tertiary treated, STP water)", ["recycled water", "treated water", "tertiary water", "stp water"]),
     ("rainwater", "Rainwater harvested", "Rainwater harvested and used", ["rainwater", "rain water harvesting"]),
 ]:
-    acts.append(A(f"water.{slug}", "water", desc, kw, ["volume"], g("water", "water_withdrawal", sub), ["water_volume"], modules=["water"]))
+    acts.append(A(f"water.{slug}", "water", desc, kw, WATER_VOLUME, g("water", "water_withdrawal", sub), ["water_volume"], modules=["water"]))
 acts.append(A("goods.packaged_water", "purchased_goods", "Packaged drinking water bottles/jars (a purchased good, not a withdrawal)",
               ["packaged drinking water", "mineral water", "water bottle", "water jar", "bisleri", "20 l jar"], ["volume", "count", "currency"],
               g("scope_3", "cat_1", "Packaged water"), ["s3_spend"]))
 acts.append(A("wastewater.discharge", "wastewater", "Effluent/sewage sent to CETP, sewer or third-party treatment",
-              ["cetp", "effluent", "sewage", "sewerage", "wastewater", "waste water", "etp charges", "stp charges"], ["volume", "currency"],
-              g("scope_3", "cat_5", "Wastewater treatment"), ["s3_activity", "s3_spend"], modules=["water"], also_water_discharge=True))
+              ["cetp", "effluent", "sewage", "sewerage", "wastewater", "waste water", "etp charges", "stp charges"], WATER_VOLUME,
+              g("water", "water_discharge", "Effluent / sewage"), ["water_volume"], modules=["water"]))
 
 # ------------------------------------------------------------------ waste (Cat 5 + Waste module)
 WASTE = [

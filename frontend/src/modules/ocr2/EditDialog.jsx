@@ -4,6 +4,7 @@ import { Button } from '../../components/ui/button';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '../../components/ui/dialog';
 import { deriveGhgFields } from '../ghg/config/deriveGhgFields';
 import { errText } from './api';
+import { EnvFields } from './EnvRecord';
 import { MonthPicker } from './MonthPicker';
 
 const METHOD = { activity: 'activity_basis', spend: 'spend_basis', supplier: 'supplier_basis' };
@@ -49,6 +50,7 @@ export const EditDialog = ({ row, meta, jobOf, api, onClose, onSaved }) => {
   const [cfg, setCfg] = useState(null);
   const [base, setBase] = useState(null);
   const [f, setF] = useState(null);
+  const [water, setWater] = useState(row.env?.kind === 'water' ? row.env : { kind: 'water', stream: 'withdrawal' });
   const [factors, setFactors] = useState([]);
   const [fObj, setFObj] = useState(null);
   const [fText, setFText] = useState('');
@@ -136,6 +138,7 @@ export const EditDialog = ({ row, meta, jobOf, api, onClose, onSaved }) => {
     if (num(f.q) !== num(base.q) && num(f.q) != null) body.quantity = num(f.q);
     if (f.u && f.u !== base.u) body.unit = f.u;
     if (num(f.a) !== num(base.a) && num(f.a) != null) body.amount = num(f.a);
+    if (f.scope === 'water' && !linked && JSON.stringify(water) !== JSON.stringify(row.env)) body.environment = water;
     if (useOverride) {
       body.override = { scope: f.scope, category_id: f.cat, ef_method: method, factor_collection: fObj.collection, factor_id: f.factor,
         quantity: num(f.q), unit: f.u || null, amount: num(f.a), currency: f.cur || null, dynamic: dynFields.length ? Object.fromEntries(dynFields.filter((x) => f.dyn[x.variable]).map((x) => [x.variable, f.dyn[x.variable]])) : null };
@@ -155,6 +158,7 @@ export const EditDialog = ({ row, meta, jobOf, api, onClose, onSaved }) => {
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Scope"><select className={inputCls} value={f.scope} onChange={(e) => changeScope(e.target.value)} disabled={f.scope === 'water'} data-testid="ocr-edit-scope">
             {!f.scope && <option value="">Select scope</option>}{cfg.scopes.map((s) => <option key={s.code} value={s.code}>{s.label}</option>)}</select></Field>
+          {f.scope === 'water' && !linked && <div className="grid gap-3 sm:col-span-2 sm:grid-cols-2" data-testid="ocr-edit-water-fields"><EnvFields env={water} onChange={setWater} streamLabel="Subcategory" /></div>}
           <Field label="Reporting month"><MonthPicker className={inputCls} value={f.period} onChange={(v) => set({ period: v })} testid="ocr-edit-period" /></Field>
           <Field label="Facility" full><select className={inputCls} value={f.fac} onChange={(e) => set({ fac: e.target.value })} data-testid="ocr-edit-facility">{!f.fac && <option value="">Select facility</option>}{meta.facilities.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></Field>
           {cascade && <Field label="Category" full><select className={inputCls} value={f.cat} onChange={(e) => changeCat(e.target.value)} data-testid="ocr-edit-category"><option value="">Select category</option>{cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>}

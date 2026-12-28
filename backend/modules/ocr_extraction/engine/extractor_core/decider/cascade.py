@@ -18,7 +18,7 @@ from .. import mapping, naics, product
 from ..group import memory_keys
 from .base import ProviderError, Question
 from . import describe, retrieval
-from .factors import item_text, sector_map, slim
+from .factors import is_water_factor, item_text, sector_map, slim
 from .providers import PROVIDERS
 from .shortlist import shortlist
 
@@ -356,7 +356,7 @@ class Classifier:
         if value.startswith("factor:"):
             idx = self._index()
             entry = idx.entry_by_id(value[7:]) if idx else None
-            if not entry or not mapping.still_applies(saved, item, entry):
+            if not entry or is_water_factor(entry["name"]) or not mapping.still_applies(saved, item, entry):
                 return None
             return {**self._factor_decision(entry, "memory", "Remembered factor choice", [], "certain" if by_person else "likely",
                                             ["confirmed_by_you" if by_person else "remembered_ai_answer"]), **origin}

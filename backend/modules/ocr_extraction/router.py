@@ -31,7 +31,7 @@ from .row_store import RowStore, StaleRows, match_of
 from . import energy_preview, factor_inputs, factor_source, review_page, similar, store  # noqa: F401  (also puts the engine package on sys.path via __init__)
 from extractor_core import audit, facilities as fac_mod, llm, normalise, plausibility, usage  # noqa: E402
 from extractor_core.config import load  # noqa: E402
-from extractor_core.decider.factors import FactorIndex, slim  # noqa: E402
+from extractor_core.decider.factors import FactorIndex, is_water_factor, slim  # noqa: E402
 from extractor_core import energyrow  # noqa: E402
 from extractor_core.export import approval_blockers, optional_unresolved, with_linked  # noqa: E402
 from extractor_core import environment, mapping  # noqa: E402
@@ -721,6 +721,22 @@ def retry_job(job_id: str, user: dict = Depends(get_current_user)):
 
 
 # ------------------------------------------------------------------ review actions
+class EnvironmentEdit(BaseModel):
+    kind: str
+    stream: str | None = None
+    source: str | None = None
+    destination: str | None = None
+    treatment: str | None = None
+    water_stress: str | None = None
+    tds: str | None = None
+    sent_to_other_org: str | None = None
+    category: str | None = None
+    outcome: str | None = None
+    recovery: str | None = None
+    disposal: str | None = None
+    location: str | None = None
+
+
 class ItemEdit(BaseModel):
     activity_id: str | None = None
     use_context: str | None = None
@@ -732,6 +748,7 @@ class ItemEdit(BaseModel):
     energy_source: str | None = None
     override: Override | None = None
     factor_id: str | None = None
+    environment: EnvironmentEdit | None = None      # water or waste record details
     remember: bool = True
     scope: str = "vendor"
 
@@ -814,6 +831,8 @@ def edit_item(job_id: str, item_id: str, e: ItemEdit, user: dict = Depends(get_c
         if not fac:
             raise HTTPException(400, "Unknown facility")
         item["facility_hint"], item["consumer_number"], item["buyer_gstin"] = fac["name"], None, None
+    if e.environment:
+        item["env"] = environment.clean(e.environment.model_dump(exclude_none=True))
     changed_class = bool(e.activity_id) or bool(e.use_context) or bool(e.factor_id)
     if e.factor_id:
         entry = factor_source.get_index().entry_by_id(e.factor_id)
@@ -1231,6 +1250,7 @@ async def row_factors(job_id: str, row_id: str, q: str = "", user: dict = Depend
         current = None
     fac = await mongo_db.facilities.find_one({"id": (row.get("facility") or {}).get("id"), "organization_id": org}, {"_id": 0, "sector": 1}) if (row.get("facility") or {}).get("id") else None
     opts = await saver.search_factors(mongo_db, rec, category, q, limit=300, sector=(fac or {}).get("sector") or None, unique=True)
+    opts = [o for o in opts if not is_water_factor(o["label"])]
     return {"category": category["name"], "current": current, "options": drop_non_fuel(row, opts)}
 
 
@@ -1348,8 +1368,8 @@ async def _save_line(org: str, user: dict, job_id: str, row: dict, rec: dict, rv
     """The line's emission record and its Environment records. A retry never writes the emission twice."""
     env = row.get("env") or env_save.legacy(rec)
     rec = {**rec, "quantity": row.get("quantity"), "unit": row.get("unit")}
-    if rec["scope"] == "water":
-        return await env_save.save(mongo_db, org, user, rec, env, fkey, cache)
+    if rec["scope"] == "water" or (env or {}).get("kind") == "water":
+        return await env_save.save(mongo_db, org, user, {**rec, "scope": "water"}, env, fkey, cache)
     ids = rv.get("emission_saved")
     if not ids:
         env_save.plan(rec, env)                     # an unanswered water/waste question stops the save before anything is written
@@ -1370,22 +1390,6 @@ def _is_written(row: dict) -> bool:
     return bool(review.get("saved") or review.get("emission_saved"))
 
 
-class EnvironmentEdit(BaseModel):
-    kind: str
-    stream: str | None = None
-    source: str | None = None
-    destination: str | None = None
-    treatment: str | None = None
-    water_stress: str | None = None
-    tds: str | None = None
-    sent_to_other_org: str | None = None
-    category: str | None = None
-    outcome: str | None = None
-    recovery: str | None = None
-    disposal: str | None = None
-    location: str | None = None
-
-
 @router.patch("/jobs/{job_id}/rows/{row_id}/environment")
 def edit_environment(job_id: str, row_id: str, e: EnvironmentEdit, user: dict = Depends(get_current_user)):
     """The reviewer says which water or waste record the line makes."""
@@ -1400,8 +1404,7 @@ def edit_environment(job_id: str, row_id: str, e: EnvironmentEdit, user: dict = 
     item = next(i for i in job["items"] if i["item_id"] == row["item_id"])
     before = audit.snapshot(row)
     row["env"] = item["env"] = env
-    if (row.get("ghg") or {}).get("scope") == "water" and env.get("stream"):
-        row["ghg"] = {**row["ghg"], "category_label": f"Water {env['stream']}"}
+    row["ghg"] = environment.labelled(row.get("ghg") or {}, env)
     row["checks"] = row_checks(row, item)
     finish(row, item)
     row["review"] = {**(row.get("review") or {}), "state": row["review_status"], "edited": True}

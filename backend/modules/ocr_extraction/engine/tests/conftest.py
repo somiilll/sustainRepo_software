@@ -14,7 +14,7 @@ from extractor_core.memory import Memory  # noqa: E402
 from extractor_core import environment, pipeline  # noqa: E402
 
 # the water and waste reading is a real model call: pipeline runs in tests skip it
-pipeline.environment = SimpleNamespace(read=lambda *_: [], for_row=environment.for_row)
+pipeline.environment = SimpleNamespace(read=lambda *_: [], for_row=environment.for_row, route_water=environment.route_water, labelled=environment.labelled)
 
 
 class FakeProvider(Provider):
