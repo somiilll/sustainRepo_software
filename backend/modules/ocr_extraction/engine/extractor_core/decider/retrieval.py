@@ -17,7 +17,8 @@ _semantic_source = None
 
 
 def set_semantic_source(fn) -> None:
-    """The host app supplies fn(query, factor names) -> names ordered by closeness in meaning ([] when unavailable)."""
+    """The host app supplies fn(query, factor names, spent) -> names ordered by closeness in meaning ([] when unavailable).
+    It adds a usage record to `spent` for every paid call."""
     global _semantic_source
     _semantic_source = fn
 
@@ -27,13 +28,13 @@ def _taxonomy() -> dict:
     return _json("product_taxonomy.json")
 
 
-def _by_meaning(query: str, entries: list[dict]) -> list[dict]:
+def _by_meaning(query: str, entries: list[dict], spent: list[dict]) -> list[dict]:
     if not (_semantic_source and query and entries):
         return []
     by_name: dict[str, list[dict]] = {}
     for e in entries:
         by_name.setdefault(e["name"].strip().lower(), []).append(e)
-    return [e for name in _semantic_source(query, list(by_name))[:TOP] for e in by_name.get(name, [])]
+    return [e for name in _semantic_source(query, list(by_name), spent)[:TOP] for e in by_name.get(name, [])]
 
 
 def _by_words(query: str, entries: list[dict]) -> list[dict]:
@@ -42,13 +43,13 @@ def _by_words(query: str, entries: list[dict]) -> list[dict]:
     return [entries[i] for common, _, i in scored[:TOP] if common]
 
 
-def _by_text(query: str, entries: list[dict]) -> list[dict]:
-    return _by_meaning(query, entries) or _by_words(query, entries)
+def _by_text(query: str, entries: list[dict], spent: list[dict]) -> list[dict]:
+    return _by_meaning(query, entries, spent) or _by_words(query, entries)
 
 
-def _hsn_hits(item: dict, entries: list[dict]) -> list[dict]:
+def _hsn_hits(item: dict, entries: list[dict], spent: list[dict]) -> list[dict]:
     chapter = hsn.chapter(item.get("hsn"))
-    return _by_text(chapter["title"], entries) if chapter else []
+    return _by_text(chapter["title"], entries, spent) if chapter else []
 
 
 def _taxonomy_hits(reading: dict, entries: list[dict], idx) -> list[dict]:
@@ -72,15 +73,16 @@ def _fuse(rankings: list[list[dict]]) -> list[dict]:
     return [found[i] for i in sorted(scores, key=lambda i: -scores[i])]
 
 
-def candidate_pool(idx, item: dict, cands: list[dict], industry: list[list[dict]], limit: int, suggestion: dict | None = None) -> list[dict]:
+def candidate_pool(idx, item: dict, cands: list[dict], industry: list[list[dict]], limit: int, spent: list[dict],
+                   suggestion: dict | None = None) -> list[dict]:
     """`industry` holds the candidates of each likely sector, best sector first."""
     reading = item.get("_described") or {}
     extra = " ".join([reading.get("plain", ""), *reading.get("synonyms", [])])
     keyword = idx.rank(item, cands, extra, matching_only=True)
     rankings = [[suggestion] if suggestion else [],
                 keyword[:TOP],
-                _by_meaning(_query(item, reading), cands),
-                _hsn_hits(item, cands),
+                _by_meaning(_query(item, reading), cands, spent),
+                _hsn_hits(item, cands, spent),
                 _taxonomy_hits(reading, cands, idx),
                 [e for members in industry for e in idx.rank(item, members, extra)]]
     pool = _fuse(rankings)

@@ -229,6 +229,17 @@ class Classifier:
             return chosen
         return {**fallback, "tags": [*fallback["tags"], "spend_fallback"]}
 
+    def _add_up(self, spent: list[dict]) -> None:
+        """One usage record per model: a single meaning search is so small that on its own it would round to 0 credits."""
+        with self._lock:
+            for use in spent:
+                total = next((c for c in self.calls if c.get("provider") == use["provider"] and c.get("model") == use["model"]), None)
+                if total is None:
+                    self.calls.append(dict(use))
+                    continue
+                for k in ("calls", "input_tokens", "seconds"):
+                    total[k] += use[k]
+
     def _likely_sectors(self, state: str, dom: str, cands: list[dict], by_sec: dict[str, list[dict]]) -> tuple[str, list[str]]:
         """(sector shown for the line, up to three likely sectors). Only long purchase lists need the question."""
         if len(by_sec) == 1:                      # freight, waste and travel lists are short and are not grouped by industry
@@ -254,7 +265,9 @@ class Classifier:
         rd = item.get("_described") or {}
         sec, near = self._likely_sectors(state, dom, cands, by_sec)
         suggestion = mapping.global_suggestion(self.memory, item, cands)
-        pool = retrieval.candidate_pool(idx, item, cands, [by_sec[k] for k in near if k in by_sec], MAX_CHOICES, suggestion)
+        spent: list[dict] = []
+        pool = retrieval.candidate_pool(idx, item, cands, [by_sec[k] for k in near if k in by_sec], MAX_CHOICES, spent, suggestion)
+        self._add_up(spent)
         show_sector = len(by_sec) > 1 and sec != "all"
         per = lambda c: f", per {'/'.join(c['allowed_units'][:3])}" if c["method"] == "activity" and c.get("allowed_units") else ""
         choices = {f"f{i}": f"{c['name']} ({c['category'].split(' - ')[0]}, {c['method']}{per(c)}" + (f", {sectors.get(idx.sector_of(c) or '', '')[:40]}" if show_sector else "") + ")"

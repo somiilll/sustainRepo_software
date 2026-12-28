@@ -77,7 +77,7 @@ def from_classifier_call(c: dict) -> dict:
     model = c.get("model") or {"jev": pol["jev"]["model"], "openai_decisions": pol["openai_decisions"]["model"],
                                "claude": pol["models"]["classify_fallback"]}.get(name)
     return event("classify", provider, model, c.get("input_tokens", 0), c.get("output_tokens", 0), c.get("seconds", 0),
-                 c.get("cost_usd"), ok="error" not in c)
+                 c.get("cost_usd"), c.get("calls", 1), ok="error" not in c)
 
 
 def summarise(events: list[dict]) -> dict:

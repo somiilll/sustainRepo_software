@@ -1628,3 +1628,4 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 - Multi-method factor search (words, embeddings, HSN, taxonomy, sectors; rank fusion): `decider/retrieval.py`, `factor_vectors.py` (`ocr_factor_vectors`, OPENAI_API_KEY), `mappings/hsn_chapters.json`, `mappings/product_taxonomy.json`.
 - Known-answer hierarchy + record metadata: `extractor_core/mapping.py`; global suggestion via super-admin `publish-mapping` endpoint (no UI).
 - Next: user will supply NAICS codes/descriptions for USEEIO factors (add to the embedded text in factor_vectors and to retrieval); build expert-confirmed benchmark to tune shortlist/retrieval.
+- Meaning-search (embedding) cost is in OCR usage, one summed record per job (Dec 2026).

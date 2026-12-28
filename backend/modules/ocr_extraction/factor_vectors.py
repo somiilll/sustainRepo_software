@@ -1,6 +1,7 @@
 """Meaning-based search over factor names: OpenAI embeddings of each name, kept in the database (ocr_factor_vectors).
 
 A missing key or a failed call returns no result, and the other search methods still build the list.
+Every paid call is reported in `spent`, so that it reaches the organisation's usage record.
 """
 from __future__ import annotations
 
@@ -8,7 +9,6 @@ import logging
 import os
 import threading
 import time
-from functools import lru_cache
 
 import numpy as np
 from bson import Binary
@@ -22,6 +22,7 @@ from . import store
 logger = logging.getLogger(__name__)
 CHUNK = 500
 _vectors: dict[str, np.ndarray] = {}
+_queries: dict[str, np.ndarray] = {}
 _lock = threading.Lock()
 _blocked_until = 0.0
 
@@ -30,21 +31,27 @@ def _config() -> dict:
     return load().policy["semantic_search"]
 
 
-def _embed(texts: list[str]) -> np.ndarray:
+def _embed(texts: list[str], spent: list[dict]) -> np.ndarray:
     import openai
 
     cfg = _config()
     client = openai.OpenAI(api_key=os.environ["OPENAI_API_KEY"], timeout=cfg["timeout_s"], max_retries=1)
-    data = client.embeddings.create(model=cfg["model"], input=texts, dimensions=cfg["dimensions"]).data
-    return np.array([d.embedding for d in data], dtype=np.float32)
+    t0 = time.time()
+    response = client.embeddings.create(model=cfg["model"], input=texts, dimensions=cfg["dimensions"])
+    spent.append({"provider": "openai_embeddings", "model": cfg["model"], "calls": 1,
+                  "input_tokens": response.usage.prompt_tokens, "seconds": time.time() - t0})
+    return np.array([d.embedding for d in response.data], dtype=np.float32)
 
 
-@lru_cache(maxsize=4096)
-def _query_vector(query: str) -> np.ndarray:
-    return _embed([query])[0]
+def _query_vector(query: str, spent: list[dict]) -> np.ndarray:
+    if query not in _queries:
+        if len(_queries) >= 4096:
+            _queries.clear()
+        _queries[query] = _embed([query], spent)[0]
+    return _queries[query]
 
 
-def _load(names: list[str], model: str) -> None:
+def _load(names: list[str], model: str, spent: list[dict]) -> None:
     """Fill the memory cache for `names` from the database, embedding the ones never seen."""
     coll = store.DB.ocr_factor_vectors
     for d in coll.find({"model": model, "name": {"$in": names}}, {"_id": 0, "name": 1, "vector": 1}):
@@ -55,13 +62,13 @@ def _load(names: list[str], model: str) -> None:
     coll.create_index([("model", 1), ("name", 1)], unique=True)
     for i in range(0, len(new), CHUNK):
         part = new[i:i + CHUNK]
-        vectors = _embed(part)
+        vectors = _embed(part, spent)
         _vectors.update(zip(part, vectors))
         coll.bulk_write([UpdateOne({"model": model, "name": n}, {"$set": {"vector": Binary(v.tobytes())}}, upsert=True)
                          for n, v in zip(part, vectors)], ordered=False)
 
 
-def search(query: str, names: list[str]) -> list[str]:
+def search(query: str, names: list[str], spent: list[dict]) -> list[str]:
     """`names` ordered by closeness in meaning to `query`."""
     global _blocked_until
     if not os.environ.get("OPENAI_API_KEY") or time.time() < _blocked_until:
@@ -71,8 +78,8 @@ def search(query: str, names: list[str]) -> list[str]:
     try:
         with _lock:
             if missing := [n for n in names if n not in _vectors]:
-                _load(missing, model)
-        scores = np.stack([_vectors[n] for n in names]) @ _query_vector(query)
+                _load(missing, model, spent)
+        scores = np.stack([_vectors[n] for n in names]) @ _query_vector(query, spent)
     except Exception as e:  # noqa: BLE001 - external service: the other search methods carry on
         logger.warning("Semantic factor search unavailable: %s", str(e)[:200])
         _blocked_until = time.time() + cfg["retry_after_s"]
