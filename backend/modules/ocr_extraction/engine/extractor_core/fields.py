@@ -68,7 +68,7 @@ def capacity_conversion(activity: dict, item: dict) -> tuple[dict, str | None, s
 
 def lump_sum_note(activity: dict, qty, unit, amount) -> str | None:
     """'1 L of diesel for Rs 1.3 crore' is a lump-sum reimbursement, not one litre: drop the quantity."""
-    if qty != 1 or not amount:
+    if qty != 1 or not amount or activity["id"].startswith(("water.", "wastewater.")):
         return None
     import re
     from .validate import PRICE_RANGES

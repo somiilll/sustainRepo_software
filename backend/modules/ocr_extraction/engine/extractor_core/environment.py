@@ -29,7 +29,7 @@ MUST_BE_WRITTEN = ("treatment", "water_stress", "tds", "sent_to_other_org", "out
 SOURCE_OF_SUBCATEGORY = {"Third-party / municipal water": "third_party", "Third-party water - tanker": "third_party",
                          "Groundwater": "ground", "Surface water": "surface", "Rainwater harvested": "others"}
 VOLUME_UNITS = {"l": "Litres", "litre": "Litres", "litres": "Litres", "ltr": "Litres", "kl": "KiloLitres", "m3": "KiloLitres",
-                "m³": "KiloLitres", "ml": "MegaLitres"}
+                "m³": "KiloLitres"}
 MASS_UNITS = {"kg": "kg", "kgs": "kg", "mt": "MT", "t": "MT", "ton": "MT", "tonne": "MT", "tonnes": "MT"}
 BATCH = 20
 NAMES_WATER = re.compile(r"\b(water|waste ?water|effluent|sewage)\b", re.I)
@@ -91,6 +91,8 @@ def clean(values: dict) -> dict | None:
     if not options:
         return None
     out = {"kind": values["kind"], **{k: values[k] for k, allowed in options.items() if values.get(k) in allowed}}
+    if values["kind"] == "water" and values.get("values"):      # the reviewer's water form
+        out["values"] = values["values"]
     if values["kind"] == "waste":
         outcome = out.setdefault("outcome", "generated_only")
         if outcome != "recovered":

@@ -4,7 +4,7 @@ import { Button } from '../../components/ui/button';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '../../components/ui/dialog';
 import { deriveGhgFields } from '../ghg/config/deriveGhgFields';
 import { errText } from './api';
-import { EnvFields } from './EnvRecord';
+import { WaterForm } from './WaterForm';
 import { MonthPicker } from './MonthPicker';
 
 const METHOD = { activity: 'activity_basis', spend: 'spend_basis', supplier: 'supplier_basis' };
@@ -128,17 +128,20 @@ export const EditDialog = ({ row, meta, jobOf, api, onClose, onSaved }) => {
   const fieldsOk = dynFields.length ? dynOk : isSpend ? num(f.a) != null && !!f.cur : num(f.q) != null && !!f.u;
   const cascadeChanged = cascade && (f.scope !== base.scope || f.cat !== base.cat || f.method !== base.method || f.factor !== base.factor || JSON.stringify(f.dyn) !== JSON.stringify(base.dyn));
   const linked = !!row.derived;
+  const waterForm = f.scope === 'water' && !linked;
   const useOverride = cascade && (linked || cascadeChanged || cfg.current.from_override);
-  const blocked = useOverride && (!f.cat || !f.factor || !fieldsOk);
+  const blocked = (useOverride && (!f.cat || !f.factor || !fieldsOk)) || (waterForm && !water.values);
 
   const save = async () => {
     const body = { remember: f.rem, scope: 'vendor' };
     if (f.fac && f.fac !== base.fac) body.facility_id = f.fac;
     if (f.period && f.period !== base.period) body.reporting_period = f.period;
-    if (num(f.q) !== num(base.q) && num(f.q) != null) body.quantity = num(f.q);
-    if (f.u && f.u !== base.u) body.unit = f.u;
-    if (num(f.a) !== num(base.a) && num(f.a) != null) body.amount = num(f.a);
-    if (f.scope === 'water' && !linked && JSON.stringify(water) !== JSON.stringify(row.env)) body.environment = water;
+    if (waterForm) body.environment = water;      // the form's total is the line's quantity
+    else {
+      if (num(f.q) !== num(base.q) && num(f.q) != null) body.quantity = num(f.q);
+      if (f.u && f.u !== base.u) body.unit = f.u;
+      if (num(f.a) !== num(base.a) && num(f.a) != null) body.amount = num(f.a);
+    }
     if (useOverride) {
       body.override = { scope: f.scope, category_id: f.cat, ef_method: method, factor_collection: fObj.collection, factor_id: f.factor,
         quantity: num(f.q), unit: f.u || null, amount: num(f.a), currency: f.cur || null, dynamic: dynFields.length ? Object.fromEntries(dynFields.filter((x) => f.dyn[x.variable]).map((x) => [x.variable, f.dyn[x.variable]])) : null };
@@ -149,7 +152,7 @@ export const EditDialog = ({ row, meta, jobOf, api, onClose, onSaved }) => {
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto bg-white" data-testid="ocr-edit-dialog">
+      <DialogContent className={`max-h-[90vh] overflow-y-auto bg-white ${waterForm ? 'max-w-3xl' : 'max-w-2xl'}`} data-testid="ocr-edit-dialog">
         <DialogHeader><DialogTitle>{linked ? 'Edit linked line' : 'Edit record'}</DialogTitle></DialogHeader>
         {linked && <p className="rounded-md bg-sky-50 p-2 text-xs text-sky-800" data-testid="ocr-edit-linked-note">Changes here apply to this linked line only. The main line is not changed.</p>}
         {row.decision?.question && <div className="rounded-md border-l-4 border-sky-500 bg-sky-50 p-2 text-sm"><b>Question:</b> {row.decision.question}</div>}
@@ -158,7 +161,7 @@ export const EditDialog = ({ row, meta, jobOf, api, onClose, onSaved }) => {
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Scope"><select className={inputCls} value={f.scope} onChange={(e) => changeScope(e.target.value)} data-testid="ocr-edit-scope">
             {!f.scope && <option value="">Select scope</option>}{cfg.scopes.map((s) => <option key={s.code} value={s.code}>{s.label}</option>)}{!linked && !cfg.scopes.some((s) => s.code === 'water') && <option value="water">Water</option>}</select></Field>
-          {f.scope === 'water' && !linked && <div className="grid gap-3 sm:col-span-2 sm:grid-cols-2" data-testid="ocr-edit-water-fields"><EnvFields env={water} onChange={setWater} streamLabel="Subcategory" /></div>}
+          {waterForm && <div className="min-w-0 sm:col-span-2" data-testid="ocr-edit-water-fields"><WaterForm row={row} jobOf={() => job} api={api} env={water} onChange={setWater} /></div>}
           <Field label="Reporting month"><MonthPicker className={inputCls} value={f.period} onChange={(v) => set({ period: v })} testid="ocr-edit-period" /></Field>
           <Field label="Facility" full><select className={inputCls} value={f.fac} onChange={(e) => set({ fac: e.target.value })} data-testid="ocr-edit-facility">{!f.fac && <option value="">Select facility</option>}{meta.facilities.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></Field>
           {cascade && <Field label="Category" full><select className={inputCls} value={f.cat} onChange={(e) => changeCat(e.target.value)} data-testid="ocr-edit-category"><option value="">Select category</option>{cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>}
@@ -174,7 +177,7 @@ export const EditDialog = ({ row, meta, jobOf, api, onClose, onSaved }) => {
             </Field>
           )}
           {(!cascade || f.factor) && dynFields.length > 0 && <DynamicInputs fields={dynFields} dyn={f.dyn} setDyn={(dyn) => set({ dyn })} />}
-          {(!cascade || f.factor) && dynFields.length === 0 && !isSpend && (
+          {!waterForm && (!cascade || f.factor) && dynFields.length === 0 && !isSpend && (
             <>
               <Field label="Quantity"><input className={inputCls} type="number" step="any" value={f.q} onChange={(e) => set({ q: e.target.value })} data-testid="ocr-edit-quantity" /></Field>
               <Field label="Unit">{cascade && units.length ? <select className={inputCls} value={f.u} onChange={(e) => set({ u: e.target.value })} data-testid="ocr-edit-unit"><option value="">Select unit</option>{units.map((u) => <option key={u} value={u}>{u}</option>)}</select>
@@ -188,7 +191,7 @@ export const EditDialog = ({ row, meta, jobOf, api, onClose, onSaved }) => {
                 : <input className={inputCls} value={f.cur} onChange={(e) => set({ cur: e.target.value })} data-testid="ocr-edit-currency" />}</Field>
             </>
           )}
-          {!cascade && <Field label={`Amount (${row.currency || ''})`}><input className={inputCls} type="number" step="any" value={f.a} onChange={(e) => set({ a: e.target.value })} data-testid="ocr-edit-amount" /></Field>}
+          {!cascade && !waterForm && <Field label={`Amount (${row.currency || ''})`}><input className={inputCls} type="number" step="any" value={f.a} onChange={(e) => set({ a: e.target.value })} data-testid="ocr-edit-amount" /></Field>}
         </div>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.rem} onChange={(e) => set({ rem: e.target.checked })} data-testid="ocr-edit-remember" />Remember this activity for similar lines</label>
         <DialogFooter><Button variant="outline" onClick={onClose} data-testid="ocr-edit-cancel">Cancel</Button><Button disabled={busy || blocked} onClick={save} data-testid="ocr-edit-save">Save</Button></DialogFooter>

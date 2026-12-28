@@ -109,7 +109,8 @@ def row_checks(row: dict, item: dict) -> list[dict]:
                   "message": f"Unit '{item.get('unit')}' ({dim}) does not fit {act['label'][:40]} - check the unit"})
     q, a = row.get("quantity"), row.get("amount")
     cur = (row.get("currency") or load().policy["currency_default"]).upper()
-    if act and q and a and cur == "INR" and not row.get("derived") and not any("lump sum" in n for n in calc.get("notes", [])):
+    water = row["ghg"]["scope"] == "water"      # a water record is a volume: the amount paid is never checked
+    if act and not water and q and a and cur == "INR" and not row.get("derived") and not any("lump sum" in n for n in calc.get("notes", [])):
         for rx, unit, lo, hi in PRICE_RANGES:
             if re.search(rx, act["id"]) and row.get("unit") == unit:
                 p = a / q
@@ -145,9 +146,9 @@ def row_checks(row: dict, item: dict) -> list[dict]:
         c.append({"code": "no_vendor", "level": "info", "message": "Vendor not found on the document"})
     if item["source"].get("hidden_sheet"):
         c.append({"code": "hidden_sheet", "level": "info", "message": "Row comes from a hidden sheet"})
-    if item.get("spend_note") and row.get("amount") is not None:
+    if item.get("spend_note") and not water and row.get("amount") is not None:
         c.append({"code": "spend_includes_extras", "level": "info", "message": item["spend_note"]})
-    if item.get("spend_warning") and row.get("amount") is not None and not row.get("derived"):
+    if item.get("spend_warning") and not water and row.get("amount") is not None and not row.get("derived"):
         c.append({"code": "amount_uncertain", "level": "warn", "message": item["spend_warning"]})
     c += [{"code": "line_note", "level": "info", "message": n} for n in item.get("line_notes") or [] if not row.get("derived")]
     return c

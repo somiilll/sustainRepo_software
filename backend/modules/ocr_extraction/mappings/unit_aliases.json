@@ -71,6 +71,26 @@
       "L",
       1000
     ],
+    "million litre": [
+      "L",
+      1000000
+    ],
+    "million litres": [
+      "L",
+      1000000
+    ],
+    "million liter": [
+      "L",
+      1000000
+    ],
+    "million liters": [
+      "L",
+      1000000
+    ],
+    "mld": [
+      "L",
+      1000000
+    ],
     "kilolitre": [
       "L",
       1000

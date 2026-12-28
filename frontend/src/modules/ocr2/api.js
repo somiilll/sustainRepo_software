@@ -40,6 +40,8 @@ export const makeOcrApi = (headers) => {
     applySimilar: (id, itemId, exclude) => send('post', `/jobs/${id}/items/${itemId}/similar`, { exclude }),
     chooseFactor: (id, rowId, body) => send('post', `/jobs/${id}/rows/${encodeURIComponent(rowId)}/factor`, body),
     editLinked: (id, rowId, body) => send('patch', `/jobs/${id}/rows/${encodeURIComponent(rowId)}/linked`, body),
+    waterFields: (id, rowId, stream) => get(`/jobs/${id}/rows/${encodeURIComponent(rowId)}/water-fields`, { params: { stream } }),
+    environmentCategories: () => axios.get(`${process.env.REACT_APP_BACKEND_URL}/api/esg-records/categories/environment`, { headers }).then((r) => r.data.categories),
     editEnv: (id, rowId, body) => send('patch', `/jobs/${id}/rows/${encodeURIComponent(rowId)}/environment`, body),
     editConfig: (id, rowId) => get(`/jobs/${id}/rows/${encodeURIComponent(rowId)}/edit-config`),
     factorOptions: (id, rowId, params) => get(`/jobs/${id}/rows/${encodeURIComponent(rowId)}/factor-options`, { params }),

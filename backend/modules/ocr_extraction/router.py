@@ -35,6 +35,7 @@ from extractor_core.decider.factors import FactorIndex, is_water_factor, slim  #
 from extractor_core import energyrow  # noqa: E402
 from extractor_core.export import approval_blockers, optional_unresolved, with_linked  # noqa: E402
 from extractor_core import environment, mapping  # noqa: E402
+from extractor_core.units import to_canonical  # noqa: E402
 from extractor_core.learning import answer_of, learn_from_approvals  # noqa: E402
 from extractor_core.normalise import DOC_EXT, SHEET_EXT  # noqa: E402
 from extractor_core import rowstate  # noqa: E402
@@ -735,6 +736,45 @@ class EnvironmentEdit(BaseModel):
     recovery: str | None = None
     disposal: str | None = None
     location: str | None = None
+    values: dict | None = None      # water: the fields of Environment > Water
+
+
+def _environment_of(e: EnvironmentEdit) -> dict | None:
+    env = environment.clean(e.model_dump(exclude_none=True))
+    if env and env.get("values"):
+        if not env.get("stream"):
+            raise HTTPException(400, "Choose the water subcategory")
+        try:
+            env["values"] = env_save.checked_values(env["stream"], env["values"])
+        except ValueError as err:
+            raise HTTPException(400, str(err)) from err
+        env = env_save.described(env)
+    return env
+
+
+def _apply_water_total(item: dict, row: dict | None, env: dict) -> None:
+    """The water form's total is the line's quantity."""
+    total = env_save.total_litres(env) if env.get("values") else None
+    if total is None:
+        return
+    current, unit, *_ = to_canonical((row or item).get("quantity"), (row or item).get("unit"))
+    current = current * 1000 if unit == "m3" and current is not None else current
+    if unit not in ("L", "m3") or current is None or abs(current - total) > 0.001:
+        item["quantity"], item["unit"] = total, "L"
+
+
+@router.get("/jobs/{job_id}/rows/{row_id}/water-fields")
+def water_fields(job_id: str, row_id: str, stream: str, user: dict = Depends(get_current_user)):
+    """Starting values of the water form for one subcategory: what was saved, else filled from the line."""
+    job = _read_job(_org(user), job_id, row_id=row_id)
+    row = next((r for r in job["rows"] if r["row_id"] == row_id and not r.get("derived")), None)
+    if row is None or stream not in environment.OPTIONS["water"]["stream"]:
+        raise HTTPException(404, "No such water line")
+    env = row.get("env") or {}
+    if env.get("stream") == stream and env.get("values"):
+        return {"values": env["values"]}
+    facts = {**(env if env.get("kind") == "water" else {}), "kind": "water", "stream": stream}
+    return {"values": env_save.prefill(facts, row.get("quantity"), row.get("unit"))}
 
 
 class ItemEdit(BaseModel):
@@ -831,8 +871,14 @@ def edit_item(job_id: str, item_id: str, e: ItemEdit, user: dict = Depends(get_c
         if not fac:
             raise HTTPException(400, "Unknown facility")
         item["facility_hint"], item["consumer_number"], item["buyer_gstin"] = fac["name"], None, None
+    water = None
     if e.environment:
-        item["env"] = environment.clean(e.environment.model_dump(exclude_none=True))
+        item["env"] = _environment_of(e.environment)
+        water = item["env"] if (item["env"] or {}).get("kind") == "water" else None
+        if water:
+            _apply_water_total(item, old, water)
+    elif (e.quantity is not None or e.unit is not None) and (item.get("env") or {}).get("values"):
+        item["env"].pop("values")      # the quantity changed: the water form is filled from the line again
     changed_class = bool(e.activity_id) or bool(e.use_context) or bool(e.factor_id)
     if e.factor_id:
         entry = factor_source.get_index().entry_by_id(e.factor_id)
@@ -852,8 +898,8 @@ def edit_item(job_id: str, item_id: str, e: ItemEdit, user: dict = Depends(get_c
         dec = {**dec, "context": {**(dec.get("context") or {}), "use_context": e.use_context},
                "context_confidence": {**(dec.get("context_confidence") or {}), "use_context": 0.99}, "question": None, "level": "certain", "tags": ["confirmed_by_you"],
                "confidence": max(dec.get("confidence", 0), 0.95), "source": "user", "reason": "Use confirmed by reviewer"}
-    if e.environment and (item.get("env") or {}).get("kind") == "water" and environment.candidate(dec) != "water":
-        dec, changed_class = environment.water_decision(item["env"], by_person=True), True
+    if water:      # saving the water form confirms the line
+        dec, changed_class = environment.water_decision(water, by_person=True), True
     eng = _engine(org, facs)
     new_rows = similar.rebuild_rows(eng, org, item, dec, e.override, fac, e.remember)
     if not e.remember:
@@ -1398,7 +1444,7 @@ def edit_environment(job_id: str, row_id: str, e: EnvironmentEdit, user: dict = 
     org = _org(user)
     job = _read_job(org, job_id, row_id=row_id)
     row = next((r for r in job["rows"] if r["row_id"] == row_id and not r.get("derived")), None)
-    env = environment.clean(e.model_dump(exclude_none=True))
+    env = _environment_of(e)
     if row is None or env is None:
         raise HTTPException(404, "No such water or waste line")
     if _is_written(row):

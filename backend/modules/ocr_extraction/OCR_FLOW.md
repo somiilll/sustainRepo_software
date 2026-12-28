@@ -174,4 +174,6 @@ Haiku reads each distinct water or waste line one time (`extractor_core/environm
 - A line is also water if its HSN code starts with 2201 (ice, 22019010, is excluded). A line that names water, wastewater, effluent or sewage is checked by Haiku. Pumps, filters, chemicals and other goods stay purchases.
 - In **Edit**, you can change any main line to **Water**. A water line has a Subcategory field and the fields of that subcategory.
 - Water needs a volume (m3 is accepted; 1 m3 = 1 kL). Waste needs a weight. Without a weight, only the emission is saved.
+- **Edit** and **Change** show the same fields as Environment > Water for the selected subcategory (`ocr2/WaterForm.jsx`). The line fills them, and you can change or divide the values. The total is the line quantity. The Environment total rules apply.
+- A water line has no price check and no spend check.
 

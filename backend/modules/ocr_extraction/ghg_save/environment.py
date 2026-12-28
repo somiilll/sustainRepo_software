@@ -5,9 +5,10 @@ from extractor_core import environment as env_rules
 from modules.esg_records.contracts import CreateRecordRequest, ReportingPeriod
 from modules.esg_records.service import esg_records_service
 from modules.esg_records.waste_schema import CATS, DISPOSAL_OPS, RECOVERY_OPS
-from modules.esg_records.water_schema import D_DESTS, OVERALL_TREATMENT_KEYS, W_SOURCES, d_key, d_total_key, ws_w_key
+from modules.esg_records.water_schema import (D_DESTS, OVERALL_TREATMENT_KEYS, W_SOURCES, apply_water_rules, d_key, d_total_key,
+                                              ws_w_key)
 
-from .saver import SaveError, _scaled
+from .saver import SaveError
 from .water import evidence_files
 
 RECOVERED = "Recovered / Diverted from disposal"
@@ -78,6 +79,69 @@ def _waste(env: dict, verb: str) -> list[str]:
     return keys + ([f"waste_{verb}_{env['location']}"] if env.get("location") else [])
 
 
+NOT_A_VOLUME = "discharge_non_compliance_incidents"
+TOTAL_KEY = {"recycled": "total_quantity_of_water_recycled"}
+LITRES = {"Litres": 1, "KiloLitres": 1000, "MegaLitres": 1_000_000}
+
+
+def prefill(env: dict, quantity: float | None, unit: str | None) -> dict:
+    """The water form's starting values: the line's volume in every field the line's facts point to."""
+    record_unit = env_rules.unit_for(env, unit)
+    if not record_unit or quantity is None:
+        return {}
+    keys = [k for k in _streams(env)[0][2] if k != "water_sent_for_use_to_other_organization"]      # not on the Environment form
+    return {k: v for key in keys for k, v in ((key, quantity), (f"{key}_unit", record_unit))}
+
+
+def checked_values(stream: str, values: dict) -> dict:
+    """The reviewer's water form, under the Environment module's own total rules."""
+    typed = {}
+    for key, value in values.items():
+        if key.endswith("_unit") or value in (None, ""):
+            continue
+        try:
+            typed[key] = float(value)
+        except (TypeError, ValueError):
+            raise ValueError(f"'{value}' is not a number") from None
+        if key != NOT_A_VOLUME:
+            typed[f"{key}_unit"] = values.get(f"{key}_unit") or "Litres"
+    if not typed:
+        raise ValueError("Enter at least one water value")
+    return apply_water_rules("Water", stream.capitalize(), typed)
+
+
+def described(env: dict) -> dict:
+    """The source or destination shown for the line: only when the values name exactly one."""
+    values, stream = env["values"], env["stream"]
+    if stream == "withdrawal":
+        found = ("source", [code for code, _l, key, *_ in W_SOURCES if values.get(key)])
+    elif stream == "discharge":
+        found = ("destination", [code for code, _l, key, *_ in D_DESTS if values.get(key)])
+    else:
+        return env
+    out = {k: v for k, v in env.items() if k != found[0]}
+    return {**out, found[0]: found[1][0]} if len(found[1]) == 1 else out
+
+
+def total_litres(env: dict) -> float | None:
+    key = TOTAL_KEY.get(env["stream"], "quantity")
+    value = env["values"].get(key)
+    return None if value is None else value * LITRES.get(env["values"].get(f"{key}_unit"), 1)
+
+
+def _shared(values: dict, share: float, first: bool) -> dict:
+    """One month's part of the form; counts are not volumes and are written once."""
+    out = {}
+    for key, value in values.items():
+        if key.endswith("_unit"):
+            continue
+        if key != NOT_A_VOLUME and f"{key}_unit" in values:
+            out[key], out[f"{key}_unit"] = round(value * share, 6), values[f"{key}_unit"]
+        elif first:
+            out[key] = value
+    return out
+
+
 def _streams(env: dict) -> list[tuple[str, str, list[str]]]:
     """[(category, subcategory, field keys that receive the line's quantity)]."""
     if env["kind"] == "water":
@@ -99,8 +163,8 @@ def _measure(rec: dict) -> tuple[float | None, str | None]:
     return (fields["qty"], fields.get("qty_unit")) if fields.get("qty") is not None else (rec.get("quantity"), rec.get("unit"))
 
 
-def plan(rec: dict, env: dict | None) -> list[tuple[str, str, list[str], str]]:
-    """What would be written, checked before anything is saved. Empty when there is nothing to write.
+def plan(rec: dict, env: dict | None) -> list[tuple[str, str, dict]]:
+    """[(category, subcategory, field values)] to write, checked before anything is saved. Empty when there is nothing to write.
 
     A line that also has an emission (Scope 3) is not held back by a unit the Environment record cannot take.
     """
@@ -108,12 +172,15 @@ def plan(rec: dict, env: dict | None) -> list[tuple[str, str, list[str], str]]:
         return []
     if missing := env_rules.question(env):
         raise SaveError(f"{missing} Answer it under Records on this line.")
+    if env.get("values"):
+        return [("Water", env["stream"].capitalize(), env["values"])]
     quantity, printed_unit = _measure(rec)
     unit = env_rules.unit_for(env, printed_unit)
     if unit and quantity is not None:
-        return [(*stream, unit) for stream in _streams(env)]
+        return [(category, subcategory, {k: v for key in keys for k, v in ((key, quantity), (f"{key}_unit", unit))})
+                for category, subcategory, keys in _streams(env)]
     if rec.get("scope") == "water":
-        raise SaveError("Water needs a volume in litres, kL, m3 or ML (Edit the quantity and unit).")
+        raise SaveError("Water needs a volume in litres, kL, m3 or ML (enter it in Edit).")
     return []
 
 
@@ -127,20 +194,18 @@ async def save(db, org: str, user: dict, rec: dict, env: dict, file_key: str | N
     if not facility:
         raise SaveError("The facility on this row no longer exists. Pick another in Edit.")
     categories = {}
-    for category, subcategory, _keys, _unit in records:
+    for category, subcategory, _values in records:
         cat = await db.esg_record_categories.find_one({"section": "environment", "category": category, "subcategory": subcategory}, {"_id": 0, "id": 1})
         if not cat:
             raise SaveError(f"{category} > {subcategory} is not set up in this system")
         categories[category, subcategory] = cat["id"]
     evidence = await evidence_files(db, org, user, file_key, (rec.get("evidence") or {}).get("file") or "document", cache)
     is_admin = user.get("role") in ("admin", "super_admin")
-    quantity = _measure(rec)[0]
     ids = []
-    for part in rec.get("period_allocation") or [{"period": rec["reporting_period"], "share": 1.0}]:
+    for index, part in enumerate(rec.get("period_allocation") or [{"period": rec["reporting_period"], "share": 1.0}]):
         year, month = (int(x) for x in part["period"].split("-"))
-        value = round(_scaled({"qty": quantity}, part["share"])["qty"], 6)
-        for category, subcategory, keys, unit in records:
-            fields = {k: v for key in keys for k, v in ((key, value), (f"{key}_unit", unit))}
+        for category, subcategory, values in records:
+            fields = _shared(values, part["share"], index == 0)
             data = CreateRecordRequest(
                 facility_id=facility["id"], record_level="facility", category_id=categories[category, subcategory], category=category,
                 subcategory=subcategory, reporting_period=ReportingPeriod(reporting_type="monthly", year=year, month=str(month)),
