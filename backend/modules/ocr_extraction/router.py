@@ -34,7 +34,8 @@ from extractor_core.config import load  # noqa: E402
 from extractor_core.decider.factors import FactorIndex, slim  # noqa: E402
 from extractor_core import energyrow  # noqa: E402
 from extractor_core.export import approval_blockers, optional_unresolved, with_linked  # noqa: E402
-from extractor_core.learning import learn_from_approvals  # noqa: E402
+from extractor_core import mapping  # noqa: E402
+from extractor_core.learning import answer_of, learn_from_approvals  # noqa: E402
 from extractor_core.normalise import DOC_EXT, SHEET_EXT  # noqa: E402
 from extractor_core import rowstate  # noqa: E402
 from extractor_core.pipeline import Engine, JobCancelled  # noqa: E402
@@ -840,7 +841,7 @@ def edit_item(job_id: str, item_id: str, e: ItemEdit, user: dict = Depends(get_c
     remember = e.remember and changed_class and (dec.get("activity_id") or dec.get("factor_match"))
     learned = dec if remember else {"factor_match": {"id": e.override.factor_id}} if e.override and e.remember else None
     if learned:
-        eng.classifier.remember(item, learned, source="user", scope="all" if e.scope == "all" else "vendor")
+        eng.classifier.remember(item, learned, source="user", scope="all" if e.scope == "all" else "vendor", confirmed_by=_actor(user))
     job["rows"] = new_rows
     _save_job(org, job)
     parent = next((r for r in new_rows if not r.get("derived")), None)
@@ -849,6 +850,29 @@ def edit_item(job_id: str, item_id: str, e: ItemEdit, user: dict = Depends(get_c
     AUDIT.record(org, job_id, "edited", _actor(user), item_id=item_id, row_id=(parent or {}).get("row_id"), label=(parent or {}).get("extracted_item"),
                  changes=audit.diff(audit.snapshot(old), audit.snapshot(parent)), note=note)
     return new_rows
+
+
+def _factor_of(value: str) -> dict | None:
+    return factor_source.get_index().entry_by_id(value[7:]) if value.startswith("factor:") else None
+
+
+@router.post("/jobs/{job_id}/items/{item_id}/publish-mapping")
+def publish_mapping(job_id: str, item_id: str, user: dict = Depends(get_current_user)):
+    """A platform expert shares a confirmed product -> factor mapping with all organisations, as a suggestion only."""
+    if user.get("role") != "super_admin":
+        raise HTTPException(403, "Only a platform expert can publish a global mapping")
+    job = _read_job(_org(user), job_id, [item_id])
+    row = similar.main_row(job.get("rows", []))
+    if not row or not similar.is_confirmed(row):
+        raise HTTPException(400, "Confirm this line before publishing it")
+    item = job["items"][0]
+    value, _ = answer_of(row)
+    family, factor = mapping.family_of(item), _factor_of(value or "")
+    if not family or not factor:
+        raise HTTPException(400, "A global mapping needs a recognised product and an emission factor")
+    saved = mapping.anonymised(mapping.record(item, factor, _actor(user)))
+    MEMORY.save_decision(mapping.GLOBAL_ORG, f"f:{family}", value, {}, "user", saved)
+    return {"published": True, "product": saved["product_identity"], "factor": factor["name"]}
 
 
 SIMILAR_SHOWN = 100
@@ -956,7 +980,8 @@ def _apply_review(org: str, job_id: str, a: ReviewAction, user: dict):
     _save_job(org, job)
     if a.state == "approved":
         items = {i["item_id"]: i for i in job["items"]}
-        learn_from_approvals(MEMORY, org, [(r, items[r["item_id"]]) for r in job["rows"] if r["row_id"] in ids and not r.get("derived") and r["item_id"] in items])
+        learn_from_approvals(MEMORY, org, [(r, items[r["item_id"]]) for r in job["rows"] if r["row_id"] in ids and not r.get("derived") and r["item_id"] in items],
+                             factor_of=_factor_of, confirmed_by=who)
     return job, ids, {"updated": n, "blocked": blocked, "locked": locked, "not_added": not_added}
 
 

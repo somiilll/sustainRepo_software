@@ -67,7 +67,8 @@ class MongoMemory:
 
     def get_decision(self, org, key):
         d = DB.ocr_ext_decisions.find_one({"organization_id": org, "key": key}, _NOID)
-        return {"activity_id": d["activity_id"], "context": d.get("context") or {}, "source": d["source"], "hits": d.get("hits", 1)} if d else None
+        return {"activity_id": d["activity_id"], "context": d.get("context") or {}, "source": d["source"], "hits": d.get("hits", 1),
+                "record": d.get("record")} if d else None
 
     def get_factor_choice(self, org, key):
         d = DB.ocr_ext_factor_choices.find_one({"organization_id": org, "key": key}, {"_id": 0, "factor_id": 1})
@@ -77,7 +78,7 @@ class MongoMemory:
         """An AI pick never overwrites a person's choice."""
         DB.ocr_ext_factor_choices.update_one({"organization_id": org, "key": key}, {"$setOnInsert": {"collection": collection, "factor_id": factor_id}}, upsert=True)
 
-    def save_decision(self, org, key, activity_id, context, source):
+    def save_decision(self, org, key, activity_id, context, source, record=None):
         with self._lock:
             cur = DB.ocr_ext_decisions.find_one({"organization_id": org, "key": key}, {"source": 1})
             now = time.time()
@@ -85,7 +86,7 @@ class MongoMemory:
                 DB.ocr_ext_decisions.update_one({"organization_id": org, "key": key}, {"$inc": {"hits": 1}, "$set": {"updated": now}})
             else:
                 DB.ocr_ext_decisions.update_one({"organization_id": org, "key": key}, {"$set": {"activity_id": activity_id, "context": context or {},
-                                                "source": source, "updated": now}, "$inc": {"hits": 1}}, upsert=True)
+                                                "source": source, "record": record, "updated": now}, "$inc": {"hits": 1}}, upsert=True)
 
     def list_decisions(self, org, limit=500):
         cur = DB.ocr_ext_decisions.find({"organization_id": org}, _NOID).sort("updated", DESCENDING).limit(limit)
@@ -100,7 +101,7 @@ class MongoMemory:
 
     def set_decision(self, org, key, activity_id, context=None):
         return DB.ocr_ext_decisions.update_one({"organization_id": org, "key": key}, {"$set": {"activity_id": activity_id, "context": context or {},
-                                               "source": "user", "updated": time.time()}}).matched_count > 0
+                                               "source": "user", "record": None, "updated": time.time()}}).matched_count > 0
 
     def share_with_all_vendors(self, org, key):
         if not key.startswith("x:"):
@@ -111,7 +112,7 @@ class MongoMemory:
         desc, dim, _vendor = (key[2:].split("|") + ["", "", ""])[:3]
         new = f"d:{desc}|{dim}"
         DB.ocr_ext_decisions.update_one({"organization_id": org, "key": new}, {"$set": {"activity_id": d["activity_id"], "context": d["context"],
-                                        "source": "user", "updated": time.time()}, "$setOnInsert": {"hits": 0}}, upsert=True)
+                                        "source": "user", "record": d["record"], "updated": time.time()}, "$setOnInsert": {"hits": 0}}, upsert=True)
         return new
 
     def add_history(self, org, key, period, quantity, unit, job_id, row_id):

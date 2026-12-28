@@ -45,6 +45,8 @@
     "flight_distance_uplift": 1.08
   },
   "currency_default": "INR",
+  "shortlist": {"coverage": 0.95, "min": 3, "max": 15},
+  "semantic_search": {"model": "text-embedding-3-small", "dimensions": 512, "timeout_s": 20, "retry_after_s": 600},
   "classifier_chain": ["memory", "jev", "openai_decisions"],
   "models": {
     "extract_fast": "claude-haiku-5-5",

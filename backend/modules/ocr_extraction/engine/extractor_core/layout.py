@@ -389,6 +389,12 @@ def _by_unit_kind(it: dict, qty_cell, qty, amt_cell, amt, unit):
     return qty, amt, unit
 
 
+def _detail_columns(header: list, used: set[int]) -> list[int]:
+    """Columns that describe the product further (specification, grade, size...) and have no role of their own."""
+    wanted = set(load().parsing["product_detail_headers"])
+    return [c for c, h in enumerate(header) if c not in used and " ".join(re.sub(r"[^a-z0-9]+", " ", str(h or "").lower()).split()) in wanted]
+
+
 def apply_spec(t: Table, spec: dict, source: dict) -> list[dict]:
     cols = spec.get("columns", {})
     hu = spec.get("header_units", {})
@@ -400,6 +406,11 @@ def apply_spec(t: Table, spec: dict, source: dict) -> list[dict]:
     def raw_text(row, key) -> str | None:
         v = _get(row, cols.get(key)) if cols.get(key) is not None else None
         return v.strip() if isinstance(v, str) and v.strip() else None
+
+    detail_cols = _detail_columns(t.header, {c for c in cols.values() if isinstance(c, int)})
+
+    def details(row) -> str | None:
+        return "; ".join(f"{t.header[c]}: {v}" for c in detail_cols if (v := _cell_str(_get(row, c))))[:300] or None
 
     def base(r_idx: int, row) -> dict:
         d = parse_date(_get(row, cols.get("date"))) if cols.get("date") is not None else None
@@ -417,6 +428,7 @@ def apply_spec(t: Table, spec: dict, source: dict) -> list[dict]:
             "destination": _cell_str(_get(row, cols.get("destination"))) or None,
             "notes": " ".join(x for x in [_cell_str(_get(row, cols.get("notes"))), _cell_str(_get(row, cols.get("category_hint"))),
                                           _cell_str(_get(row, cols.get("vehicle")))] if x) or None,
+            "product_details": details(row),
             "context": title_ctx, "line_confidence": 0.97, "currency": _cell_str(_get(row, cols.get("currency"))) or None,
             "raw": {k: v for k, v in {"quantity": raw_text(row, "quantity"), "amount": raw_text(row, "amount"),
                                       "date": raw_text(row, "date")}.items() if v},

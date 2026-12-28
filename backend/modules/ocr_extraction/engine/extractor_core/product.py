@@ -1,11 +1,11 @@
 """Product profile of a purchased item and the key that says which lines are the same product.
 
-Two lines are the same product only when name, material, form, function, unit type and HSN chapter all agree. Sizes, grades,
-brands and quantities are left out of the profile. Anything unclear stays alone.
+Two lines are the same product only when name, material, stated grade, form, function, unit type and HSN chapter all agree.
+Sizes, brands and quantities are left out of the key. Anything unclear stays alone.
 """
 from __future__ import annotations
 
-from .decider import describe
+from .decider import describe, profile
 from .decider.factors import words
 from .group import UNREADABLE_KEY, dimension, norm_text
 
@@ -15,11 +15,23 @@ CONTEXT_FIELDS = ("nature", "disposal_method", "waste_type", "used_in", "freight
 
 
 def profile_of(reading: dict) -> dict:
-    return {k: reading[k] for k in describe.PROFILE if reading.get(k)}
+    extra = ("sources", "product_certainty", "material_certainty")
+    return {k: reading[k] for k in (*profile.ATTRIBUTES, *extra) if reading.get(k)}
+
+
+def profile_text(reading: dict) -> str:
+    sources = reading.get("sources") or {}
+    return "; ".join(f"{k}: {reading[k]} [{sources.get(k, 'unknown')}]" for k in profile.ATTRIBUTES if reading.get(k))
+
+
+def _stated_grade(reading: dict) -> str:
+    if (reading.get("sources") or {}).get("material_detail") != "explicit":
+        return ""
+    return " ".join(sorted(words(reading["material_detail"])))
 
 
 def family_key(item: dict, reading: dict | None = None) -> str | None:
-    reading = reading or item.get("profile") or describe.lookup(describe.text_of(item))
+    reading = reading or item.get("profile") or describe.lookup(item)
     if not reading or reading.get("unknown") or reading.get("function") in (*NOT_GROUPED, None):
         return None
     named = words(reading.get("product") or "")
@@ -28,8 +40,10 @@ def family_key(item: dict, reading: dict | None = None) -> str | None:
     name = " ".join(sorted(named))
     form = (reading.get("form") or "").split()
     context = " ".join(norm_text(str(item.get(k) or "")) for k in CONTEXT_FIELDS).strip()
-    return "|".join([name, reading.get("material") or "unknown", " ".join(sorted(words(form[-1]))) if form else "",       # "threaded fitting" and "fitting" are one form
+    grade = _stated_grade(reading)
+    key = "|".join([name, reading.get("material") or "unknown", " ".join(sorted(words(form[-1]))) if form else "",       # "threaded fitting" and "fitting" are one form
                      " ".join(sorted(words(reading.get("qualifier") or ""))), reading["function"], dimension(item), str(item.get("hsn") or "")[:4], context])
+    return f"{key}|grade:{grade}" if grade else key
 
 
 def match_key(item: dict) -> str | None:
@@ -42,7 +56,7 @@ def match_key(item: dict) -> str | None:
 
 def tag(items: list[dict], representative: dict) -> None:
     """Keep the profile and product key on every line of a group; only its representative line was read by the AI."""
-    reading = describe.lookup(describe.text_of(representative))
+    reading = describe.lookup(representative)
     if not reading:
         return
     for item in items:

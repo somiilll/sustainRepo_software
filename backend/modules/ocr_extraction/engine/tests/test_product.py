@@ -33,7 +33,7 @@ def test_match_key_falls_back_to_exact_wording_and_skips_unreadable_lines():
 
 
 def test_every_line_of_a_group_gets_the_representatives_product(monkeypatch):
-    monkeypatch.setattr(product.describe, "lookup", lambda text: {**CARTON, "form": "folding box"} if "250" in text else None)
+    monkeypatch.setattr(product.describe, "lookup", lambda item: {**CARTON, "form": "folding box"} if "250" in item["description"] else None)
     rep, other = {"description": "Inner carton 250 GSM", "unit": "Piece"}, {"description": "Inner carton 300 GSM", "unit": "Piece"}
     product.tag([rep, other], rep)
     assert rep["family"] == other["family"] == _key("Inner carton", {**CARTON, "form": "box"})

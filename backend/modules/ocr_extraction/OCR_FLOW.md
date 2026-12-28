@@ -12,6 +12,7 @@ This file tells you how the OCR module reads a file and classifies each line. It
 | Write the meaning and product profile | Claude Haiku | GPT-6.1 Terra |
 | Select type, activity, sector and factor list | Jev | OpenAI Decisions |
 | Make the final Scope 3 factor selection | Claude Haiku | GPT-6.1 Terra |
+| Search factor names by meaning | OpenAI text-embedding-3-small | None. The other search methods continue. |
 
 The keyword rules classifier is removed. No rules give a score.
 
@@ -30,26 +31,34 @@ The keyword rules classifier is removed. No rules give a score.
 
 1. The code finds the columns from the headings. Haiku helps only if the code is not sure.
 2. For each row, the code takes: description, quantity, unit, amount, currency, supplier, HSN code, date, notes, sheet title and facility. The amount can include tax (GST). This is correct.
-3. A "type" or "category" column goes into the notes, if the file has one.
+3. A "type" or "category" column goes into the notes, if the file has one. Columns such as specification, grade, size, material group and brand go into the product details.
 4. Lines with a negative quantity or amount are ignored.
 5. Lines are put together if description, unit type, supplier and HSN code are the same. One group gets one decision.
 
 ## Stage 3: Use a known answer (no AI)
 
-The process stops here if there is one of these:
+The process stops here if there is one of these. The first one that applies wins:
 
-1. An answer that a person confirmed (edit, question or approval).
-2. An exact factor name.
-3. A remembered AI answer.
+1. A confirmed answer for the same words from the same supplier.
+2. A confirmed answer for the same product from the same supplier.
+3. A confirmed answer for the same words from all suppliers (only if you selected "all vendors").
+4. A confirmed answer for the same product in your organisation.
+5. An exact factor name.
+6. A remembered AI answer. It shows as "likely", not "certain".
+
+Each confirmed answer keeps the original description, supplier, HSN code, product identity, material, specifications, factor, factor database and version, method, the person and the date. The system does not use it again if the factor version or method changed, or if the line shows a different material grade.
+
+A platform expert (super admin) can publish a product and factor for all organisations. This is only a suggestion. The supplier and the description are not copied. There is no screen for this: use `POST /api/ocr-invoice/jobs/{job_id}/items/{item_id}/publish-mapping`.
 
 ## Stage 4: Haiku reads the product
 
-10 descriptions go in each call.
+10 lines go in each call.
 
-- **Input:** descriptions and company data. No quantity, amount, supplier or HSN code.
-- **Output:** meaning, other names, product, material, form, function, use and qualifier (for example "recycled"). If the line does not show the material, it stays "unknown".
+- **Input:** description, HSN code and its chapter, unit, product details, notes and company data. Order, payment and delivery text is removed from the notes. No quantity, amount or supplier.
+- **Output:** meaning, other names and a product profile: identity, family, material, grade or composition, form, process, dimensions, function, application and qualifier.
+- **Source of each fact:** stated in the line, from the description, from the HSN code, from company data, or unknown. The code checks "stated" claims and removes guessed dimensions.
 
-Lines of the same product get one decision. "Same product" means the same name, material, form, qualifier, function, unit type, HSN chapter and line context. Unclear lines, services and fuels stay alone.
+Lines of the same product get one decision. "Same product" means the same name, material, stated grade, form, qualifier, function, unit type, HSN chapter and line context. Unclear lines, services and fuels stay alone.
 
 ## Stage 5: Jev selects the type of activity
 
@@ -81,16 +90,17 @@ Lines of the same product get one decision. "Same product" means the same name, 
 ### Factor list
 
 1. The code lists all factors that agree with the type, the unit and the data.
-2. Purchases, services and capital goods with more than 150 factors: Jev selects a maximum of 3 sectors. The long list has 20 word matches and the sector factors.
-3. In all other conditions, the long list has all possible factors.
-4. The long list has a maximum of 250 names.
+2. These search methods run on that list: word matches, meaning (semantic) search, HSN chapter, product taxonomy (material and function) and industry sectors. Jev selects a maximum of 3 sectors for purchase lists with more than 150 factors.
+3. The results are merged. A factor found by more methods ranks higher.
+4. The long list has a maximum of 250 names. A short list keeps all factors.
 
 ### Selection
 
-1. Jev reads the long list and keeps the best 6.
-2. Haiku receives the line data and the 6 names. It selects 1 or "none". It gives certain, likely, uncertain or guess.
-3. For a quantity based line, if Haiku says "none", the system does the factor list and selection again with spend factors.
-4. For a quantity factor, the code does the variant check. If the factor name needs a word that the line does not show (for example "recycled"), the system asks you.
+1. Jev reads the long list and gives each factor a probability.
+2. The system keeps factors until they cover 95% of the probability of the factor names (not "none"): minimum 3, maximum 15. A published expert suggestion is added.
+3. Haiku receives the line data and these names. It selects 1 or "none". It gives certain, likely, uncertain or guess.
+4. For a quantity based line, if Haiku says "none", the system does the factor list and selection again with spend factors.
+5. For a quantity factor, the code does the variant check. If the factor name needs a word that the line does not show (for example "recycled"), the system asks you.
 
 ## Stage 7: Linked lines
 
@@ -123,7 +133,8 @@ The code calculates the fields and does the warning checks, for example unit, pr
 | `ocr_ext_jobs` | Summary of each job |
 | `ocr_ext_rows` | One record for each review line |
 | `ocr_ext_items` | One record for each source line and its decision |
-| `ocr_ext_decisions` | Remembered answers of each organisation |
+| `ocr_ext_decisions` | Remembered answers of each organisation, and the published global suggestions |
+| `ocr_factor_vectors` | Meaning vector of each factor name |
 | `ocr_ext_checkpoints` | Saved progress of a job that did not finish |
 
 ## Known limits

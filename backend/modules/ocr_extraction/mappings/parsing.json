@@ -57,6 +57,11 @@
     "crore": 10000000,
     "crores": 10000000
   },
+  "product_detail_headers": ["specification", "specifications", "item specification", "material specification", "technical specification", "spec", "grade", "material grade", "size", "dimension", "dimensions", "material group", "item group", "item category", "product category", "product group", "make", "brand", "long description", "item details", "part description"],
+  "non_product_notes": {
+    "phrases": "\\b(standard|blanket|planned|contract)\\s+(po|purchase order)\\b|\\brtv\\b",
+    "segments": "\\b(payment|delivery|dispatch|despatch|credit days|due date|bank|advance|terms|freight charges|lr no|e-?way)\\b"
+  },
   "summary_labels": [
     "grand total",
     "sub total",

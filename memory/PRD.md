@@ -1621,3 +1621,10 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 - bulkAction.js (store outside React, 25-500 lines per request) + BulkActionBar.jsx (progress, summary); rows marked Saving, row/bulk/delete buttons disabled, leave-page warning.
 - ExpensiveRouteLimiter: review/save routes 300/min, other OCR POSTs stay 30/min.
 - Saving is still driven by the browser; a server background job was offered, not built.
+
+## OCR: better factor choice (Dec 2026, user request: NOT TESTED, user said no tests)
+- Flexible shortlist (95% of Jev probability, 3-15): `decider/shortlist.py`, policy.json `shortlist`.
+- Structured product profile with a source per fact; Haiku now gets HSN, unit, details, notes: `decider/profile.py`; new sheet columns -> `product_details`.
+- Multi-method factor search (words, embeddings, HSN, taxonomy, sectors; rank fusion): `decider/retrieval.py`, `factor_vectors.py` (`ocr_factor_vectors`, OPENAI_API_KEY), `mappings/hsn_chapters.json`, `mappings/product_taxonomy.json`.
+- Known-answer hierarchy + record metadata: `extractor_core/mapping.py`; global suggestion via super-admin `publish-mapping` endpoint (no UI).
+- Next: user will supply NAICS codes/descriptions for USEEIO factors (add to the embedded text in factor_vectors and to retrieval); build expert-confirmed benchmark to tune shortlist/retrieval.
