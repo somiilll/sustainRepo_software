@@ -5,6 +5,7 @@ Every attribute carries where it came from, so that an assumption is never passe
 from __future__ import annotations
 
 import re
+from collections import Counter
 
 from .. import hsn, llm
 from ..config import load
@@ -66,10 +67,14 @@ def facts_text(item: dict) -> str:
     return " | ".join(f"{label}: {value}" for label, value in facts(item))
 
 
+def _numbers(text: str) -> Counter:
+    return Counter(float(n) for n in re.findall(r"\d+(?:\.\d+)?", text))
+
+
 def _supported(value: str, stated: str) -> bool:
     """Every number of the value is written in the line, and at least one of its words or numbers is."""
-    numbers = re.findall(r"\d+(?:\.\d+)?", value)
-    if any(n not in stated for n in numbers):
+    numbers = _numbers(value)
+    if numbers - _numbers(stated):
         return False
     return bool(numbers) or bool(words(value) & words(stated))
 
@@ -95,4 +100,19 @@ def checked(answer: dict, item: dict) -> dict:
     material = sources.get("material")
     out["sources"] = sources
     out["material_certainty"] = "unknown" if not material else "explicit" if material == "explicit" else "inferred"
+    return out
+
+
+def _own_text(item: dict) -> str:
+    return " ".join(value for label, value in facts(item) if label in ("description", "as printed", "product details"))
+
+
+def for_line(reading: dict, item: dict, read_item: dict) -> dict:
+    """One reading serves a whole group of lines: a line does not get sizes or grades that its own text does not show."""
+    own, read = _numbers(_own_text(item)), _numbers(_own_text(read_item))
+    wrong = {k for k in ATTRIBUTES if any(own[n] != read[n] for n in _numbers(str(reading.get(k) or "")))}
+    if not wrong:
+        return reading
+    out = {k: v for k, v in reading.items() if k not in wrong}
+    out["sources"] = {k: v for k, v in (reading.get("sources") or {}).items() if k not in wrong}
     return out

@@ -1,10 +1,11 @@
-"""Meaning-based search over factor names: OpenAI embeddings of each name, kept in the database (ocr_factor_vectors).
+"""Meaning-based search over factors: OpenAI embeddings of each name and its NAICS index entries (ocr_factor_vectors).
 
 A missing key or a failed call returns no result, and the other search methods still build the list.
 Every paid call is reported in `spent`, so that it reaches the organisation's usage record.
 """
 from __future__ import annotations
 
+import hashlib
 import logging
 import os
 import threading
@@ -14,13 +15,14 @@ import numpy as np
 from bson import Binary
 from pymongo import UpdateOne
 
+from extractor_core import naics
 from extractor_core.config import load
 from extractor_core.decider import retrieval
 
 from . import store
 
 logger = logging.getLogger(__name__)
-CHUNK = 500
+CHUNK = 200                 # keeps one embedding request well under its token limit
 _vectors: dict[str, np.ndarray] = {}
 _queries: dict[str, np.ndarray] = {}
 _lock = threading.Lock()
@@ -52,19 +54,22 @@ def _query_vector(query: str, spent: list[dict]) -> np.ndarray:
 
 
 def _load(names: list[str], model: str, spent: list[dict]) -> None:
-    """Fill the memory cache for `names` from the database, embedding the ones never seen."""
+    """Fill the memory cache for `names` from the database, embedding the ones never seen or whose text changed."""
     coll = store.DB.ocr_factor_vectors
-    for d in coll.find({"model": model, "name": {"$in": names}}, {"_id": 0, "name": 1, "vector": 1}):
-        _vectors[d["name"]] = np.frombuffer(d["vector"], dtype=np.float32)
+    texts = {n: naics.search_text(n) for n in names}
+    hashes = {n: hashlib.sha1(t.encode("utf-8")).hexdigest() for n, t in texts.items()}
+    for d in coll.find({"model": model, "name": {"$in": names}}, {"_id": 0, "name": 1, "vector": 1, "text_hash": 1}):
+        if d.get("text_hash") == hashes[d["name"]]:
+            _vectors[d["name"]] = np.frombuffer(d["vector"], dtype=np.float32)
     new = [n for n in names if n not in _vectors]
     if not new:
         return
     coll.create_index([("model", 1), ("name", 1)], unique=True)
     for i in range(0, len(new), CHUNK):
         part = new[i:i + CHUNK]
-        vectors = _embed(part, spent)
+        vectors = _embed([texts[n] for n in part], spent)
         _vectors.update(zip(part, vectors))
-        coll.bulk_write([UpdateOne({"model": model, "name": n}, {"$set": {"vector": Binary(v.tobytes())}}, upsert=True)
+        coll.bulk_write([UpdateOne({"model": model, "name": n}, {"$set": {"vector": Binary(v.tobytes()), "text_hash": hashes[n]}}, upsert=True)
                          for n, v in zip(part, vectors)], ordered=False)
 
 

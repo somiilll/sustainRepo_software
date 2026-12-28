@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from functools import lru_cache
 
-from .. import hsn
+from .. import hsn, naics
 from ..config import _json
 from .factors import item_text, words
 
@@ -28,13 +28,29 @@ def _taxonomy() -> dict:
     return _json("product_taxonomy.json")
 
 
-def _by_meaning(query: str, entries: list[dict], spent: list[dict]) -> list[dict]:
-    if not (_semantic_source and query and entries):
-        return []
+def _named(entries: list[dict]) -> dict[str, list[dict]]:
     by_name: dict[str, list[dict]] = {}
     for e in entries:
         by_name.setdefault(e["name"].strip().lower(), []).append(e)
+    return by_name
+
+
+def _by_meaning(query: str, entries: list[dict], spent: list[dict]) -> list[dict]:
+    if not (_semantic_source and query and entries):
+        return []
+    by_name = _named(entries)
     return [e for name in _semantic_source(query, list(by_name), spent)[:TOP] for e in by_name.get(name, [])]
+
+
+def _by_industry_entries(wanted: frozenset, entries: list[dict]) -> list[dict]:
+    by_name = _named(entries)
+    return [e for name in naics.rank(wanted, list(by_name))[:TOP] for e in by_name[name]]
+
+
+def wanted_words(item: dict) -> frozenset:
+    """The words that say what the line is, as matched against industry index entries."""
+    reading = item.get("_described") or {}
+    return naics.line_words(" ".join([item_text(item), reading.get("product", ""), *reading.get("synonyms", [])]))
 
 
 def _by_words(query: str, entries: list[dict]) -> list[dict]:
@@ -82,6 +98,7 @@ def candidate_pool(idx, item: dict, cands: list[dict], industry: list[list[dict]
     rankings = [[suggestion] if suggestion else [],
                 keyword[:TOP],
                 _by_meaning(_query(item, reading), cands, spent),
+                _by_industry_entries(wanted_words(item), cands),
                 _hsn_hits(item, cands, spent),
                 _taxonomy_hits(reading, cands, idx),
                 [e for members in industry for e in idx.rank(item, members, extra)]]

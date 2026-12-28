@@ -1629,3 +1629,5 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 - Known-answer hierarchy + record metadata: `extractor_core/mapping.py`; global suggestion via super-admin `publish-mapping` endpoint (no UI).
 - Next: user will supply NAICS codes/descriptions for USEEIO factors (add to the embedded text in factor_vectors and to retrieval); build expert-confirmed benchmark to tune shortlist/retrieval.
 - Meaning-search (embedding) cost is in OCR usage, one summed record per job (Dec 2026).
+- NAICS 2017 index entries added (`mappings/naics_2017.json`, rebuild with `_build_naics.py`; `extractor_core/naics.py`): used in meaning search, a new index-entry search and Jev/Haiku choice text. 9 aliased names; none for Dual-Purpose Cattle Ranching, Offices of Notaries. Official NAICS definitions not supplied yet.
+- Group lines no longer show the representative's size/grade (`profile.for_line`).

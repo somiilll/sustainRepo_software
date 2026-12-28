@@ -60,5 +60,6 @@ def tag(items: list[dict], representative: dict) -> None:
     if not reading:
         return
     for item in items:
-        item["profile"] = profile_of(reading)
-        item["family"] = family_key(item, reading)
+        own = profile.for_line(reading, item, representative)
+        item["profile"] = profile_of(own)
+        item["family"] = family_key(item, own)

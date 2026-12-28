@@ -58,6 +58,8 @@ A platform expert (super admin) can publish a product and factor for all organis
 - **Output:** meaning, other names and a product profile: identity, family, material, grade or composition, form, process, dimensions, function, application and qualifier.
 - **Source of each fact:** stated in the line, from the description, from the HSN code, from company data, or unknown. The code checks "stated" claims and removes guessed dimensions.
 
+A group of lines shares one reading. A line does not show a size or grade that its own text does not have.
+
 Lines of the same product get one decision. "Same product" means the same name, material, stated grade, form, qualifier, function, unit type, HSN chapter and line context. Unclear lines, services and fuels stay alone.
 
 ## Stage 5: Jev selects the type of activity
@@ -90,9 +92,10 @@ Lines of the same product get one decision. "Same product" means the same name, 
 ### Factor list
 
 1. The code lists all factors that agree with the type, the unit and the data.
-2. These search methods run on that list: word matches, meaning (semantic) search, HSN chapter, product taxonomy (material and function) and industry sectors. Jev selects a maximum of 3 sectors for purchase lists with more than 150 factors.
-3. The results are merged. A factor found by more methods ranks higher.
-4. The long list has a maximum of 250 names. A short list keeps all factors.
+2. These search methods run on that list: word matches, meaning (semantic) search, NAICS 2017 examples, HSN chapter, product taxonomy (material and function) and industry sectors. Jev selects a maximum of 3 sectors for purchase lists with more than 150 factors.
+3. Spend factor names are NAICS titles. The file `mappings/naics_2017.json` gives examples of what each industry covers. Meaning search, Jev and Haiku use them.
+4. The results are merged. A factor found by more methods ranks higher.
+5. The long list has a maximum of 250 names. A short list keeps all factors.
 
 ### Selection
 
@@ -134,13 +137,13 @@ The code calculates the fields and does the warning checks, for example unit, pr
 | `ocr_ext_rows` | One record for each review line |
 | `ocr_ext_items` | One record for each source line and its decision |
 | `ocr_ext_decisions` | Remembered answers of each organisation, and the published global suggestions |
-| `ocr_factor_vectors` | Meaning vector of each factor name |
+| `ocr_factor_vectors` | Meaning vector of each factor name and its NAICS examples |
 | `ocr_ext_checkpoints` | Saved progress of a job that did not finish |
 
 ## Known limits
 
 - The accuracy is not measured. A test set with confirmed factors is necessary.
-- Factors have names only. They have no descriptions.
+- Spend factors have NAICS 2017 example entries, not the official industry definitions. Activity factors have names only.
 - Only the "type" or "category" heading that the code knows goes into the notes. Other category columns are not used.
 - Water lines save water withdrawal only.
 

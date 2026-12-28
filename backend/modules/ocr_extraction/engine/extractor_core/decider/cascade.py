@@ -14,7 +14,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 from .. import limits
 from ..config import load
-from .. import mapping, product
+from .. import mapping, naics, product
 from ..group import memory_keys
 from .base import ProviderError, Question
 from . import describe, retrieval
@@ -25,6 +25,8 @@ from .shortlist import shortlist
 PURCHASE_DOMAINS = ("purchased_goods", "purchased_services", "capital_goods")
 ALTERNATIVES = 8
 MAX_CHOICES = 250        # Jev takes at most 255 choices
+LONG_LIST_COVERS = 90    # characters of industry examples per name: many names are ranked, few reach the final choice
+SHORTLIST_COVERS = 300
 USE_CONTEXT_Q = {
     "stationary_equipment": "Burned in fixed equipment we own or control: DG set, boiler, furnace, kiln, heater, canteen",
     "company_vehicle": "Fuel for vehicles we own or lease (cars, trucks, buses in our fleet)",
@@ -44,7 +46,8 @@ FACTOR_QUESTION = (
     "Which emission-factor name fits this line best? Judge what the item actually is (material, form, function, application, unit and what the "
     "company does with it), never by shared words alone. A factor per physical quantity (activity) must match the product or its material. A "
     "spend factor names an industry: pick the industry that makes and sells the item, not the buyer's industry or the end use. Do not assume a "
-    "material the line does not show. Waste or scrap wording means a waste-treatment factor. Pick the most specific name that is still true.")
+    "material the line does not show. Waste or scrap wording means a waste-treatment factor. Pick the most specific name that is still true. "
+    "'covers' gives examples of what an industry makes or does, not the full list.")
 
 
 def build_state(item: dict, org_context: dict | None) -> str:
@@ -269,12 +272,18 @@ class Classifier:
         pool = retrieval.candidate_pool(idx, item, cands, [by_sec[k] for k in near if k in by_sec], MAX_CHOICES, spent, suggestion)
         self._add_up(spent)
         show_sector = len(by_sec) > 1 and sec != "all"
-        per = lambda c: f", per {'/'.join(c['allowed_units'][:3])}" if c["method"] == "activity" and c.get("allowed_units") else ""
-        choices = {f"f{i}": f"{c['name']} ({c['category'].split(' - ')[0]}, {c['method']}{per(c)}" + (f", {sectors.get(idx.sector_of(c) or '', '')[:40]}" if show_sector else "") + ")"
-                   for i, c in enumerate(pool)}
+        wanted = retrieval.wanted_words(item)
         suggested = next((f"f{i}" for i, c in enumerate(pool) if suggestion and c["id"] == suggestion["id"]), None)
-        if suggested:
-            choices[suggested] += " [suggestion: experts confirmed this factor for the same product]"
+
+        def label(key: str, covers_chars: int) -> str:
+            c = pool[int(key[1:])]
+            per = f", per {'/'.join(c['allowed_units'][:3])}" if c["method"] == "activity" and c.get("allowed_units") else ""
+            sector = f", {sectors.get(idx.sector_of(c) or '', '')[:40]}" if show_sector else ""
+            covers = naics.covers(c["name"], wanted, covers_chars) if c["method"] == "spend" else ""
+            hint = " [suggestion: experts confirmed this factor for the same product]" if key == suggested else ""
+            return f"{c['name']} ({c['category'].split(' - ')[0]}, {c['method']}{per}{sector}){' covers: ' + covers if covers else ''}{hint}"
+
+        choices = {f"f{i}": label(f"f{i}", LONG_LIST_COVERS) for i in range(len(pool))}
         choices["none"] = "None of these names describes the item"
         q = Question("factor", FACTOR_QUESTION, choices)
         a, p = self._ask(state, [q])
@@ -287,7 +296,7 @@ class Classifier:
         if suggested and suggested not in short_keys:
             short_keys.append(suggested)
         jev_top = int(short_keys[0][1:])
-        hq_choices = {k: choices[k] for k in short_keys}
+        hq_choices = {k: label(k, SHORTLIST_COVERS) for k in short_keys}
         hq_choices["none"] = choices["none"]
         hq = Question("factor", q.instructions + " Jev has already narrowed the list; you make the final choice.", hq_choices)
         try:
