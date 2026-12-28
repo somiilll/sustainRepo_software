@@ -1614,3 +1614,5 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 
 ## OCR: approvals teach the system (Dec 2026, user: single and bulk alike)
 - learning.py: approving main rows stores factor/activity per wording (+vendor) and per product key, source user. Disagreeing approvals -> "mixed" (not reused). Typed corrections (Edit/answer) are never overridden by approvals; unticked "Remember" is respected.
+
+- OCR flow is documented in backend/modules/ocr_extraction/OCR_FLOW.md (keep it current when the flow changes). User confirmed: spend amount including GST is correct.

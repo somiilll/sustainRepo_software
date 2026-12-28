@@ -1,0 +1,149 @@
+# OCR flow
+
+This file tells you how the OCR module reads a file and classifies each line. It agrees with the code in December 2026.
+
+## AI models
+
+| Task | Main model | Backup model |
+|---|---|---|
+| Find columns (only if the code is not sure) and read unclear rows | Claude Haiku | GPT-6.1 Terra |
+| Read PDF and images, Standard | Claude Haiku | GPT-6.1 Terra |
+| Read PDF and images, Deep read | Claude Sonnet | GPT-6.1 Sol |
+| Write the meaning and product profile | Claude Haiku | GPT-6.1 Terra |
+| Select type, activity, sector and factor list | Jev | OpenAI Decisions |
+| Make the final Scope 3 factor selection | Claude Haiku | GPT-6.1 Terra |
+
+The keyword rules classifier is removed. No rules give a score.
+
+## Limits
+
+30 files in one upload. 25 MB for each file. 50,000 rows for each spreadsheet. 10 pages for each document.
+
+## Stage 1: Upload
+
+1. The system reads each file one time to find facility names. All rows are examined.
+2. You match the facility names, or you select a default facility.
+3. For 500 lines or more, the window shows the estimated time and credits.
+4. The job starts in a queue. A maximum of 3 spreadsheet jobs run at the same time.
+
+## Stage 2: Read the lines
+
+1. The code finds the columns from the headings. Haiku helps only if the code is not sure.
+2. For each row, the code takes: description, quantity, unit, amount, currency, supplier, HSN code, date, notes, sheet title and facility. The amount can include tax (GST). This is correct.
+3. A "type" or "category" column goes into the notes, if the file has one.
+4. Lines with a negative quantity or amount are ignored.
+5. Lines are put together if description, unit type, supplier and HSN code are the same. One group gets one decision.
+
+## Stage 3: Use a known answer (no AI)
+
+The process stops here if there is one of these:
+
+1. An answer that a person confirmed (edit, question or approval).
+2. An exact factor name.
+3. A remembered AI answer.
+
+## Stage 4: Haiku reads the product
+
+10 descriptions go in each call.
+
+- **Input:** descriptions and company data. No quantity, amount, supplier or HSN code.
+- **Output:** meaning, other names, product, material, form, function, use and qualifier (for example "recycled"). If the line does not show the material, it stays "unknown".
+
+Lines of the same product get one decision. "Same product" means the same name, material, form, qualifier, function, unit type, HSN chapter and line context. Unclear lines, services and fuels stay alone.
+
+## Stage 5: Jev selects the type of activity
+
+- **Input:** all line data, Haiku's answer, company data and facility data.
+- **Output:** the type, the place where a fuel was used and the freight direction.
+
+| Type | Next stage |
+|---|---|
+| Fuel, refrigerant, industrial gas, electricity, heat, steam, water, wastewater | Stage 6A |
+| Purchased goods, services, capital goods, waste, freight, travel, commute, leased assets, downstream | Stage 6B |
+
+## Stage 6A: Scope 1, Scope 2 and water
+
+1. Jev selects the specific activity.
+2. If the score is less than 0.84, OpenAI Decisions does the classification again. Agreement increases the score. Disagreement decreases it and the line shows Check.
+3. Score: 0.84 or more is certain. 0.60 to less than 0.84 is likely. Less than 0.60 is uncertain.
+
+## Stage 6B: Scope 3
+
+### Quantity or spend (code)
+
+| Condition | Method |
+|---|---|
+| A physical factor accepts the quantity unit | Quantity based |
+| No physical factor accepts the unit (frequently "pieces") | Spend based |
+| The line has only an amount | Spend based |
+| Freight or travel without a distance | Spend based |
+
+### Factor list
+
+1. The code lists all factors that agree with the type, the unit and the data.
+2. Purchases, services and capital goods with more than 150 factors: Jev selects a maximum of 3 sectors. The long list has 20 word matches and the sector factors.
+3. In all other conditions, the long list has all possible factors.
+4. The long list has a maximum of 250 names.
+
+### Selection
+
+1. Jev reads the long list and keeps the best 6.
+2. Haiku receives the line data and the 6 names. It selects 1 or "none". It gives certain, likely, uncertain or guess.
+3. For a quantity based line, if Haiku says "none", the system does the factor list and selection again with spend factors.
+4. For a quantity factor, the code does the variant check. If the factor name needs a word that the line does not show (for example "recycled"), the system asks you.
+
+## Stage 7: Linked lines
+
+- **Well-to-tank line for a fuel:** the code compares the fuel name with the factor names. If there is not one answer, Jev selects the factor.
+- **Energy line:** made by the code, when the organisation does not import Energy from GHG records.
+
+## Stage 8: Checks and result (code)
+
+The code calculates the fields and does the warning checks, for example unit, price, date, duplicate and unusual quantity.
+
+| Label | Meaning |
+|---|---|
+| Ready | Certain or likely, all values present, no warning. |
+| Check | There is a warning, the two models disagreed, or a value is a best guess. |
+| Need input | A question is open, the classification is uncertain or guess, or a value, facility or period is missing. |
+| Unreadable | The system could not read the line. |
+
+## Stage 9: Review
+
+1. **Approve** saves the line to GHG records.
+2. **Approve teaches the system**, for single and bulk approvals. The factor is remembered for the same words and for the same product.
+3. If approvals for one product have different factors, the system does not use them again until you edit one line.
+4. A correction from Edit or a question is stronger than an approval.
+5. After an edit or an answer, the system offers to apply the same answer to the other lines of the same product.
+
+## Storage
+
+| Place | Content |
+|---|---|
+| `ocr_ext_jobs` | Summary of each job |
+| `ocr_ext_rows` | One record for each review line |
+| `ocr_ext_items` | One record for each source line and its decision |
+| `ocr_ext_decisions` | Remembered answers of each organisation |
+| `ocr_ext_checkpoints` | Saved progress of a job that did not finish |
+
+## Known limits
+
+- The accuracy is not measured. A test set with confirmed factors is necessary.
+- Factors have names only. They have no descriptions.
+- Only the "type" or "category" heading that the code knows goes into the notes. Other category columns are not used.
+- Water lines save water withdrawal only.
+
+## Main code files
+
+| File (in `modules/ocr_extraction`) | Task |
+|---|---|
+| `router.py` | API routes |
+| `engine/extractor_core/pipeline.py` | Order of the stages |
+| `engine/extractor_core/layout.py` | Columns |
+| `engine/extractor_core/decider/describe.py` | Haiku reading |
+| `engine/extractor_core/decider/cascade.py` | Classification and selection |
+| `engine/extractor_core/decider/factors.py` | Factor lists |
+| `engine/extractor_core/product.py` | Same product |
+| `engine/extractor_core/learning.py` | Learning from approvals |
+| `engine/extractor_core/validate.py` | Checks and labels |
+| `row_store.py`, `review_page.py`, `similar.py` | Rows, review page, same answer |
