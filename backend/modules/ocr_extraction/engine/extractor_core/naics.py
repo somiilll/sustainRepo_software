@@ -1,4 +1,4 @@
-"""NAICS 2017 index entries for the spend factor names (those names are NAICS titles): what each industry covers."""
+"""NAICS 2017 product descriptions for the spend factor names (those names are NAICS titles): the products of each industry."""
 from __future__ import annotations
 
 import math
@@ -9,7 +9,7 @@ from functools import lru_cache
 from .config import _json
 from .decider.factors import words
 
-SEARCH_CHARS = 4000       # text of one industry that is embedded for meaning search
+SEARCH_CHARS = 24000      # keeps one industry within the embedding model's input limit; all current ones fit
 RARE = 3.0                # a match needs one word found in fewer than about 1 in 20 entries
 
 
@@ -19,7 +19,7 @@ def _norm(name: str) -> str:
 
 @lru_cache(maxsize=1)
 def _industries() -> dict[str, list[str]]:
-    """Normalised factor name -> index entries."""
+    """Normalised factor name -> product descriptions."""
     data = _json("naics_2017.json")
     codes = data["industries"]
     out = {_norm(v["title"]): v["items"] for v in codes.values()}
@@ -56,18 +56,18 @@ def search_text(name: str) -> str:
 
 
 def rank(wanted: frozenset, names: list[str]) -> list[str]:
-    """Names that have an index entry matching the line, best single entry first."""
+    """Names with a product description matching the line, best single description first."""
     scored = ((max((_weight(wanted, ws) for _, ws in _entry_words(_norm(n))), default=0.0), n) for n in names)
     return [n for score, n in sorted(scored, key=lambda t: -t[0]) if score]
 
 
-def covers(name: str, wanted: frozenset, limit: int) -> str:
-    """A short list of what the industry covers: the entries closest to the line first, at most `limit` characters."""
+def products(name: str, wanted: frozenset, limit: int | None = None) -> str:
+    """The industry's product descriptions, the closest to the line first; `limit` is in characters (None keeps all)."""
     entries = sorted(_entry_words(_norm(name)), key=lambda e: -_weight(wanted, e[1]))
     out = ""
     for entry, _ in entries:
         joined = f"{out}; {entry}" if out else entry
-        if len(joined) > limit:
+        if limit is not None and len(joined) > limit:
             return out or entry[:limit]
         out = joined
     return out
