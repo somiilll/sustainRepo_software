@@ -7,6 +7,7 @@ from __future__ import annotations
 import re
 from datetime import date
 
+from . import environment
 from .config import load
 from .group import norm_vendor
 from .periods import allocate, month_of, parse_date
@@ -90,8 +91,12 @@ def row_checks(row: dict, item: dict) -> list[dict]:
             c.append({"code": "needs_quantity", "level": "warn", "message": f"{', '.join(calc['missing'])} missing - Scope 1/2 cannot be spend-based"})
         else:
             c.append({"code": "cannot_calculate", "level": "warn", "message": "; ".join(calc["notes"]) or "Missing values"})
-    if calc.get("status") == "TBD":
-        c.append({"code": "module_schema_tbd", "level": "info", "message": "Water/Waste record schema not confirmed with Emergent yet"})
+    env = row.get("env")
+    if missing := environment.question(env):
+        c.append({"code": "environment_detail", "level": "error", "message": missing})
+    elif env and env["kind"] != "neither" and not environment.unit_for(env, row.get("unit")):
+        need = "a volume (litres, kL or m3)" if env["kind"] == "water" else "a weight (kg or MT)"
+        c.append({"code": "environment_unit", "level": "warn", "message": f"No {env['kind']} record without {need}"})
     for n in calc.get("notes", []):
         if n and "Spend-based" not in n and "Cannot calculate" not in n:
             c.append({"code": "unit_note", "level": "warn", "message": n})

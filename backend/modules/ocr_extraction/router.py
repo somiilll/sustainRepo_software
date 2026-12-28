@@ -34,7 +34,7 @@ from extractor_core.config import load  # noqa: E402
 from extractor_core.decider.factors import FactorIndex, slim  # noqa: E402
 from extractor_core import energyrow  # noqa: E402
 from extractor_core.export import approval_blockers, optional_unresolved, with_linked  # noqa: E402
-from extractor_core import mapping  # noqa: E402
+from extractor_core import environment, mapping  # noqa: E402
 from extractor_core.learning import answer_of, learn_from_approvals  # noqa: E402
 from extractor_core.normalise import DOC_EXT, SHEET_EXT  # noqa: E402
 from extractor_core import rowstate  # noqa: E402
@@ -793,7 +793,7 @@ def edit_item(job_id: str, item_id: str, e: ItemEdit, user: dict = Depends(get_c
     if item is None:
         raise HTTPException(404, "No such item")
     tax = load().taxonomy
-    if any((r.get("review") or {}).get("saved") for r in job["rows"] if r["item_id"] == item_id):
+    if any(_is_written(r) for r in job["rows"] if r["item_id"] == item_id):
         raise HTTPException(409, "This line is already saved to GHG records. Change the emission record there instead.")
     old = next((r for r in job["rows"] if r["item_id"] == item_id and not r.get("derived")), None)
     dec = dict(job["decisions"].get(item["group_key"], {})) if not old else dict(old["decision"])
@@ -1204,7 +1204,7 @@ def memory_clear(user: dict = Depends(get_current_user)):
 
 
 # ------------------------------------------------------------------ save to GHG records
-from .ghg_save import energy as energy_save, saver, water  # noqa: E402
+from .ghg_save import energy as energy_save, environment as env_save, saver  # noqa: E402
 
 
 def _raw_rec(row: dict) -> dict:
@@ -1344,6 +1344,75 @@ def _cleanup_files(org: str, job_id: str, drop_empty: bool = False) -> None:
         DB.ocr_ext_jobs.update_one({"job_id": job_id, "organization_id": org}, {"$set": {f"file_keys.{i}": None}, "$addToSet": {"files_removed": name}})
 
 
+async def _save_line(org: str, user: dict, job_id: str, row: dict, rec: dict, rv: dict, fkey: str | None, cache: dict) -> list[str]:
+    """The line's emission record and its Environment records. A retry never writes the emission twice."""
+    env = row.get("env") or env_save.legacy(rec)
+    rec = {**rec, "quantity": row.get("quantity"), "unit": row.get("unit")}
+    if rec["scope"] == "water":
+        return await env_save.save(mongo_db, org, user, rec, env, fkey, cache)
+    ids = rv.get("emission_saved")
+    if not ids:
+        env_save.plan(rec, env)                     # an unanswered water/waste question stops the save before anything is written
+        if rec["scope"] == "energy":
+            ids = await energy_save.save_energy_record(mongo_db, org, user, rec, fkey, cache)
+        else:
+            ids = await saver.save_ghg_record(mongo_db, org, user, rec, rv.get("factor"), fkey, cache)
+    if not env:
+        return ids
+    rv["emission_saved"] = ids
+    row["review"] = rv
+    ROWS.set_review(org, job_id, row)
+    return [*ids, *await env_save.save(mongo_db, org, user, rec, env, fkey, cache)]
+
+
+def _is_written(row: dict) -> bool:
+    review = row.get("review") or {}
+    return bool(review.get("saved") or review.get("emission_saved"))
+
+
+class EnvironmentEdit(BaseModel):
+    kind: str
+    stream: str | None = None
+    source: str | None = None
+    destination: str | None = None
+    treatment: str | None = None
+    water_stress: str | None = None
+    tds: str | None = None
+    sent_to_other_org: str | None = None
+    category: str | None = None
+    outcome: str | None = None
+    recovery: str | None = None
+    disposal: str | None = None
+    location: str | None = None
+
+
+@router.patch("/jobs/{job_id}/rows/{row_id}/environment")
+def edit_environment(job_id: str, row_id: str, e: EnvironmentEdit, user: dict = Depends(get_current_user)):
+    """The reviewer says which water or waste record the line makes."""
+    org = _org(user)
+    job = _read_job(org, job_id, row_id=row_id)
+    row = next((r for r in job["rows"] if r["row_id"] == row_id and not r.get("derived")), None)
+    env = environment.clean(e.model_dump(exclude_none=True))
+    if row is None or env is None:
+        raise HTTPException(404, "No such water or waste line")
+    if _is_written(row):
+        raise HTTPException(409, "This line is already saved. Change the record in Environment instead.")
+    item = next(i for i in job["items"] if i["item_id"] == row["item_id"])
+    before = audit.snapshot(row)
+    row["env"] = item["env"] = env
+    if (row.get("ghg") or {}).get("scope") == "water" and env.get("stream"):
+        row["ghg"] = {**row["ghg"], "category_label": f"Water {env['stream']}"}
+    row["checks"] = row_checks(row, item)
+    finish(row, item)
+    row["review"] = {**(row.get("review") or {}), "state": row["review_status"], "edited": True}
+    row["review"].pop("save_error", None)
+    row["shown"] = rowstate.shown(row)
+    _save_job(org, job)
+    AUDIT.record(org, job_id, "edited", _actor(user), item_id=row["item_id"], row_id=row_id, label=row.get("extracted_item"),
+                 changes=audit.diff(before, audit.snapshot(row)), note="Water or waste record changed")
+    return row
+
+
 async def _save_rows(org: str, user: dict, job_id: str, job: dict, only: set | None, pending_only: bool = False) -> dict:
     summary = await asyncio.to_thread(_summary, org, job_id)
     keys = dict(zip(summary.get("names", []), summary.get("file_keys", [])))
@@ -1365,12 +1434,7 @@ async def _save_rows(org: str, user: dict, job_id: str, job: dict, only: set | N
             continue
         fkey = keys.get((rec.get("evidence") or {}).get("file"))
         try:
-            if rec["scope"] == "water":
-                ids = await water.save_water_record(mongo_db, org, user, rec, fkey, cache)
-            elif rec["scope"] == "energy":
-                ids = await energy_save.save_energy_record(mongo_db, org, user, rec, fkey, cache)
-            else:
-                ids = await saver.save_ghg_record(mongo_db, org, user, rec, rv.get("factor"), fkey, cache)
+            ids = await _save_line(org, user, job_id, row, rec, rv, fkey, cache)
             row["review"] = {**rv, "saved": {"record_ids": ids, "at": time.time(), "by": _actor(user)}}
             row["review"].pop("save_error", None)
             ROWS.set_review(org, job_id, row)          # at once: a later failure must not make this line save again

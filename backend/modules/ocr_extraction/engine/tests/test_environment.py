@@ -1,0 +1,45 @@
+"""Water and waste facts: only what the line states, and a question when the record cannot do without it."""
+from extractor_core import environment
+
+
+def _answer(**values):
+    return {"quotes": {}, **values}
+
+
+def test_recovered_or_disposed_needs_the_words_on_the_line():
+    claimed = _answer(kind="waste", category="other_non_hazardous", outcome="recovered", recovery="recycled", quotes={"outcome": "sent for recycling"})
+    assert environment.checked(claimed, "MS metal scrap") == {"kind": "waste", "category": "other_non_hazardous", "outcome": "generated_only"}
+    assert environment.checked(claimed, "MS scrap sent for  recycling")["outcome"] == "recovered"
+
+
+def test_unknown_type_is_asked():
+    assert environment.question(environment.checked(_answer(kind="water", stream="unknown"), "water"))
+    assert environment.question({"kind": "waste", "outcome": "generated_only"})
+    assert environment.question({"kind": "water", "stream": "discharge"}) is None
+
+
+def test_classification_alone_gives_a_stream_but_no_waste_type():
+    municipal = environment.for_row({}, {}, "water.municipal", {"subcategory": "Third-party / municipal water"})
+    assert municipal == {"kind": "water", "stream": "withdrawal", "source": "third_party"}
+    waste = environment.for_row({}, {"factor_match": {"category": "C5 - Waste Generated in Operations"}}, None, {})
+    assert waste == {"kind": "waste", "outcome": "generated_only"}
+
+
+def test_record_units():
+    assert environment.unit_for({"kind": "water"}, "KL") == "KiloLitres"
+    assert environment.unit_for({"kind": "waste"}, "Tonnes") == "MT"
+    assert environment.unit_for({"kind": "waste"}, "Nos") is None
+
+
+def test_each_distinct_line_is_read_once(monkeypatch):
+    sent = []
+
+    def fake(_task, _system, content, _schema, **_kw):
+        sent.append(content)
+        return {"lines": [{"i": 0, "kind": "water", "stream": "withdrawal", "quotes": {}}]}, {"provider": "fake"}
+
+    monkeypatch.setattr(environment.llm, "call_json", fake)
+    items = [{"description": "Water tanker", "unit": "KL", "group_key": "w"} for _ in range(500)]
+    spent = environment.read(items, {"w": {"activity_id": "water.tanker"}})
+    assert len(sent) == 1 and len(spent) == 1
+    assert all(it["env"] == {"kind": "water", "stream": "withdrawal"} for it in items)

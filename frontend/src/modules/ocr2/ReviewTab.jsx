@@ -8,6 +8,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../../components/ui/dialog';
 import { EnergyEditDialog } from './EnergyEditDialog';
 import { EditDialog } from './EditDialog';
+import { EnvDialog, EnvSummary } from './EnvRecord';
 import { SimilarDialog } from './SimilarDialog';
 import { Popover, PopoverContent, PopoverTrigger } from '../../components/ui/popover';
 import { EvidenceDialog, FactorDialog, WhyDialog } from './RowDialogs';
@@ -183,6 +184,7 @@ export const ReviewTab = ({ api, meta, goUpload }) => {
           {r.calc?.ef_method === 'activity' && !['scope_1', 'scope_2', 'energy'].includes(sc) && <span className="ml-1 rounded bg-indigo-100 px-1.5 py-0.5 text-[10px] text-indigo-800" title="Physical quantity multiplied by an average emission factor" data-testid={`ocr-method-tag-${r.row_id}`}>Average Data Based</span>}
           {r.calc?.ef_method === 'spend' && <span className="ml-1 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] text-amber-800" title="No physical quantity - calculated from the amount spent">Spend-based</span>}
           <div className="mt-1 text-xs text-stone-700">{(g.category_label || '').replace(/^C\d+ - /, '')}</div><div className="text-xs text-stone-500">{g.subcategory_label}</div>
+          <EnvSummary row={r} onEdit={() => setDlg({ type: 'env', row: r })} />
         </td>
         <td className="min-w-[140px] p-2 text-sm">{r.facility?.id ? <div className="font-medium">{r.facility.name}</div> : <div className="font-medium text-amber-700">No facility</div>}
           <div className="text-xs text-stone-500">{r.reporting_period || 'No period'}{r.period?.allocation ? ` · split ${r.period.allocation.map((a) => `${a.period.slice(5)} ${Math.round(a.share * 100)}%`).join(' / ')}` : ''}</div></td>
@@ -258,12 +260,13 @@ export const ReviewTab = ({ api, meta, goUpload }) => {
       {dlg?.type === 'edit' && dlg.row.companion === 'energy' && <EnergyEditDialog row={dlg.row} meta={meta} jobOf={jobOf} api={api} onClose={() => setDlg(null)} onSaved={() => { setDlg(null); reload(); }} />}
       {dlg?.type === 'edit' && dlg.row.companion !== 'energy' && <EditDialog row={dlg.row} meta={meta} jobOf={jobOf} api={api} onClose={() => setDlg(null)} onSaved={() => { setDlg(null); reload(); if (!dlg.row.derived) offerSimilar(dlg.row); }} />}
       {similarOffer && <SimilarDialog offer={similarOffer} api={api} onClose={() => setSimilarOffer(null)} onApplied={() => { setSimilarOffer(null); reload(); }} />}
+      {dlg?.type === 'env' && <EnvDialog row={dlg.row} jobOf={jobOf} api={api} onClose={() => setDlg(null)} onSaved={() => { setDlg(null); reload(); }} />}
       {dlg?.type === 'factor' && <FactorDialog row={dlg.row} jobOf={jobOf} api={api} onClose={() => setDlg(null)} onSaved={() => { setDlg(null); reload(); }} />}
       {saveRes && (
         <Dialog open onOpenChange={(o) => !o && setSaveRes(null)}>
           <DialogContent className="max-h-[85vh] max-w-xl overflow-y-auto" data-testid="ocr-save-result">
             <DialogHeader><DialogTitle>{saveRes.saved} saved{saveRes.failed.length ? `, ${saveRes.failed.length} not saved` : ''}</DialogTitle></DialogHeader>
-            {saveRes.saved > 0 && <p className="text-sm text-emerald-800">Each saved line is now a GHG emission record (with its calculation) or a Water withdrawal record, with the source document attached as evidence. Find them under Emissions and Environment &gt; Water.</p>}
+            {saveRes.saved > 0 && <p className="text-sm text-emerald-800">Saved lines are now GHG emission records and Water or Waste records, with the source document attached as evidence. Find them under Emissions, and Environment &gt; Water and Waste.</p>}
             {saveRes.failed.map((f) => (
               <div key={f.row_id} className="rounded-md border border-rose-200 bg-rose-50 p-2 text-sm" data-testid={`ocr-save-failed-${f.row_id}`}><b>{f.label}</b><div className="text-rose-800">{f.reason}</div>
                 {f.needs_factor && <Button size="sm" variant="outline" className="mt-1" onClick={() => chooseFactor(f)}>Choose emission factor</Button>}</div>))}

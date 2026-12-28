@@ -5,7 +5,7 @@ from modules.esg_records.contracts import CreateRecordRequest, ReportingPeriod
 from modules.esg_records.service import esg_records_service
 
 from .saver import SaveError
-from .water import _evidence
+from .water import evidence_files
 
 PARTS = {"Steam Within Organization": ("non_renewable_steam", "renewable_steam"), "Cooling Within Organization": ("non_renewable_cooling", "renewable_cooling"),
          "Heating Within Organization": ("non_renewable_heating", "renewable_heating")}
@@ -43,7 +43,7 @@ async def save_energy_record(db, org: str, user: dict, rec: dict, file_key: str 
         raise SaveError("The facility on this row no longer exists. Pick another in Edit.")
     is_admin = user.get("role") in ("admin", "super_admin")
     alloc = rec.get("period_allocation") or [{"period": rec["reporting_period"], "share": 1.0}]
-    evidence = await _evidence(db, org, user, file_key, (rec.get("evidence") or {}).get("file") or "document", cache)
+    evidence = await evidence_files(db, org, user, file_key, (rec.get("evidence") or {}).get("file") or "document", cache)
     ids = []
     for part in alloc:
         year, month = (int(x) for x in part["period"].split("-"))

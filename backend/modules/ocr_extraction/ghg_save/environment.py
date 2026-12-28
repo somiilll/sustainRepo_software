@@ -1,0 +1,157 @@
+"""Approved OCR water and waste lines -> Environment records (Water: all four; Waste: generated, recovered, disposal)."""
+from __future__ import annotations
+
+from extractor_core import environment as env_rules
+from modules.esg_records.contracts import CreateRecordRequest, ReportingPeriod
+from modules.esg_records.service import esg_records_service
+from modules.esg_records.waste_schema import CATS, DISPOSAL_OPS, RECOVERY_OPS
+from modules.esg_records.water_schema import D_DESTS, OVERALL_TREATMENT_KEYS, W_SOURCES, d_key, d_total_key, ws_w_key
+
+from .saver import SaveError, _scaled
+from .water import evidence_files
+
+RECOVERED = "Recovered / Diverted from disposal"
+
+
+def legacy(rec: dict) -> dict | None:
+    """Water lines extracted before environment facts were read: they were always withdrawals."""
+    if rec.get("scope") != "water":
+        return None
+    source = env_rules.SOURCE_OF_SUBCATEGORY.get(rec.get("subcategory"))
+    return {"kind": "water", "stream": "withdrawal", **({"source": source} if source else {})}
+
+
+def _withdrawal(env: dict) -> list[str]:
+    keys = ["quantity"]
+    source = next((s for s in W_SOURCES if s[0] == env.get("source")), None)
+    if source:
+        keys.append(source[2])
+    if env.get("water_stress"):
+        keys.append("water_withdrawal_in_water_stress_area")
+        keys += [ws_w_key(source[0])] if source else []
+    if env.get("tds"):
+        keys.append("freshwater_withdrawal" if env["tds"] == "freshwater" else "other_water_withdrawal")
+    return keys
+
+
+def _discharge(env: dict) -> list[str]:
+    keys, treatment, stress = ["quantity"], env.get("treatment"), bool(env.get("water_stress"))
+    dest = next((d for d in D_DESTS if d[0] == env.get("destination")), None)
+    if dest:
+        keys.append(dest[2])
+        keys += [d_key(dest[0], treatment, False)] if treatment else []
+    elif treatment:
+        keys.append(OVERALL_TREATMENT_KEYS[treatment][0])
+    if stress:
+        keys.append("quantity_discharged_to_water_stress_area")
+        if dest:
+            keys.append(d_total_key(dest[0], dest[2], True))
+            keys += [d_key(dest[0], treatment, True)] if treatment else []
+    if env.get("tds"):
+        keys.append("freshwater_discharge" if env["tds"] == "freshwater" else "other_water_discharge")
+        if stress:
+            keys.append("ws_discharge_freshwater" if env["tds"] == "freshwater" else "ws_discharge_other_water")
+    if env.get("sent_to_other_org"):
+        keys.append("water_sent_for_use_to_other_organization")
+    return keys
+
+
+def _consumption(env: dict) -> list[str]:
+    source = {"ground": "ground_water", "surface": "surface_water", "third_party": "third_party_water",
+              "seawater": "seawater_desalinated_water"}.get(env.get("source"))
+    keys = ["quantity", *([f"water_consumed_through_{source}"] if source else [])]
+    return keys + (["quantity_consumed_in_water_stress_area"] if env.get("water_stress") else [])
+
+
+def _waste(env: dict, verb: str) -> list[str]:
+    _code, _label, _letter, hazardous, stem = next(c for c in CATS if c[0] == env["category"])
+    total = f"{'' if hazardous else 'non_'}hazardous_waste_{verb}"
+    keys = ["quantity", total, f"{stem}_{verb}"]
+    if verb == "generated":
+        return keys
+    method = env.get("recovery" if verb == "recovered" else "disposal")
+    if method:
+        operation = "incineration" if method.startswith("incineration") else method
+        keys.append(next(op[4] for op in (RECOVERY_OPS if verb == "recovered" else DISPOSAL_OPS) if op[0] == operation))
+        if method != "incineration":        # the breakdown needs to know whether energy was recovered
+            keys.append(f"{total}_{method}")
+    return keys + ([f"waste_{verb}_{env['location']}"] if env.get("location") else [])
+
+
+def _streams(env: dict) -> list[tuple[str, str, list[str]]]:
+    """[(category, subcategory, field keys that receive the line's quantity)]."""
+    if env["kind"] == "water":
+        stream = env["stream"]
+        keys = {"withdrawal": _withdrawal, "discharge": _discharge, "consumption": _consumption,
+                "recycled": lambda _e: ["total_quantity_of_water_recycled"]}[stream](env)
+        return [("Water", stream.capitalize(), keys)]
+    out = [("Waste", "Generated", _waste(env, "generated"))]
+    if env.get("outcome") == "recovered":
+        out.append(("Waste", RECOVERED, _waste(env, "recovered")))
+    elif env.get("outcome") == "disposed":
+        out.append(("Waste", "Disposal", _waste(env, "disposed")))
+    return out
+
+
+def _measure(rec: dict) -> tuple[float | None, str | None]:
+    """The physical quantity: a water formula's own (converted) value, else what the line shows."""
+    fields = rec["fields"]
+    return (fields["qty"], fields.get("qty_unit")) if fields.get("qty") is not None else (rec.get("quantity"), rec.get("unit"))
+
+
+def plan(rec: dict, env: dict | None) -> list[tuple[str, str, list[str], str]]:
+    """What would be written, checked before anything is saved. Empty when there is nothing to write.
+
+    A line that also has an emission (Scope 3) is not held back by a unit the Environment record cannot take.
+    """
+    if not env or env.get("kind") == "neither":
+        return []
+    if missing := env_rules.question(env):
+        raise SaveError(f"{missing} Answer it under Records on this line.")
+    quantity, printed_unit = _measure(rec)
+    unit = env_rules.unit_for(env, printed_unit)
+    if unit and quantity is not None:
+        return [(*stream, unit) for stream in _streams(env)]
+    if rec.get("scope") == "water":
+        raise SaveError("Water needs a volume in litres, kL, m3 or ML (Edit the quantity and unit).")
+    return []
+
+
+async def save(db, org: str, user: dict, rec: dict, env: dict, file_key: str | None, cache: dict) -> list[str]:
+    records = plan(rec, env)
+    if not records:
+        return []
+    if not rec.get("facility_id"):
+        raise SaveError("Needs a facility before it can be saved")
+    facility = await db.facilities.find_one({"id": rec["facility_id"], "organization_id": org, "is_deleted": {"$ne": True}}, {"_id": 0, "id": 1})
+    if not facility:
+        raise SaveError("The facility on this row no longer exists. Pick another in Edit.")
+    categories = {}
+    for category, subcategory, _keys, _unit in records:
+        cat = await db.esg_record_categories.find_one({"section": "environment", "category": category, "subcategory": subcategory}, {"_id": 0, "id": 1})
+        if not cat:
+            raise SaveError(f"{category} > {subcategory} is not set up in this system")
+        categories[category, subcategory] = cat["id"]
+    evidence = await evidence_files(db, org, user, file_key, (rec.get("evidence") or {}).get("file") or "document", cache)
+    is_admin = user.get("role") in ("admin", "super_admin")
+    quantity = _measure(rec)[0]
+    ids = []
+    for part in rec.get("period_allocation") or [{"period": rec["reporting_period"], "share": 1.0}]:
+        year, month = (int(x) for x in part["period"].split("-"))
+        value = round(_scaled({"qty": quantity}, part["share"])["qty"], 6)
+        for category, subcategory, keys, unit in records:
+            fields = {k: v for key in keys for k, v in ((key, value), (f"{key}_unit", unit))}
+            data = CreateRecordRequest(
+                facility_id=facility["id"], record_level="facility", category_id=categories[category, subcategory], category=category,
+                subcategory=subcategory, reporting_period=ReportingPeriod(reporting_type="monthly", year=year, month=str(month)),
+                field_values=fields, evidence_files=evidence, source_of_information="OCR Invoice Upload",
+                notes=f"OCR extraction row {rec['row_id']}. {rec.get('description') or ''}".strip(), status="completed")
+            try:
+                record = await esg_records_service.create_record(section="environment", org_id=org, user_id=user.get("id"), data=data,
+                                                                 allow_without_assignment=is_admin, is_admin=is_admin)
+            except ValueError as e:
+                raise SaveError(str(e)) from e
+            except Exception as e:  # noqa: BLE001
+                raise SaveError(getattr(e, "detail", None) or str(e)) from e
+            ids.append(record["id"])
+    return ids

@@ -1632,3 +1632,7 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 - NAICS 2017 index entries added (`mappings/naics_2017.json`, rebuild with `_build_naics.py`; `extractor_core/naics.py`): User: these are product descriptions, use them fully. Used in meaning search (untruncated), word search, Haiku (all of them for the shortlist) and Jev (100k chars shared; Jev limit between 136k and 200k). 9 aliased names; none for Dual-Purpose Cattle Ranching, Offices of Notaries.
 - Group lines no longer show the representative's size/grade (`profile.for_line`).
 - Approved 3 steps done: component/part fields + parent equipment (unknown allowed); parent-equipment search (weight 0.5, spend only); exclusions (`extractor_core/exclusions.py`) with definitions from census.gov 2017_NAICS_Descriptions.xlsx and cross-references parsed from 2017 NAICS Manual PDF (`_build_naics.py keywords descriptions manual`, needs pdftotext). Excluded pick -> "Check" (`excluded_by_definition`).
+
+## OCR water and waste -> Environment records (Dec 2026)
+- `extractor_core/environment.py` (Haiku read, checks), `ghg_save/environment.py` (field mapping + save), `PATCH /api/ocr-invoice/jobs/{job}/rows/{row}/environment`, `ocr2/EnvRecord.jsx`.
+- Water: withdrawal/discharge/consumption/recycled. Waste: generated always; recovered/disposal only if stated; hazardous by type. Scope 3 C5 emission kept. `review.emission_saved` stops a retry writing the emission twice.

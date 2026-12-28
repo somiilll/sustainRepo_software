@@ -162,3 +162,14 @@ The code calculates the fields and does the warning checks, for example unit, pr
 | `engine/extractor_core/learning.py` | Learning from approvals |
 | `engine/extractor_core/validate.py` | Checks and labels |
 | `row_store.py`, `review_page.py`, `similar.py` | Rows, review page, same answer |
+
+## Water and waste records
+
+Haiku reads each distinct water or waste line one time (`extractor_core/environment.py`). It uses only facts that the line shows.
+
+- **Water:** withdrawal, discharge, consumption or recycled, with source or destination, treatment, water-stress area, water quality and "sent to another organisation".
+- **Waste:** the line is always recorded as generated, with hazardous or non-hazardous type. It is also recorded as recovered or disposed only if the line says so.
+- The line shows "Record: ..." with a **Change** button. If the water record or the waste type is unknown, the system asks you.
+- Water lines make an Environment record only. Waste lines and wastewater charges also keep their Scope 3 category 5 emission.
+- Water needs a volume. Waste needs a weight. Without a weight, only the emission is saved.
+

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -10,6 +11,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from extractor_core.decider.base import Answer, Provider, ProviderError  # noqa: E402
 from extractor_core.memory import Memory  # noqa: E402
+from extractor_core import environment, pipeline  # noqa: E402
+
+# the water and waste reading is a real model call: pipeline runs in tests skip it
+pipeline.environment = SimpleNamespace(read=lambda *_: [], for_row=environment.for_row)
 
 
 class FakeProvider(Provider):

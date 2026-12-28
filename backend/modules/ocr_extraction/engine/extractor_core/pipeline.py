@@ -17,7 +17,7 @@ from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from . import product
+from . import environment, product
 from . import crosscheck, extract, layout, llm, normalise, rowscan, rowstate, schema, usage
 from . import facilities as fac_mod
 from .config import load
@@ -280,6 +280,10 @@ class Engine:
                 "facility": fac, "period": per, "reporting_period": per["reporting_period"],
                 "decision": dec or decision,
             }
+            if not derived and (env := environment.for_row(item, r["decision"], activity_id, ghg)):
+                r["env"] = env
+                if ghg.get("scope") == "water" and env.get("stream"):
+                    r["ghg"] = {**ghg, "category_label": f"Water {env['stream']}"}
             named = load().factor_name_list(ghg.get("subcategory"), (calc or {}).get("ef_method"))
             if named:
                 r["ghg"] = {**ghg, "subcategory_label": named[0]}
@@ -522,6 +526,7 @@ class Engine:
         say("classifying", len(groups), len(groups), f"{len(items)} lines -> {len(groups)} distinct items")
 
         say("building rows")
+        metrics["llm_calls"] += environment.read(items, decisions) if self.use_ai else []
         rows, skipped = [], []
         by_doc: dict[str, int] = {}
         for it in items:
