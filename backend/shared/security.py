@@ -59,6 +59,9 @@ class ExpensiveRouteLimiter(BaseHTTPMiddleware):
 
     PREFIXES = ("/api/ocr-invoice", "/api/gri-report/generate", "/api/brsr-report/generate", "/api/mis-reports", "/api/bulk-upload")
     LIMIT, WINDOW = 30, 60.0
+    # reading and reviewing extracted lines costs no AI calls and happens many times a minute, so it has its own higher limit
+    REVIEW_ACTIONS = re.compile(r"^/api/ocr-invoice/(review/(page|ids)|jobs/[^/]+/(review|save|rows/query|items/[^/]+/similar))$")
+    REVIEW_LIMIT = 300
     _hits: dict = {}
 
     async def dispatch(self, request: Request, call_next):
@@ -67,9 +70,10 @@ class ExpensiveRouteLimiter(BaseHTTPMiddleware):
             import time
             now = time.monotonic()
             ip = (request.headers.get("x-forwarded-for") or (request.client.host if request.client else "unknown")).split(",")[0].strip()
-            key = (ip, path.split("/")[2])
+            review = bool(self.REVIEW_ACTIONS.match(path))
+            key, limit = (ip, "ocr-review" if review else path.split("/")[2]), self.REVIEW_LIMIT if review else self.LIMIT
             recent = [t for t in self._hits.get(key, []) if now - t < self.WINDOW]
-            if len(recent) >= self.LIMIT:
+            if len(recent) >= limit:
                 self._hits[key] = recent
                 message = "Too many requests. Please wait a minute and try again."
                 return JSONResponse(status_code=429, content={"error_code": "RATE_LIMITED", "message": message, "detail": message},

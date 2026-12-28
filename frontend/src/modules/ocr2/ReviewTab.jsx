@@ -1,6 +1,6 @@
 import { createPortal } from 'react-dom';
-import React, { useCallback, useState } from 'react';
-import { Check, ChevronDown, CornerDownRight, Trash2, DatabaseZap, FileSearch, Info, Pencil, Search, X } from 'lucide-react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Check, ChevronDown, CornerDownRight, Trash2, DatabaseZap, FileSearch, Info, Loader2, Pencil, Search, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '../../components/ui/button';
 import { errText } from './api';
@@ -11,7 +11,8 @@ import { EditDialog } from './EditDialog';
 import { SimilarDialog } from './SimilarDialog';
 import { Popover, PopoverContent, PopoverTrigger } from '../../components/ui/popover';
 import { EvidenceDialog, FactorDialog, WhyDialog } from './RowDialogs';
-import { inBatches, splitByJob, tagRows, useReviewPage } from './useReviewPage';
+import { splitByJob, tagRows, useReviewPage } from './useReviewPage';
+import { startBulkAction, useBulkAction } from './bulkAction';
 import { SCOPE_COLOR, SCOPE_LABEL, STATUS_BAR, STATUS_CLASS, STATUS_LABEL, STATUS_ORDER, fmtCr, fmtN, rstate, scopeOf } from './utils';
 
 const TABS = ['pending', 'all', 'ready', 'check', 'input', 'unreadable', 'approved', 'rejected'];
@@ -68,7 +69,10 @@ export const ReviewTab = ({ api, meta, goUpload }) => {
   const kids = {};
   rows.filter((r) => r.derived).forEach((r) => { (kids[r.parent_id] = kids[r.parent_id] || []).push(r); });
   const linkedTodo = (r) => rstate(r) === 'approved' && (kids[r.row_id] || []).some((k) => k.companion !== 'energy' && !k.review?.saved && !['approved', 'rejected'].includes(rstate(k)) && !k.calc?.formula_id);
-  const [working, setWorking] = useState('');
+  const bulk = useBulkAction();
+  const busy = !!bulk?.running;
+  const isPending = (r) => busy && (bulk.pending.has(r.row_id) || bulk.pending.has(r.parent_id));
+  useEffect(() => { if (bulk && !bulk.running) reload().catch((e) => toast.error(errText(e))); }, [busy]);
   const [similarOffer, setSimilarOffer] = useState(null);
   const offerSimilar = async (r) => {
     try {
@@ -77,33 +81,7 @@ export const ReviewTab = ({ api, meta, goUpload }) => {
     } catch (e) { toast.error(errText(e)); }
   };
 
-  const setReview = async (ids, state) => {
-    const parts = Object.entries(splitByJob(ids)).flatMap(([job, list]) => inBatches(list).map((part) => [job, part]));
-    let blocked = 0; let notAdded = 0; let updated = 0; let locked = 0; let saved = 0; let done = 0; const failed = [];
-    try {
-      for (const [j, list] of parts) {
-        if (ids.length > list.length) setWorking(`${state === 'approved' ? 'Approving' : 'Rejecting'} ${done + 1}-${done + list.length} of ${ids.length} lines...`);
-        done += list.length;
-        const res = await api.review(j, list, state);
-        blocked += res.blocked?.length || 0; notAdded += res.not_added?.length || 0; updated += res.updated || 0; locked += res.locked?.length || 0;
-        let sv = res.save;
-        for (let i = 0; sv && i < 60; i += 1) {
-          saved += sv.saved; failed.push(...sv.failed.map((f) => ({ ...f, _job: j })));
-          if (!sv.remaining) break;
-          sv = await api.saveToGhg(j, list, true);
-        }
-      }
-      if (blocked) toast.warning(`${blocked} record(s) not approved yet: they need a quantity, facility and period first (use Edit)`);
-      if (notAdded) toast.info(`${notAdded} linked line(s) were not added because they still need a factor. The main line was saved. Use "Choose factor" on the linked line to add it.`);
-      if (locked) toast.warning(`${locked} line(s) already saved to GHG records can't be rejected`);
-      if (state === 'approved' && updated) {
-        if (saved) toast.success(`${saved} line(s) approved and saved to GHG records`);
-        if (failed.length) { toast.error(`${failed.length} approved line(s) could not be saved - see why and retry`); setSaveRes({ saved, failed }); }
-      }
-      setSel(new Set());
-      await reload();
-    } catch (e) { toast.error(errText(e)); await reload().catch(() => {}); } finally { setWorking(''); }
-  };
+  const setReview = (ids, state) => { setSel(new Set()); startBulkAction(api, ids, state); };
   const askReview = (ids, state) => setConfirm({ ids, state });
   const selStates = [...sel].map((id) => { const r = rows.find((x) => x.row_id === id); return r ? rstate(r) : 'other page'; });
   const allSel = (st) => selStates.length > 0 && selStates.every((x) => x === st);
@@ -208,14 +186,14 @@ export const ReviewTab = ({ api, meta, goUpload }) => {
         </td>
         <td className="min-w-[140px] p-2 text-sm">{r.facility?.id ? <div className="font-medium">{r.facility.name}</div> : <div className="font-medium text-amber-700">No facility</div>}
           <div className="text-xs text-stone-500">{r.reporting_period || 'No period'}{r.period?.allocation ? ` · split ${r.period.allocation.map((a) => `${a.period.slice(5)} ${Math.round(a.share * 100)}%`).join(' / ')}` : ''}</div></td>
-        <td className="min-w-[200px] max-w-[260px] p-2"><div className="flex flex-wrap items-center gap-1"><span className={`rounded-full border px-2 py-0.5 text-xs font-medium ${STATUS_CLASS[st]}`} title={(r.trust?.reasons || []).join('\n')} data-testid={`ocr-status-${r.row_id}`}>{STATUS_LABEL[st] || st}</span>{!child && answerUi(r)}{r.review?.saved && <span className="rounded-full border border-emerald-300 bg-emerald-600 px-2 py-0.5 text-xs text-white" data-testid={`ocr-saved-${r.row_id}`}>Saved</span>}{r.review?.edited && <span className="text-[10px] text-stone-500">edited</span>}</div>
+        <td className="min-w-[200px] max-w-[260px] p-2"><div className="flex flex-wrap items-center gap-1"><span className={`rounded-full border px-2 py-0.5 text-xs font-medium ${STATUS_CLASS[st]}`} title={(r.trust?.reasons || []).join('\n')} data-testid={`ocr-status-${r.row_id}`}>{STATUS_LABEL[st] || st}</span>{isPending(r) && <span className="inline-flex items-center gap-1 rounded-full border border-sky-300 bg-sky-50 px-2 py-0.5 text-xs font-medium text-sky-800" data-testid={`ocr-saving-${r.row_id}`}><Loader2 className="h-3 w-3 animate-spin" />{bulk.action === 'approved' ? 'Saving...' : 'Rejecting...'}</span>}{!child && answerUi(r)}{r.review?.saved && <span className="rounded-full border border-emerald-300 bg-emerald-600 px-2 py-0.5 text-xs text-white" data-testid={`ocr-saved-${r.row_id}`}>Saved</span>}{r.review?.edited && <span className="text-[10px] text-stone-500">edited</span>}</div>
           {!child && !r.decision?.question && ['input', 'check', 'unreadable'].includes(st) && (r.state?.state === 'couldnt_read' || r.state?.state === 'failed' ? r.state.reason : r.trust?.reasons?.[0]) && <div className="mt-1 text-xs text-stone-600" data-testid={`ocr-need-${r.row_id}`}>{r.state?.state === 'couldnt_read' || r.state?.state === 'failed' ? r.state.reason : r.trust.reasons[0]}</div>}
           {!r.facility?.id && !child && <div className="text-xs text-amber-700">Facility not set</div>}
           {!child && linkedTodo(r) && <div className="mt-1 text-xs font-medium text-amber-700" data-testid={`ocr-linked-todo-${r.row_id}`}>A linked line below still needs a factor - approve or reject it</div>}
           {child && r.companion !== 'energy' && !r.review?.saved && ['input', 'check'].includes(st) && <div className="mt-1 text-xs text-amber-700" data-testid={`ocr-linked-needs-${r.row_id}`}>Not added yet. <button type="button" className="font-semibold underline" onClick={() => setDlg({ type: 'factor', row: r })} data-testid={`ocr-linked-choose-factor-${r.row_id}`}>Choose factor</button> to add it.</div>}
           {r.review?.save_error && !r.review?.saved && <div className="mt-1 rounded border border-rose-200 bg-rose-50 p-1.5 text-xs text-rose-800" data-testid={`ocr-save-error-${r.row_id}`}>{r.review.save_error}{/factor/i.test(r.review.save_error) && <button type="button" className="ml-1 font-semibold underline" onClick={() => setDlg({ type: 'factor', row: r })}>Choose factor</button>}</div>}
           <ul className="mt-1 space-y-0.5 text-xs">{checks.map((c) => <li key={c.message} className={c.level === 'error' ? 'text-rose-700' : 'text-amber-700'}>{c.message}</li>)}</ul></td>
-        <td className="p-2"><div className="flex gap-1">
+        <td className="p-2"><fieldset disabled={busy} className="flex gap-1 [&_button:disabled]:cursor-not-allowed [&_button:disabled]:opacity-40">
           {child && !r.review?.saved && <>
             {st !== 'approved' && r.calc?.formula_id && <button type="button" className="rounded p-1 text-emerald-700 hover:bg-emerald-50" title="Approve this linked line" onClick={() => askReview([r.row_id], 'approved')} data-testid={`ocr-approve-linked-${r.row_id}`}><Check className="h-4 w-4" /></button>}
             {st !== 'rejected' && <button type="button" className="rounded p-1 text-rose-600 hover:bg-rose-50" title="Reject this linked line" onClick={() => askReview([r.row_id], 'rejected')} data-testid={`ocr-reject-linked-${r.row_id}`}><X className="h-4 w-4" /></button>}
@@ -225,7 +203,7 @@ export const ReviewTab = ({ api, meta, goUpload }) => {
             {st !== 'rejected' && <button type="button" className="rounded p-1 text-rose-600 hover:bg-rose-50" title="Reject" onClick={() => askReview([r.row_id], 'rejected')} data-testid={`ocr-reject-${r.row_id}`}><X className="h-4 w-4" /></button>}
             <button type="button" className="rounded p-1 hover:bg-stone-100" title="Edit" onClick={() => setDlg({ type: 'edit', row: r })} data-testid={`ocr-edit-${r.row_id}`}><Pencil className="h-4 w-4" /></button></>}
           <button type="button" className="rounded p-1 hover:bg-stone-100" title="See it on the document" onClick={() => setDlg({ type: 'evidence', row: r })} data-testid={`ocr-evidence-${r.row_id}`}><FileSearch className="h-4 w-4" /></button>
-          <button type="button" className="rounded p-1 hover:bg-stone-100" title="Why this classification" onClick={() => setDlg({ type: 'why', row: r })} data-testid={`ocr-why-${r.row_id}`}><Info className="h-4 w-4" /></button></div></td>
+          <button type="button" className="rounded p-1 hover:bg-stone-100" title="Why this classification" onClick={() => setDlg({ type: 'why', row: r })} data-testid={`ocr-why-${r.row_id}`}><Info className="h-4 w-4" /></button></fieldset></td>
       </tr>
     );
   };
@@ -233,7 +211,7 @@ export const ReviewTab = ({ api, meta, goUpload }) => {
   return (
     <div className="space-y-5" data-testid="ocr-review-tab">
       {unsaved > 0 && document.getElementById('ocr-tabs-actions') && createPortal(
-        <Button disabled={saving} title="These approved lines could not be saved to GHG records. Try saving them again." onClick={() => saveGhg(retryJobs)} data-testid="ocr-save-ghg"><DatabaseZap className="mr-1 h-4 w-4" />{saving ? 'Saving...' : `Retry failed saves (${unsaved})`}</Button>,
+        <Button disabled={saving || busy} title="These approved lines could not be saved to GHG records. Try saving them again." onClick={() => saveGhg(retryJobs)} data-testid="ocr-save-ghg"><DatabaseZap className="mr-1 h-4 w-4" />{saving ? 'Saving...' : `Retry failed saves (${unsaved})`}</Button>,
         document.getElementById('ocr-tabs-actions'))}
       {(
         <div className="rounded-xl border border-stone-200 bg-white p-3"><div className="mb-2 text-xs font-semibold uppercase tracking-wide text-stone-500">Show lines from</div>
@@ -255,9 +233,8 @@ export const ReviewTab = ({ api, meta, goUpload }) => {
           {TABS.filter((k) => k !== 'unreadable' || counts[k] > 0).map((k) => <button key={k} type="button" className={`rounded-full border px-3 py-1 text-sm ${filter === k ? 'border-emerald-600 bg-emerald-50 font-semibold text-emerald-900' : 'border-stone-200 text-stone-600'}`} onClick={() => { setFilter(k); setPage(0); setSel(new Set()); }} data-testid={`ocr-tab-${k}`}>{k === 'pending' ? 'To do' : k === 'all' ? 'All' : STATUS_LABEL[k]} <span className="text-xs text-stone-500">{counts[k] || 0}</span></button>)}
           <div className="relative ml-auto"><Search className="absolute left-2 top-2.5 h-4 w-4 text-stone-400" /><input className="w-64 rounded-md border border-stone-300 py-1.5 pl-8 pr-2 text-sm" placeholder="Search item, vendor, category..." value={q} onChange={(e) => { setQ(e.target.value); setPage(0); setSel(new Set()); }} data-testid="ocr-search" /></div>
         </div>
-        {filter === 'rejected' && counts.rejected > 0 && <div className="flex items-center justify-between gap-2 border-b bg-rose-50/60 p-2 text-sm" data-testid="ocr-rejected-bar"><span>{counts.rejected} rejected line{counts.rejected > 1 ? 's' : ''}</span><Button size="sm" variant="destructive" onClick={askPurge} data-testid="ocr-delete-permanently"><Trash2 className="mr-1 h-4 w-4" />Delete permanently{sel.size ? ` (${sel.size} selected)` : ' (all)'}</Button></div>}
-        {working && <div className="border-b bg-sky-50 p-2 text-sm text-sky-800" data-testid="ocr-working">{working}</div>}
-        {sel.size > 0 && <div className="flex flex-wrap items-center gap-2 border-b bg-emerald-50/60 p-2 text-sm"><b data-testid="ocr-selected-count">{sel.size} selected</b>{data.total > sel.size && <button type="button" className="font-semibold text-emerald-800 underline" onClick={selectAllMatching} data-testid="ocr-select-matching">Select all {data.total} lines in this view</button>}{!allSel('approved') && <Button size="sm" onClick={() => askReview([...sel], 'approved')} data-testid="ocr-bulk-approve">Approve</Button>}{!allSel('rejected') && <Button size="sm" variant="outline" onClick={() => askReview([...sel], 'rejected')} data-testid="ocr-bulk-reject">Reject</Button>}<Button size="sm" variant="ghost" onClick={() => setSel(new Set())}>Clear selection</Button></div>}
+        {filter === 'rejected' && counts.rejected > 0 && <div className="flex items-center justify-between gap-2 border-b bg-rose-50/60 p-2 text-sm" data-testid="ocr-rejected-bar"><span>{counts.rejected} rejected line{counts.rejected > 1 ? 's' : ''}</span><Button size="sm" variant="destructive" disabled={busy} onClick={askPurge} data-testid="ocr-delete-permanently"><Trash2 className="mr-1 h-4 w-4" />Delete permanently{sel.size ? ` (${sel.size} selected)` : ' (all)'}</Button></div>}
+        {sel.size > 0 && <div className="flex flex-wrap items-center gap-2 border-b bg-emerald-50/60 p-2 text-sm"><b data-testid="ocr-selected-count">{sel.size} selected</b>{data.total > sel.size && <button type="button" className="font-semibold text-emerald-800 underline" onClick={selectAllMatching} data-testid="ocr-select-matching">Select all {data.total} lines in this view</button>}{!allSel('approved') && <Button size="sm" disabled={busy} onClick={() => askReview([...sel], 'approved')} data-testid="ocr-bulk-approve">Approve</Button>}{!allSel('rejected') && <Button size="sm" variant="outline" disabled={busy} onClick={() => askReview([...sel], 'rejected')} data-testid="ocr-bulk-reject">Reject</Button>}<Button size="sm" variant="ghost" onClick={() => setSel(new Set())}>Clear selection</Button></div>}
         <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="border-b bg-stone-50 text-left text-xs text-stone-500">
           <th className="p-2"><input type="checkbox" aria-label="Select page" checked={slice.length > 0 && slice.every((r) => sel.has(r.row_id))} onChange={(e) => setSel((s) => { const n = new Set(s); slice.forEach((r) => (e.target.checked ? n.add(r.row_id) : n.delete(r.row_id))); return n; })} data-testid="ocr-select-all" /></th>
           <th className="p-2">Line item</th><th className="p-2">Quantity</th><th className="p-2">Classification</th><th className="p-2">Facility · period</th><th className="p-2">Confidence · status</th><th className="p-2" /></tr></thead>

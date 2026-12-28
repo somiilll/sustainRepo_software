@@ -1616,3 +1616,8 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 - learning.py: approving main rows stores factor/activity per wording (+vendor) and per product key, source user. Disagreeing approvals -> "mixed" (not reused). Typed corrections (Edit/answer) are never overridden by approvals; unticked "Remember" is respected.
 
 - OCR flow is documented in backend/modules/ocr_extraction/OCR_FLOW.md (keep it current when the flow changes). User confirmed: spend amount including GST is correct.
+
+## OCR: visible bulk approve/reject (Dec 2026)
+- bulkAction.js (store outside React, 25-500 lines per request) + BulkActionBar.jsx (progress, summary); rows marked Saving, row/bulk/delete buttons disabled, leave-page warning.
+- ExpensiveRouteLimiter: review/save routes 300/min, other OCR POSTs stay 30/min.
+- Saving is still driven by the browser; a server background job was offered, not built.

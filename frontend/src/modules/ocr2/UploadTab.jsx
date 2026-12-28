@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import { Button } from '../../components/ui/button';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '../../components/ui/dialog';
 import { errText } from './api';
+import { useBulkAction } from './bulkAction';
 import { STATUS_BAR, STATUS_LABEL, STATUS_ORDER, SCOPE_LABEL, ago, fileKind, fmtCr, fmtWait, mmss } from './utils';
 import { FacilityDialog } from './FacilityDialog';
 
@@ -94,7 +95,7 @@ const DoneCard = ({ j, onOpen, onDismiss }) => {
 
 const kindTag = (name = '') => { const e = name.split('.').pop().toLowerCase(); return ['xlsx', 'xls', 'xlsm'].includes(e) ? ['XLS', 'bg-emerald-50 text-emerald-700'] : e === 'csv' ? ['CSV', 'bg-emerald-50 text-emerald-700'] : e === 'pdf' ? ['PDF', 'bg-rose-50 text-rose-700'] : ['IMG', 'bg-sky-50 text-sky-700']; };
 
-const JobCard = ({ j, onDelete, onRetry }) => {
+const JobCard = ({ j, saving, onDelete, onRetry }) => {
   const rv = j.review || {};
   const tot = Object.values(rv).reduce((a, b) => a + b, 0) || 1;
   const failed = ['failed', 'cancelled', 'interrupted'].includes(j.status);
@@ -119,12 +120,13 @@ const JobCard = ({ j, onDelete, onRetry }) => {
           <div className="text-xs text-stone-600 lg:w-24 lg:text-center">{fmtCr(j.credits)} credits</div>
         </>
       )}
-      <button type="button" className="rounded-xl border border-stone-200 p-2.5 text-rose-600 hover:bg-rose-50" onClick={() => onDelete(j.job_id)} aria-label="Delete" data-testid={`ocr-delete-${j.job_id}`}><Trash2 className="h-4 w-4" /></button>
+      <button type="button" className="rounded-xl border border-stone-200 p-2.5 text-rose-600 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-40" disabled={saving} title={saving ? 'Wait until saving finishes' : undefined} onClick={() => onDelete(j.job_id)} aria-label="Delete" data-testid={`ocr-delete-${j.job_id}`}><Trash2 className="h-4 w-4" /></button>
     </div>
   );
 };
 
 export const UploadTab = ({ api, usage, refreshUsage, onOpenJob }) => {
+  const saving = !!useBulkAction()?.running;
   const [chosen, setChosen] = useState([]);
   const [mode, setMode] = useState('fast');
   const [busy, setBusy] = useState(false);
@@ -271,7 +273,7 @@ export const UploadTab = ({ api, usage, refreshUsage, onOpenJob }) => {
         {jobs === null ? <div className="h-24 animate-pulse rounded-xl bg-stone-100" /> : history.length === 0 ? (
           <div className="rounded-xl border border-dashed border-stone-300 p-8 text-center text-stone-500" data-testid="ocr-no-jobs">No extractions yet. Drop a bill above to start.</div>
         ) : (
-          <div className="space-y-3">{history.map((j) => <JobCard key={j.job_id} j={j} onDelete={del} onRetry={(id) => act(() => api.retry(id), 'Back in line')} />)}</div>
+          <div className="space-y-3">{history.map((j) => <JobCard key={j.job_id} j={j} saving={saving} onDelete={del} onRetry={(id) => act(() => api.retry(id), 'Back in line')} />)}</div>
         )}
       </div>
 

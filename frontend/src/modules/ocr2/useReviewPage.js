@@ -3,7 +3,6 @@ import { toast } from 'sonner';
 import { errText } from './api';
 
 export const PER = 50;
-const ACTION_BATCH = 500;
 
 // Row ids are only unique inside one extraction, so the screen uses "job:row"
 export const tagRows = (jobId, list) => list.map((r) => ({ ...r, _job: jobId, _rid: r.row_id, row_id: `${jobId}:${r.row_id}`, parent_id: r.parent_id ? `${jobId}:${r.parent_id}` : r.parent_id }));
@@ -14,9 +13,6 @@ export const splitByJob = (ids) => ids.reduce((out, id) => {
   (out[id.slice(0, at)] = out[id.slice(0, at)] || []).push(id.slice(at + 1));
   return out;
 }, {});
-
-// Large selections are sent in parts so that no single request runs too long
-export const inBatches = (list) => Array.from({ length: Math.ceil(list.length / ACTION_BATCH) }, (_, i) => list.slice(i * ACTION_BATCH, (i + 1) * ACTION_BATCH));
 
 const useDebounced = (value, ms) => {
   const [out, setOut] = useState(value);
