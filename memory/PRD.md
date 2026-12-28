@@ -1636,3 +1636,4 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 ## OCR water and waste -> Environment records (Dec 2026)
 - `extractor_core/environment.py` (Haiku read, checks), `ghg_save/environment.py` (field mapping + save), `PATCH /api/ocr-invoice/jobs/{job}/rows/{row}/environment`, `ocr2/EnvRecord.jsx`.
 - Water: withdrawal/discharge/consumption/recycled. Waste: generated always; recovered/disposal only if stated; hazardous by type. Scope 3 C5 emission kept. `review.emission_saved` stops a retry writing the emission twice.
+- NOT tested end to end (user said don't test): upload, review dialog and saving to Environment records.
