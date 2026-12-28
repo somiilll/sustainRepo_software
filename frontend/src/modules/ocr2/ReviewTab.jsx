@@ -1,5 +1,5 @@
 import { createPortal } from 'react-dom';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { Check, ChevronDown, CornerDownRight, Trash2, DatabaseZap, FileSearch, Info, Pencil, Search, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '../../components/ui/button';
@@ -10,11 +10,9 @@ import { EnergyEditDialog } from './EnergyEditDialog';
 import { EditDialog } from './EditDialog';
 import { Popover, PopoverContent, PopoverTrigger } from '../../components/ui/popover';
 import { EvidenceDialog, FactorDialog, WhyDialog } from './RowDialogs';
-import { PENDING, SCOPE_COLOR, SCOPE_LABEL, STATUS_BAR, STATUS_CLASS, STATUS_LABEL, STATUS_ORDER, fmtCr, fmtN, rstate, scopeOf } from './utils';
+import { inBatches, splitByJob, tagRows, useReviewPage } from './useReviewPage';
+import { SCOPE_COLOR, SCOPE_LABEL, STATUS_BAR, STATUS_CLASS, STATUS_LABEL, STATUS_ORDER, fmtCr, fmtN, rstate, scopeOf } from './utils';
 
-const PER = 50;
-const tagRows = (jobId, list) => list.map((r) => ({ ...r, _job: jobId, _rid: r.row_id, row_id: `${jobId}:${r.row_id}`, parent_id: r.parent_id ? `${jobId}:${r.parent_id}` : r.parent_id }));
-const tagKeys = (jobId, map) => Object.fromEntries(Object.entries(map).map(([k, v]) => [`${jobId}:${k}`, v]));
 const TABS = ['pending', 'all', 'ready', 'check', 'input', 'unreadable', 'approved', 'rejected'];
 
 const Ring = ({ pct }) => {
@@ -46,9 +44,6 @@ const QtyCell = ({ r }) => {
 };
 
 export const ReviewTab = ({ api, meta, goUpload }) => {
-  const [rows, setRows] = useState(null);
-  const [energy, setEnergy] = useState({});
-  const [jobList, setJobList] = useState([]);
   const [filter, setFilter] = useState('pending');
   const [scope, setScope] = useState('all');
   const [q, setQ] = useState('');
@@ -64,55 +59,28 @@ export const ReviewTab = ({ api, meta, goUpload }) => {
   const jobOf = useCallback((r) => r._job, []);
   const actLabel = useCallback((id) => meta.activities.find((a) => a.id === id)?.label || id, [meta]);
   const actOf = useCallback((id) => meta.activities.find((a) => a.id === id), [meta]);
-
-  const load = useCallback(async () => {
-    const jobs = (await api.jobs()).filter((j) => j.status === 'done').sort((a, b) => (b.created || 0) - (a.created || 0));
-    const lists = await Promise.all(jobs.map(async (j) => tagRows(j.job_id, await api.rows(j.job_id))));
-    setJobList(jobs); setRows(lists.flat());
-    const previews = await Promise.all(jobs.map((j) => api.energyPreview(j.job_id).then((p) => tagKeys(j.job_id, p)).catch(() => ({}))));
-    setEnergy(Object.assign({}, ...previews));
-  }, [api]);
-
-  const refresh = useCallback(async (jobId, itemIds) => {
-    const wanted = new Set(itemIds);
-    const res = await api.rowsFor(jobId, [...wanted]);
-    const fresh = {};
-    tagRows(jobId, res.rows).forEach((r) => { (fresh[r.item_id] = fresh[r.item_id] || []).push(r); });
-    const changed = (r) => r._job === jobId && wanted.has(r.item_id);
-    setRows((prev) => { const done = new Set(); return (prev || []).flatMap((r) => { if (!changed(r)) return [r]; if (done.has(r.item_id)) return []; done.add(r.item_id); return fresh[r.item_id] || []; }); });
-    setEnergy((prev) => ({ ...Object.fromEntries(Object.entries(prev).filter(([k]) => !res.rows.some((r) => k === `${jobId}:${r.row_id}`))), ...tagKeys(jobId, res.energy) }));
-  }, [api]);
-  const refreshRow = useCallback((r) => refresh(r._job, [r.item_id]).catch(() => load()), [refresh, load]);
-
-  useEffect(() => { setRows(null); setSel(new Set()); setPage(0); setFilter('pending'); setJobsSel(new Set()); load().catch((e) => toast.error(errText(e, 'Could not load the extraction'))); }, [load]);
-
-  const inScope = useCallback((r) => !r.derived && (!jobsSel.size || jobsSel.has(r._job)), [jobsSel]);
-  const kids = useMemo(() => { const k = {}; (rows || []).filter((r) => r.derived).forEach((r) => { (k[r.parent_id] = k[r.parent_id] || []).push(r); }); return k; }, [rows]);
-  const linkedTodo = useCallback((r) => rstate(r) === 'approved' && (kids[r.row_id] || []).some((k) => k.companion !== 'energy' && !k.review?.saved && !['approved', 'rejected'].includes(rstate(k)) && !k.calc?.formula_id), [kids]);
-  const [counts, scopes] = useMemo(() => {
-    const c = { all: 0, ready: 0, check: 0, input: 0, unreadable: 0, approved: 0, rejected: 0, pending: 0 }; const sc = {};
-    (rows || []).filter(inScope).forEach((r) => { c.all++; c[rstate(r)] = (c[rstate(r)] || 0) + 1; if (PENDING.includes(rstate(r)) || linkedTodo(r)) c.pending++; sc[scopeOf(r)] = (sc[scopeOf(r)] || 0) + 1; });
-    return [c, sc];
-  }, [rows, inScope, linkedTodo]);
-  const parents = useMemo(() => {
-    const t = q.toLowerCase();
-    return (rows || []).filter((r) => inScope(r) && (filter === 'all' || (filter === 'pending' ? PENDING.includes(rstate(r)) || linkedTodo(r) : rstate(r) === filter)) && (scope === 'all' || scopeOf(r) === scope)
-      && (!t || [r.extracted_item, r.original_text, r.vendor, r.file, r.activity_label, r.ghg?.subcategory_label, r.ghg?.category_label].join(' ').toLowerCase().includes(t)));
-  }, [rows, inScope, linkedTodo, filter, scope, q]);
-  const pages = Math.max(1, Math.ceil(parents.length / PER));
-  const slice = parents.slice(Math.min(page, pages - 1) * PER, (Math.min(page, pages - 1) + 1) * PER);
+  const { jobList, data, reload, matchingIds } = useReviewPage(api, { jobsSel, status: filter, scope, q, page });
+  const rows = data?.rows || [];
+  const energy = data?.energy || {};
+  const counts = data?.counts || {};
+  const parents = rows.filter((r) => !r.derived);
+  const kids = {};
+  rows.filter((r) => r.derived).forEach((r) => { (kids[r.parent_id] = kids[r.parent_id] || []).push(r); });
+  const linkedTodo = (r) => rstate(r) === 'approved' && (kids[r.row_id] || []).some((k) => k.companion !== 'energy' && !k.review?.saved && !['approved', 'rejected'].includes(rstate(k)) && !k.calc?.formula_id);
+  const [working, setWorking] = useState('');
 
   const setReview = async (ids, state) => {
-    const byJob = {};
-    ids.forEach((id) => { const r = rows.find((x) => x.row_id === id); if (r) (byJob[jobOf(r)] = byJob[jobOf(r)] || []).push(r._rid || r.row_id); });
-    let blocked = 0; let notAdded = 0; let updated = 0; let locked = 0; let saved = 0; const failed = [];
+    const parts = Object.entries(splitByJob(ids)).flatMap(([job, list]) => inBatches(list).map((part) => [job, part]));
+    let blocked = 0; let notAdded = 0; let updated = 0; let locked = 0; let saved = 0; let done = 0; const failed = [];
     try {
-      for (const [j, list] of Object.entries(byJob)) {
+      for (const [j, list] of parts) {
+        if (ids.length > list.length) setWorking(`${state === 'approved' ? 'Approving' : 'Rejecting'} ${done + 1}-${done + list.length} of ${ids.length} lines...`);
+        done += list.length;
         const res = await api.review(j, list, state);
         blocked += res.blocked?.length || 0; notAdded += res.not_added?.length || 0; updated += res.updated || 0; locked += res.locked?.length || 0;
         let sv = res.save;
         for (let i = 0; sv && i < 60; i += 1) {
-          saved += sv.saved; failed.push(...sv.failed);
+          saved += sv.saved; failed.push(...sv.failed.map((f) => ({ ...f, _job: j })));
           if (!sv.remaining) break;
           sv = await api.saveToGhg(j, list, true);
         }
@@ -125,48 +93,62 @@ export const ReviewTab = ({ api, meta, goUpload }) => {
         if (failed.length) { toast.error(`${failed.length} approved line(s) could not be saved - see why and retry`); setSaveRes({ saved, failed }); }
       }
       setSel(new Set());
-      for (const [j, list] of Object.entries(byJob)) await refresh(j, rows.filter((x) => x._job === j && list.includes(x._rid)).map((x) => x.item_id));
-    } catch (e) { toast.error(errText(e)); await load().catch(() => {}); }
+      await reload();
+    } catch (e) { toast.error(errText(e)); await reload().catch(() => {}); } finally { setWorking(''); }
   };
   const askReview = (ids, state) => setConfirm({ ids, state });
-  const selStates = [...sel].map((id) => rstate((rows || []).find((r) => r.row_id === id) || {}));
+  const selStates = [...sel].map((id) => { const r = rows.find((x) => x.row_id === id); return r ? rstate(r) : 'other page'; });
   const allSel = (st) => selStates.length > 0 && selStates.every((x) => x === st);
   const purge = async (ids) => {
-    const byJob = {};
-    ids.forEach((id) => { const r = rows.find((x) => x.row_id === id); if (r) (byJob[jobOf(r)] = byJob[jobOf(r)] || []).push(r._rid || r.row_id); });
     try {
       let deleted = 0; let removed = 0;
-      for (const [j, list] of Object.entries(byJob)) { const res = await api.discardRejected(j, list); deleted += res.deleted; removed += res.job_removed ? 1 : 0; }
+      for (const [j, list] of Object.entries(splitByJob(ids))) { const res = await api.discardRejected(j, list); deleted += res.deleted; removed += res.job_removed ? 1 : 0; }
       toast.success(`${deleted} rejected line(s) deleted${removed ? `; ${removed} extraction(s) with nothing left to review were removed and their files deleted` : ''}`);
-      setSel(new Set()); await load();
+      setSel(new Set()); await reload();
+    } catch (e) { toast.error(errText(e)); }
+  };
+  const askPurge = async () => {
+    try { setConfirm({ purge: true, ids: sel.size ? [...sel] : await matchingIds({ status: 'rejected', scope: 'all', q: '' }) }); } catch (e) { toast.error(errText(e)); }
+  };
+  const selectAllMatching = async () => {
+    try { setSel(new Set(await matchingIds())); } catch (e) { toast.error(errText(e)); }
+  };
+  const chooseFactor = async (f) => {
+    setSaveRes(null);
+    try {
+      const row = tagRows(f._job, (await api.rowsFor(f._job, [f.row_id])).rows).find((x) => x._rid === f.row_id);
+      if (row) setDlg({ type: 'factor', row });
     } catch (e) { toast.error(errText(e)); }
   };
 
   const answer = async (r, kind, val) => {
     const body = kind === 'factor' ? { remember: true, scope: 'vendor', factor_id: val } : { remember: true, scope: 'vendor', activity_id: kind === 'act' ? val : r.activity_id };
     if (kind === 'ctx') body.use_context = val;
-    try { await api.edit(jobOf(r), r.item_id, body); toast.success('Answered - similar lines will be classified this way'); await refreshRow(r); } catch (e) { toast.error(`Could not save: ${errText(e)}`); }
+    try { await api.edit(jobOf(r), r.item_id, body); toast.success('Answered - similar lines will be classified this way'); await reload(); } catch (e) { toast.error(`Could not save: ${errText(e)}`); }
   };
 
   const saveGhg = async (ids) => {
     setSaving(true);
     try {
       const out = { saved: 0, failed: [] };
-      for (const id of ids) { const res = await api.saveToGhg(id); out.saved += res.saved; out.failed.push(...res.failed); }
-      setSaveRes(out); await load();
+      for (const id of ids) { const res = await api.saveToGhg(id); out.saved += res.saved; out.failed.push(...res.failed.map((f) => ({ ...f, _job: id }))); }
+      setSaveRes(out); await reload();
       if (out.saved && !out.failed.length) toast.success(`${out.saved} line(s) saved`);
     } catch (e) { toast.error(errText(e)); } finally { setSaving(false); }
   };
 
-  if (rows === null) return <div className="space-y-3" data-testid="ocr-review-loading">{[70, 100, 90].map((w) => <div key={w} className="h-10 animate-pulse rounded bg-stone-100" style={{ width: `${w}%` }} />)}</div>;
+  if (!data || !jobList) return <div className="space-y-3" data-testid="ocr-review-loading">{[70, 100, 90].map((w) => <div key={w} className="h-10 animate-pulse rounded bg-stone-100" style={{ width: `${w}%` }} />)}</div>;
   if (!jobList.length) return <div className="rounded-xl border border-dashed border-stone-300 p-10 text-center text-stone-500" data-testid="ocr-review-empty">No finished extractions yet. <button type="button" className="text-emerald-700 underline" onClick={goUpload}>Go to Upload</button></div>;
 
   const selJobs = jobList.filter((j) => !jobsSel.size || jobsSel.has(j.job_id));
-  const unsaved = rows.filter((r) => (inScope(r) || r.derived) && rstate(r) === 'approved' && !r.review?.saved).length;
-  const retryJobs = [...new Set(rows.filter((r) => (inScope(r) || r.derived) && rstate(r) === 'approved' && !r.review?.saved).map((r) => r._job))];
-  const good = (counts.ready || 0) + (counts.approved || 0);
-  const noFac = rows.filter((r) => inScope(r) && !r.facility?.id && rstate(r) !== 'rejected').length;
   const credits = selJobs.reduce((a, j) => a + (j.credits || 0), 0);
+  const unsaved = data.unsaved;
+  const retryJobs = data.retry_jobs;
+  const good = (counts.ready || 0) + (counts.approved || 0);
+  const noFac = data.no_facility;
+  const pages = data.pages;
+  const current = data.page;
+  const slice = parents;
 
   const answerUi = (r) => {
     const d = r.decision || {}; const st = rstate(r);
@@ -255,24 +237,25 @@ export const ReviewTab = ({ api, meta, goUpload }) => {
         <div className="flex items-center gap-3"><Ring pct={counts.all ? good / counts.all : 0} /><div><b>{good} of {counts.all} ready</b><div className="text-xs text-stone-500">approved or ready to approve</div></div></div>
         <div><div className="mb-1 text-xs font-semibold uppercase tracking-wide text-stone-500">Review status</div>
           <div className="flex h-2 overflow-hidden rounded-full bg-stone-100">{STATUS_ORDER.filter((k) => counts[k]).map((k) => <i key={k} style={{ width: `${(100 * counts[k]) / (counts.all || 1)}%`, background: STATUS_BAR[k] }} />)}</div>
-          <div className="mt-2 flex flex-wrap gap-x-3 text-xs">{STATUS_ORDER.filter((k) => counts[k]).map((k) => <button key={k} type="button" className="text-stone-700 hover:underline" onClick={() => { setFilter(k); setPage(0); }}>{counts[k]} {STATUS_LABEL[k]}</button>)}</div></div>
-        <div><div className="mb-1 text-xs font-semibold uppercase tracking-wide text-stone-500">By scope</div><div className="flex flex-wrap gap-1">{Object.entries(scopes).sort().map(([k, v]) => <button key={k} type="button" className={`rounded-full border px-2 py-0.5 text-xs ${scope === k ? 'border-stone-900 font-semibold' : 'border-stone-200'}`} style={{ color: SCOPE_COLOR[k] }} onClick={() => { setScope(scope === k ? 'all' : k); setPage(0); }} data-testid={`ocr-scope-${k}`}>{SCOPE_LABEL[k] || k} · {v}</button>)}</div></div>
+          <div className="mt-2 flex flex-wrap gap-x-3 text-xs">{STATUS_ORDER.filter((k) => counts[k]).map((k) => <button key={k} type="button" className="text-stone-700 hover:underline" onClick={() => { setFilter(k); setPage(0); setSel(new Set()); }}>{counts[k]} {STATUS_LABEL[k]}</button>)}</div></div>
+        <div><div className="mb-1 text-xs font-semibold uppercase tracking-wide text-stone-500">By scope</div><div className="flex flex-wrap gap-1">{Object.entries(data.scopes).sort().map(([k, v]) => <button key={k} type="button" className={`rounded-full border px-2 py-0.5 text-xs ${scope === k ? 'border-stone-900 font-semibold' : 'border-stone-200'}`} style={{ color: SCOPE_COLOR[k] }} onClick={() => { setScope(scope === k ? 'all' : k); setPage(0); setSel(new Set()); }} data-testid={`ocr-scope-${k}`}>{SCOPE_LABEL[k] || k} · {v}</button>)}</div></div>
         <div className="text-right"><div className="text-xs font-semibold uppercase tracking-wide text-stone-500">Credits used</div><div className="text-2xl font-semibold">{fmtCr(credits)}</div></div>
       </div>
       {noFac > 0 && <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm"><b>{noFac} record{noFac > 1 ? 's have' : ' has'} no facility.</b> Use Edit to assign one, or choose facilities before the next extraction.</div>}
       <div className="rounded-xl border border-stone-200 bg-white shadow-sm">
         <div className="flex flex-wrap items-center gap-2 border-b p-3">
-          {TABS.filter((k) => k !== 'unreadable' || counts[k] > 0).map((k) => <button key={k} type="button" className={`rounded-full border px-3 py-1 text-sm ${filter === k ? 'border-emerald-600 bg-emerald-50 font-semibold text-emerald-900' : 'border-stone-200 text-stone-600'}`} onClick={() => { setFilter(k); setPage(0); }} data-testid={`ocr-tab-${k}`}>{k === 'pending' ? 'To do' : k === 'all' ? 'All' : STATUS_LABEL[k]} <span className="text-xs text-stone-500">{counts[k] || 0}</span></button>)}
-          <div className="relative ml-auto"><Search className="absolute left-2 top-2.5 h-4 w-4 text-stone-400" /><input className="w-64 rounded-md border border-stone-300 py-1.5 pl-8 pr-2 text-sm" placeholder="Search item, vendor, category..." value={q} onChange={(e) => { setQ(e.target.value); setPage(0); }} data-testid="ocr-search" /></div>
+          {TABS.filter((k) => k !== 'unreadable' || counts[k] > 0).map((k) => <button key={k} type="button" className={`rounded-full border px-3 py-1 text-sm ${filter === k ? 'border-emerald-600 bg-emerald-50 font-semibold text-emerald-900' : 'border-stone-200 text-stone-600'}`} onClick={() => { setFilter(k); setPage(0); setSel(new Set()); }} data-testid={`ocr-tab-${k}`}>{k === 'pending' ? 'To do' : k === 'all' ? 'All' : STATUS_LABEL[k]} <span className="text-xs text-stone-500">{counts[k] || 0}</span></button>)}
+          <div className="relative ml-auto"><Search className="absolute left-2 top-2.5 h-4 w-4 text-stone-400" /><input className="w-64 rounded-md border border-stone-300 py-1.5 pl-8 pr-2 text-sm" placeholder="Search item, vendor, category..." value={q} onChange={(e) => { setQ(e.target.value); setPage(0); setSel(new Set()); }} data-testid="ocr-search" /></div>
         </div>
-        {filter === 'rejected' && counts.rejected > 0 && <div className="flex items-center justify-between gap-2 border-b bg-rose-50/60 p-2 text-sm" data-testid="ocr-rejected-bar"><span>{counts.rejected} rejected line{counts.rejected > 1 ? 's' : ''}</span><Button size="sm" variant="destructive" onClick={() => setConfirm({ purge: true, ids: sel.size ? [...sel] : rows.filter((r) => !r.derived && inScope(r) && rstate(r) === 'rejected').map((r) => r.row_id) })} data-testid="ocr-delete-permanently"><Trash2 className="mr-1 h-4 w-4" />Delete permanently{sel.size ? ` (${sel.size} selected)` : ' (all)'}</Button></div>}
-        {sel.size > 0 && <div className="flex items-center gap-2 border-b bg-emerald-50/60 p-2 text-sm"><b>{sel.size} selected</b>{!allSel('approved') && <Button size="sm" onClick={() => askReview([...sel], 'approved')} data-testid="ocr-bulk-approve">Approve</Button>}{!allSel('rejected') && <Button size="sm" variant="outline" onClick={() => askReview([...sel], 'rejected')} data-testid="ocr-bulk-reject">Reject</Button>}<Button size="sm" variant="ghost" onClick={() => setSel(new Set())}>Clear selection</Button></div>}
+        {filter === 'rejected' && counts.rejected > 0 && <div className="flex items-center justify-between gap-2 border-b bg-rose-50/60 p-2 text-sm" data-testid="ocr-rejected-bar"><span>{counts.rejected} rejected line{counts.rejected > 1 ? 's' : ''}</span><Button size="sm" variant="destructive" onClick={askPurge} data-testid="ocr-delete-permanently"><Trash2 className="mr-1 h-4 w-4" />Delete permanently{sel.size ? ` (${sel.size} selected)` : ' (all)'}</Button></div>}
+        {working && <div className="border-b bg-sky-50 p-2 text-sm text-sky-800" data-testid="ocr-working">{working}</div>}
+        {sel.size > 0 && <div className="flex flex-wrap items-center gap-2 border-b bg-emerald-50/60 p-2 text-sm"><b data-testid="ocr-selected-count">{sel.size} selected</b>{data.total > sel.size && <button type="button" className="font-semibold text-emerald-800 underline" onClick={selectAllMatching} data-testid="ocr-select-matching">Select all {data.total} lines in this view</button>}{!allSel('approved') && <Button size="sm" onClick={() => askReview([...sel], 'approved')} data-testid="ocr-bulk-approve">Approve</Button>}{!allSel('rejected') && <Button size="sm" variant="outline" onClick={() => askReview([...sel], 'rejected')} data-testid="ocr-bulk-reject">Reject</Button>}<Button size="sm" variant="ghost" onClick={() => setSel(new Set())}>Clear selection</Button></div>}
         <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="border-b bg-stone-50 text-left text-xs text-stone-500">
           <th className="p-2"><input type="checkbox" aria-label="Select page" checked={slice.length > 0 && slice.every((r) => sel.has(r.row_id))} onChange={(e) => setSel((s) => { const n = new Set(s); slice.forEach((r) => (e.target.checked ? n.add(r.row_id) : n.delete(r.row_id))); return n; })} data-testid="ocr-select-all" /></th>
           <th className="p-2">Line item</th><th className="p-2">Quantity</th><th className="p-2">Classification</th><th className="p-2">Facility · period</th><th className="p-2">Confidence · status</th><th className="p-2" /></tr></thead>
           <tbody>{slice.length ? slice.map((r) => <React.Fragment key={r.row_id}>{rowEl(r)}{(kids[r.row_id] || []).map((k) => rowEl(k, true))}</React.Fragment>) : <tr><td colSpan={8} className="p-8 text-center text-stone-500" data-testid="ocr-no-rows">No records match</td></tr>}</tbody></table></div>
-        <div className="flex items-center justify-between border-t p-3 text-sm text-stone-600"><span>{parents.length} line{parents.length === 1 ? '' : 's'} (+ linked rows) · page {Math.min(page, pages - 1) + 1} of {pages}</span>
-          <span className="flex gap-2"><Button size="sm" variant="outline" disabled={page === 0} onClick={() => setPage(page - 1)}>Previous</Button><Button size="sm" variant="outline" disabled={page >= pages - 1} onClick={() => setPage(page + 1)}>Next</Button></span></div>
+        <div className="flex items-center justify-between border-t p-3 text-sm text-stone-600"><span>{data.total} line{data.total === 1 ? '' : 's'} (+ linked rows) · page {current + 1} of {pages}</span>
+          <span className="flex gap-2"><Button size="sm" variant="outline" disabled={current === 0} onClick={() => setPage(current - 1)} data-testid="ocr-page-prev">Previous</Button><Button size="sm" variant="outline" disabled={current >= pages - 1} onClick={() => setPage(current + 1)} data-testid="ocr-page-next">Next</Button></span></div>
       </div>
       {confirm && (
         <AlertDialog open onOpenChange={(o) => !o && setConfirm(null)}>
@@ -287,9 +270,9 @@ export const ReviewTab = ({ api, meta, goUpload }) => {
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>)}
-      {dlg?.type === 'edit' && dlg.row.companion === 'energy' && <EnergyEditDialog row={dlg.row} meta={meta} jobOf={jobOf} api={api} onClose={() => setDlg(null)} onSaved={() => { setDlg(null); refreshRow(dlg.row); }} />}
-      {dlg?.type === 'edit' && dlg.row.companion !== 'energy' && <EditDialog row={dlg.row} meta={meta} jobOf={jobOf} api={api} onClose={() => setDlg(null)} onSaved={() => { setDlg(null); refreshRow(dlg.row); }} />}
-      {dlg?.type === 'factor' && <FactorDialog row={dlg.row} jobOf={jobOf} api={api} onClose={() => setDlg(null)} onSaved={() => { setDlg(null); refreshRow(dlg.row); }} />}
+      {dlg?.type === 'edit' && dlg.row.companion === 'energy' && <EnergyEditDialog row={dlg.row} meta={meta} jobOf={jobOf} api={api} onClose={() => setDlg(null)} onSaved={() => { setDlg(null); reload(); }} />}
+      {dlg?.type === 'edit' && dlg.row.companion !== 'energy' && <EditDialog row={dlg.row} meta={meta} jobOf={jobOf} api={api} onClose={() => setDlg(null)} onSaved={() => { setDlg(null); reload(); }} />}
+      {dlg?.type === 'factor' && <FactorDialog row={dlg.row} jobOf={jobOf} api={api} onClose={() => setDlg(null)} onSaved={() => { setDlg(null); reload(); }} />}
       {saveRes && (
         <Dialog open onOpenChange={(o) => !o && setSaveRes(null)}>
           <DialogContent className="max-h-[85vh] max-w-xl overflow-y-auto" data-testid="ocr-save-result">
@@ -297,7 +280,7 @@ export const ReviewTab = ({ api, meta, goUpload }) => {
             {saveRes.saved > 0 && <p className="text-sm text-emerald-800">Each saved line is now a GHG emission record (with its calculation) or a Water withdrawal record, with the source document attached as evidence. Find them under Emissions and Environment &gt; Water.</p>}
             {saveRes.failed.map((f) => (
               <div key={f.row_id} className="rounded-md border border-rose-200 bg-rose-50 p-2 text-sm" data-testid={`ocr-save-failed-${f.row_id}`}><b>{f.label}</b><div className="text-rose-800">{f.reason}</div>
-                {f.needs_factor && <Button size="sm" variant="outline" className="mt-1" onClick={() => { const r = rows.find((x) => x.row_id === f.row_id || x._rid === f.row_id); setSaveRes(null); if (r) setDlg({ type: 'factor', row: r }); }}>Choose emission factor</Button>}</div>))}
+                {f.needs_factor && <Button size="sm" variant="outline" className="mt-1" onClick={() => chooseFactor(f)}>Choose emission factor</Button>}</div>))}
           </DialogContent>
         </Dialog>)}
       {dlg?.type === 'why' && <WhyDialog row={dlg.row} actLabel={actLabel} jobOf={jobOf} api={api} onClose={() => setDlg(null)} />}

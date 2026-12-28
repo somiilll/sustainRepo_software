@@ -11,8 +11,9 @@ export const makeOcrApi = (headers) => {
     usage: (days = 30) => get(`/usage?days=${days}`),
     grant: (credits, note) => send('post', '/usage/grant', { credits, note }),
     jobs: () => get('/jobs'),
-    rows: (id) => get(`/jobs/${id}/rows`),
-    rowsFor: (id, item_ids) => send('post', `/jobs/${id}/rows/query`, { item_ids }),
+    rowsFor: (id, row_ids) => send('post', `/jobs/${id}/rows/query`, { row_ids }),
+    reviewPage: (filter) => send('post', '/review/page', filter),
+    reviewIds: (filter) => send('post', '/review/ids', filter),
     audit: (id, itemId) => get(`/jobs/${id}/audit`, { params: { item_id: itemId } }),
     preview: (files) => {
       const fd = new FormData();
@@ -41,7 +42,6 @@ export const makeOcrApi = (headers) => {
     factorOptions: (id, rowId, params) => get(`/jobs/${id}/rows/${encodeURIComponent(rowId)}/factor-options`, { params }),
     factorPrefill: (id, rowId, params) => get(`/jobs/${id}/rows/${encodeURIComponent(rowId)}/factor-prefill`, { params }),
     formConfig: (categoryId, scope) => axios.get(`${process.env.REACT_APP_BACKEND_URL}/api/calc-engine/form-config/${categoryId}`, { headers, params: { scope } }).then((r) => r.data),
-    energyPreview: (id) => get(`/jobs/${id}/energy-preview`),
     saveToGhg: (id, row_ids, pending_only = false) => send('post', `/jobs/${id}/save`, { row_ids, pending_only }),
     memory: () => get('/memory'),
     memoryFactors: (q) => get(`/memory/factors?q=${encodeURIComponent(q)}`),

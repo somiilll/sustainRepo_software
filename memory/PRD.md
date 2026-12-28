@@ -1596,3 +1596,10 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 - Review page: alternatives trimmed in rows payload; after approve/reject/edit only the changed items are fetched (POST /jobs/{id}/rows/query).
 - Still: first load fetches all rows; server rewrites the whole job on each change (~1.4s read + 1.2s save at 10k lines). Per-row storage would be needed to change that.
 - UI tested with Playwright and mocked API responses (no admin password available).
+
+## OCR: row storage and paged review (Dec 2026)
+- New collections `ocr_ext_rows` (one record per line: compressed row, review, version, index) and `ocr_ext_items` (source item + decision), accessed only through modules/ocr_extraction/row_store.py. GridFS `ocr_ext_results` now holds job-level data only.
+- Old jobs are copied to the collections on first open; the old file is kept. Replaced rows are soft-deleted; hard delete only on "delete extraction" / "delete rejected permanently" (org + job filtered).
+- A change writes only changed rows; a stale change returns 409.
+- Review page is server-paged: POST /api/ocr-invoice/review/page and /review/ids (logic in review_page.py, client hook modules/ocr2/useReviewPage.js). "Select all N lines in this view"; bulk actions sent in batches of 500.
+- Verified in-process with temp orgs (converted rows identical, filters match old screen logic, ~10k lines: page 0.3s, one action 0.1s) and Playwright with mocked API. Not tested with a real login.

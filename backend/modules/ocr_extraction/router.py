@@ -18,7 +18,7 @@ from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.logging import log_event
 
@@ -27,7 +27,8 @@ from r2_storage import R2Storage
 
 from shared.database.mongo import db as mongo_db
 
-from . import energy_preview, factor_inputs, factor_source, store  # noqa: F401  (also puts the engine package on sys.path via __init__)
+from .row_store import RowStore, StaleRows
+from . import energy_preview, factor_inputs, factor_source, review_page, store  # noqa: F401  (also puts the engine package on sys.path via __init__)
 from extractor_core import audit, facilities as fac_mod, llm, normalise, plausibility, usage  # noqa: E402
 from extractor_core.config import load  # noqa: E402
 from extractor_core.decider.factors import FactorIndex, slim  # noqa: E402
@@ -50,6 +51,7 @@ router = APIRouter()
 
 DB = store.DB
 MEMORY, LEDGER, AUDIT, JOBS = store.MongoMemory(), store.MongoLedger(), store.MongoAudit(), store.JobStore()
+ROWS = RowStore(DB)
 TRIAL_CREDITS = 1000
 PROGRESS_KEYS = ("stage", "done", "total", "message", "items", "files_total", "files_done", "credits", "elapsed")
 _live: dict[str, dict] = {}
@@ -147,17 +149,35 @@ def _job_credits(j: dict) -> float | None:
     return u["credits"] if u else None
 
 
-def _save_job(org: str, job: dict) -> None:
-    """Full result to GridFS, light summary (everything the list and job views need) to ocr_ext_jobs."""
-    JOBS.write(org, job)
+def _count_fields(rows: list[dict]) -> dict:
+    return {"review": _review_counts(rows), "linked": sum(1 for r in rows if r.get("derived")), "row_count": len(rows), "scopes": _scope_counts(rows)}
+
+
+def _refresh_counts(org: str, job_id: str) -> None:
+    DB.ocr_ext_jobs.update_one({"job_id": job_id, "organization_id": org}, {"$set": _count_fields(ROWS.index(org, job_id))})
+
+
+def _store_result(org: str, job: dict) -> None:
+    """A finished extraction: rows and items to their own collections, the rest of the result to GridFS, a summary to ocr_ext_jobs."""
     rows = job.get("rows", [])
+    ROWS.retire(org, job["job_id"])
+    ROWS.create(org, job["job_id"], rows, job.get("items", []), job.get("decisions", {}))
+    JOBS.write(org, {k: v for k, v in job.items() if k not in ("rows", "items", "decisions")})
     summary = {"status": job.get("status"), "finished": job.get("finished"), "mode": job.get("mode"), "error": job.get("error"),
-               "review": _review_counts(rows), "linked": sum(1 for r in rows if r.get("derived")), "row_count": len(rows),
-               "scopes": _scope_counts(rows), "credits": _job_credits(job), "metrics": job.get("metrics", {}),
-               "skipped": job.get("skipped"), "documents": job.get("documents", []),
+               "credits": _job_credits(job), "metrics": job.get("metrics", {}), "skipped": job.get("skipped"), "documents": job.get("documents", []),
                "usage": {k: v for k, v in (job.get("usage") or {}).items() if k != "events"},
-               "file_hashes": sorted({(i.get("source") or {}).get("file_hash") for i in job.get("items", [])} - {None})}
+               "file_hashes": sorted({(i.get("source") or {}).get("file_hash") for i in job.get("items", [])} - {None}),
+               "row_store": True, **_count_fields(rows)}
     DB.ocr_ext_jobs.update_one({"job_id": job["job_id"], "organization_id": org}, {"$set": summary})
+
+
+def _save_job(org: str, job: dict) -> None:
+    """Write only the rows and items that changed since `_read_job`."""
+    try:
+        ROWS.save(org, job["job_id"], job)
+    except StaleRows as e:
+        raise HTTPException(409, "Someone else changed this line a moment ago. Reload the page and try again.") from e
+    _refresh_counts(org, job["job_id"])
 
 
 def _summary(org: str, job_id: str) -> dict:
@@ -167,11 +187,32 @@ def _summary(org: str, job_id: str) -> dict:
     return d
 
 
-def _read_job(org: str, job_id: str) -> dict:
-    _summary(org, job_id)
-    j = JOBS.read(org, job_id)
-    if not j:
+def _move_to_row_store(org: str, job_id: str) -> None:
+    """Jobs extracted before rows had their own collection are copied there on first use; the old file is kept."""
+    old = JOBS.read(org, job_id)
+    if not old or "rows" not in old:
         raise HTTPException(404, "This extraction has no saved result")
+    ROWS.create(org, job_id, old["rows"], old.get("items", []), old.get("decisions", {}))
+    DB.ocr_ext_jobs.update_one({"job_id": job_id, "organization_id": org}, {"$set": {"row_store": True}})
+
+
+def _ensure_rows(org: str, job_id: str) -> None:
+    if not _summary(org, job_id).get("row_store"):
+        _move_to_row_store(org, job_id)
+
+
+def _items_of(org: str, job_id: str, row_ids: list[str]) -> list[str]:
+    _ensure_rows(org, job_id)
+    return ROWS.item_ids(org, job_id, row_id={"$in": list(row_ids)})
+
+
+def _read_job(org: str, job_id: str, item_ids: list[str] | None = None, row_id: str | None = None) -> dict:
+    """Rows, items and decisions of a job: all of it, the given items, or the item a row belongs to."""
+    if row_id is not None:
+        item_ids = _items_of(org, job_id, [row_id])
+    else:
+        _ensure_rows(org, job_id)
+    j = {"job_id": job_id, **ROWS.load(org, job_id, item_ids)}
     by_id = {r["row_id"]: r for r in j.get("rows", [])}
     for r in j.get("rows", []):
         energyrow.ensure_options(r, by_id.get(r.get("parent_id")))
@@ -179,6 +220,7 @@ def _read_job(org: str, job_id: str) -> dict:
             for v in r["basis"].values():
                 v["notes"] = plain(v.get("tags") or [])
             r["trust"] = trust_of(r)
+    ROWS.remember(j)
     return j
 
 
@@ -232,7 +274,7 @@ def _runner(job: dict, cancel: threading.Event, set_credits) -> dict:
             r["review"] = {"state": r["review_status"]}
         stage = "save"
         LEDGER.record(org, job_id, res["usage"]["events"])
-        _save_job(org, res)
+        _store_result(org, res)
         store.Checkpoint(org, job_id).clear()
         _ev(logging.INFO, "ocr.job.finished", "succeeded", job_id=job_id, org=org, rows=len(res["rows"]), credits=res["usage"]["total"]["credits"],
             seconds=round(time.time() - t0, 1))
@@ -499,7 +541,9 @@ def get_job(job_id: str, user: dict = Depends(get_current_user)):
 @router.get("/jobs/{job_id}/source-rows")
 def get_source_rows(job_id: str, user: dict = Depends(get_current_user)):
     """Spreadsheet rows that were deliberately not turned into records (column titles, summary rows, all-zero rows), with the reason."""
-    return _read_job(_org(user), job_id).get("source_rows", [])
+    org = _org(user)
+    _summary(org, job_id)
+    return (JOBS.read(org, job_id) or {}).get("source_rows", [])
 
 
 @router.get("/jobs/{job_id}/energy-preview")
@@ -531,22 +575,79 @@ def _zipped_json(request: Request, data) -> Response:
     return Response(gzip.compress(body, 5), media_type="application/json", headers={"Content-Encoding": "gzip"})
 
 
+async def _energy_of(org: str, rows: list[dict]) -> dict:
+    """Energy each line will add, when the organisation imports Energy from GHG records."""
+    from modules.entitlements.service import ghg_energy_import_enabled
+    if not await ghg_energy_import_enabled(org):
+        return {}
+    return await energy_preview.build(mongo_db, org, rows, {r["row_id"]: (r.get("review") or {}).get("factor") for r in rows})
+
+
+class ReviewFilter(BaseModel):
+    job_ids: list[str] = []
+    status: str = "pending"
+    scope: str = "all"
+    q: str = ""
+    page: int = Field(0, ge=0)
+    per: int = Field(50, ge=1, le=200)
+
+
+def _select_lines(org: str, f: ReviewFilter) -> dict:
+    """Counts and matching main lines over the finished extractions, newest first."""
+    query = {"organization_id": org, "status": "done", **({"job_id": {"$in": f.job_ids}} if f.job_ids else {})}
+    indexes = []
+    for job in DB.ocr_ext_jobs.find(query, {"_id": 0, "job_id": 1, "row_store": 1}).sort("created", -1):
+        if not job.get("row_store"):
+            try:
+                _move_to_row_store(org, job["job_id"])
+            except HTTPException:
+                continue                        # an extraction without a saved result has no lines to show
+        indexes.append((job["job_id"], ROWS.index(org, job["job_id"])))
+    return review_page.select(indexes, f.status, f.scope, f.q)
+
+
+def _page_lines(org: str, matches: list[tuple[str, str, str]]) -> list[dict]:
+    """The full rows of the given main lines, each followed by its linked lines, grouped by job."""
+    groups = []
+    for job_id, lines in review_page.by_job(matches).items():
+        wanted = {row_id for row_id, _ in lines}
+        rows = _read_job(org, job_id, sorted({item_id for _, item_id in lines}))["rows"]
+        groups.append({"job_id": job_id, "rows": [r for r in rows if r["row_id"] in wanted or r.get("parent_id") in wanted]})
+    return groups
+
+
+@router.post("/review/page")
+async def review_lines(f: ReviewFilter, request: Request, user: dict = Depends(get_current_user)):
+    org = _org(user)
+    found = await asyncio.to_thread(_select_lines, org, f)
+    matches = found.pop("matches")
+    pages = max(1, -(-len(matches) // f.per))
+    page = min(f.page, pages - 1)
+    groups = await asyncio.to_thread(_page_lines, org, matches[page * f.per:(page + 1) * f.per])
+    for group in groups:
+        group["energy"] = await _energy_of(org, group["rows"])
+        group["rows"] = _row_view(group["rows"])
+    return _zipped_json(request, {**found, "total": len(matches), "page": page, "pages": pages, "groups": groups})
+
+
+@router.post("/review/ids")
+async def review_line_ids(f: ReviewFilter, user: dict = Depends(get_current_user)):
+    """Every main line that passes the filters, on all pages, for actions on the whole result."""
+    found = await asyncio.to_thread(_select_lines, _org(user), f)
+    return {"jobs": {job_id: [row_id for row_id, _ in lines] for job_id, lines in review_page.by_job(found["matches"]).items()}}
+
+
 class RowsQuery(BaseModel):
-    item_ids: list[str]
+    row_ids: list[str]
 
 
 @router.post("/jobs/{job_id}/rows/query")
 async def query_rows(job_id: str, q: RowsQuery, request: Request, user: dict = Depends(get_current_user)):
-    """Only the lines of the given items (with their linked lines), so the review page refreshes what changed instead of everything."""
+    """The given lines with the other lines of their items, for a line that is not on the visible page."""
     org = _org(user)
-    from modules.entitlements.service import ghg_energy_import_enabled
-    job = await asyncio.to_thread(_read_job, org, job_id)
-    wanted = set(q.item_ids)
-    rows = [r for r in job.get("rows", []) if r["item_id"] in wanted]
-    energy = {}
-    if await ghg_energy_import_enabled(org):
-        energy = await energy_preview.build(mongo_db, org, rows, {r["row_id"]: (r.get("review") or {}).get("factor") for r in rows})
-    return _zipped_json(request, {"rows": _row_view(rows), "energy": energy})
+    item_ids = await asyncio.to_thread(_items_of, org, job_id, q.row_ids)
+    rows = (await asyncio.to_thread(_read_job, org, job_id, item_ids))["rows"]
+    return _zipped_json(request, {"rows": _row_view(rows)})
 
 
 @router.get("/jobs/{job_id}/rows")
@@ -558,6 +659,7 @@ def _remove_job(org: str, job_id: str) -> None:
     s = _summary(org, job_id)
     QUEUE.remove(job_id)
     JOBS.delete(job_id)
+    ROWS.delete(org, job_id)
     store.Checkpoint(org, job_id).clear()
     DB.ocr_ext_jobs.delete_one({"job_id": job_id, "organization_id": org})
     DB.ocr_ext_deleted.update_one({"job_id": job_id, "organization_id": org}, {"$set": {"names": s.get("names", []), "rows": s.get("row_count", 0), "pages": sum(d.get("pages") or 0 for d in s.get("documents", [])),
@@ -584,18 +686,19 @@ class DiscardRequest(BaseModel):
 def discard_rejected(job_id: str, body: DiscardRequest, user: dict = Depends(get_current_user)):
     """Permanently delete rejected lines. An extraction with nothing left to review (every remaining line saved) is removed with its file."""
     org = _org(user)
-    job = _read_job(org, job_id)
+    _ensure_rows(org, job_id)
+    job = _read_job(org, job_id, ROWS.item_ids(org, job_id, **{"index.review.state": "rejected", "index.review.saved": False}))
     pick = set(body.row_ids) if body.row_ids else None
     gone = {r["row_id"] for r in job["rows"] if (r.get("review") or {}).get("state") == "rejected" and not (r.get("review") or {}).get("saved") and (pick is None or r["row_id"] in pick)}
     gone |= {r["row_id"] for r in job["rows"] if r.get("parent_id") in gone}
     job["rows"] = [r for r in job["rows"] if r["row_id"] not in gone]
-    live = {r["item_id"] for r in job["rows"]}
-    job["items"] = [i for i in job.get("items", []) if i["item_id"] in live]
-    if all((r.get("review") or {}).get("saved") for r in job["rows"]):
+    empty = [i["item_id"] for i in job["items"] if i["item_id"] not in {r["item_id"] for r in job["rows"]}]
+    _save_job(org, job)
+    ROWS.purge(org, job_id, list(gone), empty)
+    if not ROWS.count(org, job_id, **{"index.review.saved": False}):
         _remove_job(org, job_id)
         return {"deleted": len(gone), "job_removed": True}
-    _save_job(org, job)
-    _cleanup_files(org, job_id, job, drop_empty=True)
+    _cleanup_files(org, job_id, drop_empty=True)
     return {"deleted": len(gone), "job_removed": False}
 
 
@@ -636,7 +739,7 @@ class ItemEdit(BaseModel):
 def edit_linked_row(job_id: str, row_id: str, e: ItemEdit, user: dict = Depends(get_current_user)):
     """Edit one linked ("added automatically") line on its own: the main line and the other linked lines are left exactly as they are."""
     org = _org(user)
-    job = _read_job(org, job_id)
+    job = _read_job(org, job_id, row_id=row_id)
     row = next((r for r in job["rows"] if r["row_id"] == row_id and r.get("derived")), None)
     if row is None:
         raise HTTPException(404, "No such linked line")
@@ -684,7 +787,7 @@ def edit_linked_row(job_id: str, row_id: str, e: ItemEdit, user: dict = Depends(
 @router.patch("/jobs/{job_id}/items/{item_id}")
 def edit_item(job_id: str, item_id: str, e: ItemEdit, user: dict = Depends(get_current_user)):
     org = _org(user)
-    job = _read_job(org, job_id)
+    job = _read_job(org, job_id, [item_id])
     item = next((i for i in job["items"] if i["item_id"] == item_id), None)
     if item is None:
         raise HTTPException(404, "No such item")
@@ -750,11 +853,7 @@ def edit_item(job_id: str, item_id: str, e: ItemEdit, user: dict = Depends(get_c
     remember = e.remember and changed_class and (dec.get("activity_id") or dec.get("factor_match"))
     if remember:
         eng.classifier.remember(item, dec, source="user", scope="all" if e.scope == "all" else "vendor")
-    job["rows"] = [r for r in job["rows"] if r["item_id"] != item_id]
-    pos = next((n for n, i in enumerate(job["items"]) if i["item_id"] == item_id), 0)
-    before = {i["item_id"] for i in job["items"][:pos]}
-    k = max((n + 1 for n, r in enumerate(job["rows"]) if r["item_id"] in before), default=0)
-    job["rows"][k:k] = new_rows
+    job["rows"] = new_rows
     _save_job(org, job)
     parent = next((r for r in new_rows if not r.get("derived")), None)
     note = ("Classification confirmed and remembered for " + ("this wording from any vendor" if e.scope == "all" else "this vendor")) if remember \
@@ -772,7 +871,7 @@ class ReviewAction(BaseModel):
 def _apply_review(org: str, job_id: str, a: ReviewAction, user: dict):
     if a.state not in ("approved", "rejected", "reset"):
         raise HTTPException(400, "state must be approved, rejected or reset")
-    job = _read_job(org, job_id)
+    job = _read_job(org, job_id, _items_of(org, job_id, a.row_ids))
     who = _actor(user)
     ids = set(a.row_ids)
     ids = with_linked(job["rows"], ids, a.state)
@@ -815,7 +914,7 @@ async def review(job_id: str, a: ReviewAction, user: dict = Depends(get_current_
     job, ids, out = await asyncio.to_thread(_apply_review, org, job_id, a, user)
     if a.state == "approved" and ids:
         out["save"] = await _save_rows(org, user, job_id, job, ids)
-    await asyncio.to_thread(_cleanup_files, org, job_id, job)
+    await asyncio.to_thread(_cleanup_files, org, job_id)
     return out
 
 
@@ -1039,7 +1138,7 @@ def _raw_rec(row: dict) -> dict:
 @router.get("/jobs/{job_id}/rows/{row_id}/factors")
 async def row_factors(job_id: str, row_id: str, q: str = "", user: dict = Depends(get_current_user)):
     org = _org(user)
-    job = await asyncio.to_thread(_read_job, org, job_id)
+    job = await asyncio.to_thread(_read_job, org, job_id, None, row_id)
     row = next((r for r in job["rows"] if r["row_id"] == row_id), None)
     if not row:
         raise HTTPException(404, "No such row")
@@ -1061,7 +1160,7 @@ async def row_factors(job_id: str, row_id: str, q: str = "", user: dict = Depend
 @router.get("/jobs/{job_id}/rows/{row_id}/edit-config")
 async def row_edit_config(job_id: str, row_id: str, user: dict = Depends(get_current_user)):
     org = _org(user)
-    job = await asyncio.to_thread(_read_job, org, job_id)
+    job = await asyncio.to_thread(_read_job, org, job_id, None, row_id)
     row = next((r for r in job["rows"] if r["row_id"] == row_id), None)
     if not row:
         raise HTTPException(404, "No such row")
@@ -1071,7 +1170,7 @@ async def row_edit_config(job_id: str, row_id: str, user: dict = Depends(get_cur
 @router.get("/jobs/{job_id}/rows/{row_id}/factor-options")
 async def row_factor_options(job_id: str, row_id: str, scope: str, category_id: str, method: str = "activity", q: str = "", facility_id: str | None = None, user: dict = Depends(get_current_user)):
     org = _org(user)
-    job = await asyncio.to_thread(_read_job, org, job_id)
+    job = await asyncio.to_thread(_read_job, org, job_id, None, row_id)
     row = next((r for r in job["rows"] if r["row_id"] == row_id), None)
     if not row:
         raise HTTPException(404, "No such row")
@@ -1081,7 +1180,7 @@ async def row_factor_options(job_id: str, row_id: str, scope: str, category_id: 
 @router.get("/jobs/{job_id}/rows/{row_id}/factor-prefill")
 async def row_factor_prefill(job_id: str, row_id: str, collection: str, factor_id: str, category_id: str, method: str = "activity", user: dict = Depends(get_current_user)):
     org = _org(user)
-    job = await asyncio.to_thread(_read_job, org, job_id)
+    job = await asyncio.to_thread(_read_job, org, job_id, None, row_id)
     row = next((r for r in job["rows"] if r["row_id"] == row_id), None)
     item = next((i for i in job["items"] if row and i["item_id"] == row["item_id"]), None)
     if not row or not item:
@@ -1106,7 +1205,7 @@ async def choose_factor(job_id: str, row_id: str, c: FactorChoice, user: dict = 
         raise HTTPException(400, "Unknown factor table")
     if not await mongo_db[c.collection].find_one({"id": c.id}, {"_id": 1}):
         raise HTTPException(404, "No such emission factor")
-    job = await asyncio.to_thread(_read_job, org, job_id)
+    job = await asyncio.to_thread(_read_job, org, job_id, None, row_id)
     row = next((r for r in job["rows"] if r["row_id"] == row_id), None)
     if not row:
         raise HTTPException(404, "No such row")
@@ -1150,15 +1249,15 @@ class SaveRequest(BaseModel):
 SAVE_BUDGET_S = 70
 
 
-def _cleanup_files(org: str, job_id: str, job: dict, drop_empty: bool = False) -> None:
+def _cleanup_files(org: str, job_id: str, drop_empty: bool = False) -> None:
     """Delete an uploaded file from temporary storage once every line read from it is saved to GHG records or rejected."""
     s = DB.ocr_ext_jobs.find_one({"job_id": job_id, "organization_id": org}, {"_id": 0, "names": 1, "file_keys": 1})
     if not s:
         return
     names, keys = s.get("names", []), list(s.get("file_keys", []))
+    still_open = {"index.review.saved": False, "index.review.state": {"$ne": "rejected"}}
     for i, (name, key) in enumerate(zip(names, keys)):
-        rows = [r for r in job["rows"] if r.get("file") == name]
-        if not key or (not rows and not drop_empty) or not all((r.get("review") or {}).get("saved") or (r.get("review") or {}).get("state") == "rejected" for r in rows):
+        if not key or (not drop_empty and not ROWS.count(org, job_id, **{"index.file": name})) or ROWS.count(org, job_id, **{"index.file": name}, **still_open):
             continue
         try:
             r2().client.delete_object(Bucket=_bucket(), Key=key)
@@ -1197,31 +1296,37 @@ async def _save_rows(org: str, user: dict, job_id: str, job: dict, only: set | N
                 ids = await saver.save_ghg_record(mongo_db, org, user, rec, rv.get("factor"), fkey, cache)
             row["review"] = {**rv, "saved": {"record_ids": ids, "at": time.time(), "by": _actor(user)}}
             row["review"].pop("save_error", None)
+            ROWS.set_review(org, job_id, row)          # at once: a later failure must not make this line save again
             saved.append({"row_id": row["row_id"], "record_ids": ids})
             AUDIT.record(org, job_id, "saved", _actor(user), row["item_id"], row["row_id"], row.get("extracted_item"), {"emission_records": [None, ids]}, "Saved as emission")
         except (saver.SaveError, HTTPException, ValueError) as e:
             reason = getattr(e, "detail", None) or str(e)
             row["review"] = {**rv, "save_error": reason}
+            ROWS.set_review(org, job_id, row)
             failed.append({"row_id": row["row_id"], "label": rec["description"], "reason": reason, "needs_factor": getattr(e, "needs_factor", False)})
         except Exception as e:  # noqa: BLE001
             logger.exception("OCR save to GHG failed")
             row["review"] = {**rv, "save_error": f"{type(e).__name__}: {e}"}
+            ROWS.set_review(org, job_id, row)
             failed.append({"row_id": row["row_id"], "label": rec["description"], "reason": f"{type(e).__name__}: {e}", "needs_factor": False})
     items = {i["item_id"]: i for i in job.get("items", [])}
     done = {s["row_id"] for s in saved}
     for row in job["rows"]:
         if row["row_id"] in done and row["item_id"] in items:
             MEMORY.mark_saved(org, items[row["item_id"]], job_id)
-    await asyncio.to_thread(_save_job, org, job)
-    remaining = sum(1 for r in job["rows"] if (r.get("review") or {}).get("state") == "approved" and not (r.get("review") or {}).get("saved")
-                    and not (r.get("review") or {}).get("save_error") and (not only or r["row_id"] in only))
+    await asyncio.to_thread(_refresh_counts, org, job_id)
+    waiting = {"index.review.state": "approved", "index.review.saved": False, "index.review.save_error": False}
+    remaining = await asyncio.to_thread(ROWS.count, org, job_id, **waiting, **({"row_id": {"$in": list(only)}} if only else {}))
     return {"saved": len(saved), "failed": failed, "already_saved": len(skipped), "records": saved, "remaining": remaining}
 
 
 @router.post("/jobs/{job_id}/save")
 async def save_to_ghg(job_id: str, body: SaveRequest | None = None, user: dict = Depends(get_current_user)):
     org = _org(user)
-    job = await asyncio.to_thread(_read_job, org, job_id)
-    out = await _save_rows(org, user, job_id, job, set(body.row_ids) if body and body.row_ids else None, bool(body and body.pending_only))
-    await asyncio.to_thread(_cleanup_files, org, job_id, job)
+    only = set(body.row_ids) if body and body.row_ids else None
+    await asyncio.to_thread(_ensure_rows, org, job_id)
+    conditions = {"row_id": {"$in": list(only)}} if only else {"index.review.state": "approved", "index.review.saved": False}
+    job = await asyncio.to_thread(_read_job, org, job_id, await asyncio.to_thread(ROWS.item_ids, org, job_id, **conditions))
+    out = await _save_rows(org, user, job_id, job, only, bool(body and body.pending_only))
+    await asyncio.to_thread(_cleanup_files, org, job_id)
     return out

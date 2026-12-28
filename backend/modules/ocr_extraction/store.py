@@ -19,6 +19,8 @@ from pymongo import ASCENDING, DESCENDING, MongoClient, ReturnDocument, UpdateOn
 
 from extractor_core.validate import doc_key
 
+from .row_store import RowStore
+
 _url, _name = os.environ["MONGO_URL"], os.environ["DB_NAME"]
 _client = MongoClient(_url, tlsCAFile=certifi.where()) if _url.startswith("mongodb+srv://") else MongoClient(_url)
 DB = _client[_name]
@@ -55,6 +57,7 @@ def ensure_indexes() -> None:
     DB.ocr_ext_queue.create_index([("status", ASCENDING), ("queued_at", ASCENDING)])
     DB.ocr_ext_jobs.create_index([("organization_id", ASCENDING), ("created", DESCENDING)])
     DB.ocr_ext_jobs.create_index([("job_id", ASCENDING)], unique=True)
+    RowStore(DB).ensure_indexes()
     DB.ocr_ext_checkpoints.create_index([("organization_id", ASCENDING), ("job_id", ASCENDING), ("key", ASCENDING)], unique=True)
 
 
@@ -236,7 +239,7 @@ class MongoLedger:
 
 
 class JobStore:
-    """Job summaries in `ocr_ext_jobs`; the full result (rows, items, decisions) in GridFS so size is never a limit."""
+    """The job-level part of a result (documents, skipped rows, usage) in GridFS; rows and items live in `row_store`."""
 
     def __init__(self):
         self.fs = gridfs.GridFS(DB, collection="ocr_ext_results")
