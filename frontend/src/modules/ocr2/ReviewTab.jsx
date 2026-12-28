@@ -8,7 +8,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../../components/ui/dialog';
 import { EnergyEditDialog } from './EnergyEditDialog';
 import { EditDialog } from './EditDialog';
-import { EnvDialog, EnvSummary } from './EnvRecord';
+import { EnvSummary, WasteDialog } from './EnvRecord';
 import { SimilarDialog } from './SimilarDialog';
 import { Popover, PopoverContent, PopoverTrigger } from '../../components/ui/popover';
 import { EvidenceDialog, FactorDialog, WhyDialog } from './RowDialogs';
@@ -176,7 +176,7 @@ export const ReviewTab = ({ api, meta, goUpload }) => {
         <td className="p-2">{!child && <input type="checkbox" checked={sel.has(r.row_id)} onChange={(e) => setSel((s) => { const n = new Set(s); if (e.target.checked) n.add(r.row_id); else n.delete(r.row_id); return n; })} aria-label="Select row" data-testid={`ocr-select-${r.row_id}`} />}</td>
         <td className="min-w-[220px] p-2"><div className="flex gap-2"><span className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: SCOPE_COLOR[sc] }} />
           <div>{child && <CornerDownRight className="mr-1 inline h-3.5 w-3.5 text-stone-400" />}<span className="font-medium text-stone-900">{r.extracted_item}</span>
-            {child ? <div className="inline-block rounded border border-sky-200 bg-sky-50 px-1.5 py-0.5 text-xs font-medium text-sky-800" data-testid={`ocr-linked-${r.row_id}`}>Added automatically · linked to the line above</div> : <>
+            {child ? <div className="inline-block rounded border border-sky-200 bg-sky-50 px-1.5 py-0.5 text-xs font-medium text-sky-800" data-testid={`ocr-linked-${r.row_id}`}>{r.companion === 'waste_ghg' ? 'GHG emission · linked to the waste line above' : 'Added automatically · linked to the line above'}</div> : <>
               {r.original_text && r.original_text !== r.extracted_item && <div className="text-xs italic text-stone-500">"{r.original_text.slice(0, 90)}"</div>}
               <div className="text-xs text-stone-500" title={r.file}>{r.file}{where ? ` · ${where}` : ''}{r.vendor ? ` · ${r.vendor}` : ''}</div></>}{energyEl(r)}</div></div></td>
         <td className="p-2"><QtyCell r={r} /></td>
@@ -184,7 +184,7 @@ export const ReviewTab = ({ api, meta, goUpload }) => {
           {r.calc?.ef_method === 'activity' && !['scope_1', 'scope_2', 'energy'].includes(sc) && <span className="ml-1 rounded bg-indigo-100 px-1.5 py-0.5 text-[10px] text-indigo-800" title="Physical quantity multiplied by an average emission factor" data-testid={`ocr-method-tag-${r.row_id}`}>Average Data Based</span>}
           {r.calc?.ef_method === 'spend' && <span className="ml-1 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] text-amber-800" title="No physical quantity - calculated from the amount spent">Spend-based</span>}
           <div className="mt-1 text-xs text-stone-700">{(g.category_label || '').replace(/^C\d+ - /, '')}</div><div className="text-xs text-stone-500">{g.subcategory_label}</div>
-          <EnvSummary row={r} onEdit={() => setDlg({ type: 'env', row: r })} />
+          <EnvSummary row={r} onEdit={() => setDlg({ type: r.env.kind === 'waste' ? 'waste' : 'edit', row: r })} />
         </td>
         <td className="min-w-[140px] p-2 text-sm">{r.facility?.id ? <div className="font-medium">{r.facility.name}</div> : <div className="font-medium text-amber-700">No facility</div>}
           <div className="text-xs text-stone-500">{r.reporting_period || 'No period'}{r.period?.allocation ? ` · split ${r.period.allocation.map((a) => `${a.period.slice(5)} ${Math.round(a.share * 100)}%`).join(' / ')}` : ''}</div></td>
@@ -192,7 +192,7 @@ export const ReviewTab = ({ api, meta, goUpload }) => {
           {!child && !r.decision?.question && ['input', 'check', 'unreadable'].includes(st) && (r.state?.state === 'couldnt_read' || r.state?.state === 'failed' ? r.state.reason : r.trust?.reasons?.[0]) && <div className="mt-1 text-xs text-stone-600" data-testid={`ocr-need-${r.row_id}`}>{r.state?.state === 'couldnt_read' || r.state?.state === 'failed' ? r.state.reason : r.trust.reasons[0]}</div>}
           {!r.facility?.id && !child && <div className="text-xs text-amber-700">Facility not set</div>}
           {!child && linkedTodo(r) && <div className="mt-1 text-xs font-medium text-amber-700" data-testid={`ocr-linked-todo-${r.row_id}`}>A linked line below still needs a factor - approve or reject it</div>}
-          {child && r.companion !== 'energy' && !r.review?.saved && ['input', 'check'].includes(st) && <div className="mt-1 text-xs text-amber-700" data-testid={`ocr-linked-needs-${r.row_id}`}>Not added yet. <button type="button" className="font-semibold underline" onClick={() => setDlg({ type: 'factor', row: r })} data-testid={`ocr-linked-choose-factor-${r.row_id}`}>Choose factor</button> to add it.</div>}
+          {child && r.companion !== 'energy' && !(r.companion === 'waste_ghg' && r.calc?.formula_id) && !r.review?.saved && ['input', 'check'].includes(st) && <div className="mt-1 text-xs text-amber-700" data-testid={`ocr-linked-needs-${r.row_id}`}>Not added yet. <button type="button" className="font-semibold underline" onClick={() => setDlg({ type: 'factor', row: r })} data-testid={`ocr-linked-choose-factor-${r.row_id}`}>Choose factor</button> to add it.</div>}
           {r.review?.save_error && !r.review?.saved && <div className="mt-1 rounded border border-rose-200 bg-rose-50 p-1.5 text-xs text-rose-800" data-testid={`ocr-save-error-${r.row_id}`}>{r.review.save_error}{/factor/i.test(r.review.save_error) && <button type="button" className="ml-1 font-semibold underline" onClick={() => setDlg({ type: 'factor', row: r })}>Choose factor</button>}</div>}
           <ul className="mt-1 space-y-0.5 text-xs">{checks.map((c) => <li key={c.message} className={c.level === 'error' ? 'text-rose-700' : 'text-amber-700'}>{c.message}</li>)}</ul></td>
         <td className="p-2"><fieldset disabled={busy} className="flex gap-1 [&_button:disabled]:cursor-not-allowed [&_button:disabled]:opacity-40">
@@ -203,7 +203,7 @@ export const ReviewTab = ({ api, meta, goUpload }) => {
           {!child && !r.review?.saved && <>
             {st !== 'approved' && <button type="button" className="rounded p-1 text-emerald-700 hover:bg-emerald-50" title="Approve" onClick={() => askReview([r.row_id], 'approved')} data-testid={`ocr-approve-${r.row_id}`}><Check className="h-4 w-4" /></button>}
             {st !== 'rejected' && <button type="button" className="rounded p-1 text-rose-600 hover:bg-rose-50" title="Reject" onClick={() => askReview([r.row_id], 'rejected')} data-testid={`ocr-reject-${r.row_id}`}><X className="h-4 w-4" /></button>}
-            <button type="button" className="rounded p-1 hover:bg-stone-100" title="Edit" onClick={() => setDlg({ type: 'edit', row: r })} data-testid={`ocr-edit-${r.row_id}`}><Pencil className="h-4 w-4" /></button></>}
+            <button type="button" className="rounded p-1 hover:bg-stone-100" title="Edit" onClick={() => setDlg({ type: r.record === 'waste_kpi' ? 'waste' : 'edit', row: r })} data-testid={`ocr-edit-${r.row_id}`}><Pencil className="h-4 w-4" /></button></>}
           <button type="button" className="rounded p-1 hover:bg-stone-100" title="See it on the document" onClick={() => setDlg({ type: 'evidence', row: r })} data-testid={`ocr-evidence-${r.row_id}`}><FileSearch className="h-4 w-4" /></button>
           <button type="button" className="rounded p-1 hover:bg-stone-100" title="Why this classification" onClick={() => setDlg({ type: 'why', row: r })} data-testid={`ocr-why-${r.row_id}`}><Info className="h-4 w-4" /></button></fieldset></td>
       </tr>
@@ -260,7 +260,7 @@ export const ReviewTab = ({ api, meta, goUpload }) => {
       {dlg?.type === 'edit' && dlg.row.companion === 'energy' && <EnergyEditDialog row={dlg.row} meta={meta} jobOf={jobOf} api={api} onClose={() => setDlg(null)} onSaved={() => { setDlg(null); reload(); }} />}
       {dlg?.type === 'edit' && dlg.row.companion !== 'energy' && <EditDialog row={dlg.row} meta={meta} jobOf={jobOf} api={api} onClose={() => setDlg(null)} onSaved={() => { setDlg(null); reload(); if (!dlg.row.derived) offerSimilar(dlg.row); }} />}
       {similarOffer && <SimilarDialog offer={similarOffer} api={api} onClose={() => setSimilarOffer(null)} onApplied={() => { setSimilarOffer(null); reload(); }} />}
-      {dlg?.type === 'env' && <EnvDialog row={dlg.row} jobOf={jobOf} api={api} onClose={() => setDlg(null)} onSaved={() => { setDlg(null); reload(); }} />}
+      {dlg?.type === 'waste' && <WasteDialog meta={meta} row={dlg.row} jobOf={jobOf} api={api} onClose={() => setDlg(null)} onSaved={() => { setDlg(null); reload(); }} />}
       {dlg?.type === 'factor' && <FactorDialog row={dlg.row} jobOf={jobOf} api={api} onClose={() => setDlg(null)} onSaved={() => { setDlg(null); reload(); }} />}
       {saveRes && (
         <Dialog open onOpenChange={(o) => !o && setSaveRes(null)}>

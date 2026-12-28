@@ -34,7 +34,7 @@ from extractor_core.config import load  # noqa: E402
 from extractor_core.decider.factors import FactorIndex, is_water_factor, slim  # noqa: E402
 from extractor_core import energyrow  # noqa: E402
 from extractor_core.export import approval_blockers, optional_unresolved, with_linked  # noqa: E402
-from extractor_core import environment, mapping  # noqa: E402
+from extractor_core import environment, mapping, wastepair  # noqa: E402
 from extractor_core.units import to_canonical  # noqa: E402
 from extractor_core.learning import answer_of, learn_from_approvals  # noqa: E402
 from extractor_core.normalise import DOC_EXT, SHEET_EXT  # noqa: E402
@@ -737,6 +737,7 @@ class EnvironmentEdit(BaseModel):
     disposal: str | None = None
     location: str | None = None
     values: dict | None = None      # water: the fields of Environment > Water
+    records: dict | None = None     # waste: {subcategory: the fields of Environment > Waste}
 
 
 def _environment_of(e: EnvironmentEdit) -> dict | None:
@@ -749,18 +750,28 @@ def _environment_of(e: EnvironmentEdit) -> dict | None:
         except ValueError as err:
             raise HTTPException(400, str(err)) from err
         env = env_save.described(env)
+    elif env and env.get("records"):
+        try:
+            env["records"] = env_save.checked_records(env["records"])
+        except ValueError as err:
+            raise HTTPException(400, str(err)) from err
+        env = env_save.described_waste(env)
     return env
 
 
-def _apply_water_total(item: dict, row: dict | None, env: dict) -> None:
-    """The water form's total is the line's quantity."""
-    total = env_save.total_litres(env) if env.get("values") else None
+def _apply_env_total(item: dict, row: dict | None, env: dict) -> bool:
+    """The water or waste form's total is the line's quantity. True when that changed the quantity."""
+    water = env["kind"] == "water"
+    total = (env_save.total_litres(env) if env.get("values") else None) if water else env_save.total_kg(env)
     if total is None:
-        return
+        return False
     current, unit, *_ = to_canonical((row or item).get("quantity"), (row or item).get("unit"))
-    current = current * 1000 if unit == "m3" and current is not None else current
-    if unit not in ("L", "m3") or current is None or abs(current - total) > 0.001:
-        item["quantity"], item["unit"] = total, "L"
+    if water:
+        current = current * 1000 if unit == "m3" and current is not None else current
+    if unit in (("L", "m3") if water else ("kg",)) and current is not None and abs(current - total) <= 0.001:
+        return False
+    item["quantity"], item["unit"] = total, "L" if water else "kg"
+    return True
 
 
 @router.get("/jobs/{job_id}/rows/{row_id}/water-fields")
@@ -775,6 +786,19 @@ def water_fields(job_id: str, row_id: str, stream: str, user: dict = Depends(get
         return {"values": env["values"]}
     facts = {**(env if env.get("kind") == "water" else {}), "kind": "water", "stream": stream}
     return {"values": env_save.prefill(facts, row.get("quantity"), row.get("unit"))}
+
+
+@router.get("/jobs/{job_id}/rows/{row_id}/waste-fields")
+def waste_fields(job_id: str, row_id: str, user: dict = Depends(get_current_user)):
+    """The waste forms of a line: what was saved, else filled from the line, plus a starting point for the other subcategories."""
+    job = _read_job(_org(user), job_id, row_id=row_id)
+    row = next((r for r in job["rows"] if r["row_id"] == row_id and (r.get("env") or {}).get("kind") == "waste"), None)
+    if row is None:
+        raise HTTPException(404, "No such waste line")
+    env = row["env"]
+    suggested = env_save.prefill_waste(env, row.get("quantity"), row.get("unit"))
+    records = env.get("records") or {name: suggested[name] for name in env_save.planned(env) if name in suggested}
+    return {"records": records, "suggested": suggested}
 
 
 class ItemEdit(BaseModel):
@@ -852,7 +876,7 @@ def edit_item(job_id: str, item_id: str, e: ItemEdit, user: dict = Depends(get_c
     tax = load().taxonomy
     if any(_is_written(r) for r in job["rows"] if r["item_id"] == item_id):
         raise HTTPException(409, "This line is already saved to GHG records. Change the emission record there instead.")
-    old = next((r for r in job["rows"] if r["item_id"] == item_id and not r.get("derived")), None)
+    old = similar.main_row([r for r in job["rows"] if r["item_id"] == item_id])
     dec = dict(job["decisions"].get(item["group_key"], {})) if not old else dict(old["decision"])
     for k in ("quantity", "unit", "amount"):
         v = getattr(e, k)
@@ -871,14 +895,15 @@ def edit_item(job_id: str, item_id: str, e: ItemEdit, user: dict = Depends(get_c
         if not fac:
             raise HTTPException(400, "Unknown facility")
         item["facility_hint"], item["consumer_number"], item["buyer_gstin"] = fac["name"], None, None
-    water = None
+    water, resized = None, False
     if e.environment:
         item["env"] = _environment_of(e.environment)
         water = item["env"] if (item["env"] or {}).get("kind") == "water" else None
-        if water:
-            _apply_water_total(item, old, water)
-    elif (e.quantity is not None or e.unit is not None) and (item.get("env") or {}).get("values"):
-        item["env"].pop("values")      # the quantity changed: the water form is filled from the line again
+        if item["env"]:
+            resized = _apply_env_total(item, old, item["env"])
+    elif (e.quantity is not None or e.unit is not None) and item.get("env"):
+        for key in ("values", "records"):      # the quantity changed: the water or waste form is filled from the line again
+            item["env"].pop(key, None)
     changed_class = bool(e.activity_id) or bool(e.use_context) or bool(e.factor_id)
     if e.factor_id:
         entry = factor_source.get_index().entry_by_id(e.factor_id)
@@ -901,7 +926,11 @@ def edit_item(job_id: str, item_id: str, e: ItemEdit, user: dict = Depends(get_c
     if water:      # saving the water form confirms the line
         dec, changed_class = environment.water_decision(water, by_person=True), True
     eng = _engine(org, facs)
-    new_rows = similar.rebuild_rows(eng, org, item, dec, e.override, fac, e.remember)
+    override = e.override
+    keeps_choice = old and (old.get("companion") == wastepair.GHG or (e.environment and not water))
+    if not override and keeps_choice and not (e.activity_id or e.factor_id):      # a waste or facility change keeps the chosen emission factor
+        override = similar.override_for(old, {**old, "quantity": item.get("quantity"), "unit": item.get("unit")} if resized else old)
+    new_rows = similar.rebuild_rows(eng, org, item, dec, override, fac, e.remember)
     if not e.remember:
         for r in new_rows:
             r["review"]["no_learn"] = True
@@ -911,7 +940,7 @@ def edit_item(job_id: str, item_id: str, e: ItemEdit, user: dict = Depends(get_c
         eng.classifier.remember(item, learned, source="user", scope="all" if e.scope == "all" else "vendor", confirmed_by=_actor(user))
     job["rows"] = new_rows
     _save_job(org, job)
-    parent = next((r for r in new_rows if not r.get("derived")), None)
+    parent = similar.main_row(new_rows)
     note = ("Classification confirmed and remembered for " + ("this wording from any vendor" if e.scope == "all" else "this vendor")) if remember \
         else "Classification confirmed" if changed_class else None
     AUDIT.record(org, job_id, "edited", _actor(user), item_id=item_id, row_id=(parent or {}).get("row_id"), label=(parent or {}).get("extracted_item"),
@@ -1047,7 +1076,7 @@ def _apply_review(org: str, job_id: str, a: ReviewAction, user: dict):
     _save_job(org, job)
     if a.state == "approved":
         items = {i["item_id"]: i for i in job["items"]}
-        learn_from_approvals(MEMORY, org, [(r, items[r["item_id"]]) for r in job["rows"] if r["row_id"] in ids and not r.get("derived") and r["item_id"] in items],
+        learn_from_approvals(MEMORY, org, [(r, items[r["item_id"]]) for r in job["rows"] if r["row_id"] in ids and wastepair.teaches(r) and r["item_id"] in items],
                              factor_of=_factor_of, confirmed_by=who)
     return job, ids, {"updated": n, "blocked": blocked, "locked": locked, "not_added": not_added}
 
@@ -1416,6 +1445,11 @@ async def _save_line(org: str, user: dict, job_id: str, row: dict, rec: dict, rv
     """The line's emission record and its Environment records. A retry never writes the emission twice."""
     env = row.get("env") or env_save.legacy(rec)
     rec = {**rec, "quantity": row.get("quantity"), "unit": row.get("unit")}
+    if row.get("record") == wastepair.KPI:
+        ids = await env_save.save(mongo_db, org, user, rec, env, fkey, cache)
+        if not ids:
+            raise saver.SaveError("Waste needs a weight in kg or MT (enter it in Edit).")
+        return ids
     if rec["scope"] == "water" or (env or {}).get("kind") == "water":
         return await env_save.save(mongo_db, org, user, {**rec, "scope": "water"}, env, fkey, cache)
     ids = rv.get("emission_saved")
@@ -1438,32 +1472,6 @@ def _is_written(row: dict) -> bool:
     return bool(review.get("saved") or review.get("emission_saved"))
 
 
-@router.patch("/jobs/{job_id}/rows/{row_id}/environment")
-def edit_environment(job_id: str, row_id: str, e: EnvironmentEdit, user: dict = Depends(get_current_user)):
-    """The reviewer says which water or waste record the line makes."""
-    org = _org(user)
-    job = _read_job(org, job_id, row_id=row_id)
-    row = next((r for r in job["rows"] if r["row_id"] == row_id and not r.get("derived")), None)
-    env = _environment_of(e)
-    if row is None or env is None:
-        raise HTTPException(404, "No such water or waste line")
-    if _is_written(row):
-        raise HTTPException(409, "This line is already saved. Change the record in Environment instead.")
-    item = next(i for i in job["items"] if i["item_id"] == row["item_id"])
-    before = audit.snapshot(row)
-    row["env"] = item["env"] = env
-    row["ghg"] = environment.labelled(row.get("ghg") or {}, env)
-    row["checks"] = row_checks(row, item)
-    finish(row, item)
-    row["review"] = {**(row.get("review") or {}), "state": row["review_status"], "edited": True}
-    row["review"].pop("save_error", None)
-    row["shown"] = rowstate.shown(row)
-    _save_job(org, job)
-    AUDIT.record(org, job_id, "edited", _actor(user), item_id=row["item_id"], row_id=row_id, label=row.get("extracted_item"),
-                 changes=audit.diff(before, audit.snapshot(row)), note="Water or waste record changed")
-    return row
-
-
 async def _save_rows(org: str, user: dict, job_id: str, job: dict, only: set | None, pending_only: bool = False) -> dict:
     summary = await asyncio.to_thread(_summary, org, job_id)
     keys = dict(zip(summary.get("names", []), summary.get("file_keys", [])))
@@ -1480,7 +1488,7 @@ async def _save_rows(org: str, user: dict, job_id: str, job: dict, only: set | N
         if time.time() - t0 > SAVE_BUDGET_S or (pending_only and rv.get("save_error")):
             continue
         rec = _raw_rec(row)
-        if rec["scope"] == "none" or not rec.get("scope"):
+        if row.get("record") != wastepair.KPI and (rec["scope"] == "none" or not rec.get("scope")):
             failed.append({"row_id": row["row_id"], "label": rec["description"], "reason": "This is not a GHG or Water activity, so there is no record to create", "needs_factor": False})
             continue
         fkey = keys.get((rec.get("evidence") or {}).get("file"))

@@ -4,7 +4,7 @@ from __future__ import annotations
 from extractor_core import environment as env_rules
 from modules.esg_records.contracts import CreateRecordRequest, ReportingPeriod
 from modules.esg_records.service import esg_records_service
-from modules.esg_records.waste_schema import CATS, DISPOSAL_OPS, RECOVERY_OPS
+from modules.esg_records.waste_schema import CATS, DISPOSAL_OPS, RECOVERY_OPS, SPILL_TABLE_KEY, STREAMS
 from modules.esg_records.water_schema import (D_DESTS, OVERALL_TREATMENT_KEYS, W_SOURCES, apply_water_rules, d_key, d_total_key,
                                               ws_w_key)
 
@@ -12,6 +12,8 @@ from .saver import SaveError
 from .water import evidence_files
 
 RECOVERED = "Recovered / Diverted from disposal"
+VERBS = {"Generated": "generated", RECOVERED: "recovered", "Disposal": "disposed"}
+KILOGRAMS = {"kg": 1, "MT": 1000}
 
 
 def legacy(rec: dict) -> dict | None:
@@ -129,6 +131,67 @@ def total_litres(env: dict) -> float | None:
     return None if value is None else value * LITRES.get(env["values"].get(f"{key}_unit"), 1)
 
 
+def planned(env: dict) -> list[str]:
+    """The waste subcategories the line's own words point to."""
+    extra = {"recovered": [RECOVERED], "disposed": ["Disposal"]}.get(env.get("outcome"), [])
+    return ["Generated", *extra]
+
+
+def prefill_waste(env: dict, quantity: float | None, unit: str | None) -> dict:
+    """{subcategory: starting values} of the waste forms, from the line's weight."""
+    record_unit = env_rules.unit_for(env, unit)
+    if not record_unit or quantity is None:
+        return {}
+    out = {}
+    for subcategory, verb in VERBS.items():
+        keys = _waste(env, verb) if env.get("category") else ["quantity"]
+        out[subcategory] = {k: v for key in keys for k, v in ((key, quantity), (f"{key}_unit", record_unit))}
+    return out
+
+
+def checked_records(records: dict) -> dict:
+    """The reviewer's waste forms without empty fields."""
+    out = {}
+    for subcategory, values in records.items():
+        if subcategory not in (*STREAMS, "Spills"):
+            raise ValueError(f"Unknown waste subcategory '{subcategory}'")
+        typed = {}
+        for key, value in (values or {}).items():
+            if key.endswith("_unit") or value in (None, "", []):
+                continue
+            if key != SPILL_TABLE_KEY:
+                try:
+                    value = float(value)
+                except (TypeError, ValueError):
+                    raise ValueError(f"'{value}' is not a number") from None
+            typed[key] = value
+            if unit := values.get(f"{key}_unit"):
+                typed[f"{key}_unit"] = unit
+        if typed:
+            out[subcategory] = typed
+    if not out:
+        raise ValueError("Enter at least one waste value")
+    return out
+
+
+def described_waste(env: dict) -> dict:
+    """The waste type and outcome shown for the line, read from the forms."""
+    records = env["records"]
+    keys = {key for values in records.values() for key in values}
+    found = [code for code, _l, _r, _h, stem in CATS if any(key.startswith(f"{stem}_") for key in keys)]
+    out = {**env, "outcome": "recovered" if RECOVERED in records else "disposed" if "Disposal" in records else "generated_only"}
+    if found and env.get("category") not in found:
+        out["category"] = found[0]
+    return out
+
+
+def total_kg(env: dict) -> float | None:
+    records = env.get("records") or {}
+    values = records.get("Generated") or next((v for v in records.values() if v.get("quantity") is not None), {})
+    value = values.get("quantity")
+    return None if value is None else value * KILOGRAMS.get(values.get("quantity_unit"), 1000)
+
+
 def _shared(values: dict, share: float, first: bool) -> dict:
     """One month's part of the form; counts are not volumes and are written once."""
     out = {}
@@ -174,6 +237,8 @@ def plan(rec: dict, env: dict | None) -> list[tuple[str, str, dict]]:
         raise SaveError(f"{missing} Answer it under Records on this line.")
     if env.get("values"):
         return [("Water", env["stream"].capitalize(), env["values"])]
+    if env.get("records"):
+        return [("Waste", subcategory, values) for subcategory, values in env["records"].items()]
     quantity, printed_unit = _measure(rec)
     unit = env_rules.unit_for(env, printed_unit)
     if unit and quantity is not None:

@@ -17,7 +17,7 @@ from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from . import environment, product
+from . import environment, product, wastepair
 from . import crosscheck, extract, layout, llm, normalise, rowscan, rowstate, schema, usage
 from . import facilities as fac_mod
 from .config import load
@@ -231,7 +231,7 @@ class Engine:
         """A credit note / reversal line: it is ignored, not turned into a record."""
         return any(isinstance(item.get(k), (int, float)) and item[k] < 0 for k in ("quantity", "amount"))
 
-    def rows_for_item(self, item: dict, decision: dict) -> list[dict]:
+    def rows_for_item(self, item: dict, decision: dict, pair: bool = True) -> list[dict]:
         if self.is_negative(item):
             return []
         rows = self._rows_core(item, decision)
@@ -242,6 +242,8 @@ class Engine:
                 if er:
                     er["checks"] = row_checks(er, item)
                     rows.append(finish(er, item))
+        if pair:
+            rows = wastepair.split(rows, item)
         for r in rows:
             r["match"] = product.match_key(item)
             if item.get("profile"):

@@ -99,6 +99,8 @@ def clean(values: dict) -> dict | None:
             out.pop("recovery", None)
         if outcome != "disposed":
             out.pop("disposal", None)
+        if values.get("records"):      # the reviewer's waste forms, by subcategory
+            out["records"] = values["records"]
     return out
 
 
@@ -196,7 +198,7 @@ def question(env: dict | None) -> str | None:
         return None
     if env["kind"] == "water" and not env.get("stream"):
         return "Is this water withdrawal, discharge, consumption or recycled water?"
-    if env["kind"] == "waste" and not env.get("category"):
+    if env["kind"] == "waste" and not env.get("category") and not env.get("records"):
         return "What type of waste is this? It decides hazardous or non-hazardous."
     return None
 

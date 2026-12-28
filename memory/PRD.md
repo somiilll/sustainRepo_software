@@ -1641,3 +1641,9 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 - Packaged/bottled water fix: HSN 2201 (not ice) -> water; lines naming water read by Haiku; Jev "water" domain text updated; Edit can change a line to/from Water. 222 tests pass; Edit dialog shows Water fields (seen on screen), Save not tested (user: don't test).
 - Open: unit_price warns on packaged water (usual range is for utility water); waste in litres gets no Waste record; older rows have "Waste Water Treatment" on used oil/solvent/C&D lines.
 - Water Edit/Change now renders Environment `CategoryFieldsForm` (`ocr2/WaterForm.jsx`, GET `.../rows/{row}/water-fields`, `env.values` saved as-is). Price/spend checks removed for water; "million litre"/MLD units added. NOT tested (user preference). Open: water lines still ask "confirm what this item is" when Jev's water-type confidence < 0.60; "ML" is read as millilitre.
+
+## OCR waste: two linked lines (Dec 2026, user: NOT TESTED, "dont test")
+- `extractor_core/wastepair.py`: Waste KPI parent row (`record: waste_kpi`, id `{item}-kpi`, saves only Environment records) + Scope 3 C5 child (`companion: waste_ghg`, edited through the item edit; learning/similar use it).
+- `ocr2/EnvRecord.jsx` `WasteDialog`: the Environment > Waste forms per subcategory (`env.records`, GET `.../rows/{row}/waste-fields`). Old `PATCH .../environment` removed.
+- Water/Waste edit order: facility + month, then scope + subcategory, then fields. Water "Change" opens the same dialog as the pencil.
+- Already extracted jobs keep one waste row until edited or re-uploaded. `engine/tests` not run.

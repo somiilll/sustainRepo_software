@@ -28,19 +28,21 @@ export const WaterForm = ({ row, jobOf, api, env, onChange }) => {
   const category = categories?.find((c) => [c.category_code, c.subcategory?.toLowerCase()].includes(stream));
 
   return (
-    <div className="space-y-3" data-testid="ocr-water-form">
-      <label className="block text-xs font-semibold uppercase tracking-wider text-stone-500">Subcategory
-        <select className="mt-1 w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm font-normal normal-case text-stone-900" value={stream || ''}
+    <>
+      <label className="block text-sm"><span className="mb-1 block text-xs font-medium text-stone-600">Subcategory</span>
+        <select className="w-full rounded-md border border-stone-300 bg-white px-2 py-1.5 text-sm" value={stream || ''}
           onChange={(e) => onChange(() => ({ kind: 'water', stream: e.target.value }))} data-testid="ocr-env-field-stream">
           {!stream && <option value="">Select subcategory</option>}
           {STREAMS.map((s) => <option key={s} value={s}>{s[0].toUpperCase() + s.slice(1)}</option>)}
         </select>
       </label>
-      {error && <p className="text-sm text-rose-700" data-testid="ocr-water-error">{error}</p>}
-      {stream && categories && !category && <p className="text-sm text-rose-700" data-testid="ocr-water-unavailable">This water subcategory is not enabled for your organisation.</p>}
-      {category && env.values && (
-        <CategoryFieldsForm key={stream} subcategory={category.subcategory} fields={category.fields} values={env.values} onChange={setValues} testIdPrefix="ocr-water-field" />
-      )}
-    </div>
+      <div className="min-w-0 space-y-3 sm:col-span-2" data-testid="ocr-water-form">
+        {error && <p className="text-sm text-rose-700" data-testid="ocr-water-error">{error}</p>}
+        {stream && categories && !category && <p className="text-sm text-rose-700" data-testid="ocr-water-unavailable">This water subcategory is not enabled for your organisation.</p>}
+        {category && env.values && (
+          <CategoryFieldsForm key={stream} subcategory={category.subcategory} fields={category.fields} values={env.values} onChange={setValues} testIdPrefix="ocr-water-field" />
+        )}
+      </div>
+    </>
   );
 };

@@ -86,7 +86,8 @@ def doc_key(item: dict) -> str | None:
 def row_checks(row: dict, item: dict) -> list[dict]:
     c = []
     calc = row["calc"]
-    if calc.get("formula_id") is None and not row.get("no_record"):
+    kpi = row.get("record") == "waste_kpi"
+    if calc.get("formula_id") is None and not row.get("no_record") and not kpi:
         if row["ghg"]["scope"] in ("scope_1", "scope_2", "biogenic"):
             c.append({"code": "needs_quantity", "level": "warn", "message": f"{', '.join(calc['missing'])} missing - Scope 1/2 cannot be spend-based"})
         else:
@@ -109,7 +110,7 @@ def row_checks(row: dict, item: dict) -> list[dict]:
                   "message": f"Unit '{item.get('unit')}' ({dim}) does not fit {act['label'][:40]} - check the unit"})
     q, a = row.get("quantity"), row.get("amount")
     cur = (row.get("currency") or load().policy["currency_default"]).upper()
-    water = row["ghg"]["scope"] == "water"      # a water record is a volume: the amount paid is never checked
+    water = row["ghg"]["scope"] == "water" or kpi      # a water or waste record is a quantity: the amount paid is never checked
     if act and not water and q and a and cur == "INR" and not row.get("derived") and not any("lump sum" in n for n in calc.get("notes", [])):
         for rx, unit, lo, hi in PRICE_RANGES:
             if re.search(rx, act["id"]) and row.get("unit") == unit:
@@ -170,7 +171,7 @@ TAG_TEXT = {"remembered_ai_answer": "remembered from an earlier confident answer
             "only_number_in_row": "only number on the row", "code_or_serial": "looks like a code or serial number", "unit_assumed": "unit was assumed", "brand_unknown": "brand not recognised", "product_inferred": "product guessed from the name",
             "missing_value": "value is missing", "needs_disposal_route": "disposal route not stated", "ai_read": "read by AI",
             "ambiguous_between_roles": "could be a quantity or an amount", "no_context": "nothing nearby to confirm it"}
-TAG_HIDDEN = {"haiku_final", "jev_pick", "org_context_used", "exact_name", "none"}
+TAG_HIDDEN = {"waste_line", "haiku_final", "jev_pick", "org_context_used", "exact_name", "none"}
 
 
 def plain(tags: list) -> list[str]:
