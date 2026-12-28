@@ -25,7 +25,7 @@ from .shortlist import shortlist
 PURCHASE_DOMAINS = ("purchased_goods", "purchased_services", "capital_goods")
 ALTERNATIVES = 8
 MAX_CHOICES = 250        # Jev takes at most 255 choices
-LONG_LIST_PRODUCT_CHARS = 100_000      # product descriptions shared by the long list: Jev rejects requests near 200,000 characters
+LONG_LIST_TEXT_CHARS = 100_000         # industry descriptions shared by the long list: Jev rejects requests near 200,000 characters
 USE_CONTEXT_Q = {
     "stationary_equipment": "Burned in fixed equipment we own or control: DG set, boiler, furnace, kiln, heater, canteen",
     "company_vehicle": "Fuel for vehicles we own or lease (cars, trucks, buses in our fleet)",
@@ -46,7 +46,10 @@ FACTOR_QUESTION = (
     "company does with it), never by shared words alone. A factor per physical quantity (activity) must match the product or its material. A "
     "spend factor names an industry: pick the industry that makes and sells the item, not the buyer's industry or the end use. Do not assume a "
     "material the line does not show. Waste or scrap wording means a waste-treatment factor. Pick the most specific name that is still true. "
-    "'products' describes the products and activities of that industry: match the item against them.")
+    "Each spend factor may give the industry's definition, its products and what it excludes: match the item against them. An industry that "
+    "excludes the item is wrong for it. Prefer, in this order: the industry that makes this exact product or part; the industry that makes "
+    "this kind of component or material; the industry that makes the parent equipment; a broader industry. This is a preference: the parent "
+    "equipment's industry can be the best available choice for a part with no industry of its own.")
 
 
 def build_state(item: dict, org_context: dict | None) -> str:
@@ -274,15 +277,19 @@ class Classifier:
         wanted = retrieval.wanted_words(item)
         suggested = next((f"f{i}" for i, c in enumerate(pool) if suggestion and c["id"] == suggestion["id"]), None)
 
-        def label(key: str, product_chars: int | None) -> str:
+        def excluded(entry: dict) -> str | None:
+            return naics.exclusion(entry["name"], wanted) if entry["method"] == "spend" else None
+
+        def label(key: str, text_chars: int | None) -> str:
             c = pool[int(key[1:])]
             per = f", per {'/'.join(c['allowed_units'][:3])}" if c["method"] == "activity" and c.get("allowed_units") else ""
             sector = f", {sectors.get(idx.sector_of(c) or '', '')[:40]}" if show_sector else ""
-            products = naics.products(c["name"], wanted, product_chars) if c["method"] == "spend" else ""
+            about = naics.describe(c["name"], wanted, text_chars) if c["method"] == "spend" else ""
+            warning = f" [does not cover this item: {why}]" if (why := excluded(c)) else ""
             hint = " [suggestion: experts confirmed this factor for the same product]" if key == suggested else ""
-            return f"{c['name']} ({c['category'].split(' - ')[0]}, {c['method']}{per}{sector}){' products: ' + products if products else ''}{hint}"
+            return f"{c['name']} ({c['category'].split(' - ')[0]}, {c['method']}{per}{sector}){warning}{hint}{' ' + about if about else ''}"
 
-        share = LONG_LIST_PRODUCT_CHARS // max(len(pool), 1)
+        share = LONG_LIST_TEXT_CHARS // max(len(pool), 1)
         choices = {f"f{i}": label(f"f{i}", share) for i in range(len(pool))}
         choices["none"] = "None of these names describes the item"
         q = Question("factor", FACTOR_QUESTION, choices)
@@ -317,6 +324,9 @@ class Classifier:
         sibs, unresolved = idx.variants(picked, cands, item_text(item))
         alts = list(({x["id"]: x for x in [*sibs, *alts, *pool] if x["id"] != picked["id"]}).values())[:ALTERNATIVES]
         question = "Please confirm what this item is." if level in ("uncertain", "guess") else None
+        if why := excluded(picked):
+            level, tags = "uncertain", [*tags, "excluded_by_definition"]
+            question = f"The industry definition may not cover this item ({why}). Please check the factor."
         if unresolved:
             level, tags = "uncertain", [*tags, "variant_unspecified"]
             question = "The item does not say which variant it is - please choose the right one."

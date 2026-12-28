@@ -15,7 +15,7 @@ CONTEXT_FIELDS = ("nature", "disposal_method", "waste_type", "used_in", "freight
 
 
 def profile_of(reading: dict) -> dict:
-    extra = ("sources", "product_certainty", "material_certainty")
+    extra = ("sources", "product_certainty", "material_certainty", *profile.EXTRAS)
     return {k: reading[k] for k in (*profile.ATTRIBUTES, *extra) if reading.get(k)}
 
 
@@ -43,6 +43,8 @@ def family_key(item: dict, reading: dict | None = None) -> str | None:
     grade = _stated_grade(reading)
     key = "|".join([name, reading.get("material") or "unknown", " ".join(sorted(words(form[-1]))) if form else "",       # "threaded fitting" and "fitting" are one form
                      " ".join(sorted(words(reading.get("qualifier") or ""))), reading["function"], dimension(item), str(item.get("hsn") or "")[:4], context])
+    if (reading.get("sources") or {}).get("parent_equipment") == "explicit":      # parts of different equipment are not one product
+        key += "|for:" + " ".join(sorted(words(reading["parent_equipment"])))
     return f"{key}|grade:{grade}" if grade else key
 
 

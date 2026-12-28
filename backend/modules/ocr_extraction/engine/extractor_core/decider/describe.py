@@ -38,7 +38,7 @@ def describe_missing(items: list[dict], context: str) -> None:
         lines = "\n".join(f"{i}: {profile.facts_text(x)}" for i, x in enumerate(chunk))
         content = (f"Company context: {context}\n\nLine items:\n" if context else "Line items:\n") + lines
         try:
-            data, _ = llm.call_json("classify_fallback", profile.SYSTEM, content, profile.SCHEMA, max_tokens=9000)
+            data, _ = llm.call_json("classify_fallback", profile.SYSTEM, content, profile.SCHEMA, max_tokens=12000)
         except llm.AIUnavailable:
             return
         with _LOCK:

@@ -159,7 +159,7 @@ def _worse(a: str, b: str) -> str:
 
 
 TAG_TEXT = {"remembered_ai_answer": "remembered from an earlier confident answer", "two_ai_agree": "two AI models agree", "unknown_brand": "brand not recognised", "material_inferred": "material guessed from the name", "ambiguous_between_options": "more than one option fits",
-            "spend_proxy": "estimated from the amount spent", "no_good_option": "no clear match", "variant_unspecified": "variant not stated",
+            "spend_proxy": "estimated from the amount spent", "no_good_option": "no clear match", "variant_unspecified": "variant not stated", "excluded_by_definition": "industry definition may exclude this item",
             "unit_printed": "unit is printed", "currency_printed": "currency is printed", "column_pattern": "same as the other rows", "spec_in_name": "number is part of the item name",
             "only_number_in_row": "only number on the row", "code_or_serial": "looks like a code or serial number", "unit_assumed": "unit was assumed", "brand_unknown": "brand not recognised", "product_inferred": "product guessed from the name",
             "missing_value": "value is missing", "needs_disposal_route": "disposal route not stated", "ai_read": "read by AI",

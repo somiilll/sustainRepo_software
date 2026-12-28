@@ -17,6 +17,18 @@
   "fuel": ["energy_fuels"],
   "electronic_assembly": ["electrical_electronics"]
  },
+ "material_words": {
+  "paper_cardboard": "paper paperboard cardboard",
+  "plastic": "plastic plastics",
+  "rubber": "rubber",
+  "steel_iron": "steel iron",
+  "aluminium": "aluminum aluminium",
+  "copper": "copper",
+  "glass": "glass",
+  "ceramic_mineral": "ceramic",
+  "wood": "wood",
+  "textile": "textile"
+ },
  "function": {
   "component_or_spare": ["machinery_equipment", "electrical_electronics", "vehicles_transport_equipment", "metals_fabricated"],
   "tool_or_equipment": ["machinery_equipment", "metals_fabricated", "electrical_electronics"],

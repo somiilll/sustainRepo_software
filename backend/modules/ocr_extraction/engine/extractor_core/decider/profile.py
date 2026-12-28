@@ -15,7 +15,11 @@ MATERIALS = ["paper_cardboard", "plastic", "rubber", "steel_iron", "aluminium", 
              "textile", "chemical_compound", "oil_lubricant", "fuel", "electronic_assembly", "mixed", "not_applicable", "unknown"]
 FUNCTIONS = ["packaging", "raw_material", "component_or_spare", "consumable", "tool_or_equipment", "chemical", "office_or_admin",
              "safety_or_medical", "construction_material", "service", "fuel_or_energy", "other"]
-ATTRIBUTES = ("product", "family", "material", "material_detail", "form", "process", "dimensions", "function", "application", "qualifier")
+ATTRIBUTES = ("product", "family", "material", "material_detail", "form", "process", "dimensions", "function", "application", "qualifier",
+              "component_type", "parent_equipment", "component_function")
+COMPONENT = ("component_type", "parent_equipment", "component_function")
+COMPONENT_TYPES = ["component", "replacement_part", "accessory", "not_a_part", "unknown"]
+EXTRAS = ("is_component", "component_confidence")
 SOURCES = ["explicit", "description", "hsn", "company_context", "unknown"]
 FACT_FIELDS = (("used_in", "used in"), ("waste_type", "waste type"), ("disposal_method", "disposal"), ("vehicle_size", "vehicle size"))
 
@@ -29,6 +33,11 @@ SYSTEM = (
     "process: how it is normally manufactured. dimensions: sizes written in the line, copied as written. function: the closest "
     "listed use. application: what it is normally used for. qualifier: a stated property that changes how it is made or treated, "
     "such as recycled, virgin, waste, scrap or refurbished.\n"
+    "Say whether the item is a part of something larger. is_component: yes, no or unknown. component_type: component, replacement_part, "
+    "accessory, not_a_part or unknown. component_function: what the part does in the equipment. component_confidence: certain, likely "
+    "or uncertain. parent_equipment: the equipment the part belongs to, only when the line names it or the part itself can belong to "
+    "only one kind of equipment (soldering iron element: soldering iron). A general part such as a bearing, screw or seal with no "
+    "equipment named has an empty parent_equipment and source unknown. Never guess it.\n"
     "In sources say where each attribute came from: explicit (written in the line), description (your inference from the wording), "
     "hsn (inferred from the code), company_context (inferred from what the company does), unknown (not knowable; leave the value "
     "empty, or unknown for material). Never present an inference as explicit. The HSN code may be wrong: when it disagrees with "
@@ -36,7 +45,9 @@ SYSTEM = (
     "describe only what the visible words support. Never invent facts.")
 
 _TEXT, _SOURCE = {"type": "string"}, {"type": "string", "enum": SOURCES}
-_VALUES = {**{k: _TEXT for k in ATTRIBUTES}, "material": {"type": "string", "enum": MATERIALS}, "function": {"type": "string", "enum": FUNCTIONS}}
+_VALUES = {**{k: _TEXT for k in ATTRIBUTES}, "material": {"type": "string", "enum": MATERIALS}, "function": {"type": "string", "enum": FUNCTIONS},
+           "component_type": {"type": "string", "enum": COMPONENT_TYPES}, "is_component": {"type": "string", "enum": ["yes", "no", "unknown"]},
+           "component_confidence": {"type": "string", "enum": ["certain", "likely", "uncertain"]}}
 SCHEMA = llm.obj({"items": {"type": "array", "items": llm.obj({
     "i": {"type": "integer"}, "plain": _TEXT, "synonyms": {"type": "array", "items": _TEXT}, "unknown": {"type": "boolean"},
     **_VALUES, "product_certainty": {"type": "string", "enum": ["high", "medium", "low"]},
@@ -88,7 +99,7 @@ def checked(answer: dict, item: dict) -> dict:
     sources = {}
     for key in ATTRIBUTES:
         value, source = str(answer.get(key) or "").strip(), claimed.get(key) or "unknown"
-        if not value or value == "unknown" or (key == "dimensions" and not _supported(value, stated)):
+        if not value or value.lower() in ("unknown", "not_a_part", "none", "not known") or (key == "dimensions" and not _supported(value, stated)):
             if key == "material":
                 out[key] = "unknown"
             continue
@@ -99,8 +110,22 @@ def checked(answer: dict, item: dict) -> dict:
         out[key], sources[key] = value, "description" if source == "unknown" else source
     material = sources.get("material")
     out["sources"] = sources
+    _check_component(out, answer)
     out["material_certainty"] = "unknown" if not material else "explicit" if material == "explicit" else "inferred"
     return out
+
+
+def _check_component(out: dict, answer: dict) -> None:
+    """Component facts are kept only for parts, and parent equipment only when the line itself supports it."""
+    out["is_component"] = answer.get("is_component") or "unknown"
+    if out["is_component"] == "yes":
+        out["component_confidence"] = answer.get("component_confidence") or "uncertain"
+    unsupported = [k for k in COMPONENT if out["is_component"] != "yes"]
+    if out["sources"].get("parent_equipment") not in ("explicit", "description"):
+        unsupported.append("parent_equipment")
+    for key in unsupported:
+        out.pop(key, None)
+        out["sources"].pop(key, None)
 
 
 def _own_text(item: dict) -> str:

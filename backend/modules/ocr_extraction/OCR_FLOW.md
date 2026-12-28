@@ -55,7 +55,7 @@ A platform expert (super admin) can publish a product and factor for all organis
 10 lines go in each call.
 
 - **Input:** description, HSN code and its chapter, unit, product details, notes and company data. Order, payment and delivery text is removed from the notes. No quantity, amount or supplier.
-- **Output:** meaning, other names and a product profile: identity, family, material, grade or composition, form, process, dimensions, function, application and qualifier.
+- **Output:** meaning, other names and a product profile: identity, family, material, grade or composition, form, process, dimensions, function, application and qualifier. It also says if the item is a component or part, the type of part, its function and the parent equipment. The parent equipment stays unknown unless the line names it or the part can belong to only one equipment.
 - **Source of each fact:** stated in the line, from the description, from the HSN code, from company data, or unknown. The code checks "stated" claims and removes guessed dimensions.
 
 A group of lines shares one reading. A line does not show a size or grade that its own text does not have.
@@ -92,10 +92,11 @@ Lines of the same product get one decision. "Same product" means the same name, 
 ### Factor list
 
 1. The code lists all factors that agree with the type, the unit and the data.
-2. These search methods run on that list: word matches, meaning (semantic) search, NAICS 2017 product descriptions, HSN chapter, product taxonomy (material and function) and industry sectors. Jev selects a maximum of 3 sectors for purchase lists with more than 150 factors.
-3. Spend factor names are NAICS titles. The file `mappings/naics_2017.json` describes the products of each industry. Word search and meaning search use all of them. Haiku reads all of them for the factors in its short list. Jev reads as many as fit, the closest first.
-4. The results are merged. A factor found by more methods ranks higher.
-5. The long list has a maximum of 250 names. A short list keeps all factors.
+2. These search methods run on that list: word matches, meaning (semantic) search, NAICS 2017 descriptions, parent equipment, HSN chapter, product taxonomy (material and function) and industry sectors. Jev selects a maximum of 3 sectors for purchase lists with more than 150 factors.
+3. Spend factor names are NAICS titles. The file `mappings/naics_2017.json` gives each industry's code, definition, products, excluded activities and the industry that each excluded activity belongs to. Excluded products do not count as a word or meaning match. A one-word exclusion applies only to what the item is or is made of. An industry that excludes the item goes to the end of the list and has a warning. If it is selected, the line shows "Check".
+4. The parent equipment search only adds factors. It has half the weight of the other searches. The preference is: exact product or part, then component or material, then parent equipment, then a broader industry.
+5. The results are merged. A factor found by more methods ranks higher.
+6. The long list has a maximum of 250 names. A short list keeps all factors.
 
 ### Selection
 
@@ -143,7 +144,7 @@ The code calculates the fields and does the warning checks, for example unit, pr
 ## Known limits
 
 - The accuracy is not measured. A test set with confirmed factors is necessary.
-- Spend factors have NAICS 2017 product descriptions. Activity factors have names only.
+- Spend factors have NAICS 2017 definitions, products and exclusions. Activity factors have names only.
 - Only the "type" or "category" heading that the code knows goes into the notes. Other category columns are not used.
 - Water lines save water withdrawal only.
 

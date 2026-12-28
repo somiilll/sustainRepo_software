@@ -12,7 +12,7 @@ from .decider.factors import words
 from .group import memory_keys, norm_vendor
 
 GLOBAL_ORG = "__global__"
-SPECIFICATIONS = ("material_detail", "form", "process", "dimensions")
+SPECIFICATIONS = ("material_detail", "form", "process", "dimensions", "parent_equipment")
 
 
 def family_of(item: dict) -> str | None:
