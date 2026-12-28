@@ -184,11 +184,12 @@ def check_units(factor: dict, values: dict) -> None:
 async def attach_evidence(db, org: str, user: dict, emission_id: str, file_key: str | None, filename: str, cache: dict) -> None:
     if not file_key:
         return
-    if file_key not in cache:
+    key = ("emission", file_key)      # the run's cache is shared with the Environment saves, which keep another shape
+    if key not in cache:
         known = await db.uploaded_files.find_one({"organization_id": org, "source": "ocr_extraction", "ocr_file_key": file_key}, {"_id": 0, "id": 1})
         if known:
-            cache[file_key] = (known["id"], f"/api/files/{known['id']}")
-    if file_key not in cache:
+            cache[key] = (known["id"], f"/api/files/{known['id']}")
+    if key not in cache:
         r2 = get_r2_storage()
         content, ctype = await r2.get_file("ocr_temp", file_key)
         up = await r2.upload_file(file_content=content, filename=filename, bucket_type="emission_evidence",
@@ -200,8 +201,8 @@ async def attach_evidence(db, org: str, user: dict, emission_id: str, file_key: 
                                             "bucket_type": "emission_evidence", "r2_key": up["key"], "file_size": len(content),
                                             "content_type": ctype or "application/octet-stream", "organization_id": org,
                                             "uploaded_by": user.get("id"), "uploaded_at": datetime.now(timezone.utc).isoformat(), "source": "ocr_extraction", "ocr_file_key": file_key})
-        cache[file_key] = (fid, f"/api/files/{fid}")
-    fid, url = cache[file_key]
+        cache[key] = (fid, f"/api/files/{fid}")
+    fid, url = cache[key]
     await db.emission_records.update_one({"id": emission_id, "organization_id": org}, {"$set": {"evidence_url": url, "evidence_file_name": filename, "evidence_file_id": fid}})
 
 
@@ -214,8 +215,16 @@ async def save_ghg_record(db, org: str, user: dict, rec: dict, chosen: dict | No
     category = await resolve_category(db, rec)
     factor = await resolve_factor(db, org, rec, category, chosen)
     alloc = rec.get("period_allocation") or [{"period": rec["reporting_period"], "share": 1.0}]
+    filename = (rec.get("evidence") or {}).get("file") or "document"
     ids = []
     for part in alloc:
+        # A record without its document is a save that stopped halfway: finish it, never make a second one.
+        half = file_key and await db.emission_records.find_one({"organization_id": org, "ocr_line_item_id": rec["row_id"], "reporting_period": part["period"],
+                                                              "sub_category": factor["label"], "evidence_file_id": None}, {"_id": 0, "id": 1})
+        if half:
+            await attach_evidence(db, org, user, half["id"], file_key, filename, evidence_cache)
+            ids.append(half["id"])
+            continue
         values = build_values(rec, category, factor, facility, part["period"], _scaled(rec["fields"], part["share"]))
         check_units(factor, values)
         try:
@@ -253,6 +262,6 @@ async def save_ghg_record(db, org: str, user: dict, rec: dict, chosen: dict | No
         data = emission.model_dump() if hasattr(emission, "model_dump") else emission
         if calc.get("audit_log_id") and data.get("id"):
             await db.ce_calculation_audit_logs.update_one({"id": calc["audit_log_id"]}, {"$set": {"emission_record_id": data["id"]}})
-        await attach_evidence(db, org, user, data["id"], file_key, (rec.get("evidence") or {}).get("file") or "document", evidence_cache)
+        await attach_evidence(db, org, user, data["id"], file_key, filename, evidence_cache)
         ids.append(data["id"])
     return ids

@@ -1647,3 +1647,4 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 - `ocr2/EnvRecord.jsx` `WasteDialog`: the Environment > Waste forms per subcategory (`env.records`, GET `.../rows/{row}/waste-fields`). Old `PATCH .../environment` removed.
 - Water/Waste edit order: facility + month, then scope + subcategory, then fields. Line items show no "Record: ... Change" text (user request); edit with the pencil.
 - Already extracted jobs keep one waste row until edited or re-uploaded. `engine/tests` not run.
+- Fixed (Dec 2026): GHG and Environment saves shared one evidence cache key ("too many values to unpack"); `save_ghg_record` now finishes a half-saved record (no evidence) instead of creating a duplicate. Not tested (user preference).
