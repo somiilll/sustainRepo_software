@@ -1648,3 +1648,8 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 - Water/Waste edit order: facility + month, then scope + subcategory, then fields. Line items show no "Record: ... Change" text (user request); edit with the pencil.
 - Already extracted jobs keep one waste row until edited or re-uploaded. `engine/tests` not run.
 - Fixed (Dec 2026): GHG and Environment saves shared one evidence cache key ("too many values to unpack"); `save_ghg_record` now finishes a half-saved record (no evidence) instead of creating a duplicate. Not tested (user preference).
+
+## OCR waste: KPI only, for now (Dec 2026, user request, not tested)
+- `wastepair.WITH_EMISSION = False`: a waste line is only the Waste KPI line; no Scope 3 C5 row or record. Set True to restore the linked pair.
+- Jobs extracted earlier: saving moves their unsaved waste GHG row to Rejected. Factor classification still runs in the background (it decides that a line is waste).
+- Limitation: a Waste KPI line opens only the Waste form, so a wrongly detected waste line cannot be reclassified to GHG in the UI.

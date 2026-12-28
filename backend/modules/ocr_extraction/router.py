@@ -1445,7 +1445,7 @@ async def _save_line(org: str, user: dict, job_id: str, row: dict, rec: dict, rv
     """The line's emission record and its Environment records. A retry never writes the emission twice."""
     env = row.get("env") or env_save.legacy(rec)
     rec = {**rec, "quantity": row.get("quantity"), "unit": row.get("unit")}
-    if row.get("record") == wastepair.KPI:
+    if row.get("record") == wastepair.KPI or ((env or {}).get("kind") == "waste" and not wastepair.WITH_EMISSION):
         ids = await env_save.save(mongo_db, org, user, rec, env, fkey, cache)
         if not ids:
             raise saver.SaveError("Waste needs a weight in kg or MT (enter it in Edit).")
@@ -1486,6 +1486,10 @@ async def _save_rows(org: str, user: dict, job_id: str, job: dict, only: set | N
             skipped.append(row["row_id"])
             continue
         if time.time() - t0 > SAVE_BUDGET_S or (pending_only and rv.get("save_error")):
+            continue
+        if row.get("companion") == wastepair.GHG and not wastepair.WITH_EMISSION:      # extracted earlier: waste makes no emission now
+            row["review"] = {k: v for k, v in rv.items() if k != "save_error"} | {"state": "rejected"}
+            ROWS.set_review(org, job_id, row)
             continue
         rec = _raw_rec(row)
         if row.get("record") != wastepair.KPI and (rec["scope"] == "none" or not rec.get("scope")):

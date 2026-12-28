@@ -1,4 +1,4 @@
-"""A waste line makes two rows: the Waste KPI line (parent) and its Scope 3 Category 5 emission (linked)."""
+"""A waste line is a Waste KPI line. With WITH_EMISSION it also gets a linked Scope 3 Category 5 emission line."""
 from __future__ import annotations
 
 import copy
@@ -8,6 +8,7 @@ from .validate import finish, row_checks
 
 KPI = "waste_kpi"
 GHG = "waste_ghg"
+WITH_EMISSION = False      # for now waste is saved only as a KPI (user request)
 OUTCOMES = {"recovered": "Generated and recovered", "disposed": "Generated and disposed"}
 
 
@@ -61,16 +62,19 @@ def _kpi_row(ghg: dict, env: dict, item: dict) -> dict:
 
 
 def split(rows: list[dict], item: dict) -> list[dict]:
-    """Puts the Waste KPI line in front of a waste emission line and links the emission to it."""
-    ghg = next((r for r in rows if not r.get("derived") and (r.get("env") or {}).get("kind") == "waste" and r["ghg"].get("scope") == "scope_3"), None)
+    """Turns a waste line into its Waste KPI line, keeping the emission linked behind it only when wanted."""
+    ghg = next((r for r in rows if not r.get("derived") and (r.get("env") or {}).get("kind") == "waste"), None)
     if ghg is None:
         return rows
+    at = rows.index(ghg)
     kpi = _kpi_row(ghg, ghg.pop("env"), item)
+    if not WITH_EMISSION:
+        rest = [r for r in rows if r is not ghg and r.get("parent_id") != ghg["row_id"]]
+        return [*rest[:at], kpi, *rest[at:]]
     for r in rows:
         if r.get("parent_id") == ghg["row_id"]:
             r["parent_id"] = kpi["row_id"]
     ghg.update(derived=True, parent_id=kpi["row_id"], companion=GHG)
     ghg["checks"] = [c for c in ghg["checks"] if not c["code"].startswith("environment_")]
     finish(ghg, item)
-    at = rows.index(ghg)
     return [*rows[:at], kpi, *rows[at:]]
