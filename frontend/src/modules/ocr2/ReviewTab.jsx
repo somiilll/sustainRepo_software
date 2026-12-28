@@ -8,6 +8,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../../components/ui/dialog';
 import { EnergyEditDialog } from './EnergyEditDialog';
 import { EditDialog } from './EditDialog';
+import { SimilarDialog } from './SimilarDialog';
 import { Popover, PopoverContent, PopoverTrigger } from '../../components/ui/popover';
 import { EvidenceDialog, FactorDialog, WhyDialog } from './RowDialogs';
 import { inBatches, splitByJob, tagRows, useReviewPage } from './useReviewPage';
@@ -68,6 +69,13 @@ export const ReviewTab = ({ api, meta, goUpload }) => {
   rows.filter((r) => r.derived).forEach((r) => { (kids[r.parent_id] = kids[r.parent_id] || []).push(r); });
   const linkedTodo = (r) => rstate(r) === 'approved' && (kids[r.row_id] || []).some((k) => k.companion !== 'energy' && !k.review?.saved && !['approved', 'rejected'].includes(rstate(k)) && !k.calc?.formula_id);
   const [working, setWorking] = useState('');
+  const [similarOffer, setSimilarOffer] = useState(null);
+  const offerSimilar = async (r) => {
+    try {
+      const res = await api.similar(r._job, r.item_id);
+      if (res.count) setSimilarOffer({ ...res, job: r._job, itemId: r.item_id });
+    } catch (e) { toast.error(errText(e)); }
+  };
 
   const setReview = async (ids, state) => {
     const parts = Object.entries(splitByJob(ids)).flatMap(([job, list]) => inBatches(list).map((part) => [job, part]));
@@ -124,7 +132,7 @@ export const ReviewTab = ({ api, meta, goUpload }) => {
   const answer = async (r, kind, val) => {
     const body = kind === 'factor' ? { remember: true, scope: 'vendor', factor_id: val } : { remember: true, scope: 'vendor', activity_id: kind === 'act' ? val : r.activity_id };
     if (kind === 'ctx') body.use_context = val;
-    try { await api.edit(jobOf(r), r.item_id, body); toast.success('Answered - similar lines will be classified this way'); await reload(); } catch (e) { toast.error(`Could not save: ${errText(e)}`); }
+    try { await api.edit(jobOf(r), r.item_id, body); toast.success('Answered'); await reload(); await offerSimilar(r); } catch (e) { toast.error(`Could not save: ${errText(e)}`); }
   };
 
   const saveGhg = async (ids) => {
@@ -271,7 +279,8 @@ export const ReviewTab = ({ api, meta, goUpload }) => {
           </AlertDialogContent>
         </AlertDialog>)}
       {dlg?.type === 'edit' && dlg.row.companion === 'energy' && <EnergyEditDialog row={dlg.row} meta={meta} jobOf={jobOf} api={api} onClose={() => setDlg(null)} onSaved={() => { setDlg(null); reload(); }} />}
-      {dlg?.type === 'edit' && dlg.row.companion !== 'energy' && <EditDialog row={dlg.row} meta={meta} jobOf={jobOf} api={api} onClose={() => setDlg(null)} onSaved={() => { setDlg(null); reload(); }} />}
+      {dlg?.type === 'edit' && dlg.row.companion !== 'energy' && <EditDialog row={dlg.row} meta={meta} jobOf={jobOf} api={api} onClose={() => setDlg(null)} onSaved={() => { setDlg(null); reload(); if (!dlg.row.derived) offerSimilar(dlg.row); }} />}
+      {similarOffer && <SimilarDialog offer={similarOffer} api={api} onClose={() => setSimilarOffer(null)} onApplied={() => { setSimilarOffer(null); reload(); }} />}
       {dlg?.type === 'factor' && <FactorDialog row={dlg.row} jobOf={jobOf} api={api} onClose={() => setDlg(null)} onSaved={() => { setDlg(null); reload(); }} />}
       {saveRes && (
         <Dialog open onOpenChange={(o) => !o && setSaveRes(null)}>

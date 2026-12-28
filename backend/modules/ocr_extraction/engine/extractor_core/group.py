@@ -34,6 +34,9 @@ def dimension(item: dict) -> str:
     return "currency" if item.get("quantity") is None and item.get("amount") is not None else "unknown"
 
 
+UNREADABLE_KEY = "__unreadable__"
+
+
 def group_key(item: dict) -> str:
     desc = norm_text(item.get("description_en") or item.get("description"))
     if not desc:

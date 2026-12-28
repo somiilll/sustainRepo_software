@@ -17,6 +17,7 @@ from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from . import product
 from . import crosscheck, extract, layout, llm, normalise, rowscan, rowstate, schema, usage
 from . import facilities as fac_mod
 from .config import load
@@ -25,7 +26,7 @@ from .decider.factors import _fit, clear_descriptor_notes, row_parts, settle_fac
 from .derive import co2_share, companion_specs
 from .fields import capacity_conversion
 from .fields import build_calc, display_quantity
-from .group import group_items
+from .group import UNREADABLE_KEY, group_items
 from . import plausibility
 from .facilities import apply_choice, resolve as resolve_facility
 from .periods import fy_start_year
@@ -33,7 +34,6 @@ from .units import detect_decimal_comma, to_canonical
 from . import energyrow, fuelfit
 from .validate import doc_key, finish, resolve_period, row_checks
 
-UNREADABLE_KEY = "__unreadable__"
 UNREADABLE_DECISION = {"activity_id": None, "confidence": 0.0, "source": "none", "context": {}, "alternatives": [],
                        "reason": "The row could not be read, so it was not classified", "question": "This row could not be read - enter or fix its values"}
 
@@ -242,6 +242,10 @@ class Engine:
                 if er:
                     er["checks"] = row_checks(er, item)
                     rows.append(finish(er, item))
+        for r in rows:
+            r["match"] = product.match_key(item)
+            if item.get("profile"):
+                r["product"] = item["profile"]
         return rows
 
     def _rows_core(self, item: dict, decision: dict) -> list[dict]:
@@ -512,6 +516,9 @@ class Engine:
                 say("reading", n, len(paths), d["file"])
 
         groups = list(groups_by_key.values())
+        by_item = {it["item_id"]: it for it in items}
+        for g in groups:
+            product.tag([by_item[i] for i in g["item_ids"]], g["rep"])
         say("classifying", len(groups), len(groups), f"{len(items)} lines -> {len(groups)} distinct items")
 
         say("building rows")

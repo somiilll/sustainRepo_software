@@ -1603,3 +1603,11 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 - A change writes only changed rows; a stale change returns 409.
 - Review page is server-paged: POST /api/ocr-invoice/review/page and /review/ids (logic in review_page.py, client hook modules/ocr2/useReviewPage.js). "Select all N lines in this view"; bulk actions sent in batches of 500.
 - Verified in-process with temp orgs (converted rows identical, filters match old screen logic, ~10k lines: page 0.3s, one action 0.1s) and Playwright with mocked API. Not tested with a real login.
+
+## OCR: product-based factor selection and similar lines (Dec 2026, user request)
+- Haiku reading now returns a product profile (product, material, form, function, application, qualifier); Jev/Haiku choose with a characteristics-based instruction and see allowed units.
+- No physical factor fits -> spend factors are tried (tag spend_fallback).
+- product.py: lines with the same profile + unit type + HSN chapter + context get one decision; unclear/unsupported readings stay alone.
+- similar.py + SimilarDialog.jsx: after edit/answer, offer to apply to open lines of the same product (GET/POST /jobs/{id}/items/{item_id}/similar).
+- Confirmed answers are remembered per product across uploads (per organisation); a person's answer outranks a remembered AI one.
+- 210 engine tests pass; real-AI run on temp org. Accuracy NOT measured: no labelled test set yet (user/ESG expert needed).

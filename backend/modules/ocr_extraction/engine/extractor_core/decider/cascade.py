@@ -6,12 +6,15 @@ other; when they disagree the confidence drops and the row goes to review.
 """
 from __future__ import annotations
 
+import copy
+
 import re
 import threading
 from concurrent.futures import ThreadPoolExecutor
 
 from .. import limits
 from ..config import load
+from .. import product
 from ..group import dimension, memory_keys
 from .base import ProviderError, Question
 from . import describe
@@ -34,6 +37,13 @@ DIRECTION_Q = {
     "outbound_paid_by_customer": "Goods sent to customers where the customer pays the transport",
     "unknown": "Cannot tell / not a freight item",
 }
+
+
+FACTOR_QUESTION = (
+    "Which emission-factor name fits this line best? Judge what the item actually is (material, form, function, application, unit and what the "
+    "company does with it), never by shared words alone. A factor per physical quantity (activity) must match the product or its material. A "
+    "spend factor names an industry: pick the industry that makes and sells the item, not the buyer's industry or the end use. Do not assume a "
+    "material the line does not show. Waste or scrap wording means a waste-treatment factor. Pick the most specific name that is still true.")
 
 
 def build_state(item: dict, org_context: dict | None) -> str:
@@ -62,6 +72,8 @@ def build_state(item: dict, org_context: dict | None) -> str:
     if item.get("_described"):
         d = item["_described"]
         parts.append("Plain-words reading of the item (AI inference, may be wrong" + (", brand not recognised" if d["unknown"] else "") + "): " + d["plain"][:400])
+        if profile := product.profile_of(d):
+            parts.append("Product profile (AI inference): " + "; ".join(f"{k}: {v}" for k, v in profile.items()))
     if oc.get("overview"):
         parts.append("About the company: " + str(oc["overview"])[:400])
     if oc.get("process"):
@@ -99,6 +111,7 @@ class Classifier:
         self.use_ai = use_ai
         self.calls: list[dict] = []
         self._lock = threading.Lock()
+        self._families: dict[str, dict] = {}      # one decision per product within a job
         self._fails: dict[str, int] = {}     # consecutive failures per provider
         self.disabled: dict[str, str] = {}   # provider -> why it was switched off for the rest of this job
 
@@ -200,11 +213,24 @@ class Classifier:
         return self._factor_decision(r["entry"], "factor_names", r["reason"], [c for c in r["candidates"] if c["id"] != r["entry"]["id"]], "certain", ["exact_name"])
 
     def _factor_by_domain(self, item: dict, dom: str) -> dict | None:
-        """Classification (Jev) gave the item type; Jev picks the sector and narrows the factor names to a shortlist; Haiku makes the final factor choice."""
+        """Classification (Jev) gave the item type: the factor is chosen among those the line's data can feed. When no physical
+        factor describes the item, the spend factors are tried, since the amount can still be calculated."""
         idx = self._index()
         cands = idx.candidates(item, dom) if idx else []
         if not cands:
             return None
+        chosen = self._choose_factor(item, dom, cands)
+        if "no_good_option" not in chosen["tags"] or item.get("amount") is None or all(c["method"] == "spend" for c in cands):
+            return chosen
+        spend = idx.spend_candidates(item, dom)
+        fallback = self._choose_factor(item, dom, spend) if spend else None
+        if not fallback or "no_good_option" in fallback["tags"]:
+            return chosen
+        return {**fallback, "tags": [*fallback["tags"], "spend_fallback"]}
+
+    def _choose_factor(self, item: dict, dom: str, cands: list[dict]) -> dict:
+        """Jev picks the sector and narrows the factor names to a shortlist; Haiku makes the final factor choice."""
+        idx = self._index()
         state = build_state(item, self.org_context)
         sectors, _ = sector_map()
         by_sec: dict[str, list[dict]] = {}
@@ -229,11 +255,11 @@ class Classifier:
         if sec == "all" or len(by_sec) == 1:
             pool = idx.rank(item, cands, extra)[:MAX_CHOICES]
         show_sector = len(by_sec) > 1 and sec != "all"
-        choices = {f"f{i}": f"{c['name']} ({c['category'].split(' - ')[0]}, {c['method']}" + (f", {sectors.get(idx.sector_of(c) or '', '')[:40]}" if show_sector else "") + ")"
+        per = lambda c: f", per {'/'.join(c['allowed_units'][:3])}" if c["method"] == "activity" and c.get("allowed_units") else ""
+        choices = {f"f{i}": f"{c['name']} ({c['category'].split(' - ')[0]}, {c['method']}{per(c)}" + (f", {sectors.get(idx.sector_of(c) or '', '')[:40]}" if show_sector else "") + ")"
                    for i, c in enumerate(pool)}
         choices["none"] = "None of these names describes the item"
-        q = Question("factor", "Which emission-factor name fits this line best? Waste or scrap wording means a waste-treatment factor, not the material. "
-                               "Pick the most specific name for what the item is.", choices)
+        q = Question("factor", FACTOR_QUESTION, choices)
         a, p = self._ask(state, [q])
         ans = a["factor"]
         tags = ["jev_pick"] + (["unknown_brand"] if rd.get("unknown") else [])
@@ -268,35 +294,44 @@ class Classifier:
         return self._factor_decision(picked, p.name, f"{p.name} identified '{picked['name']}' (sector {sec})", alts, level, tags, question)
 
     # ------------------------------------------------------------------ one group
-    def classify(self, item: dict) -> dict:
-        if self.use_ai and (rd := describe.lookup(describe.text_of(item))):
-            item = {**item, "_described": rd}
+    def _read(self, item: dict) -> dict:
+        rd = describe.lookup(describe.text_of(item)) if self.use_ai else None
+        return {**item, "_described": rd} if rd else item
+
+    def known(self, item: dict) -> dict | None:
+        """A decision that needs no AI: a person's earlier answer, an exact factor name, or a remembered confident answer."""
         ek, dk = memory_keys(item)
         mem = None
+        keys = [(ek, 0.99), (dk, 0.95)]
+        if family := product.family_key(item, item.get("_described")):
+            keys.append(("f:" + family, 0.93))
+        scope_of = lambda key: "the same product" if key.startswith("f:") else "all vendors" if key == dk else "this vendor"
         if self.memory is not None:
-            for key, base in ((ek, 0.99), (dk, 0.95)):
-                m = self.memory.get_decision(self.org, key)
-                if m and str(m["activity_id"]).startswith("factor:"):
+            found = [(key, base, self.memory.get_decision(self.org, key)) for key, base in keys]
+            found = [f for f in found if f[2] and (not f[0].startswith("f:") or f[2]["source"] == "user")]   # only a person's answer carries over to equivalent products
+            for key, base, m in sorted(found, key=lambda f: f[2]["source"] != "user"):                       # and it outranks a remembered AI answer
+                if str(m["activity_id"]).startswith("factor:"):
                     idx = self._index()
                     ent = idx.entry_by_id(m["activity_id"][7:]) if idx else None
                     if ent:
                         mem = {**self._factor_decision(ent, "memory", "Remembered factor choice", [], "certain",
                                                        ["confirmed_by_you"] if m["source"] == "user" else ["remembered_ai_answer"]),
-                               "memory_source": m["source"], "memory_scope": "all vendors" if key == dk else "this vendor"}
+                               "memory_source": m["source"], "memory_scope": scope_of(key)}
                         break
-                if m and m["activity_id"] in self.tax.activities:
+                if m["activity_id"] in self.tax.activities:
                     conf = base if m["source"] == "user" else base - 0.03
                     mem = {"activity_id": m["activity_id"], "confidence": conf, "source": "memory", "memory_source": m["source"],
-                           "memory_scope": "all vendors" if key == dk else "this vendor", "context": m["context"], "reason": f"Remembered ({'your correction' if m['source'] == 'user' else 'earlier confident decision'}, used {m['hits']}x)",
+                           "memory_scope": scope_of(key), "context": m["context"], "reason": f"Remembered ({'your correction' if m['source'] == 'user' else 'earlier confident decision'}, used {m['hits']}x)",
                            "alternatives": [], "question": None}
                     break
         if mem and mem["memory_source"] == "user":
             return mem
-        fm = self._factor_first(item)
-        if fm:
-            return fm
-        if mem:
-            return mem
+        return self._factor_first(item) or mem
+
+    def classify(self, item: dict) -> dict:
+        item = self._read(item)
+        if decided := self.known(item):
+            return decided
         fd = {"inbound": "inbound", "outbound": "outbound_paid_by_us", "between_own_sites": "between_own_sites"}.get(str(item.get("freight_direction") or "").lower())
         ctx: dict = {"freight_direction": fd or "unknown"}       # as printed on the document, if the reader found it
         ctx_conf: dict = {"freight_direction": 0.85 if fd else 0.6}
@@ -374,22 +409,46 @@ class Classifier:
             describe.describe_missing(texts, build_state({}, self.org_context))
 
     def classify_groups(self, groups: list[dict], progress=None) -> dict[str, dict]:
+        """Lines of one product share one decision; lines a person or an exact name already decided keep their own."""
         self.prepare(groups)
+        clusters: dict[str, list[dict]] = {}
+        for g in groups:
+            clusters.setdefault(product.family_key(g["rep"]) or "g:" + g["key"], []).append(g)
         out: dict[str, dict] = {}
         conc = self.policy["jev"]["concurrency"]
         done = [0]
 
-        def run(g):
-            d = self.classify(g["rep"])
+        def run(cluster):
+            family, members = cluster
+            found = self._classify_cluster(family, members)
             with self._lock:
-                done[0] += 1
+                done[0] += len(members)
                 if progress:
                     progress(done[0], len(groups))
-            return g["key"], d
+            return found
 
-        with ThreadPoolExecutor(max_workers=max(1, min(conc, len(groups)))) as ex:
-            for k, d in ex.map(run, groups):
-                out[k] = d
+        with ThreadPoolExecutor(max_workers=max(1, min(conc, len(clusters)))) as ex:
+            for found in ex.map(run, clusters.items()):
+                out.update(found)
+        return out
+
+    def _classify_cluster(self, family: str, members: list[dict]) -> dict[str, dict]:
+        out, open_groups = {}, []
+        for g in members:
+            decided = self.known(self._read(g["rep"]))
+            if decided:
+                out[g["key"]] = decided
+            else:
+                open_groups.append(g)
+        if not open_groups:
+            return out
+        decision = self._families.get(family)
+        if decision is None:                    # the most fully described line speaks for the product
+            best = max(open_groups, key=lambda g: len(describe.text_of(g["rep"])))
+            decision = self.classify(best["rep"])
+            if decision.get("source") != "none":
+                self._families[family] = decision
+        out.update({g["key"]: copy.deepcopy(decision) for g in open_groups})
         return out
 
     def remember(self, item: dict, decision: dict, source: str = "auto", scope: str = "vendor") -> None:
@@ -399,5 +458,7 @@ class Classifier:
             return
         ek, dk = memory_keys(item)
         self.memory.save_decision(self.org, ek, aid, decision.get("context"), source)
+        if source == "user" and (family := item.get("family")):
+            self.memory.save_decision(self.org, "f:" + family, aid, decision.get("context"), source)
         if source == "user" and scope == "all":
             self.memory.save_decision(self.org, dk, aid, decision.get("context"), source)

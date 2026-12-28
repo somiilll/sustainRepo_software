@@ -36,6 +36,8 @@ export const makeOcrApi = (headers) => {
     edit: (id, itemId, body) => send('patch', `/jobs/${id}/items/${itemId}`, body),
     page: (id, file, page, q) => axios.get(`${BASE}/jobs/${id}/page`, { headers, params: { file, page, q }, responseType: 'blob' }),
     factors: (id, rowId, q) => get(`/jobs/${id}/rows/${encodeURIComponent(rowId)}/factors`, { params: { q } }),
+    similar: (id, itemId) => get(`/jobs/${id}/items/${itemId}/similar`),
+    applySimilar: (id, itemId, exclude) => send('post', `/jobs/${id}/items/${itemId}/similar`, { exclude }),
     chooseFactor: (id, rowId, body) => send('post', `/jobs/${id}/rows/${encodeURIComponent(rowId)}/factor`, body),
     editLinked: (id, rowId, body) => send('patch', `/jobs/${id}/rows/${encodeURIComponent(rowId)}/linked`, body),
     editConfig: (id, rowId) => get(`/jobs/${id}/rows/${encodeURIComponent(rowId)}/edit-config`),

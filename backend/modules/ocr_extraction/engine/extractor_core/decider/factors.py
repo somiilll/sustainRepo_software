@@ -187,6 +187,12 @@ class FactorIndex:
             entries = [e for e in entries if e["method"] == "spend"] or entries      # a journey without a distance can only be spend-based
         return entries
 
+    def spend_candidates(self, item: dict, domain: str) -> list[dict]:
+        """The spend-based factors of this domain, for an item no physical factor describes."""
+        prefs = DOMAIN_CATS.get(domain) or []
+        qty, unit, dim = display_quantity(item)
+        return [r.entry for r in self._pool(self.scope3, prefs, qty, unit, dim, item.get("amount")) if r.entry["method"] == "spend"] if prefs else []
+
     @staticmethod
     def sector_of(entry: dict) -> str | None:
         return sector_map()[1].get(entry["name"].strip().lower())

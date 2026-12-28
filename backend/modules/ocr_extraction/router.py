@@ -27,8 +27,8 @@ from r2_storage import R2Storage
 
 from shared.database.mongo import db as mongo_db
 
-from .row_store import RowStore, StaleRows
-from . import energy_preview, factor_inputs, factor_source, review_page, store  # noqa: F401  (also puts the engine package on sys.path via __init__)
+from .row_store import RowStore, StaleRows, match_of
+from . import energy_preview, factor_inputs, factor_source, review_page, similar, store  # noqa: F401  (also puts the engine package on sys.path via __init__)
 from extractor_core import audit, facilities as fac_mod, llm, normalise, plausibility, usage  # noqa: E402
 from extractor_core.config import load  # noqa: E402
 from extractor_core.decider.factors import FactorIndex, slim  # noqa: E402
@@ -833,26 +833,11 @@ def edit_item(job_id: str, item_id: str, e: ItemEdit, user: dict = Depends(get_c
                "context_confidence": {**(dec.get("context_confidence") or {}), "use_context": 0.99}, "question": None, "level": "certain", "tags": ["confirmed_by_you"],
                "confidence": max(dec.get("confidence", 0), 0.95), "source": "user", "reason": "Use confirmed by reviewer"}
     eng = _engine(org, facs)
-    new_rows = eng.rows_for_item(item, dec)
-    if fac:
-        for r in new_rows:
-            r["facility"] = {"id": fac["id"], "name": fac["name"], "method": "set by reviewer", "confidence": 0.99}
-            r["checks"] = row_checks(r, item)
-            finish(r, item)
-    if e.override:
-        parent = next((r for r in new_rows if not r.get("derived")), None)
-        if parent is None:
-            raise HTTPException(400, "This line has no record to edit")
-        before = parent["ghg"]
-        apply_override(parent, item, e.override, e.remember, org)
-        same = before.get("scope") == parent["ghg"]["scope"] and str(before.get("category_label") or "").lower() == parent["ghg"]["category_label"].lower()
-        new_rows = [r for r in new_rows if r is parent or (same and r.get("derived"))]
-    for r in new_rows:
-        r["review"] = {**(r.get("review") or {}), "state": r["review_status"], "edited": True}
-        r["shown"] = rowstate.shown(r)
+    new_rows = similar.rebuild_rows(eng, org, item, dec, e.override, fac, e.remember)
     remember = e.remember and changed_class and (dec.get("activity_id") or dec.get("factor_match"))
-    if remember:
-        eng.classifier.remember(item, dec, source="user", scope="all" if e.scope == "all" else "vendor")
+    learned = dec if remember else {"factor_match": {"id": e.override.factor_id}} if e.override and e.remember else None
+    if learned:
+        eng.classifier.remember(item, learned, source="user", scope="all" if e.scope == "all" else "vendor")
     job["rows"] = new_rows
     _save_job(org, job)
     parent = next((r for r in new_rows if not r.get("derived")), None)
@@ -861,6 +846,70 @@ def edit_item(job_id: str, item_id: str, e: ItemEdit, user: dict = Depends(get_c
     AUDIT.record(org, job_id, "edited", _actor(user), item_id=item_id, row_id=(parent or {}).get("row_id"), label=(parent or {}).get("extracted_item"),
                  changes=audit.diff(audit.snapshot(old), audit.snapshot(parent)), note=note)
     return new_rows
+
+
+SIMILAR_SHOWN = 100
+
+
+def _similar(org: str, job_id: str, item_id: str) -> tuple[dict, dict, dict[str, list[dict]]]:
+    """(the confirmed main row, {item_id: item}, {item_id: rows}) of the open lines of the same product."""
+    _ensure_rows(org, job_id)
+    ROWS.add_missing_matches(org, job_id)
+    source = similar.main_row(_read_job(org, job_id, [item_id])["rows"])
+    key = match_of(source) if source and similar.is_confirmed(source) else None
+    others = ROWS.item_ids(org, job_id, **{"index.match": key, "index.derived": False, "index.review.saved": False}) if key else []
+    others = [i for i in others if i != item_id]
+    job = _read_job(org, job_id, others) if others else {"rows": [], "items": []}
+    rows: dict[str, list[dict]] = {}
+    for r in job["rows"]:
+        rows.setdefault(r["item_id"], []).append(r)
+    items = {i["item_id"]: i for i in job["items"] if similar.is_open(rows.get(i["item_id"], []))}
+    return source, items, {item: rows[item] for item in items}
+
+
+@router.get("/jobs/{job_id}/items/{item_id}/similar")
+def similar_lines(job_id: str, item_id: str, user: dict = Depends(get_current_user)):
+    source, items, rows = _similar(_org(user), job_id, item_id)
+    if not items:
+        return {"count": 0, "label": "", "lines": []}
+    label = similar.confirmed_label(source, lambda a: load().taxonomy.activities.get(a, {}).get("label"))
+    lines = []
+    for other in list(items)[:SIMILAR_SHOWN]:
+        r = similar.main_row(rows[other])
+        lines.append({"item_id": other, "item": r.get("extracted_item"), "quantity": r.get("quantity"), "unit": r.get("unit"),
+                      "current": (r.get("ghg") or {}).get("subcategory_label")})
+    return {"count": len(items), "label": label, "lines": lines}
+
+
+class ApplySimilar(BaseModel):
+    exclude: list[str] = []
+
+
+@router.post("/jobs/{job_id}/items/{item_id}/similar")
+def apply_similar(job_id: str, item_id: str, body: ApplySimilar, user: dict = Depends(get_current_user)):
+    org = _org(user)
+    source, items, rows = _similar(org, job_id, item_id)
+    chosen = [i for i in items if i not in set(body.exclude)]
+    if not chosen:
+        return {"applied": 0, "skipped": []}
+    job = _read_job(org, job_id, chosen)
+    eng = _engine(org)
+    replaced, skipped = {}, []
+    for item in job["items"]:
+        try:
+            new_rows = similar.apply_to(eng, org, source, item, rows[item["item_id"]])
+        except HTTPException as e:
+            skipped.append({"item_id": item["item_id"], "item": item.get("description"), "reason": e.detail})
+            continue
+        if new_rows:
+            replaced[item["item_id"]] = new_rows
+    job["rows"] = [r for r in job["rows"] if r["item_id"] not in replaced] + [r for new_rows in replaced.values() for r in new_rows]
+    _save_job(org, job)
+    for other, new_rows in replaced.items():
+        old, new = similar.main_row(rows[other]), similar.main_row(new_rows)
+        AUDIT.record(org, job_id, "edited", _actor(user), item_id=other, row_id=new["row_id"], label=new.get("extracted_item"),
+                     changes=audit.diff(audit.snapshot(old), audit.snapshot(new)), note="Same answer applied from a confirmed line")
+    return {"applied": len(replaced), "skipped": skipped}
 
 
 class ReviewAction(BaseModel):

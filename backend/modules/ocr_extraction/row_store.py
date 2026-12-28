@@ -11,6 +11,8 @@ import zlib
 
 from pymongo import ASCENDING, UpdateOne
 
+from extractor_core.group import UNREADABLE_KEY
+
 ORDER_STEP = 1000          # rows of item n are ordered from n * ORDER_STEP
 _NOID = {"_id": 0}
 
@@ -40,6 +42,12 @@ def _body_text(row: dict) -> str:
     return _text({k: v for k, v in row.items() if k != "review"})
 
 
+def match_of(row: dict) -> str | None:
+    """Rows extracted before products were recognised can still be matched by their exact wording."""
+    group = row.get("group_key")
+    return row.get("match") or (f"g:{group}" if group and group != UNREADABLE_KEY else None)
+
+
 def index_of(row: dict) -> dict:
     """The row's list values, shaped like a row so that the same counting rules work on either."""
     review, ghg = row.get("review") or {}, row.get("ghg") or {}
@@ -50,7 +58,7 @@ def index_of(row: dict) -> dict:
             "companion": row.get("companion"), "file": row.get("file"), "review_status": row.get("review_status"), "shown": row.get("shown"),
             "review": {**state, "saved": bool(review.get("saved")), "save_error": bool(review.get("save_error"))},
             "calc": {"formula_id": (row.get("calc") or {}).get("formula_id")}, "facility": {"id": (row.get("facility") or {}).get("id")},
-            "ghg": {"scope": ghg.get("scope")}, "modules": row.get("modules", []),
+            "ghg": {"scope": ghg.get("scope")}, "modules": row.get("modules", []), "match": match_of(row),
             "search": " ".join(str(v) for v in search if v).lower()}
 
 
@@ -110,6 +118,11 @@ class RowStore:
         """Note what the loaded rows and items look like now, so that `save` writes only what changes afterwards."""
         job["_before"] = {"rows": {r["row_id"]: (_body_text(r), _text(r.get("review"))) for r in job["rows"]},
                           "items": {i["item_id"]: _text(i) for i in job["items"]}}
+
+    def add_missing_matches(self, org: str, job_id: str) -> None:
+        """Fill the product key of rows indexed before it existed."""
+        for d in list(self.rows.find(_live(org, job_id, **{"index.match": {"$exists": False}}), {"_id": 0, "row_id": 1, "data": 1})):
+            self.rows.update_one({"organization_id": org, "job_id": job_id, "row_id": d["row_id"]}, {"$set": {"index.match": match_of(_unpack(d["data"]))}})
 
     def index(self, org: str, job_id: str) -> list[dict]:
         found = self.rows.find(_live(org, job_id), {"_id": 0, "index": 1, "order": 1})

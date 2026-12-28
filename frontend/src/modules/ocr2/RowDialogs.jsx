@@ -22,6 +22,7 @@ export const WhyDialog = ({ row, actLabel, jobOf, api, onClose }) => {
           {rowKV('Reason', (d.reason || '').replace(/^(claude|jev|haiku|openai)\S* identified /i, 'Identified ').replace(/ \(sector [^)]*\)/, ''))}
           {d.alternatives?.length > 0 && rowKV('Alternatives', d.alternatives.map((a) => `${a.label || a.factor?.name || actLabel(a.activity_id) || '-'}${a.p != null ? ` (${Math.round(100 * a.p)}%)` : ''}`).join(', '))}
           {rowKV('GHG', `${row.ghg?.scope_label} › ${row.ghg?.category_label} › ${row.ghg?.subcategory_label}`)}
+          {row.product && rowKV('Product', <span data-testid="ocr-why-product">{['product', 'material', 'form', 'application'].map((k) => row.product[k]).filter((v) => v && !['unknown', 'not_applicable'].includes(v)).join(' · ').replace(/_/g, ' ')}</span>)}
           {rowKV('Quantity', `As printed: ${row.raw_quantity != null ? `${fmtN(row.raw_quantity, 4)} ${row.raw_unit || ''}` : 'none'}${row.quantity != null ? ` · in calculation: ${fmtN(row.quantity, 4)} ${row.unit || ''}` : ''}`)}
           {rowKV('Fields', <code className="whitespace-pre-wrap text-xs">{JSON.stringify(c.fields || {}, null, 1)}</code>)}
           {row.trust && rowKV('Trust', <><TrustBadge t={row.trust} /><ul className="mt-1 list-disc pl-5 text-xs text-stone-600">{row.trust.reasons.map((x) => <li key={x}>{x}</li>)}</ul></>)}
