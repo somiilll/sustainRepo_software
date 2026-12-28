@@ -171,6 +171,7 @@ Haiku reads each distinct water or waste line one time (`extractor_core/environm
 - **Waste:** the line is always recorded as generated, with hazardous or non-hazardous type. It is also recorded as recovered or disposed only if the line says so.
 - The line shows "Record: ..." with a **Change** button. If the water record or the waste type is unknown, the system asks you.
 - Water lines, including wastewater charges, make an Environment record only. They are never Scope 3, and water factors (water supply, sewage and waste water treatment, bottled water) are not offered. Waste lines also keep their Scope 3 category 5 emission.
-- In **Edit**, a water line has a Subcategory field and the fields of that subcategory.
+- A line is also water if its HSN code starts with 2201 (ice, 22019010, is excluded). A line that names water, wastewater, effluent or sewage is checked by Haiku. Pumps, filters, chemicals and other goods stay purchases.
+- In **Edit**, you can change any main line to **Water**. A water line has a Subcategory field and the fields of that subcategory.
 - Water needs a volume (m3 is accepted; 1 m3 = 1 kL). Waste needs a weight. Without a weight, only the emission is saved.
 

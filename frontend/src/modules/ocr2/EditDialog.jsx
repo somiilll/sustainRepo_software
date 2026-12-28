@@ -108,7 +108,7 @@ export const EditDialog = ({ row, meta, jobOf, api, onClose, onSaved }) => {
   const set = (patch) => setF((s) => ({ ...s, ...patch }));
   const isSpend = cascade && method === 'spend';
   const units = fObj?.allowed_units || [];
-  const changeScope = (scope) => { set({ scope, cat: '', factor: '', dyn: {}, u: '' }); setFObj(null); setFText(''); };
+  const changeScope = (scope) => { set({ scope, cat: '', factor: '', dyn: {}, u: scope === 'water' ? base.u : '' }); setFObj(null); setFText(''); };
   const changeCat = (cat) => { const ms = cats.find((c) => c.id === cat)?.methods || ['activity']; set({ cat, method: ms.includes(f.method) ? f.method : ms[0], factor: '', dyn: {}, u: '' }); setFObj(null); setFText(''); };
   const changeMethod = (m) => { set({ method: m, factor: '', dyn: {}, u: '' }); setFObj(null); };
   const changeFactor = (id) => {
@@ -156,8 +156,8 @@ export const EditDialog = ({ row, meta, jobOf, api, onClose, onSaved }) => {
         <p className="text-sm text-stone-600">{row.extracted_item}{row.original_text && !same(row.original_text, row.extracted_item) ? ` · "${row.original_text.slice(0, 100)}"` : ''}</p>
         {err && <p className="text-sm text-rose-700" data-testid="ocr-edit-error">{err}</p>}
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Scope"><select className={inputCls} value={f.scope} onChange={(e) => changeScope(e.target.value)} disabled={f.scope === 'water'} data-testid="ocr-edit-scope">
-            {!f.scope && <option value="">Select scope</option>}{cfg.scopes.map((s) => <option key={s.code} value={s.code}>{s.label}</option>)}</select></Field>
+          <Field label="Scope"><select className={inputCls} value={f.scope} onChange={(e) => changeScope(e.target.value)} data-testid="ocr-edit-scope">
+            {!f.scope && <option value="">Select scope</option>}{cfg.scopes.map((s) => <option key={s.code} value={s.code}>{s.label}</option>)}{!linked && !cfg.scopes.some((s) => s.code === 'water') && <option value="water">Water</option>}</select></Field>
           {f.scope === 'water' && !linked && <div className="grid gap-3 sm:col-span-2 sm:grid-cols-2" data-testid="ocr-edit-water-fields"><EnvFields env={water} onChange={setWater} streamLabel="Subcategory" /></div>}
           <Field label="Reporting month"><MonthPicker className={inputCls} value={f.period} onChange={(v) => set({ period: v })} testid="ocr-edit-period" /></Field>
           <Field label="Facility" full><select className={inputCls} value={f.fac} onChange={(e) => set({ fac: e.target.value })} data-testid="ocr-edit-facility">{!f.fac && <option value="">Select facility</option>}{meta.facilities.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></Field>

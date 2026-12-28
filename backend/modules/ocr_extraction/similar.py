@@ -45,6 +45,8 @@ def rebuild_rows(engine, org: str, item: dict, decision: dict, override: Overrid
     if override:
         parent = main_row(rows)
         before = parent["ghg"]
+        if (parent.get("env") or {}).get("kind") == "water":      # the reviewer says this line is not water
+            parent.pop("env")
         apply_override(parent, item, override, remember, org)
         same = before.get("scope") == parent["ghg"]["scope"] and str(before.get("category_label") or "").lower() == parent["ghg"]["category_label"].lower()
         rows = [r for r in rows if r is parent or (same and r.get("derived"))]

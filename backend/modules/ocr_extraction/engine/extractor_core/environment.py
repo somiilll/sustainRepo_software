@@ -5,6 +5,7 @@ line says so. A fact the line does not show stays empty, and the reviewer is ask
 """
 from __future__ import annotations
 
+import re
 from concurrent.futures import ThreadPoolExecutor
 
 from . import llm
@@ -31,14 +32,18 @@ VOLUME_UNITS = {"l": "Litres", "litre": "Litres", "litres": "Litres", "ltr": "Li
                 "m³": "KiloLitres", "ml": "MegaLitres"}
 MASS_UNITS = {"kg": "kg", "kgs": "kg", "mt": "MT", "t": "MT", "ton": "MT", "tonne": "MT", "tonnes": "MT"}
 BATCH = 20
+NAMES_WATER = re.compile(r"\b(water|waste ?water|effluent|sewage)\b", re.I)
+WATER_HSN, ICE_HSN = "2201", "22019010"      # 2201: waters, packaged drinking water included; ice shares the heading
 PLACE_LABELS = {"surface": "Surface water", "ground": "Groundwater", "seawater": "Seawater / desalinated", "produced": "Produced water",
                 "third_party": "Third party", "others": "Others"}
 PARALLEL = 4
 
 SYSTEM = (
-    "You read water and waste lines for environmental reporting. kind: water (water taken in, used up, reused, or wastewater "
-    "sent out, including effluent or sewage treatment charges), waste (solid or liquid waste other than wastewater, including "
-    "scrap and used oil) or neither.\n"
+    "You read water and waste lines for environmental reporting. kind: water (the water itself that is supplied, bought, used or "
+    "reused, including packaged drinking water in jars, cans or bottles and tanker water, or wastewater sent out, including "
+    "effluent or sewage treatment charges), waste (solid or liquid waste other than wastewater, including scrap and used oil) "
+    "or neither. Goods and services that only involve water (pumps, filters, coolers, dispensers, empty bottles, treatment "
+    "chemicals, pipes, testing, repairs) are neither.\n"
     "Water - stream: withdrawal (water taken or bought), discharge (wastewater or effluent sent out), consumption (water used up "
     "and not returned) or recycled (reused on site). source: where withdrawn water came from. destination: where discharged water "
     "went (a treatment plant or sewer of another party is third_party). treatment, water_stress, tds, sent_to_other_org: only if written.\n"
@@ -63,6 +68,21 @@ def candidate(decision: dict, activity_id: str | None = None) -> str | None:
         return "water"
     category = str((decision.get("factor_match") or {}).get("category") or "")
     return "waste" if domain == "waste" or category.startswith("C5") else None
+
+
+def water_by_code(item: dict) -> bool:
+    """The HSN code says the line is water."""
+    code = re.sub(r"\D", "", str(item.get("hsn") or ""))
+    return code.startswith(WATER_HSN) and code != ICE_HSN and not re.search(r"\bice\b", _description(item), re.I)
+
+
+def _description(item: dict) -> str:
+    return f"{item.get('description') or ''} {item.get('description_en') or ''}"
+
+
+def may_be_water(item: dict) -> bool:
+    """Lines to read even when the classification took them for a purchase."""
+    return water_by_code(item) or bool(NAMES_WATER.search(_description(item)))
 
 
 def clean(values: dict) -> dict | None:
@@ -101,10 +121,12 @@ def _read_batch(texts: list[str]) -> tuple[list[dict], dict | None]:
 
 
 def read(items: list[dict], decisions: dict) -> list[dict]:
-    """Sets item['env'] on water and waste lines, reading each distinct line once; returns the usage record of each model call."""
+    """Sets item['env'] on water and waste lines, reading each distinct line once; returns the usage record of each model call.
+
+    A line classified as something else is read when it may be water, and only a water answer is kept for it."""
     todo: dict[str, list[dict]] = {}
     for it in items:
-        if candidate(decisions.get(it.get("group_key"), {})):
+        if candidate(decisions.get(it.get("group_key"), {})) or may_be_water(it):
             todo.setdefault(facts_text(it), []).append(it)
     texts = list(todo)
     with ThreadPoolExecutor(max_workers=PARALLEL) as ex:
@@ -113,7 +135,8 @@ def read(items: list[dict], decisions: dict) -> list[dict]:
         for answer in answers:
             env = checked(answer, answer["text"]) or {"kind": "neither"}
             for it in todo[answer["text"]]:
-                it["env"] = dict(env)
+                if env["kind"] == "water" or candidate(decisions.get(it.get("group_key"), {})):
+                    it["env"] = dict(env)
     return [usage for _answers, usage in results if usage]
 
 
@@ -121,14 +144,24 @@ def _water_activity(env: dict) -> str:
     return "wastewater.discharge" if env.get("stream") == "discharge" else "water.municipal"
 
 
+def water_decision(env: dict, by_person: bool = False) -> dict:
+    basis = {"source": "user", "confidence": 0.99, "reason": "Set as water by reviewer"} if by_person else {
+        "source": "environment", "confidence": None, "level": "likely", "tags": ["water_line"],
+        "reason": "Water is reported as a Water KPI, not as a Scope 3 emission"}
+    return {"activity_id": _water_activity(env), "factor_match": None, "context": {}, "alternatives": [], "question": None, **basis}
+
+
 def route_water(items: list[dict], decisions: dict) -> None:
-    """A line read as water that was classified as waste becomes a water line: water is never a Scope 3 emission."""
+    """Water is never a Scope 3 emission: a line read as water, or coded as water, becomes a water line."""
     for it in items:
-        env, decision = it.get("env"), decisions.get(it.get("group_key"), {})
-        if env and env["kind"] == "water" and candidate(decision) == "waste":
-            decisions[it["group_key"]] = {"activity_id": _water_activity(env), "factor_match": None, "confidence": None, "level": "likely",
-                                          "tags": ["water_line"], "source": "environment", "context": {}, "alternatives": [], "question": None,
-                                          "reason": "Water is reported as a Water KPI, not as a Scope 3 emission"}
+        key = it.get("group_key")
+        if key not in decisions:
+            continue
+        env = it.get("env")
+        if water_by_code(it) and (env or {}).get("kind") != "water":
+            env = it["env"] = {"kind": "water", "stream": "withdrawal", "source": "third_party"}
+        if env and env["kind"] == "water" and candidate(decisions[key]) != "water":
+            decisions[key] = water_decision(env)
 
 
 def labelled(ghg: dict, env: dict) -> dict:

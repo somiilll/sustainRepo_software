@@ -852,6 +852,8 @@ def edit_item(job_id: str, item_id: str, e: ItemEdit, user: dict = Depends(get_c
         dec = {**dec, "context": {**(dec.get("context") or {}), "use_context": e.use_context},
                "context_confidence": {**(dec.get("context_confidence") or {}), "use_context": 0.99}, "question": None, "level": "certain", "tags": ["confirmed_by_you"],
                "confidence": max(dec.get("confidence", 0), 0.95), "source": "user", "reason": "Use confirmed by reviewer"}
+    if e.environment and (item.get("env") or {}).get("kind") == "water" and environment.candidate(dec) != "water":
+        dec, changed_class = environment.water_decision(item["env"], by_person=True), True
     eng = _engine(org, facs)
     new_rows = similar.rebuild_rows(eng, org, item, dec, e.override, fac, e.remember)
     if not e.remember:

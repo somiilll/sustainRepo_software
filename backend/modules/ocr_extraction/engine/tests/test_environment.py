@@ -43,3 +43,24 @@ def test_each_distinct_line_is_read_once(monkeypatch):
     spent = environment.read(items, {"w": {"activity_id": "water.tanker"}})
     assert len(sent) == 1 and len(spent) == 1
     assert all(it["env"] == {"kind": "water", "stream": "withdrawal"} for it in items)
+
+
+def test_hsn_2201_is_water_but_ice_is_not():
+    jar = {"description": "Drinking water jar 20 Ltr", "hsn": "22011010", "group_key": "j"}
+    ice = {"description": "Ice blocks", "hsn": "22019010", "group_key": "i"}
+    decisions = {"j": {"factor_match": {"category": "C1 - Purchased Goods"}}, "i": {"factor_match": {"category": "C1 - Purchased Goods"}}}
+    environment.route_water([jar, ice], decisions)
+    assert decisions["j"]["activity_id"] == "water.municipal" and jar["env"]["stream"] == "withdrawal"
+    assert "activity_id" not in decisions["i"] and "env" not in ice
+
+
+def test_a_purchase_that_only_names_water_stays_a_purchase(monkeypatch):
+    def fake(*_a, **_kw):
+        return {"lines": [{"i": 0, "kind": "waste", "category": "plastic", "quotes": {}}]}, {"provider": "fake"}
+
+    monkeypatch.setattr(environment.llm, "call_json", fake)
+    pump = {"description": "Water pump", "group_key": "p"}
+    decisions = {"p": {"factor_match": {"category": "C2 - Capital Goods"}}}
+    environment.read([pump], decisions)
+    environment.route_water([pump], decisions)
+    assert "env" not in pump and "activity_id" not in decisions["p"]
