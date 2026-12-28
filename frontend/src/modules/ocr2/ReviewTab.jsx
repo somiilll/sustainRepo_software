@@ -8,7 +8,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../../components/ui/dialog';
 import { EnergyEditDialog } from './EnergyEditDialog';
 import { EditDialog } from './EditDialog';
-import { EnvSummary, WasteDialog } from './EnvRecord';
+import { WasteDialog } from './EnvRecord';
 import { SimilarDialog } from './SimilarDialog';
 import { Popover, PopoverContent, PopoverTrigger } from '../../components/ui/popover';
 import { EvidenceDialog, FactorDialog, WhyDialog } from './RowDialogs';
@@ -184,7 +184,6 @@ export const ReviewTab = ({ api, meta, goUpload }) => {
           {r.calc?.ef_method === 'activity' && !['scope_1', 'scope_2', 'energy'].includes(sc) && <span className="ml-1 rounded bg-indigo-100 px-1.5 py-0.5 text-[10px] text-indigo-800" title="Physical quantity multiplied by an average emission factor" data-testid={`ocr-method-tag-${r.row_id}`}>Average Data Based</span>}
           {r.calc?.ef_method === 'spend' && <span className="ml-1 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] text-amber-800" title="No physical quantity - calculated from the amount spent">Spend-based</span>}
           <div className="mt-1 text-xs text-stone-700">{(g.category_label || '').replace(/^C\d+ - /, '')}</div><div className="text-xs text-stone-500">{g.subcategory_label}</div>
-          <EnvSummary row={r} onEdit={() => setDlg({ type: r.env.kind === 'waste' ? 'waste' : 'edit', row: r })} />
         </td>
         <td className="min-w-[140px] p-2 text-sm">{r.facility?.id ? <div className="font-medium">{r.facility.name}</div> : <div className="font-medium text-amber-700">No facility</div>}
           <div className="text-xs text-stone-500">{r.reporting_period || 'No period'}{r.period?.allocation ? ` · split ${r.period.allocation.map((a) => `${a.period.slice(5)} ${Math.round(a.share * 100)}%`).join(' / ')}` : ''}</div></td>

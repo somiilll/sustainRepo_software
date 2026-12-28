@@ -1645,5 +1645,5 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 ## OCR waste: two linked lines (Dec 2026, user: NOT TESTED, "dont test")
 - `extractor_core/wastepair.py`: Waste KPI parent row (`record: waste_kpi`, id `{item}-kpi`, saves only Environment records) + Scope 3 C5 child (`companion: waste_ghg`, edited through the item edit; learning/similar use it).
 - `ocr2/EnvRecord.jsx` `WasteDialog`: the Environment > Waste forms per subcategory (`env.records`, GET `.../rows/{row}/waste-fields`). Old `PATCH .../environment` removed.
-- Water/Waste edit order: facility + month, then scope + subcategory, then fields. Water "Change" opens the same dialog as the pencil.
+- Water/Waste edit order: facility + month, then scope + subcategory, then fields. Line items show no "Record: ... Change" text (user request); edit with the pencil.
 - Already extracted jobs keep one waste row until edited or re-uploaded. `engine/tests` not run.

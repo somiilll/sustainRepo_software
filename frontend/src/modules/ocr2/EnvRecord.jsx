@@ -7,40 +7,8 @@ import { errText } from './api';
 import { Field, inputCls } from './EditDialog';
 import { MonthPicker } from './MonthPicker';
 
-const LABELS = {
-  withdrawal: 'Withdrawal', discharge: 'Discharge', consumption: 'Consumption', recycled: 'Recycled',
-  surface: 'Surface water', ground: 'Ground water', seawater: 'Seawater / desalinated', produced: 'Produced water', third_party: 'Third party', others: 'Others',
-  no_treatment: 'No treatment', with_treatment: 'With treatment', primary: 'Primary treatment', secondary: 'Secondary treatment', tertiary: 'Tertiary treatment',
-  yes: 'Yes', freshwater: 'Freshwater (≤1,000 mg/L TDS)', other_water: 'Other water (>1,000 mg/L TDS)',
-  recovered: 'recovered', disposed: 'disposed', reused: 'Re-used', recycled: 'Recycled', other_recovery: 'Other recovery',
-  incineration_with_energy: 'Incineration with energy', incineration_without_energy: 'Incineration without energy', incineration: 'Incineration',
-  landfilling: 'Landfill', other_disposal: 'Other disposal',
-};
-const HAZARDOUS = ['e_waste', 'bio_medical', 'battery', 'radioactive', 'other_hazardous'];
 const SUBCATEGORIES = ['Generated', 'Recovered / Diverted from disposal', 'Disposal', 'Spills'];
 const hasValues = (values) => Object.entries(values || {}).some(([k, v]) => !k.endsWith('_unit') && v !== '' && v != null && !(Array.isArray(v) && !v.length));
-
-const summary = (env) => {
-  if (env.kind === 'water') {
-    return env.stream ? ['Water', LABELS[env.stream], LABELS[env.destination || env.source], LABELS[env.treatment]].filter(Boolean).join(' · ') : 'Water · type needed';
-  }
-  const hazard = env.category && (HAZARDOUS.includes(env.category) ? 'Hazardous' : 'Non-hazardous');
-  if (env.records) return ['Waste', Object.keys(env.records).join(', '), hazard].filter(Boolean).join(' · ');
-  if (!env.category) return 'Waste · type needed';
-  const outcome = env.outcome === 'generated_only' ? 'Generated' : `Generated and ${LABELS[env.outcome]}`;
-  return ['Waste', outcome, LABELS[env.recovery || env.disposal], hazard].filter(Boolean).join(' · ');
-};
-
-export const EnvSummary = ({ row, onEdit }) => {
-  const env = row.env;
-  if (!env || env.kind === 'neither' || row.derived) return null;
-  return (
-    <div className="mt-1 text-xs text-sky-800" data-testid={`ocr-env-${row.row_id}`}>
-      Record: {summary(env)}
-      {!row.review?.saved && <button type="button" className="ml-1 font-semibold underline" onClick={onEdit} data-testid={`ocr-env-edit-${row.row_id}`}>Change</button>}
-    </div>
-  );
-};
 
 /** The waste forms of Environment > Waste, one per subcategory, filled from the line. */
 const useWasteForms = (api, job, rowId) => {
