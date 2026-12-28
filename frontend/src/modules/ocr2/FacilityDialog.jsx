@@ -34,7 +34,7 @@ const Estimate = ({ e }) => {
   const short = e.credits > e.credits_remaining;
   return (
     <div className={`rounded-lg border p-3 text-sm ${short ? 'border-amber-300 bg-amber-50 text-amber-800' : 'border-stone-200 bg-stone-50 text-stone-700'}`} data-testid="ocr-upload-estimate">
-      About <b>{e.lines.toLocaleString()}</b> spreadsheet lines, {e.items.toLocaleString()} different items: up to about <b>{duration(e.seconds)}</b> and <b>{e.credits.toLocaleString()} credits</b> (you have {Math.floor(e.credits_remaining).toLocaleString()}).
+      Approx ETA: <b>{duration(e.seconds)}</b>
       {short && <div>Credits may run out. The job then stops; add credits and press Retry - finished items are not charged again.</div>}
     </div>
   );
