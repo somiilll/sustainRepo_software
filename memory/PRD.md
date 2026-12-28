@@ -1611,3 +1611,6 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 - similar.py + SimilarDialog.jsx: after edit/answer, offer to apply to open lines of the same product (GET/POST /jobs/{id}/items/{item_id}/similar).
 - Confirmed answers are remembered per product across uploads (per organisation); a person's answer outranks a remembered AI one.
 - 210 engine tests pass; real-AI run on temp org. Accuracy NOT measured: no labelled test set yet (user/ESG expert needed).
+
+## OCR: approvals teach the system (Dec 2026, user: single and bulk alike)
+- learning.py: approving main rows stores factor/activity per wording (+vendor) and per product key, source user. Disagreeing approvals -> "mixed" (not reused). Typed corrections (Edit/answer) are never overridden by approvals; unticked "Remember" is respected.

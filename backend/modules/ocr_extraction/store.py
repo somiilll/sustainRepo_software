@@ -102,10 +102,6 @@ class MongoMemory:
         return DB.ocr_ext_decisions.update_one({"organization_id": org, "key": key}, {"$set": {"activity_id": activity_id, "context": context or {},
                                                "source": "user", "updated": time.time()}}).matched_count > 0
 
-    def confirm(self, org, key, activity_id):
-        return DB.ocr_ext_decisions.update_one({"organization_id": org, "key": key, "source": "auto", "activity_id": activity_id},
-                                               {"$set": {"source": "user"}}).matched_count > 0
-
     def share_with_all_vendors(self, org, key):
         if not key.startswith("x:"):
             return None

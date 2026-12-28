@@ -34,7 +34,7 @@ from extractor_core.config import load  # noqa: E402
 from extractor_core.decider.factors import FactorIndex, slim  # noqa: E402
 from extractor_core import energyrow  # noqa: E402
 from extractor_core.export import approval_blockers, optional_unresolved, with_linked  # noqa: E402
-from extractor_core.group import memory_keys  # noqa: E402
+from extractor_core.learning import learn_from_approvals  # noqa: E402
 from extractor_core.normalise import DOC_EXT, SHEET_EXT  # noqa: E402
 from extractor_core import rowstate  # noqa: E402
 from extractor_core.pipeline import Engine, JobCancelled  # noqa: E402
@@ -834,6 +834,9 @@ def edit_item(job_id: str, item_id: str, e: ItemEdit, user: dict = Depends(get_c
                "confidence": max(dec.get("confidence", 0), 0.95), "source": "user", "reason": "Use confirmed by reviewer"}
     eng = _engine(org, facs)
     new_rows = similar.rebuild_rows(eng, org, item, dec, e.override, fac, e.remember)
+    if not e.remember:
+        for r in new_rows:
+            r["review"]["no_learn"] = True
     remember = e.remember and changed_class and (dec.get("activity_id") or dec.get("factor_match"))
     learned = dec if remember else {"factor_match": {"id": e.override.factor_id}} if e.override and e.remember else None
     if learned:
@@ -948,12 +951,12 @@ def _apply_review(org: str, job_id: str, a: ReviewAction, user: dict):
                 AUDIT.record(org, job_id, a.state, who, item_id=r["item_id"], row_id=r["row_id"], label=r.get("extracted_item"),
                              changes={"review_state": [before, r["review"]["state"]]})
                 if a.state == "approved":
-                    it = next((i for i in job["items"] if i["item_id"] == r["item_id"]), None)
-                    if it and r.get("activity_id") and not (r.get("review") or {}).get("override"):
-                        MEMORY.confirm(org, memory_keys(it)[0], r["activity_id"])
                     if (r.get("quantity") or 0) > 0 and r.get("reporting_period"):
                         MEMORY.add_history(org, plausibility.history_key(r), r["reporting_period"], r["quantity"], r.get("unit"), job_id, r["row_id"])
     _save_job(org, job)
+    if a.state == "approved":
+        items = {i["item_id"]: i for i in job["items"]}
+        learn_from_approvals(MEMORY, org, [(r, items[r["item_id"]]) for r in job["rows"] if r["row_id"] in ids and not r.get("derived") and r["item_id"] in items])
     return job, ids, {"updated": n, "blocked": blocked, "locked": locked, "not_added": not_added}
 
 
