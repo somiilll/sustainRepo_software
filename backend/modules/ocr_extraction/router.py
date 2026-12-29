@@ -664,6 +664,7 @@ def _select_lines(org: str, f: ReviewFilter) -> dict:
                 _move_to_row_store(org, job["job_id"])
             except HTTPException:
                 continue                        # an extraction without a saved result has no lines to show
+        ROWS.add_missing_sheets(org, job["job_id"])
         indexes.append((job["job_id"], ROWS.index(org, job["job_id"])))
     return review_page.select(indexes, f.status, f.scope, f.q, f.files)
 

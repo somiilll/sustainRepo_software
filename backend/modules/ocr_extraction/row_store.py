@@ -51,11 +51,12 @@ def match_of(row: dict) -> str | None:
 def index_of(row: dict) -> dict:
     """The row's list values, shaped like a row so that the same counting rules work on either."""
     review, ghg = row.get("review") or {}, row.get("ghg") or {}
-    search = [row.get("extracted_item"), row.get("original_text"), row.get("vendor"), row.get("file"), row.get("activity_label"),
+    sheet = (row.get("source") or {}).get("sheet") or ""
+    search = [row.get("extracted_item"), row.get("original_text"), row.get("vendor"), row.get("file"), sheet, row.get("activity_label"),
               ghg.get("subcategory_label"), ghg.get("category_label")]
     state = {k: v for k, v in (("state", review.get("state")),) if v is not None}
     return {"row_id": row["row_id"], "item_id": row["item_id"], "parent_id": row.get("parent_id"), "derived": bool(row.get("derived")),
-            "companion": row.get("companion"), "file": row.get("file"), "review_status": row.get("review_status"), "shown": row.get("shown"),
+            "companion": row.get("companion"), "file": row.get("file"), "sheet": sheet, "review_status": row.get("review_status"), "shown": row.get("shown"),
             "review": {**state, "saved": bool(review.get("saved")), "save_error": bool(review.get("save_error"))},
             "calc": {"formula_id": (row.get("calc") or {}).get("formula_id")}, "facility": {"id": (row.get("facility") or {}).get("id")},
             "ghg": {"scope": ghg.get("scope")}, "modules": row.get("modules", []), "match": match_of(row),
@@ -123,6 +124,12 @@ class RowStore:
         """Fill the product key of rows indexed before it existed."""
         for d in list(self.rows.find(_live(org, job_id, **{"index.match": {"$exists": False}}), {"_id": 0, "row_id": 1, "data": 1})):
             self.rows.update_one({"organization_id": org, "job_id": job_id, "row_id": d["row_id"]}, {"$set": {"index.match": match_of(_unpack(d["data"]))}})
+
+    def add_missing_sheets(self, org: str, job_id: str) -> None:
+        """Re-index rows saved before the sheet name could be searched."""
+        for d in list(self.rows.find(_live(org, job_id, **{"index.sheet": {"$exists": False}}), {"_id": 0, "row_id": 1, "data": 1, "review": 1})):
+            row = {**_unpack(d["data"]), "review": json.loads(d["review"])}
+            self.rows.update_one({"organization_id": org, "job_id": job_id, "row_id": d["row_id"]}, {"$set": {"index": index_of(row)}})
 
     def index(self, org: str, job_id: str) -> list[dict]:
         found = self.rows.find(_live(org, job_id), {"_id": 0, "index": 1, "order": 1})

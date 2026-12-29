@@ -1,5 +1,5 @@
 import { createPortal } from 'react-dom';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Check, ChevronDown, CornerDownRight, Trash2, DatabaseZap, FileSearch, Info, Loader2, Pencil, Search, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '../../components/ui/button';
@@ -10,6 +10,7 @@ import { EnergyEditDialog } from './EnergyEditDialog';
 import { EditDialog } from './EditDialog';
 import { WasteDialog } from './EnvRecord';
 import { DischargeBanner } from './DischargeBanner';
+import { Pager } from './Pager';
 import { SimilarDialog } from './SimilarDialog';
 import { Popover, PopoverContent, PopoverTrigger } from '../../components/ui/popover';
 import { EvidenceDialog, FactorDialog, WhyDialog } from './RowDialogs';
@@ -58,6 +59,8 @@ export const ReviewTab = ({ api, meta, goUpload }) => {
   const [sel, setSel] = useState(new Set());
   const [filesSel, setFilesSel] = useState(new Set());      // "job_id:file name"
   const [dlg, setDlg] = useState(null);
+  const listTop = useRef(null);
+  const jumped = useRef(false);      // set by the pager, so only a page change scrolls
   const [saving, setSaving] = useState(false);
   const [saveRes, setSaveRes] = useState(null);
   const [confirm, setConfirm] = useState(null);
@@ -78,6 +81,9 @@ export const ReviewTab = ({ api, meta, goUpload }) => {
   const busy = !!bulk?.running;
   const isPending = (r) => busy && (bulk.pending.has(r.row_id) || bulk.pending.has(r.parent_id));
   useEffect(() => { if (bulk && !bulk.running) reload().catch((e) => toast.error(errText(e))); }, [busy]);
+  useEffect(() => {      // a page change starts at the top of the list, once the new page is shown
+    if (jumped.current) { jumped.current = false; listTop.current?.scrollIntoView({ block: 'start' }); }
+  }, [data?.page]);
   const [similarOffer, setSimilarOffer] = useState(null);
   const offerSimilar = async (r) => {
     try {
@@ -142,6 +148,7 @@ export const ReviewTab = ({ api, meta, goUpload }) => {
   const good = (counts.ready || 0) + (counts.approved || 0);
   const noFac = data.no_facility;
   const pages = data.pages;
+  const goToPage = (n) => { jumped.current = true; setPage(n); };
   const current = data.page;
   const slice = parents;
 
@@ -237,7 +244,7 @@ export const ReviewTab = ({ api, meta, goUpload }) => {
         <div className="text-right"><div className="text-xs font-semibold uppercase tracking-wide text-stone-500">Credits used</div><div className="text-2xl font-semibold">{fmtCr(credits)}</div></div>
       </div>
       {noFac > 0 && <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm"><b>{noFac} record{noFac > 1 ? 's have' : ' has'} no facility.</b> Use Edit to assign one, or choose facilities before the next extraction.</div>}
-      <div className="rounded-xl border border-stone-200 bg-white shadow-sm">
+      <div ref={listTop} className="scroll-mt-20 rounded-xl border border-stone-200 bg-white shadow-sm">
         <div className="flex flex-wrap items-center gap-2 border-b p-3">
           {TABS.filter((k) => k !== 'unreadable' || counts[k] > 0).map((k) => <button key={k} type="button" className={`rounded-full border px-3 py-1 text-sm ${filter === k ? 'border-emerald-600 bg-emerald-50 font-semibold text-emerald-900' : 'border-stone-200 text-stone-600'}`} onClick={() => { setFilter(k); setPage(0); setSel(new Set()); }} data-testid={`ocr-tab-${k}`}>{k === 'all' ? 'All' : STATUS_LABEL[k]} <span className="text-xs text-stone-500">{counts[k] || 0}</span></button>)}
           <div className="relative ml-auto"><Search className="absolute left-2 top-2.5 h-4 w-4 text-stone-400" /><input className="w-64 rounded-md border border-stone-300 py-1.5 pl-8 pr-2 text-sm" placeholder="Search item, vendor, category..." value={q} onChange={(e) => { setQ(e.target.value); setPage(0); setSel(new Set()); }} data-testid="ocr-search" /></div>
@@ -248,8 +255,8 @@ export const ReviewTab = ({ api, meta, goUpload }) => {
           <th className="p-2"><input type="checkbox" aria-label="Select page" checked={slice.length > 0 && slice.every((r) => sel.has(r.row_id))} onChange={(e) => setSel((s) => { const n = new Set(s); slice.forEach((r) => (e.target.checked ? n.add(r.row_id) : n.delete(r.row_id))); return n; })} data-testid="ocr-select-all" /></th>
           <th className="p-2">Line item</th><th className="p-2">Quantity</th><th className="p-2">Classification</th><th className="p-2">Facility · period</th><th className="p-2">Confidence · status</th><th className="p-2" /></tr></thead>
           <tbody>{slice.length ? slice.map((r) => <React.Fragment key={r.row_id}>{rowEl(r)}{(kids[r.row_id] || []).map((k) => rowEl(k, true))}</React.Fragment>) : <tr><td colSpan={8} className="p-8 text-center text-stone-500" data-testid="ocr-no-rows">No records match</td></tr>}</tbody></table></div>
-        <div className="flex items-center justify-between border-t p-3 text-sm text-stone-600"><span>{data.total} line{data.total === 1 ? '' : 's'} (+ linked rows) · page {current + 1} of {pages}</span>
-          <span className="flex gap-2"><Button size="sm" variant="outline" disabled={current === 0} onClick={() => setPage(current - 1)} data-testid="ocr-page-prev">Previous</Button><Button size="sm" variant="outline" disabled={current >= pages - 1} onClick={() => setPage(current + 1)} data-testid="ocr-page-next">Next</Button></span></div>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t p-3 text-sm text-stone-600"><span>{data.total} line{data.total === 1 ? '' : 's'} (+ linked rows) · page {current + 1} of {pages}</span>
+          <Pager current={current} pages={pages} onPage={goToPage} /></div>
       </div>
       {confirm && (
         <AlertDialog open onOpenChange={(o) => !o && setConfirm(null)}>

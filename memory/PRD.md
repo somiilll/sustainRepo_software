@@ -1689,3 +1689,7 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 - Limits: Jev 24, Claude 24, classifier 32 calls at once; 20,000 unclear rows per sheet.
 - Checked: one small end-to-end job on a throwaway org passed. Not load tested, not checked in the browser.
 
+## OCR review navigation (Dec 2026)
+- `ocr2/Pager.jsx` (first/last/numbered pages), list scrolls to top on page change, search includes sheet names (`index.sheet`, `RowStore.add_missing_sheets`). Checked by screenshot.
+- Known gaps explained to user, not fixed: month-wise sheets with a section row above data fail header detection (CL04_Energy_Monthly); stale "usual value" warnings on old jobs; "5 LPG cylinders 19 kg each" with no qty column stays empty; count in description ignored when a qty column exists; downstream electricity asks because Haiku picks "none".
+
