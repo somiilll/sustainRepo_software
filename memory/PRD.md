@@ -1697,3 +1697,4 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 - Water source comes only from the words on the line/supplier or a person's choice, never from the category model; otherwise "Choose source" on the line (status Check). Existing extractions need a re-upload.
 - Known gaps explained to user, not fixed: month-wise sheets with a section row above data fail header detection (CL04_Energy_Monthly); stale "usual value" warnings on old jobs; "5 LPG cylinders 19 kg each" with no qty column stays empty; count in description ignored when a qty column exists; downstream electricity asks because Haiku picks "none".
 
+- Upload tab: 24px gap above the live extraction card (flex gap); Cancel / View lines buttons aligned with light backgrounds.

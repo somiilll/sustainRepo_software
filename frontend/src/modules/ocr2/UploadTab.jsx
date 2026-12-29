@@ -71,8 +71,10 @@ const LiveCard = ({ j, api, onCancel }) => {
           <div className="rounded-lg bg-stone-50 p-2">Credits used<div className="text-base font-semibold text-stone-900">{fmtCr(p.credits ?? 0)}</div></div>
         </div>
       )}
-      <Button variant="ghost" size="sm" className="mt-3" disabled={j.cancelling} onClick={() => onCancel(j.job_id)} data-testid={`ocr-cancel-${j.job_id}`}><X className="mr-1 h-4 w-4" />{j.cancelling ? 'Cancelling...' : 'Cancel'}</Button>
-      {!queued && <Button variant="ghost" size="sm" className="ml-2 mt-3" onClick={() => setShowLines((v) => !v)} data-testid={`ocr-partial-toggle-${j.job_id}`}>{showLines ? 'Hide lines' : 'View lines so far'}</Button>}
+      <div className="mt-4 flex items-center gap-2">
+        <Button variant="ghost" size="sm" className="bg-stone-100 text-stone-700 hover:bg-stone-200" disabled={j.cancelling} onClick={() => onCancel(j.job_id)} data-testid={`ocr-cancel-${j.job_id}`}><X className="mr-1 h-4 w-4" />{j.cancelling ? 'Cancelling...' : 'Cancel'}</Button>
+        {!queued && <Button variant="ghost" size="sm" className="bg-emerald-50 text-emerald-800 hover:bg-emerald-100 hover:text-emerald-900" onClick={() => setShowLines((v) => !v)} data-testid={`ocr-partial-toggle-${j.job_id}`}>{showLines ? 'Hide lines' : 'View lines so far'}</Button>}
+      </div>
       {showLines && !queued && <PartialLines api={api} jobId={j.job_id} />}
     </div>
   );
@@ -239,7 +241,7 @@ export const UploadTab = ({ api, usage, refreshUsage, onOpenJob }) => {
   const act = async (fn, msg) => { try { await fn(); toast.success(msg); } catch (e) { toast.error(errText(e)); } loadJobs(); };
 
   return (
-    <div className="space-y-6" data-testid="ocr-upload-tab">
+    <div className="flex flex-col gap-6" data-testid="ocr-upload-tab">
       <div className="grid gap-6 lg:grid-cols-[1.45fr_1fr] lg:items-stretch">
         <div className="flex flex-col gap-4">
           <div
