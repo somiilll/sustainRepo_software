@@ -1654,6 +1654,12 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 - Jobs extracted earlier: saving moves their unsaved waste GHG row to Rejected. Factor classification still runs in the background (it decides that a line is waste).
 - Limitation: a Waste KPI line opens only the Waste form, so a wrongly detected waste line cannot be reclassified to GHG in the UI.
 
+## OCR: waste and water rules (Dec 2026, user)
+- A waste line records ONE subcategory: Generated, Recovered or Disposal (no automatic Generated).
+- Recovered only when the company itself recycles/reuses; sent or sold to a third party = Disposal (user rule; note GRI 306-4 counts offsite third-party recycling as recovery).
+- Tanker vs municipal model disagreement no longer asks for input (both third-party water).
+- Review tab has a File filter (`ReviewFilter.file`).
+
 ## OCR: large files and speed (Dec 2026)
 - One request per file: `POST /api/ocr-invoice/uploads`, then `POST /jobs` with `uploads` (ids). Unused uploads removed after a day.
 - Jobs run in a separate process (`ocr_extraction/worker.py`, started by the web app); progress is kept in `ocr_ext_queue.progress`.

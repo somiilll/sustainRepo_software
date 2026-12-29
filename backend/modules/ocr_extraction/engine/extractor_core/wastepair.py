@@ -9,7 +9,7 @@ from .validate import finish, row_checks
 KPI = "waste_kpi"
 GHG = "waste_ghg"
 WITH_EMISSION = False      # for now waste is saved only as a KPI (user request)
-OUTCOMES = {"recovered": "Generated and recovered", "disposed": "Generated and disposed"}
+OUTCOMES = {"recovered": "Recovered", "disposed": "Disposed"}
 
 
 def teaches(row: dict) -> bool:

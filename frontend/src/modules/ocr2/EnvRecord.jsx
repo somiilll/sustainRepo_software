@@ -8,6 +8,7 @@ import { Field, inputCls } from './EditDialog';
 import { MonthPicker } from './MonthPicker';
 
 const SUBCATEGORIES = ['Generated', 'Recovered / Diverted from disposal', 'Disposal', 'Spills'];
+const OF_OUTCOME = { recovered: SUBCATEGORIES[1], disposed: SUBCATEGORIES[2] };
 const hasValues = (values) => Object.entries(values || {}).some(([k, v]) => !k.endsWith('_unit') && v !== '' && v != null && !(Array.isArray(v) && !v.length));
 
 /** The waste forms of Environment > Waste, one per subcategory, filled from the line. */
@@ -30,7 +31,7 @@ export const WasteDialog = ({ row, meta, jobOf, api, onClose, onSaved }) => {
   const [busy, setBusy] = useState(false);
   const names = SUBCATEGORIES.filter((n) => categories.some((c) => c.subcategory === n));
   const filled = names.filter((n) => hasValues(records?.[n]));
-  const name = chosen || filled[0] || names[0] || '';
+  const name = chosen || filled[0] || OF_OUTCOME[row.env?.outcome] || names[0] || '';
   const category = categories.find((c) => c.subcategory === name);
 
   const save = async () => {

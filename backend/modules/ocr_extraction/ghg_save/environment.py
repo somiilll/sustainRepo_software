@@ -132,9 +132,8 @@ def total_litres(env: dict) -> float | None:
 
 
 def planned(env: dict) -> list[str]:
-    """The waste subcategories the line's own words point to."""
-    extra = {"recovered": [RECOVERED], "disposed": ["Disposal"]}.get(env.get("outcome"), [])
-    return ["Generated", *extra]
+    """The one waste subcategory the line records: a recycling or disposal line is not counted as generated again."""
+    return [{"recovered": RECOVERED, "disposed": "Disposal"}.get(env.get("outcome"), "Generated")]
 
 
 def prefill_waste(env: dict, quantity: float | None, unit: str | None) -> dict:
@@ -212,12 +211,8 @@ def _streams(env: dict) -> list[tuple[str, str, list[str]]]:
         keys = {"withdrawal": _withdrawal, "discharge": _discharge, "consumption": _consumption,
                 "recycled": lambda _e: ["total_quantity_of_water_recycled"]}[stream](env)
         return [("Water", stream.capitalize(), keys)]
-    out = [("Waste", "Generated", _waste(env, "generated"))]
-    if env.get("outcome") == "recovered":
-        out.append(("Waste", RECOVERED, _waste(env, "recovered")))
-    elif env.get("outcome") == "disposed":
-        out.append(("Waste", "Disposal", _waste(env, "disposed")))
-    return out
+    subcategory = planned(env)[0]
+    return [("Waste", subcategory, _waste(env, VERBS[subcategory]))]
 
 
 def _measure(rec: dict) -> tuple[float | None, str | None]:

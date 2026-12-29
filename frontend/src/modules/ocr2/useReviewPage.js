@@ -20,13 +20,13 @@ const useDebounced = (value, ms) => {
   return out;
 };
 
-export const useReviewPage = (api, { jobsSel, status, scope, q, page }) => {
+export const useReviewPage = (api, { jobsSel, file, status, scope, q, page }) => {
   const [jobList, setJobList] = useState(null);
   const [data, setData] = useState(null);
   const latest = useRef(0);
   const search = useDebounced(q, 300);
 
-  const filterBody = useCallback((over = {}) => ({ job_ids: [...jobsSel], status, scope, q: search, page, per: PER, ...over }), [jobsSel, status, scope, search, page]);
+  const filterBody = useCallback((over = {}) => ({ job_ids: [...jobsSel], file, status, scope, q: search, page, per: PER, ...over }), [jobsSel, file, status, scope, search, page]);
 
   const reload = useCallback(async () => {
     const seq = (latest.current += 1);

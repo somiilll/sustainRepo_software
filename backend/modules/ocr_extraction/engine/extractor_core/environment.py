@@ -37,6 +37,7 @@ WATER_HSN, ICE_HSN = "2201", "22019010"      # 2201: waters, packaged drinking w
 PLACE_LABELS = {"surface": "Surface water", "ground": "Groundwater", "seawater": "Seawater / desalinated", "produced": "Produced water",
                 "third_party": "Third party", "others": "Others"}
 PARALLEL = 8
+TANKER_OR_SUPPLY = {"water.municipal", "water.tanker"}      # both are third-party water: the same record
 
 SYSTEM = (
     "You read water and waste lines for environmental reporting. kind: water (the water itself that is supplied, bought, used or "
@@ -48,9 +49,11 @@ SYSTEM = (
     "and not returned) or recycled (reused on site). source: where withdrawn water came from. destination: where discharged water "
     "went (a treatment plant or sewer of another party is third_party). treatment, water_stress, tds, sent_to_other_org: only if written.\n"
     "Waste - category: the waste type, judged from the material (used oil, chemical sludge or solvent: other_hazardous; metal, "
-    "paper, wood or food scrap: other_non_hazardous). outcome: recovered or disposed only if the line says what happens to the "
-    "waste (sent for recycling, sold to a recycler, landfill, incineration); otherwise generated_only. recovery or disposal: the "
-    "method. location: onsite or offsite only if written.\n"
+    "paper, wood or food scrap: other_non_hazardous). outcome: recovered only when the reporting company itself recycles, reuses "
+    "or recovers the waste (in-house, its own plant, reused on its site). disposed when the line says the waste is disposed of, or "
+    "is handed, sold or sent to another party (recycler, vendor, TSDF, cement plant), even for recycling or co-processing. "
+    "generated_only when the line does not say what happens to it. recovery or disposal: the method (other_disposal when another "
+    "party recycles or recovers it). location: onsite or offsite only if written.\n"
     "Use unknown whenever the line does not show a value. Never guess. In quotes, copy the words of the line that state each of "
     "treatment, water_stress, tds, sent_to_other_org, outcome and location.")
 
@@ -158,6 +161,12 @@ def water_decision(env: dict, by_person: bool = False) -> dict:
     return {"activity_id": _water_activity(env), "factor_match": None, "context": {}, "alternatives": [], "question": None, **basis}
 
 
+def _same_record(decision: dict) -> bool:
+    """The two models only differ between tanker and municipal water, which is recorded the same way."""
+    picks = {decision.get("activity_id"), *(a.get("activity_id") for a in decision.get("alternatives", [])[:1])}
+    return "please check" in (decision.get("reason") or "") and picks <= TANKER_OR_SUPPLY
+
+
 def route_water(items: list[dict], decisions: dict) -> None:
     """Water is never a Scope 3 emission: a line read as water, or coded as water, becomes a water line."""
     for it in items:
@@ -169,6 +178,9 @@ def route_water(items: list[dict], decisions: dict) -> None:
             env = it["env"] = {"kind": "water", "stream": "withdrawal", "source": "third_party"}
         if env and env["kind"] == "water" and candidate(decisions[key]) != "water":
             decisions[key] = water_decision(env)
+        elif env and env["kind"] == "water" and _same_record(decisions[key]):
+            decisions[key] = {**decisions[key], "level": "likely", "tags": ["water_line"], "question": None, "alternatives": [],
+                              "reason": "Tanker and municipal water are both third-party water"}
 
 
 def labelled(ghg: dict, env: dict) -> dict:

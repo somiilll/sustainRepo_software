@@ -53,6 +53,7 @@ export const ReviewTab = ({ api, meta, goUpload }) => {
   const [page, setPage] = useState(0);
   const [sel, setSel] = useState(new Set());
   const [jobsSel, setJobsSel] = useState(new Set());
+  const [file, setFile] = useState('');
   const [dlg, setDlg] = useState(null);
   const [saving, setSaving] = useState(false);
   const [saveRes, setSaveRes] = useState(null);
@@ -62,7 +63,7 @@ export const ReviewTab = ({ api, meta, goUpload }) => {
   const jobOf = useCallback((r) => r._job, []);
   const actLabel = useCallback((id) => meta.activities.find((a) => a.id === id)?.label || id, [meta]);
   const actOf = useCallback((id) => meta.activities.find((a) => a.id === id), [meta]);
-  const { jobList, data, reload, matchingIds } = useReviewPage(api, { jobsSel, status: filter, scope, q, page });
+  const { jobList, data, reload, matchingIds } = useReviewPage(api, { jobsSel, file, status: filter, scope, q, page });
   const rows = data?.rows || [];
   const energy = data?.energy || {};
   const counts = data?.counts || {};
@@ -129,6 +130,9 @@ export const ReviewTab = ({ api, meta, goUpload }) => {
 
   const selJobs = jobList.filter((j) => !jobsSel.size || jobsSel.has(j.job_id));
   const credits = selJobs.reduce((a, j) => a + (j.credits || 0), 0);
+  const files = [...new Set(selJobs.flatMap((j) => j.names))];
+  const pickFile = (name) => { setFile(name); setPage(0); setSel(new Set()); };
+  const fileChip = (name) => `max-w-[320px] truncate rounded-full border px-3 py-1 text-xs ${file === name ? 'border-emerald-600 bg-emerald-50 font-semibold' : 'border-stone-300'}`;
   const unsaved = data.unsaved;
   const retryJobs = data.retry_jobs;
   const good = (counts.ready || 0) + (counts.approved || 0);
@@ -216,9 +220,12 @@ export const ReviewTab = ({ api, meta, goUpload }) => {
         document.getElementById('ocr-tabs-actions'))}
       {(
         <div className="rounded-xl border border-stone-200 bg-white p-3"><div className="mb-2 text-xs font-semibold uppercase tracking-wide text-stone-500">Show lines from</div>
-          <div className="flex flex-wrap gap-2"><button type="button" className={`rounded-full border px-3 py-1 text-xs ${jobsSel.size ? 'border-stone-300' : 'border-emerald-600 bg-emerald-50 font-semibold'}`} onClick={() => { setJobsSel(new Set()); setPage(0); }} data-testid="ocr-jobs-all">All extractions</button>
+          <div className="flex flex-wrap gap-2"><button type="button" className={`rounded-full border px-3 py-1 text-xs ${jobsSel.size ? 'border-stone-300' : 'border-emerald-600 bg-emerald-50 font-semibold'}`} onClick={() => { setJobsSel(new Set()); pickFile(''); }} data-testid="ocr-jobs-all">All extractions</button>
             {jobList.map((j) => <button key={j.job_id} type="button" className={`max-w-[260px] truncate rounded-full border px-3 py-1 text-xs ${jobsSel.has(j.job_id) ? 'border-emerald-600 bg-emerald-50 font-semibold' : 'border-stone-300'}`} title={j.names.join(', ')}
-              onClick={() => { setJobsSel((s) => { const n = new Set(s); if (n.has(j.job_id)) n.delete(j.job_id); else n.add(j.job_id); return n; }); setPage(0); setSel(new Set()); }} data-testid={`ocr-jobs-${j.job_id}`}>{j.names[0]}{j.names.length > 1 ? ` +${j.names.length - 1}` : ''}</button>)}</div></div>
+              onClick={() => { setJobsSel((s) => { const n = new Set(s); if (n.has(j.job_id)) n.delete(j.job_id); else n.add(j.job_id); return n; }); pickFile(''); }} data-testid={`ocr-jobs-${j.job_id}`}>{j.names[0]}{j.names.length > 1 ? ` +${j.names.length - 1}` : ''}</button>)}</div>
+          {files.length > 1 && <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-stone-100 pt-2" data-testid="ocr-file-filter"><span className="text-xs font-semibold uppercase tracking-wide text-stone-500">File</span>
+            <button type="button" className={fileChip('')} onClick={() => pickFile('')} data-testid="ocr-file-all">All files</button>
+            {files.map((name, i) => <button key={name} type="button" className={fileChip(name)} title={name} onClick={() => pickFile(name)} data-testid={`ocr-file-${i}`}>{name}</button>)}</div>}</div>
       )}
       <div className="grid gap-5 rounded-xl border border-stone-200 bg-white p-4 shadow-sm md:grid-cols-[auto_1.4fr_1fr_auto]" data-testid="ocr-summary">
         <div className="flex items-center gap-3"><Ring pct={counts.all ? good / counts.all : 0} /><div><b>{good} of {counts.all} ready</b><div className="text-xs text-stone-500">approved or ready to approve</div></div></div>
