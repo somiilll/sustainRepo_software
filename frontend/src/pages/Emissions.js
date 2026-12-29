@@ -53,7 +53,7 @@ import {
 } from '../modules/ghg/emissions/shared/utils/unitHelpers';
 import EmissionHistoryDialog from './emissions/components/EmissionHistoryDialog';
 import EmissionDataGrid from './emissions/components/EmissionDataGrid';
-import { EmissionUnitSwitch, useEmissionUnit } from './emissions/components/EmissionUnitSwitch';
+import { EmissionUnitSwitch } from './emissions/components/EmissionUnitSwitch';
 import {
   filterSupplierVisibleScopes,
   filterSupplierVisibleCategories,
@@ -245,7 +245,7 @@ export default function Emissions({ organizationGhgOverrides = null }) {
   const [scope3EFData, setScope3EFData] = useState([]);
   const emissionDataGridRef = useRef(null);
   const [hasCustomizedColumnWidths, setHasCustomizedColumnWidths] = useState(false);
-  const [emissionUnit, setEmissionUnit] = useEmissionUnit();
+  const [emissionUnit, setEmissionUnit] = useState('t');
   const scope3Method = editDraft.scope3Method;
   
   const spendCurrencyConversionMethod = editDraft.spendCurrencyConversionMethod;

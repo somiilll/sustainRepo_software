@@ -1,20 +1,9 @@
-import React, { useState } from 'react';
+import React from 'react';
 
 // Records are stored in tCO2e; the ledger only converts what it shows.
 export const EMISSION_UNITS = {
   t: { label: 'tCO₂e', factor: 1 },
   kg: { label: 'kgCO₂e', factor: 1000 },
-};
-
-const STORAGE_KEY = 'emission-log-unit';
-
-export const useEmissionUnit = () => {
-  const [unit, setUnit] = useState(() => (localStorage.getItem(STORAGE_KEY) === 'kg' ? 'kg' : 't'));
-  const choose = (next) => {
-    localStorage.setItem(STORAGE_KEY, next);
-    setUnit(next);
-  };
-  return [unit, choose];
 };
 
 export const EmissionUnitSwitch = ({ unit, onChange }) => (
