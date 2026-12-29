@@ -24,7 +24,7 @@ def _linked_todo(parent: dict, kids: list[dict]) -> bool:
         and not (k.get("calc") or {}).get("formula_id") for k in kids)
 
 
-def select(jobs: list[tuple[str, list[dict]]], status: str = "pending", scope: str = "all", text: str = "", file: str = "") -> dict:
+def select(jobs: list[tuple[str, list[dict]]], status: str = "pending", scope: str = "all", text: str = "", files: list[str] | None = None) -> dict:
     """`jobs` is [(job_id, row index)] in display order. `matches` holds the main lines that pass the filters."""
     counts = {key: 0 for key in ("all", "pending", *STATUSES)}
     scopes: dict[str, int] = {}
@@ -41,7 +41,7 @@ def select(jobs: list[tuple[str, list[dict]]], status: str = "pending", scope: s
                 if job_id not in retry_jobs:
                     retry_jobs.append(job_id)
         for row in rows:
-            if row["derived"] or (file and row.get("file") != file):
+            if row["derived"] or (files and f"{job_id}:{row.get('file')}" not in files):
                 continue
             state, row_scope = status_of(row), scope_of(row)
             todo = state in PENDING or _linked_todo(row, kids.get(row["row_id"], []))

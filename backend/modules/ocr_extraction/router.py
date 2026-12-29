@@ -647,7 +647,7 @@ class ReviewFilter(BaseModel):
     status: str = "pending"
     scope: str = "all"
     q: str = ""
-    file: str = ""      # one uploaded file of the chosen extractions
+    files: list[str] = []      # chosen uploaded files as "job_id:file name"; empty means all
     page: int = Field(0, ge=0)
     per: int = Field(50, ge=1, le=200)
 
@@ -663,7 +663,7 @@ def _select_lines(org: str, f: ReviewFilter) -> dict:
             except HTTPException:
                 continue                        # an extraction without a saved result has no lines to show
         indexes.append((job["job_id"], ROWS.index(org, job["job_id"])))
-    return review_page.select(indexes, f.status, f.scope, f.q, f.file)
+    return review_page.select(indexes, f.status, f.scope, f.q, f.files)
 
 
 def _page_lines(org: str, matches: list[tuple[str, str, str]]) -> list[dict]:

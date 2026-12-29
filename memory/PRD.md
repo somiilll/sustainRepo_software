@@ -1658,7 +1658,7 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 - A waste line records ONE subcategory: Generated, Recovered or Disposal (no automatic Generated).
 - Recovered only when the company itself recycles/reuses; sent or sold to a third party = Disposal (user rule; note GRI 306-4 counts offsite third-party recycling as recovery).
 - Water: no input is asked when the line reading or both model picks give one record (`_one_record`). Waste KPI rows never ask over model picks.
-- Review tab has a File filter (`ReviewFilter.file`).
+- Review tab: one chip row, "All extractions" + one chip per uploaded file (`ReviewFilter.files`, "job_id:name").
 
 ## OCR: large files and speed (Dec 2026)
 - One request per file: `POST /api/ocr-invoice/uploads`, then `POST /jobs` with `uploads` (ids). Unused uploads removed after a day.
