@@ -11,7 +11,7 @@ Storage:
 - PDFs: Cloudflare R2 (direct boto3 integration)
 - Metrics: MongoDB (competitor_benchmarks collection)
 
-AI Model: gpt-5.6-luna for ESG metric parsing and executive summaries
+AI models: AI_MODEL_BENCHMARKING_EXTRACT and AI_MODEL_BENCHMARKING_SUMMARY in backend/.env
 """
 
 import os
@@ -31,6 +31,7 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
+from shared.ai_models import ai_model
 from shared.database.mongo import db
 from modules.auth.dependencies import get_current_user
 from modules.benchmarking.peer_benchmarking_service import get_benchmarking_metrics
@@ -386,7 +387,7 @@ async def extract_metrics(
     current_user: dict = Depends(get_current_user),
 ):
     """
-    Extracts ESG metrics from uploaded PDF report using LlamaParse and gpt-5.6-luna.
+    Extracts ESG metrics from uploaded PDF report using LlamaParse and the extraction model.
     
     Stores:
     - PDF file in R2 storage (peer-benchmarking-dev bucket)
@@ -490,9 +491,9 @@ async def extract_metrics(
                 elif status_data.get("status") == "ERROR":
                     raise HTTPException(status_code=500, detail="LlamaParse job processing failed.")
 
-        logger.info(f"PDF parsed successfully, extracting metrics with gpt-5.6-luna")
+        logger.info(f"PDF parsed successfully, extracting metrics with AI")
 
-        # 3. Extract structured JSON with gpt-5.6-luna using OpenAI SDK directly
+        # 3. Extract structured JSON using OpenAI SDK directly
         system_prompt = (
             "You are an expert ESG and Sustainability data analyst.\n"
             "Extract the exact requested metrics from the provided document markdown.\n\n"
@@ -506,7 +507,7 @@ async def extract_metrics(
         )
 
         completion = openai_client.chat.completions.create(
-            model="gpt-5.6-luna",
+            model=ai_model("BENCHMARKING_EXTRACT"),
             messages=[
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": full_markdown_text}
@@ -530,7 +531,7 @@ async def extract_metrics(
             "file_size": storage_result.get("size", len(content)),
             "metrics": extracted_data,
             "data_source": "pdf_extraction",
-            "extraction_model": "gpt-5.6-luna",
+            "extraction_model": ai_model("BENCHMARKING_EXTRACT"),
             "created_at": datetime.now(timezone.utc).isoformat(),
             "created_by": current_user.get("id"),
             "is_deleted": False
@@ -557,7 +558,7 @@ async def generate_summary(
     current_user: dict = Depends(get_current_user),
 ):
     """
-    Generates Executive ESG Summary & Strategic Action Roadmap using gpt-5.6-luna.
+    Generates Executive ESG Summary & Strategic Action Roadmap with AI.
     """
     if not OPENAI_API_KEY:
         raise HTTPException(
@@ -587,7 +588,7 @@ Produce a JSON response with the following exact structure:
 }}"""
 
         completion = openai_client.chat.completions.create(
-            model="gpt-5.6-luna",
+            model=ai_model("BENCHMARKING_SUMMARY"),
             messages=[
                 {"role": "system", "content": "You are an expert ESG Analyst. Return strictly valid JSON."},
                 {"role": "user", "content": prompt}

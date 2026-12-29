@@ -2,6 +2,8 @@
 import os
 from pathlib import Path
 
+from shared.ai_models import ai_model
+
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 
 
@@ -14,7 +16,7 @@ class Settings:
 
     @property
     def ai_model(self) -> str:
-        return os.environ.get("VC_AI_MODEL", "claude-haiku-5-5")
+        return ai_model("VALUE_CHAIN")
 
     @property
     def public_base_url(self) -> str:

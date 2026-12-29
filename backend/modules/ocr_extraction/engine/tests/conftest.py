@@ -1,13 +1,19 @@
 """Shared fixtures. No test calls a real API: providers are fakes, documents are built in memory."""
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from dotenv import dotenv_values
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+# model names only: the API keys stay unset
+for _name, _value in dotenv_values(Path(__file__).resolve().parents[4] / ".env").items():
+    if _name.startswith("AI_MODEL_"):
+        os.environ.setdefault(_name, _value)
 
 from extractor_core.decider.base import Answer, Provider, ProviderError  # noqa: E402
 from extractor_core.memory import Memory  # noqa: E402

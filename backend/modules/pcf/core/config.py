@@ -1,6 +1,8 @@
 """PCF module runtime configuration, read from the host backend/.env."""
 import os
 
+from shared.ai_models import ai_model
+
 
 class Settings:
     adapter = "mock"
@@ -20,7 +22,7 @@ class Settings:
 
     @property
     def ai_model(self) -> str:
-        return os.environ.get("PCF_AI_MODEL", "claude-haiku-5-5")
+        return ai_model("PCF")
 
 
 settings = Settings()

@@ -94,7 +94,7 @@ async def record_ai(org_id: str, user: str, feature: str, usage: dict | None, de
     """One event for one or more AI calls. `usage` = {model, input_tokens, output_tokens}."""
     if not usage or not (usage.get("input_tokens") or usage.get("output_tokens")):
         return None                       # a failed call returned no usage: free
-    model = usage.get("model") or "claude-opus-5-5"
+    model = usage.get("model") or "unknown"
     usd, est = ai_cost(model, usage.get("input_tokens", 0), usage.get("output_tokens", 0))
     return await _event(org_id, user, feature, ref, detail, "anthropic", model, usd, est,
                         input_tokens=usage.get("input_tokens", 0), output_tokens=usage.get("output_tokens", 0))
