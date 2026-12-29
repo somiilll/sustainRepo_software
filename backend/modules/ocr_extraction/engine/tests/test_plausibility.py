@@ -59,7 +59,7 @@ def test_history_outlier_uses_only_earlier_approved_months():
     mem = Memory()
     r = _row(1, 5000, "2026-10", activity="fuel.diesel")
     key = plausibility.history_key(r)
-    for p, q in (("2026-07", 450), ("2026-08", 500), ("2026-09", 550)):
+    for p, q in (("2026-04", 480), ("2026-05", 520), ("2026-06", 500), ("2026-07", 450), ("2026-08", 500), ("2026-09", 550)):
         mem.add_history("org", key, p, q, "L", "job0", "r")
     assert _run([r], history=lambda k: mem.get_history("org", k))["r1"] == {"history_outlier"}
     ok = _row(2, 520, "2026-10")

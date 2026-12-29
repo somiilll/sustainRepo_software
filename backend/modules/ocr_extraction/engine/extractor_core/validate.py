@@ -10,7 +10,7 @@ from datetime import date
 from . import environment
 from .config import load
 from .group import norm_vendor
-from .periods import allocate, month_of, parse_date, plausible_month
+from .periods import allocate, month_of, month_range, parse_date, plausible_month
 
 PRICE_RANGES = [   # INR per canonical unit: tells a lump sum from a real quantity
     (r"^fuel\.(diesel|petrol)$", "L", 60, 140), (r"^fuel\.lpg$", "kg", 40, 160), (r"^fuel\.natural_gas$", "m3", 25, 130),
@@ -64,8 +64,19 @@ def resolve_period(item: dict) -> dict:
     return found
 
 
+def _months_written(item: dict) -> tuple | None:
+    """Two or more months written on the line, or on the title of a bill whose lines carry no date."""
+    found = month_range(str(item.get("description") or ""), parse_date(item.get("date")))
+    if not found and not item.get("date") and not item.get("period_hint"):
+        title = month_range(str(item.get("context") or ""))
+        found = title if title and len(allocate(*title)) <= 3 else None      # a whole-year sheet title is not a bill period
+    return found if found and len(allocate(*found)) > 1 else None
+
+
 def _written_period(item: dict) -> dict:
     s, e = parse_date(item.get("period_start")), parse_date(item.get("period_end"))
+    if not (s and e) and (written := _months_written(item)):
+        s, e = written
     if s and e:
         alloc = allocate(s, e)
         main = max(alloc, key=lambda a: a["share"])["period"]
@@ -118,6 +129,14 @@ def _unclear_fields(row: dict, item: dict) -> list[str]:
     return [f for f in item.get("low_confidence_fields") or [] if not any(word in f.lower() for word in skip)]
 
 
+DISCHARGE_CHECK = "discharge_destination"
+
+
+def needs_destination(row: dict) -> bool:
+    env = row.get("env") or {}
+    return not row.get("derived") and env.get("stream") == "discharge" and not env.get("destination") and not env.get("values")
+
+
 def row_checks(row: dict, item: dict) -> list[dict]:
     c = []
     calc = row["calc"]
@@ -128,6 +147,8 @@ def row_checks(row: dict, item: dict) -> list[dict]:
         else:
             c.append({"code": "cannot_calculate", "level": "warn", "message": "; ".join(calc["notes"]) or "Missing values"})
     env = row.get("env")
+    if needs_destination(row):
+        c.append({"code": DISCHARGE_CHECK, "level": "warn", "message": "Choose where this water is discharged"})
     if missing := environment.question(env):
         c.append({"code": "environment_detail", "level": "error", "message": missing})
     elif env and env["kind"] != "neither" and not environment.unit_for(env, row.get("unit")):

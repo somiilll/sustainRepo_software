@@ -145,6 +145,14 @@ def _is_table_header(cells: list) -> bool:
     return not _numeric_cells(cells) and has("quantity", "amount") and has("description", "date", "period")
 
 
+def _is_label_block(rows: list[list]) -> bool:
+    """'Bill No | WB-7781' and 'Period | Jun-25 to Jul-25': label and value pairs, not columns of data."""
+    from .layout import ROLE_ALIASES, _clean_header          # late import: layout imports this module
+    columns = {a for role in ("description", "quantity", "amount") for a in ROLE_ALIASES[role]}
+    return all(_nonempty(r) <= 2 for r in rows) and not any(_clean_header(v) in columns for v in rows[0] if isinstance(v, str)) \
+        and any("period" in _cell_str(v).lower() for r in rows for v in r)
+
+
 def split_side_by_side(grid: list[list]) -> list[list[list]]:
     """Two tables with an empty column between them -> one grid each. Row and column positions stay the same."""
     width = max((len(r) for r in grid), default=0)
@@ -212,10 +220,14 @@ def tables_from_grid(sheet: str, grid: list[list], hidden: bool) -> list[Table]:
             body.append(r)
             nums.append(j + 1)
             j += 1
+        i = j
+        if body and _is_label_block([row, *body]):      # kept as title lines of the table below
+            titles += [" ".join(_cell_str(v) for v in r if _cell_str(v)) for r in (row, *body)]
+            title_rows += [*header_rows, *nums]
+            continue
         if body:
             tables.append(Table(sheet, header, body, nums[0], titles[-3:], hidden, nums, header_rows + title_rows[-3:], own))
         titles, title_rows = [], []
-        i = j
     return tables
 
 

@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../../componen
 import { EnergyEditDialog } from './EnergyEditDialog';
 import { EditDialog } from './EditDialog';
 import { WasteDialog } from './EnvRecord';
+import { DischargeBanner } from './DischargeBanner';
 import { SimilarDialog } from './SimilarDialog';
 import { Popover, PopoverContent, PopoverTrigger } from '../../components/ui/popover';
 import { EvidenceDialog, FactorDialog, WhyDialog } from './RowDialogs';
@@ -226,6 +227,7 @@ export const ReviewTab = ({ api, meta, goUpload }) => {
           <div className="flex flex-wrap gap-2"><button type="button" className={chip(!filesSel.size)} onClick={() => showFiles(new Set())} data-testid="ocr-jobs-all">All extractions</button>
             {files.map((f, i) => <button key={f.key} type="button" className={chip(filesSel.has(f.key))} title={f.name} onClick={() => toggleFile(f.key)} data-testid={`ocr-file-${f.job}-${i}`}>{f.name}</button>)}</div></div>
       )}
+      <DischargeBanner api={api} jobIds={selJobs.map((j) => j.job_id)} refreshKey={`${counts.all}-${counts.check || 0}`} onApplied={reload} />
       <div className="grid gap-5 rounded-xl border border-stone-200 bg-white p-4 shadow-sm md:grid-cols-[auto_1.4fr_1fr_auto]" data-testid="ocr-summary">
         <div className="flex items-center gap-3"><Ring pct={counts.all ? good / counts.all : 0} /><div><b>{good} of {counts.all} ready</b><div className="text-xs text-stone-500">approved or ready to approve</div></div></div>
         <div><div className="mb-1 text-xs font-semibold uppercase tracking-wide text-stone-500">Review status</div>

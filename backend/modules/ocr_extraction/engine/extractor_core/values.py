@@ -36,7 +36,7 @@ def parse_value(cell, decimal_comma: bool | None = None) -> float | None:
         return None
     for word in re.split(r"[\s/]+", m["suf"]):      # '1.25 lakh' is 125000
         v *= load().parsing["multipliers"].get(word.strip(" .").lower(), 1)
-    return -v if m["open"] in ("-", "(") else v
+    return -v if m["open"] in ("-", "(") or m["suf"].strip() == "-" else v
 
 
 def cell_unit(cell) -> tuple[str, dict] | None:

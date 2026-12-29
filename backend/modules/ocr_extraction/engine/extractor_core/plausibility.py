@@ -39,9 +39,13 @@ def _add(row: dict, code: str, message: str) -> None:
         row["checks"].append({"code": code, "level": "warn", "message": message})
 
 
+MIN_HISTORY = 6      # fewer earlier values of the same item say nothing about what is usual
+
+
 def history_key(row: dict) -> str:
     vendor = re.sub(r"[^a-z0-9]+", " ", str(row.get("vendor") or "").lower()).strip()
-    return f"{row.get('activity_id')}|{(row.get('facility') or {}).get('id') or ''}|{vendor}"
+    name = " ".join(re.findall(r"[^\W\d_]+", str(row.get("original_text") or "").lower()))[:80]
+    return f"{row.get('activity_id')}|{(row.get('facility') or {}).get('id') or ''}|{vendor}|{name}"
 
 
 def _months(a: str, b: str) -> int:
@@ -132,10 +136,10 @@ def apply(items: list[dict], rows: list[dict], docs: list[dict] | None = None, h
             if not q or q <= 0 or not r.get("reporting_period"):
                 continue
             past = [(p, v) for p, v, u in history(history_key(r)) if p != r["reporting_period"] and v and u == r.get("unit")]
-            if len(past) >= 2:
+            if len(past) >= MIN_HISTORY:
                 med = statistics.median(v for _, v in past)
                 if med and (q / med > OUTLIER_RATIO or q / med < 1 / OUTLIER_RATIO):
-                    flag(r, "history_outlier", f"{q:,.4g} {r.get('unit')} is {q / med:.2g}x your usual {med:,.4g} (median of {len(past)} approved months) - check the quantity or unit")
+                    flag(r, "history_outlier", f"{q:,.4g} {r.get('unit')} is {q / med:.2g}x your usual {med:,.4g} (median of {len(past)} earlier values) - check the quantity or unit")
 
     by_row = {r["row_id"]: r for r in rows}
     for rid in touched:

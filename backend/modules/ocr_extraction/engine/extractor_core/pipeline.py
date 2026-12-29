@@ -17,7 +17,7 @@ from collections import Counter
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from pathlib import Path
 
-from . import environment, product, wastepair
+from . import environment, product, rowfacts, wastepair
 from . import crosscheck, extract, layout, llm, normalise, rowscan, rowstate, schema, usage
 from . import facilities as fac_mod
 from .config import load
@@ -49,6 +49,9 @@ class OutOfCredits(Exception):
 CHECKPOINT_EVERY = 200      # distinct items in one part: classified, saved and shown together
 READERS, PARTS_AT_ONCE = 4, 2
 IGNORED_KEY = "__ignored__"      # credit notes and reversals: never classified
+DOUBT_KEY = "__unclear__"        # ditto marks, missing names, moved columns: asked, never guessed
+DOUBT_DECISION = {"activity_id": None, "confidence": 0.0, "source": "none", "context": {}, "alternatives": [],
+                  "question": "This row is not clear. Enter the item and check the values.", "reason": "Unclear row"}
 IGNORED_DECISION = {"activity_id": None, "confidence": 0.0, "source": "none", "context": {}, "alternatives": [], "question": None, "reason": "Ignored line"}
 
 
@@ -59,8 +62,10 @@ def _answered(decision: dict) -> bool:
 
 class Engine:
     def __init__(self, memory=None, org: str = "default", org_context: dict | None = None,
-                 facilities: list[dict] | None = None, use_ai: bool = True, providers=None, reference_date=None, factors=None, factor_inputs=None, energy_rows: bool = False):
+                 facilities: list[dict] | None = None, use_ai: bool = True, providers=None, reference_date=None, factors=None, factor_inputs=None, energy_rows: bool = False,
+                 discharge_defaults: dict[str, str] | None = None):
         self.memory, self.org = memory, org
+        self.discharge_defaults = discharge_defaults or {}      # facility id -> where its water is discharged
         self.reference_date = reference_date          # "today" for date checks; tests pin it
         self.org_context = org_context or {}
         self.facilities = facilities or []
@@ -102,6 +107,8 @@ class Engine:
                     repeated = crosscheck.repeated_descriptions(got) if not spec.get("constant_description") else set()
                     bad: dict[int, list[str]] = {}
                     for it in got:
+                        if it.get("doubt"):      # kept as it is: a second reading would have to guess
+                            continue
                         res = crosscheck.check_item(it, grid[it["source"]["row"] - 1], ctx, repeated, from_row_text=spec.get("columns", {}).get("description") is not None and spec["shape"] != "column_items")
                         it["read_notes"] += res["notes"]
                         written = (it.get("raw") or {}).get("quantity", "")
@@ -297,6 +304,9 @@ class Engine:
                 "decision": dec or decision,
             }
             if not derived and (env := environment.for_row(item, r["decision"], activity_id, ghg)):
+                default = self.discharge_defaults.get((fac or {}).get("id"))
+                if default and env.get("stream") == "discharge" and not env.get("destination"):
+                    env = {**env, "destination": default}
                 r["env"] = env
                 r["ghg"] = environment.labelled(r["ghg"], env)
             named = load().factor_name_list(ghg.get("subcategory"), (calc or {}).get("ef_method"))
@@ -515,7 +525,7 @@ class Engine:
         # Each file is classified as soon as it is read; parts run side by side and water/waste is read inside each part.
         groups_by_key: dict[str, dict] = {}
         by_item: dict[str, dict] = {}
-        decisions: dict[str, dict] = {UNREADABLE_KEY: UNREADABLE_DECISION, IGNORED_KEY: IGNORED_DECISION}
+        decisions: dict[str, dict] = {UNREADABLE_KEY: UNREADABLE_DECISION, IGNORED_KEY: IGNORED_DECISION, DOUBT_KEY: DOUBT_DECISION}
         env_cache: dict = {}
         say("reading", 0, len(paths))
         saved = checkpoint.load() if checkpoint else {}      # decisions already paid for by an earlier run of this job
@@ -553,6 +563,7 @@ class Engine:
                     d, its = future.result()
                     for k, it in enumerate(its):
                         it["item_id"] = f"{d['doc_id']}-{k}"
+                        rowfacts.kvah_to_kwh(it)
                         it.setdefault("evidence", [])
                         by_item[it["item_id"]] = it
                     apply_choice(its, (facility_choices or {}).get(d["file"]), self.facilities)
@@ -566,8 +577,10 @@ class Engine:
                             it["group_key"] = UNREADABLE_KEY
                         elif self.is_negative(it):
                             it["group_key"] = IGNORED_KEY
+                        elif it.get("doubt"):
+                            it["group_key"] = DOUBT_KEY
                     fresh = []
-                    for g in group_items([it for it in its if it.get("group_key") not in (UNREADABLE_KEY, IGNORED_KEY)]):
+                    for g in group_items([it for it in its if it.get("group_key") not in (UNREADABLE_KEY, IGNORED_KEY, DOUBT_KEY)]):
                         if g["key"] in groups_by_key:                    # the same item was already seen in another file
                             groups_by_key[g["key"]]["item_ids"] += g["item_ids"]
                         else:
@@ -592,7 +605,7 @@ class Engine:
         say("classifying", len(groups), len(groups), f"{len(items)} lines -> {len(groups)} distinct items")
 
         say("building rows")
-        skipped = (IGNORED_KEY, UNREADABLE_KEY)      # these lines share one decision each and are never water or waste
+        skipped = (IGNORED_KEY, UNREADABLE_KEY, DOUBT_KEY)      # these lines share one decision each and are never water or waste
         later = [it for it in items if "env" not in it and it.get("group_key") not in skipped]      # e.g. a repeat found in a later file
         metrics["llm_calls"] += environment.read(later, decisions, env_cache) if self.use_ai else []
         environment.route_water([it for it in items if it.get("group_key") not in skipped], decisions)

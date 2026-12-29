@@ -28,7 +28,7 @@ from r2_storage import R2Storage
 from shared.database.mongo import db as mongo_db
 
 from .row_store import RowStore, StaleRows, match_of
-from . import energy_preview, factor_inputs, factor_source, partial, review_page, similar, store, worker  # noqa: F401  (also puts the engine package on sys.path via __init__)
+from . import discharge, energy_preview, factor_inputs, factor_source, partial, review_page, similar, store, worker  # noqa: F401  (also puts the engine package on sys.path via __init__)
 from extractor_core import audit, facilities as fac_mod, llm, normalise, plausibility, usage  # noqa: E402
 from extractor_core.config import load  # noqa: E402
 from extractor_core.decider import describe  # noqa: E402
@@ -112,7 +112,8 @@ def _energy_rows_wanted(org: str) -> bool:
 
 
 def _engine(org: str, facilities: list[dict] | None = None) -> Engine:
-    return Engine(MEMORY, org=org, energy_rows=_energy_rows_wanted(org), org_context=_org_context(org), facilities=facilities if facilities is not None else _facilities(org), use_ai=True, factors=factor_source.get_index, factor_inputs=factor_inputs.required_inputs)
+    return Engine(MEMORY, org=org, energy_rows=_energy_rows_wanted(org), org_context=_org_context(org), facilities=facilities if facilities is not None else _facilities(org), use_ai=True, factors=factor_source.get_index, factor_inputs=factor_inputs.required_inputs,
+                  discharge_defaults=discharge.defaults(org))
 
 
 def _ensure_trial(org: str) -> None:
@@ -675,6 +676,35 @@ def _page_lines(org: str, matches: list[tuple[str, str, str]]) -> list[dict]:
         rows = _read_job(org, job_id, sorted({item_id for _, item_id in lines}))["rows"]
         groups.append({"job_id": job_id, "rows": [r for r in rows if r["row_id"] in wanted or r.get("parent_id") in wanted]})
     return groups
+
+
+class DischargeRequest(BaseModel):
+    job_ids: list[str]
+    facility_id: str = ""
+    destination: str = ""
+
+
+@router.post("/discharge/pending")
+def discharge_pending(req: DischargeRequest, user: dict = Depends(get_current_user)):
+    org = _org(user)
+    return discharge.pending([_read_job(org, job_id) for job_id in req.job_ids])
+
+
+@router.post("/discharge/apply")
+def discharge_apply(req: DischargeRequest, user: dict = Depends(get_current_user)):
+    org = _org(user)
+    if req.destination not in discharge.DESTINATIONS:
+        raise HTTPException(400, "Choose a discharge destination from the list")
+    updated = 0
+    for job_id in req.job_ids:
+        job = _read_job(org, job_id)
+        if changed := discharge.apply(job, req.facility_id, req.destination):
+            _save_job(org, job)
+            AUDIT.record(org, job_id, "edited", _actor(user), note=f"Discharge destination '{req.destination}' set on {changed} lines")
+            updated += changed
+    if updated:
+        discharge.remember(org, req.facility_id, req.destination)
+    return {"updated": updated}
 
 
 @router.post("/review/page")

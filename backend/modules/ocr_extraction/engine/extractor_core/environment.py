@@ -49,7 +49,7 @@ SYSTEM = (
     "or neither. Goods and services that only involve water (pumps, filters, coolers, dispensers, empty bottles, treatment "
     "chemicals, pipes, testing, repairs) are neither.\n"
     "Water - stream: withdrawal (water taken or bought), discharge (wastewater or effluent sent out), consumption (water used up "
-    "and not returned) or recycled (reused on site). source: where withdrawn water came from. destination: where discharged water "
+    "and not returned) or recycled (reused on site). A plain water quantity with nothing saying it is discharged, consumed or recycled is a withdrawal. source: where withdrawn water came from. destination: where discharged water "
     "went (a treatment plant or sewer of another party is third_party). treatment, water_stress, tds, sent_to_other_org: only if written.\n"
     "Waste - category: the waste type, judged from the material (used oil, chemical sludge or solvent: other_hazardous; metal, "
     "paper, wood or food scrap: other_non_hazardous). outcome: recovered only when the reporting company itself recycles, reuses "
@@ -130,6 +130,11 @@ def _read_batch(texts: list[str]) -> tuple[list[dict], dict | None]:
     return [{**a, "text": texts[a["i"]]} for a in data.get("lines", []) if 0 <= a["i"] < len(texts)], {**usage, "step": "environment"}
 
 
+def _reading_text(item: dict) -> str:
+    route = item.get("route")
+    return f"{facts_text(item)} | what happens to it: {route}" if route else facts_text(item)
+
+
 def read(items: list[dict], decisions: dict, cache: dict | None = None) -> list[dict]:
     """Sets item['env'] on water and waste lines, reading each distinct line once; returns the usage record of each model call.
 
@@ -138,7 +143,7 @@ def read(items: list[dict], decisions: dict, cache: dict | None = None) -> list[
     todo: dict[str, list[dict]] = {}
     for it in items:
         if candidate(decisions.get(it.get("group_key"), {})) or may_be_water(it):
-            todo.setdefault(facts_text(it), []).append(it)
+            todo.setdefault(_reading_text(it), []).append(it)
     texts = [t for t in todo if t not in cache]
     with ThreadPoolExecutor(max_workers=PARALLEL) as ex:
         results = list(ex.map(_read_batch, [texts[k:k + BATCH] for k in range(0, len(texts), BATCH)]))
@@ -172,11 +177,11 @@ def _one_record(env: dict, decision: dict) -> bool:
     if "please check" in (decision.get("reason") or ""):      # the second model's different pick
         picks += [a.get("activity_id") for a in decision.get("alternatives", [])[:1]]
     records = {RECORD_OF_ACTIVITY.get(p) for p in picks}
+    if env.get("stream"):      # a pick that contradicts what the line says is not a real choice
+        records = {r for r in records if r and r[0] == env["stream"]}
     if len(records) != 1 or None in records:
         return False
     stream, source = records.pop()
-    if env.get("stream") not in (None, stream):
-        return False
     env["stream"] = stream
     if source:
         env.setdefault("source", source)

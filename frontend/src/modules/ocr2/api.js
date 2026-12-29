@@ -33,6 +33,8 @@ export const makeOcrApi = (headers) => {
       if (choices && Object.keys(choices).length) fd.append('facilities', JSON.stringify(choices));
       return axios.post(`${BASE}/jobs`, fd, { headers }).then((r) => r.data);
     },
+    dischargePending: (jobIds) => send('post', '/discharge/pending', { job_ids: jobIds }),
+    dischargeApply: (jobIds, facilityId, destination) => send('post', '/discharge/apply', { job_ids: jobIds, facility_id: facilityId, destination }),
     partial: (id, page) => get(`/jobs/${id}/partial`, { params: { page } }),
     cancel: (id) => send('post', `/jobs/${id}/cancel`),
     retry: (id) => send('post', `/jobs/${id}/retry`),

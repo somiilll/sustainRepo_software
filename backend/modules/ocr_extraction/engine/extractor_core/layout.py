@@ -19,25 +19,26 @@ from . import llm, schema
 from .config import load
 from .normalise import Table, _cell_str, _data_like
 from .periods import fy_start_year, parse_date, parse_month
+from .rowfacts import MOVED, NO_NAME, doubt_of, route_text
 from .units import normalize_unit, unit_from_header
 from .values import cell_unit, parse_value
 
 ROLE_ALIASES = {
-    "description": ["description", "item description", "item", "particulars", "material", "material description", "item name",
+    "description": ["maktx", "sgtxt", "description", "item description", "item", "particulars", "material", "material description", "item name",
                     "product", "product name", "fuel", "fuel type", "goods", "description of goods", "nature of expense", "activity",
                     "service", "expense", "details", "commodity", "waste type", "type of waste", "gas", "refrigerant", "ledger"],
-    "quantity": ["quantity", "qty", "consumption", "consumed", "quantity consumed", "billed qty", "volume", "net quantity",
+    "quantity": ["menge", "quantity", "qty", "consumption", "consumed", "quantity consumed", "billed qty", "volume", "net quantity",
                  "units consumed", "kwh consumed", "no of units", "units", "kwh", "energy consumed", "litres", "liters", "kg", "net weight", "weight", "quantity used"],
-    "unit": ["unit", "uom", "unit of measure", "units of measure", "measure"],
-    "amount": ["amount", "total amount", "net amount", "invoice amount", "bill amount", "total", "cost", "value", "spend", "total cost",
+    "unit": ["meins", "unit", "uom", "unit of measure", "units of measure", "measure"],
+    "amount": ["dmbtr", "wrbtr", "amount", "total amount", "net amount", "invoice amount", "bill amount", "total", "cost", "value", "spend", "total cost",
                "taxable value", "debit", "amount rs", "amount inr", "net payable", "grand total", "expense amount"],
     "rate": ["rate", "unit price", "price", "rate per unit"],
-    "currency": ["currency", "curr"],
-    "date": ["date", "invoice date", "bill date", "posting date", "voucher date", "doc date", "document date", "transaction date"],
+    "currency": ["waers", "currency", "curr"],
+    "date": ["budat", "bldat", "date", "invoice date", "bill date", "posting date", "voucher date", "doc date", "document date", "transaction date"],
     "period": ["month", "period", "billing period", "reporting month", "reporting period", "fy", "financial year", "billing month"],
     "facility": ["facility", "facility name", "plant", "plant name", "site", "location", "unit name", "branch", "factory", "cost centre", "cost center"],
-    "vendor": ["vendor", "vendor name", "supplier", "supplier name", "party", "party name", "payee", "transporter", "service provider"],
-    "invoice_number": ["invoice no", "invoice number", "bill no", "bill number", "voucher no", "doc no", "document no", "inv no", "lr no", "reference"],
+    "vendor": ["lifnr", "vendor", "vendor name", "supplier", "supplier name", "party", "party name", "payee", "transporter", "service provider"],
+    "invoice_number": ["mblnr", "belnr", "invoice no", "invoice number", "bill no", "bill number", "voucher no", "doc no", "document no", "inv no", "lr no", "reference"],
     "hsn": ["hsn", "sac", "hsn sac", "hsn code", "sac code", "hsn/sac"],
     "distance_km": ["distance", "distance km", "km", "kms", "distance travelled", "trip km"],
     "origin": ["from", "origin", "source", "from location", "pickup"],
@@ -120,6 +121,8 @@ def heuristic_spec(t: Table) -> dict:
     fy0 = fy_start_year(" ".join(t.title_lines + [t.sheet]))
     heads = _role_names(t)
     roles: dict[str, int] = {}
+    if "net" in heads and {"gross", "tare"} & set(heads):      # weighbridge: only the net weight is a quantity
+        roles["quantity"] = heads.index("net")
     # exact alias, then "starts with alias" - numeric columns cannot be description/unit/vendor
     for pass_ in ("exact", "prefix"):
         for c, h in enumerate(heads):
@@ -468,6 +471,10 @@ def apply_spec(t: Table, spec: dict, source: dict) -> list[dict]:
                                       "date": raw_text(row, "date")}.items() if v},
         })
 
+    name_col, unit_col = cols.get("description"), cols.get("unit")
+    name_expected = isinstance(name_col, int) and _col_numeric_share(t, name_col) < 0.3
+    unit_is_text = isinstance(unit_col, int) and _col_numeric_share(t, unit_col) < 0.3
+
     for i, row in enumerate(t.rows):
         if is_summary_row(row, lambda i=i: t.rows[:i]):
             continue
@@ -475,7 +482,9 @@ def apply_spec(t: Table, spec: dict, source: dict) -> list[dict]:
             desc = _cell_str(_get(row, cols.get("description"))) or spec.get("constant_description") or ""
             qty = parse_value(_get(row, cols.get("quantity")))
             amt = parse_value(_get(row, cols.get("amount")))
-            if not desc or (qty is None and amt is None):
+            doubt = doubt_of(_cell_str(_get(row, name_col)), _get(row, unit_col), name_expected, unit_is_text,
+                             qty is not None and bool(_cell_str(_get(row, cols.get("date"))) or _cell_str(_get(row, unit_col))))
+            if not doubt and (not desc or (qty is None and amt is None)):
                 continue
             unit = _cell_str(_get(row, cols.get("unit"))) or hu.get(cols.get("quantity")) or None
             if unit is None and isinstance(_get(row, cols.get("quantity")), str):      # '12.5 KL' in one cell
@@ -485,7 +494,16 @@ def apply_spec(t: Table, spec: dict, source: dict) -> list[dict]:
             qty, amt, unit = _by_unit_kind(it, _get(row, cols.get("quantity")), qty, _get(row, cols.get("amount")), amt, unit)
             if spec.get("constant_description") and not cols.get("description") and unit:
                 desc = f"{desc} ({unit})"                        # the unit tells the classifier what kind of reading this is
-            it.update(description=desc, quantity=qty, unit=unit, amount=amt)
+            it.update(description=desc, quantity=qty, unit=unit, amount=amt, route=route_text(t.header, row))
+            if doubt:
+                if doubt == MOVED:      # never guess which cell is the quantity
+                    it.update(description="Unclear row: " + " | ".join(filter(None, map(_cell_str, row)))[:120], quantity=None, unit=None, amount=None)
+                elif doubt == NO_NAME:
+                    it["description"] = "(no item name)"
+                if it["unit"] and not re.search(r"[A-Za-z0-9]", it["unit"]):      # a ditto mark is not a unit
+                    it["unit"] = None
+                it["doubt"] = doubt
+                it["read_notes"] = [*it["read_notes"], doubt]
             if spec.get("constant_description") and not cols.get("description"):
                 it["notes"] = " ".join(x for x in [it.get("notes"), _cell_str(_get(row, cols.get("vehicle")))] if x) or None
             items.append(it)

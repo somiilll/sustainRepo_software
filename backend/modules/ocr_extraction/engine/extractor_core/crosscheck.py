@@ -62,7 +62,7 @@ def check_item(item: dict, cells: list, ctx: "rowscan.Context", repeated: set[st
     values = [c["value"] for c in scan["cands"]]
     for field in ("quantity", "amount"):
         v = item.get(field)
-        if v is not None and not any(math.isclose(v, x, rel_tol=1e-6, abs_tol=1e-9) for x in values):
+        if v is not None and not any(math.isclose(abs(v), abs(x), rel_tol=1e-6, abs_tol=1e-9) for x in values):
             issues.append(f"{field} {v:g} is not a number found in this row")
     raw_q = (item.get("raw") or {}).get("quantity")
     if item.get("quantity") is not None and not item.get("unit") and raw_q and _has_currency(str(raw_q)):

@@ -324,7 +324,10 @@ class Classifier:
         alts = [pool[int(k[1:])] for k in (short_keys + order) if k != ans.choice and k in choices and k != "none"]
         sibs, unresolved = idx.variants(picked, cands, item_text(item))
         alts = list(({x["id"]: x for x in [*sibs, *alts, *pool] if x["id"] != picked["id"]}).values())[:ALTERNATIVES]
-        question = "Please confirm what this item is." if level in ("uncertain", "guess") else None
+        question = None
+        if level in ("uncertain", "guess"):
+            question = (f"Several emission factors fit this line - check that '{picked['name']}' is right."
+                        if "ambiguous_between_options" in tags else "Please confirm what this item is.")
         if why := excluded(picked):
             level, tags = "uncertain", [*tags, "excluded_by_definition"]
             question = f"The industry definition may not cover this item ({why}). Please check the factor."

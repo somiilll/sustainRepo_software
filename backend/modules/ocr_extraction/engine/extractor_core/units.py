@@ -41,7 +41,7 @@ def parse_locale_number(token: str, decimal_comma: bool | None = None) -> float 
         sep = "," if has_c else "."
         parts = t.split(sep)
         three = len(parts) == 2 and len(parts[1]) == 3
-        if len(parts) > 2 or (three and (decimal_comma is False or (decimal_comma is None and sep == ","))):
+        if len(parts) > 2 or (three and sep == "," and decimal_comma is not True):
             dec = None                                       # repeated, or 'x,yyy' in an English-style file: grouping
         elif three and decimal_comma is True and sep == ".":
             dec = None

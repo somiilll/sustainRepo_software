@@ -65,6 +65,7 @@ def ensure_indexes() -> None:
     DB.ocr_ext_readings.create_index([("organization_id", ASCENDING), ("version", ASCENDING), ("key", ASCENDING)], unique=True)
     DB.ocr_ext_uploads.create_index([("organization_id", ASCENDING), ("upload_id", ASCENDING)], unique=True)
     DB.ocr_ext_partial.create_index([("organization_id", ASCENDING), ("job_id", ASCENDING)])
+    DB.ocr_ext_facility_defaults.create_index([("organization_id", ASCENDING), ("facility_id", ASCENDING)], unique=True)
 
 
 class MongoMemory:
