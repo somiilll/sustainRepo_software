@@ -12,7 +12,7 @@ from .config import load
 from .group import norm_vendor
 from .periods import allocate, month_of, parse_date, plausible_month
 
-PRICE_RANGES = [   # INR per canonical unit; only checked when both quantity and amount exist
+PRICE_RANGES = [   # INR per canonical unit: tells a lump sum from a real quantity
     (r"^fuel\.(diesel|petrol)$", "L", 60, 140), (r"^fuel\.lpg$", "kg", 40, 160), (r"^fuel\.natural_gas$", "m3", 25, 130),
     (r"^fuel\.(furnace_oil|kerosene)$", "L", 35, 120), (r"^fuel\.coal", "kg", 2, 30), (r"^elec\.", "kWh", 2.5, 20),
     (r"^water\.", "L", 0.002, 0.25), (r"^refrigerant\.r", "kg", 150, 6000),
@@ -90,6 +90,34 @@ def doc_key(item: dict) -> str | None:
     return f"{who}|{inv}|{round(float(tot or 0))}"
 
 
+# reading notes and AI number roles that belong to one side of a line
+_SIDE_NOTE = {"quantity": re.compile(r"^Unit |^Quantity |for the quantity\b|read as (quantity|count|weight|distance)\b"),
+              "amount": re.compile(r"^Currency not stated|for the amount\b|read as amount\b")}
+_SIDE_ROLES = {"quantity": {"quantity", "count", "weight", "distance"}, "amount": {"amount"}}
+_SIDE_FIELD = {"quantity": ("quantity", "unit"), "amount": ("amount",)}
+
+
+def unused_side(row: dict) -> str | None:
+    """The side of the line the calculation does not read: "quantity" when spend-based, "amount" otherwise, None when unknown."""
+    calc = row.get("calc") or {}
+    if row["ghg"].get("scope") == "water" or row.get("record") == "waste_kpi":
+        return "amount"
+    if not calc.get("formula_id"):
+        return None
+    return "quantity" if calc.get("ef_method") == "spend" else "amount"
+
+
+def open_notes(row: dict, item: dict) -> list[str]:
+    """The reading notes that can change the result of this row."""
+    skip = _SIDE_NOTE.get(unused_side(row))
+    return [n for n in item.get("read_notes") or [] if not (skip and skip.search(n))]
+
+
+def _unclear_fields(row: dict, item: dict) -> list[str]:
+    skip = _SIDE_FIELD.get(unused_side(row), ())
+    return [f for f in item.get("low_confidence_fields") or [] if not any(word in f.lower() for word in skip)]
+
+
 def row_checks(row: dict, item: dict) -> list[dict]:
     c = []
     calc = row["calc"]
@@ -105,32 +133,24 @@ def row_checks(row: dict, item: dict) -> list[dict]:
     elif env and env["kind"] != "neither" and not environment.unit_for(env, row.get("unit")):
         need = "a volume (litres, kL or m3)" if env["kind"] == "water" else "a weight (kg or MT)"
         c.append({"code": "environment_unit", "level": "warn", "message": f"No {env['kind']} record without {need}"})
-    for n in calc.get("notes", []):
+    unused = unused_side(row)
+    for n in calc.get("notes", []) if unused != "quantity" else []:      # these notes are all about the quantity
         if n and "Spend-based" not in n and "Cannot calculate" not in n:
             c.append({"code": "unit_note", "level": "warn", "message": n})
     for n in calc.get("info", []):
         c.append({"code": "calc_info", "level": "info", "message": n})
     act = load().taxonomy.get(row["activity_id"]) if row.get("activity_id") else None
     dim = row.get("dimension")
-    if act and dim and dim not in ("currency", "unknown") and dim not in act["dimensions"]:
+    if unused != "quantity" and act and dim and dim not in ("currency", "unknown") and dim not in act["dimensions"]:
         c.append({"code": "unit_dimension", "level": "warn",
                   "message": f"Unit '{item.get('unit')}' ({dim}) does not fit {act['label'][:40]} - check the unit"})
-    q, a = row.get("quantity"), row.get("amount")
-    cur = (row.get("currency") or load().policy["currency_default"]).upper()
+    q = row.get("quantity")
     water = row["ghg"]["scope"] == "water" or kpi      # a water or waste record is a quantity: the amount paid is never checked
-    if act and not water and q and a and cur == "INR" and not row.get("derived") and not any("lump sum" in n for n in calc.get("notes", [])):
-        for rx, unit, lo, hi in PRICE_RANGES:
-            if re.search(rx, act["id"]) and row.get("unit") == unit:
-                p = a / q
-                if not lo <= p <= hi:
-                    c.append({"code": "unit_price", "level": "warn",
-                              "message": f"Price works out to ₹{p:,.2f} per {unit} (usual {lo}-{hi}) - check quantity/unit"})
     if q is not None and q < 0:
         c.append({"code": "negative", "level": "warn", "message": "Negative quantity (credit note or reversal?)"})
-    lcf = [f.lower() for f in item.get("low_confidence_fields") or []]
-    if lcf:
-        c.append({"code": "unclear_on_document", "level": "warn", "message": "Unclear on the document: " + ", ".join(item["low_confidence_fields"])})
-    c += [{"code": "row_read", "level": "warn", "message": n} for n in item.get("read_notes") or []]
+    if unclear := _unclear_fields(row, item):
+        c.append({"code": "unclear_on_document", "level": "warn", "message": "Unclear on the document: " + ", ".join(unclear)})
+    c += [{"code": "row_read", "level": "warn", "message": n} for n in open_notes(row, item)]
     if not row["facility"]["id"]:
         sug = (row["facility"].get("suggestion") or {}).get("name")
         hint = f" for {item['facility_hint'][:60]!r}" if item.get("facility_hint") else ""
@@ -157,7 +177,7 @@ def row_checks(row: dict, item: dict) -> list[dict]:
         c.append({"code": "hidden_sheet", "level": "info", "message": "Row comes from a hidden sheet"})
     if item.get("spend_note") and not water and row.get("amount") is not None:
         c.append({"code": "spend_includes_extras", "level": "info", "message": item["spend_note"]})
-    if item.get("spend_warning") and not water and row.get("amount") is not None and not row.get("derived"):
+    if item.get("spend_warning") and unused != "amount" and not water and row.get("amount") is not None and not row.get("derived"):
         c.append({"code": "amount_uncertain", "level": "warn", "message": item["spend_warning"]})
     c += [{"code": "line_note", "level": "info", "message": n} for n in item.get("line_notes") or [] if not row.get("derived")]
     return c
@@ -205,13 +225,14 @@ def decision_basis(d: dict) -> dict:
 def read_basis(row: dict, item: dict) -> dict:
     if row["calc"].get("formula_id") is None:
         return {"level": "none", "tags": ["missing_value"]}
-    ai = (item.get("scan") or {}).get("ai_levels") or []
+    skip = {"identifier"} | _SIDE_ROLES.get(unused_side(row), set())
+    ai = [a for a in (item.get("scan") or {}).get("ai_levels") or [] if a.get("role") not in skip]
     level, tags = "certain", ["read_from_row"]
     for a in ai:
         level, tags = _worse(level, a["level"]), (a.get("tags") or ["ai_read"]) if _worse(level, a["level"]) == a["level"] else tags
-    if item.get("read_notes"):
+    if open_notes(row, item):
         level, tags = _worse(level, "uncertain"), tags + ["see_notes"]
-    if any("quantity" in f.lower() or f.lower() in ("unit", "amount") for f in item.get("low_confidence_fields") or []):
+    if any("quantity" in f.lower() or f.lower() in ("unit", "amount") for f in _unclear_fields(row, item)):
         level, tags = _worse(level, "uncertain"), tags + ["unclear_on_document"]
     return {"level": level, "tags": tags}
 
@@ -276,7 +297,7 @@ def trust(row: dict) -> dict:
         good = "Matched exactly" if "exact_name" in cl["tags"] else "You confirmed this item before" if "confirmed_by_you" in cl["tags"] else f"Clearly identified ({tags})" if tags else "Clearly identified"
     look += [c["message"] for c in checks if c["level"] == "warn" and c["code"] != "facility_unmatched"]
     if b["quantity"]["level"] in ("uncertain", "guess"):
-        look.append("The quantity was hard to read")
+        look.append("A value used in the calculation was hard to read")
     if b["period"]["level"] in ("likely", "uncertain") and row["period"].get("reporting_period"):
         look.append("The period is a best guess")
 

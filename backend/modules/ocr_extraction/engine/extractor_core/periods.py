@@ -9,6 +9,7 @@ MONTHS = {m.lower(): i for i, m in enumerate(calendar.month_abbr) if m}
 MONTHS.update({m.lower(): i for i, m in enumerate(calendar.month_name) if m})
 MONTHS.update({"sept": 9})
 
+_MONTH_YEAR = re.compile(r"^([a-z]{3,9})\.?[\s\-/'’]*(\d{2}|\d{4})$", re.I)
 _FY = re.compile(r"\bFY\s*'?(\d{2,4})\s*[-/–]\s*'?(\d{2,4})\b|\bFY\s*'?(\d{2,4})\b", re.I)
 
 
@@ -24,6 +25,10 @@ def parse_date(val) -> date | None:
     s = str(val).strip()
     if not s or not any(ch.isdigit() for ch in s):
         return None
+    m = _MONTH_YEAR.match(s)
+    if m and (month := MONTHS.get(m.group(1).lower())):      # "Apr-25" is April 2025, not 25 April
+        year = int(m.group(2))
+        return date(year + 2000 if year < 100 else year, month, 1)
     m = re.match(r"^(\d{4})-(\d{1,2})-(\d{1,2})", s)
     if m:
         try:

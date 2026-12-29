@@ -1,6 +1,7 @@
 """Classification -> formula fields -> companions -> checks -> review status, with fake classifiers."""
 from __future__ import annotations
 
+from datetime import date
 import pytest
 
 from extractor_core import fields, units
@@ -121,14 +122,14 @@ def test_billing_period_split():
 
 def test_future_period_is_error(fake):
     eng = Engine(providers=[fake])
-    [r, _] = rows_for(eng, item(description="Grid electricity", quantity=1000, unit="kWh", period_hint="2099-01"))
+    [r, _] = rows_for(eng, item(description="Grid electricity", quantity=1000, unit="kWh", period_hint=f"{date.today().year + 1}-01"))
     assert any(c["code"] == "future_period" and c["level"] == "error" for c in r["checks"])
 
 
-def test_unit_price_check_catches_wrong_unit(fake):
+def test_amount_is_not_checked_when_quantity_is_used(fake):
     eng = Engine(providers=[fake])
     [r, _] = rows_for(eng, item(description="HSD diesel for DG set", quantity=5, unit="L", amount=45000))
-    assert any(c["code"] == "unit_price" for c in r["checks"])
+    assert not any(c["code"] == "unit_price" for c in r["checks"])
 
 
 # ------------------------------------------------------------------ duplicates

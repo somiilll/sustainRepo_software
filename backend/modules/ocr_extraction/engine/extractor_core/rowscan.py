@@ -356,8 +356,9 @@ def _apply_answer(item: dict, answers: list[dict]) -> None:
         item["scan"]["ai_resolved"] = True
         if role in ("quantity", "amount", "distance", "weight", "count"):
             item["description"] = re.sub(r"\s+", " ", item["description"].replace(c["text"], " ", 1)).strip(" -–,;:|")
-        if not _put(item, "distance" if role == "distance" else "amount" if role == "amount" else "quantity", c, unit, currency):
-            notes.append(f"Two values for the same field in this row ({c['text']!r}) - choose which to use")
+        field = "distance" if role == "distance" else "amount" if role == "amount" else "quantity"
+        if not _put(item, field, c, unit, currency):
+            notes.append(f"Two values for the {field} in this row ({c['text']!r}) - choose which to use")
     left = [i for i in item["scan"]["pending"] if i not in answered and by_id[i]["kind"] == "bare"]
     notes += [f"Could not tell what {by_id[i]['text']!r} means - please check" for i in left]
 

@@ -8,6 +8,8 @@
 """
 from __future__ import annotations
 
+from .validate import open_notes
+
 STATES = ("extracted", "categorised", "needs_attention", "couldnt_read", "failed")
 
 
@@ -19,8 +21,9 @@ def of(row: dict, item: dict) -> dict:
         return {"state": "failed", "reason": "No AI provider could categorise this row: " + row["decision"]["reason"][:120]}
     if item.get("read_state") == "unreadable":
         return {"state": "couldnt_read", "reason": (item.get("read_notes") or ["Nothing could be read from this row"])[0]}
-    if row["review_status"] != "ready" or item.get("read_state") == "needs_attention":
-        reasons = list(item.get("read_notes") or []) + [c["message"] for c in row.get("checks", []) if c["level"] in ("warn", "error")]
+    notes = open_notes(row, item)
+    if row["review_status"] != "ready" or (item.get("read_state") == "needs_attention" and notes):
+        reasons = list(notes) + [c["message"] for c in row.get("checks", []) if c["level"] in ("warn", "error")]
         if row["decision"].get("question"):
             reasons.insert(0, row["decision"]["question"])
         return {"state": "needs_attention", "reason": (reasons or ["Please review this row"])[0]}
