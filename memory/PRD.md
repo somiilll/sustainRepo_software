@@ -1517,3 +1517,186 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 - Dec 2026 (UI batch + cost simulator): Add product / Add process / Delete process sit in the installation tab row (`TabActions` portal, `#install-tab-actions`); Purchases-and-stock calculator (`SHOW_STOCK=false` in QuantityFields) and Physical units hidden, not deleted; Shipments and Certificates tabs hidden; Production-route Build canvas lines use the grid router (`RouteCanvas` + `flowRouter`) so lines go around boxes; Direct/Indirect chart colours lightened.
 - Dec 2026 (simulator): `projection._actual_sefa` steps the Column A benchmark band by year for actual-basis rows; de minimis (50 t/yr, not electricity/hydrogen) gives 0 certificates (`deminimis_exempt` per year). Supplier geography page: map + "Supplier comparison" bar chart from `GET /api/cbam/supplier-comparison` (verified SEE direct/indirect vs CBAM default).
 - Dec 2026 (supplier audit 33/34/36/40): `engine/supplier_check.py` (default value + SEFA ceiling = CBAM factor x CSCF x benchmark, Column A if the supplier bought no precursors else B). Engine caps supplier SEFA at the ceiling with a warning (`pipeline._precursor_inputs`); supplier shares > 100 % are scaled to 100 % (`model._supplier_rows`) and blocked on Save (`routes.shareProblems`); review drawer shows default SEE, % vs default, max SEFA and flags (`GET /supplier-requests` adds `checks`); operator report XLSX has Verification, Sector parameters, Data sources sheets and Precursors origin installation/report columns (PDF has a verification block). Known: `test_cbam_audit_fixes::test_fac1_results` fails on a missing alloy warning (data-related, pre-dates these changes).
+
+## 2026-12 Logging coverage (all /api areas)
+- server.py middleware: structured request log now for every /api area (area = first path segment); slow requests (>=3s) logged as WARNING `api.request.slow`; reporting_period/framework/section/year/facility_id query values recorded.
+- app/logging `timed_op` decorator: duration + stack trace for GRI live-KPI compute/sync, linked-value sync, GRI/BRSR report generate/download, MIS reports, KPI batch calc, ESG targets with-progress.
+- Frontend lib/userFriendlyError.js: 5xx toasts show "(Ref: xxxxxxxx)" request id; failures console.logged with request_id.
+- Not done: GRI autofill performance fix (still blocking ~43s on staging); full OCR job E2E.
+
+## 2026-12 Security hardening
+- Source maps off in production build (package.json build script). API docs disabled unless ENABLE_API_DOCS=true. HSTS honours X-Forwarded-Proto. ExpensiveRouteLimiter (30 POST/min per IP) on OCR, GRI/BRSR generate, MIS reports, bulk upload.
+- PostHog opt-out by default + AnalyticsConsentBanner (localStorage `analytics_consent`).
+- Tenant fixes: approval proposals-for-record and assignment tasks endpoints now org-scoped (SEC-001/002).
+- Open: yarn audit (13 critical), access token still in localStorage, /reports/download/{token} unauthenticated (P3), gri/brsr generation internals and value_chain supplier-token flows only spot-audited.
+
+## 2026-12 Security round 2
+- BRSR stored XSS fixed: template helpers HTML-escape values; preview served with strict CSP; Chromium PDF context has JS disabled and external requests blocked. (Chromium not installed in preview - PDF path untested.)
+- /reports/download/{token} now requires login and matches the issuing organisation; Reports.js downloads through authenticated axios blob.
+- Value-chain XLSX export neutralises formula-leading cells.
+- Dependencies: axios >=1.22, zod 4.6.x, react-router-dom 7.18.8. Remaining yarn-audit criticals are build-tool only (react-scripts/craco), not shipped.
+- Supplier flows use platform login (no external tokens). Open P3: public /api/value-chain/verify/{code} loops all tenants; dompurify (via jspdf) 3.4.12 needs a resolutions pin >=3.5.0.
+
+## 2026-12 Per-org GHG→Energy import switch
+- Org Entitlements → Environment → Energy: "Import energy from GHG" (`environment.energy.import_from_ghg`, default true).
+- Off: `get_energy_from_ghg` returns nothing, sync deletes the org's `ghg_derived` Energy records (BRSR/GRI/KPIs then use manual Energy entries only); saving the entitlements runs the sync immediately. On: rows are recreated.
+- Tested at service level on local DB (22 rows deleted then restored); UI toggle not browser-tested.
+
+## 2026-12 OCR Review: Energy preview + "Include in Energy"
+- GET /api/ocr-invoice/jobs/{id}/energy-preview (per Scope 1/2 row: kind, GJ, manual_exists) and POST /jobs/{id}/energy-choice; choice stored as review.include_energy and written to the GHG record as `exclude_from_energy` on save; GHG→Energy sync skips flagged records.
+- Review table shows the checkbox + amount + manual-energy double-count warning (not browser-tested).
+- Note: OCR save already runs the Energy sync via create_emission_record (earlier claim that it did not was wrong).
+- Update: checkbox/exclude flag removed. Review's Line Item column shows "Will be included in Energy" (fuel CV resolved from the same fuel factor the save uses); hidden when org's GHG→Energy import is off or no energy can be computed.
+
+## 2026-12 OCR pack-size conversion
+- extractor_core/packsize.py: count of packs (Number, container, cylinder, drum, barrel, bag, bottle ...) x ONE size in the description (kg/L/m3/kWh...) -> physical quantity, only when the activity/factor cannot take a count; ambiguous or missing size gives a clear note. Wired into fields.capacity_conversion (taxonomy path) and decider/factors.row_parts (matched-factor path). Tests: engine/tests/test_packsize.py (150 engine tests pass).
+- Not built: "size per unit" field in Edit, org-memory of confirmed sizes (not needed: the size is re-read from the description each time).
+
+## 2026-12 OCR: spelled-out units + fewer "likely" glances
+- units.py: "Kilowatt Hour", "kW-hr", "Megawatt hour", "Metric Tonne", "Standard Cubic Metre", "Kilo Litre", "Giga Joule" etc. now normalise to the short forms (regex on prefix+base, not a per-string list).
+- Remembered auto (confident >=0.95) answers are "certain" (tag: remembered from an earlier confident answer). A lone AI answer below the ready level (0.84) asks a second, different model: agree -> certain (tag "two AI models agree"), disagree -> check. Tests: engine/tests/test_second_opinion.py, test_units_spelled.py (166 engine tests pass).
+- Open: WTT factor picking still by word overlap (ties for petrol/coal/fuel oil; abbreviations HSD/LDO/PNG/pet coke) - proposed: AI picks among the tied candidates (closed list) and remembers it, no static crosswalk; bare number with no unit on electricity rows.
+- WTT picker: when word overlap can't choose (ties/abbreviations), Classifier.pick_wtt asks the AI to choose from the real C3 WTT factors (closed list + "none"), conf>=0.6 accepted, >=0.9 remembered per org (never overwrites a user's choice); a remembered choice now overrides word matching. "Likely match" message no longer shows the "two AI models agree" tag. Tests in engine/tests/test_second_opinion.py (169 pass). Not exercised against a live AI.
+- WTT follow-up: Jev splits probability across near-identical variants (petrol blend/mineral 0.51/0.48) so the 0.6 cut-off rejected right answers -> pick_wtt now accepts top single >=0.4 or fuel-family mass >=0.6 and remembers the pick; LPG WTT factor is volume-based while the row is kg -> Engine._density_bridge converts with the fuel's own density (factor_source now carries density). Verified with live Jev on 6 sample fuels; engine tests 172 pass. Existing jobs need re-extraction.
+- OCR linked lines: an unresolved "Added automatically" line (only the calculation missing) no longer blocks its main line (export.optional_unresolved; review response `not_added`). Child rows show "Choose factor" (existing FactorDialog) and, once resolved with the parent saved, an "Add this line" approve button. Tests: engine/tests/test_approval_blockers.py.
+- OCR linked lines (round 2): each linked line has Approve / Reject / Edit (factor, quantity, unit) buttons; export.with_linked keeps a linked line's own decision when its main line is approved/rejected (rejected child stays out of an approval, approved child survives a parent rejection); a main line whose linked line still needs a factor stays in the To-do list with a note, and job counts include it. Tests in engine/tests/test_approval_blockers.py (178 pass). Not clicked through in a browser.
+- WTT same-fuel narrowing (built, NOT tested at user's request): Classifier.wtt_same_fuel runs the Scope 1 rules over each C3 factor name; only factors with the line's activity remain (one -> used directly; several -> AI picks among them and any non-"none" pick is accepted). Falls back to the previous behaviour when no factor name reads as that fuel. Check which of the C3 names resolve to an activity and add keywords to the taxonomy where one does not.
+- Linked-line edit: pencil on a linked line opens the same EditDialog (title "Edit linked line", note "applies to this linked line only"); saves via PATCH /api/ocr-invoice/jobs/{id}/rows/{row_id}/linked, which runs apply_override on that row alone (facility/period/factor/quantity/unit), never regenerates the main line or siblings. Editing the main line later still rebuilds its linked lines.
+
+## OCR fuel unit fit (latest)
+- Fuel lines (Scope 1) are now converted into a unit their factor accepts (energy->mass via calorific value, mass<->volume via density); otherwise Needs input. Module: engine/extractor_core/fuelfit.py. Tests: engine/tests/test_fuelfit.py (183 pass). Browser verification pending.
+
+## OCR -> Energy lines when GHG-to-Energy mapping is OFF
+- Engine adds a linked "Energy" line (engine/extractor_core/energyrow.py) per Scope 1/2 energy line: fuels in GJ (qty x calorific value), electricity/heat/steam/cooling in kWh. Saved independently to Environment > Energy (ghg_save/energy.py). Edit is hidden on Energy lines; approve/reject works like other linked lines.
+- Tests: engine/tests/test_fuelfit.py (190 pass); direct save verified on local DB. Browser flow not yet verified.
+
+## OCR: keyword rules classifier removed (Dec 2026, user request)
+- Deleted decider/rules.py and hsn_sac_rules.csv. Flow: memory -> exact factor name -> Jev -> second model (below 0.84) -> Haiku for Scope 3 factor pick. Fuel use comes from the AI (accepted at 0.7+).
+- No AI answer or no matching factor -> the row asks the user. WTT: factor-name match first, otherwise AI picks from all WTT factors.
+- 205 engine tests pass; live AI smoke run on 8 lines correct. Browser flow not re-tested.
+- Open: an AI-vs-AI disagreement scoring 0.60-0.75 can still show Ready (rowstate.shown ignores trust=needs_you).
+
+
+## OCR: fewer false Check / Needs input (Dec 2026, user asked: no tests)
+- Likely classification can be Ready (no tag or "Likely match" text, per user). Disagreement between two models now shows Check (fixes the old Ready bug).
+- Duplicate memory of a deleted extraction is ignored (store.seen: kept only if the job exists or has saved lines); saved lines claim their file/invoice keys.
+- Variant question removed for spend (industry class) factors. Shortlist: full Jev-chosen sectors (max 250 choices) instead of word-overlap cut; "no factor fits" shows Jev's own pick, not the first word match.
+- NOT TESTED (compile only). Some engine tests may need updating. Existing jobs need a new upload.
+
+## OCR: large spreadsheet handling (Dec 2026)
+- Decisions saved every 200 items (ocr_ext_checkpoints); Retry after restart/no credits does not reclassify them. Unclear rows: 5000 per sheet, 4 parallel AI batches.
+- 50,000 row limit enforced; time/credit estimate (500+ lines) in FacilityDialog; duplicate check and history lookups are no longer per-row; results and rows response gzipped; 3 spreadsheet job slots (2 per org).
+- Not done: splitting one job across slots, per-page storage/loading of review rows.
+- Next (user-approved order): facility-read fix in preview (read once, streaming, scan all rows).
+- Testing: in-process API with a temp org + fake-provider 12k-line stop/resume. Admin password is removed from test_credentials.md, so no browser test.
+
+## OCR: remaining large-file items (Dec 2026)
+- Preview: python-calamine, one read per file, all rows searched for facility names, one request per file (10k x 36 rows 11.5s -> 2.3s; 50k 7s).
+- Meaning (describe) batches run 4 at a time.
+- Review page: alternatives trimmed in rows payload; after approve/reject/edit only the changed items are fetched (POST /jobs/{id}/rows/query).
+- Still: first load fetches all rows; server rewrites the whole job on each change (~1.4s read + 1.2s save at 10k lines). Per-row storage would be needed to change that.
+- UI tested with Playwright and mocked API responses (no admin password available).
+
+## OCR: row storage and paged review (Dec 2026)
+- New collections `ocr_ext_rows` (one record per line: compressed row, review, version, index) and `ocr_ext_items` (source item + decision), accessed only through modules/ocr_extraction/row_store.py. GridFS `ocr_ext_results` now holds job-level data only.
+- Old jobs are copied to the collections on first open; the old file is kept. Replaced rows are soft-deleted; hard delete only on "delete extraction" / "delete rejected permanently" (org + job filtered).
+- A change writes only changed rows; a stale change returns 409.
+- Review page is server-paged: POST /api/ocr-invoice/review/page and /review/ids (logic in review_page.py, client hook modules/ocr2/useReviewPage.js). "Select all N lines in this view"; bulk actions sent in batches of 500.
+- Verified in-process with temp orgs (converted rows identical, filters match old screen logic, ~10k lines: page 0.3s, one action 0.1s) and Playwright with mocked API. Not tested with a real login.
+
+## OCR: product-based factor selection and similar lines (Dec 2026, user request)
+- Haiku reading now returns a product profile (product, material, form, function, application, qualifier); Jev/Haiku choose with a characteristics-based instruction and see allowed units.
+- No physical factor fits -> spend factors are tried (tag spend_fallback).
+- product.py: lines with the same profile + unit type + HSN chapter + context get one decision; unclear/unsupported readings stay alone.
+- similar.py + SimilarDialog.jsx: after edit/answer, offer to apply to open lines of the same product (GET/POST /jobs/{id}/items/{item_id}/similar).
+- Confirmed answers are remembered per product across uploads (per organisation); a person's answer outranks a remembered AI one.
+- 210 engine tests pass; real-AI run on temp org. Accuracy NOT measured: no labelled test set yet (user/ESG expert needed).
+
+## OCR: approvals teach the system (Dec 2026, user: single and bulk alike)
+- learning.py: approving main rows stores factor/activity per wording (+vendor) and per product key, source user. Disagreeing approvals -> "mixed" (not reused). Typed corrections (Edit/answer) are never overridden by approvals; unticked "Remember" is respected.
+
+- OCR flow is documented in backend/modules/ocr_extraction/OCR_FLOW.md (keep it current when the flow changes). User confirmed: spend amount including GST is correct.
+
+## OCR: visible bulk approve/reject (Dec 2026)
+- bulkAction.js (store outside React, 25-500 lines per request) + BulkActionBar.jsx (progress, summary); rows marked Saving, row/bulk/delete buttons disabled, leave-page warning.
+- ExpensiveRouteLimiter: review/save routes 300/min, other OCR POSTs stay 30/min.
+- Saving is still driven by the browser; a server background job was offered, not built.
+
+## OCR: better factor choice (Dec 2026, user request: NOT TESTED, user said no tests)
+- Flexible shortlist (95% of Jev probability, 3-15): `decider/shortlist.py`, policy.json `shortlist`.
+- Structured product profile with a source per fact; Haiku now gets HSN, unit, details, notes: `decider/profile.py`; new sheet columns -> `product_details`.
+- Multi-method factor search (words, embeddings, HSN, taxonomy, sectors; rank fusion): `decider/retrieval.py`, `factor_vectors.py` (`ocr_factor_vectors`, OPENAI_API_KEY), `mappings/hsn_chapters.json`, `mappings/product_taxonomy.json`.
+- Known-answer hierarchy + record metadata: `extractor_core/mapping.py`; global suggestion via super-admin `publish-mapping` endpoint (no UI).
+- Next: user will supply NAICS codes/descriptions for USEEIO factors (add to the embedded text in factor_vectors and to retrieval); build expert-confirmed benchmark to tune shortlist/retrieval.
+- Meaning-search (embedding) cost is in OCR usage, one summed record per job (Dec 2026).
+- NAICS 2017 index entries added (`mappings/naics_2017.json`, rebuild with `_build_naics.py`; `extractor_core/naics.py`): User: these are product descriptions, use them fully. Used in meaning search (untruncated), word search, Haiku (all of them for the shortlist) and Jev (100k chars shared; Jev limit between 136k and 200k). 9 aliased names; none for Dual-Purpose Cattle Ranching, Offices of Notaries.
+- Group lines no longer show the representative's size/grade (`profile.for_line`).
+- Approved 3 steps done: component/part fields + parent equipment (unknown allowed); parent-equipment search (weight 0.5, spend only); exclusions (`extractor_core/exclusions.py`) with definitions from census.gov 2017_NAICS_Descriptions.xlsx and cross-references parsed from 2017 NAICS Manual PDF (`_build_naics.py keywords descriptions manual`, needs pdftotext). Excluded pick -> "Check" (`excluded_by_definition`).
+
+## OCR water and waste -> Environment records (Dec 2026)
+- `extractor_core/environment.py` (Haiku read, checks), `ghg_save/environment.py` (field mapping + save), `PATCH /api/ocr-invoice/jobs/{job}/rows/{row}/environment`, `ocr2/EnvRecord.jsx`.
+- Water: withdrawal/discharge/consumption/recycled. Waste: generated always; recovered/disposal only if stated; hazardous by type. Scope 3 C5 emission kept. `review.emission_saved` stops a retry writing the emission twice.
+- NOT tested end to end (user said don't test): upload, review dialog and saving to Environment records.
+- Water is never Scope 3 (user rule): wastewater activity now water_discharge (taxonomy rebuilt via `_build_taxonomy.py`), `WATER_FACTORS` hidden from OCR, waste-classified water lines rerouted; m3/CBM accepted; Edit dialog has water Subcategory + its fields. Old uploads unchanged. 220 tests pass; UI not tested. Open: packaged drinking water (bottled water factor is excluded).
+- Packaged/bottled water fix: HSN 2201 (not ice) -> water; lines naming water read by Haiku; Jev "water" domain text updated; Edit can change a line to/from Water. 222 tests pass; Edit dialog shows Water fields (seen on screen), Save not tested (user: don't test).
+- Open: unit_price warns on packaged water (usual range is for utility water); waste in litres gets no Waste record; older rows have "Waste Water Treatment" on used oil/solvent/C&D lines.
+- Water Edit/Change now renders Environment `CategoryFieldsForm` (`ocr2/WaterForm.jsx`, GET `.../rows/{row}/water-fields`, `env.values` saved as-is). Price/spend checks removed for water; "million litre"/MLD units added. NOT tested (user preference). Open: water lines still ask "confirm what this item is" when Jev's water-type confidence < 0.60; "ML" is read as millilitre.
+
+## OCR waste: two linked lines (Dec 2026, user: NOT TESTED, "dont test")
+- `extractor_core/wastepair.py`: Waste KPI parent row (`record: waste_kpi`, id `{item}-kpi`, saves only Environment records) + Scope 3 C5 child (`companion: waste_ghg`, edited through the item edit; learning/similar use it).
+- `ocr2/EnvRecord.jsx` `WasteDialog`: the Environment > Waste forms per subcategory (`env.records`, GET `.../rows/{row}/waste-fields`). Old `PATCH .../environment` removed.
+- Water/Waste edit order: facility + month, then scope + subcategory, then fields. Line items show no "Record: ... Change" text (user request); edit with the pencil.
+- Already extracted jobs keep one waste row until edited or re-uploaded. `engine/tests` not run.
+- Fixed (Dec 2026): GHG and Environment saves shared one evidence cache key ("too many values to unpack"); `save_ghg_record` now finishes a half-saved record (no evidence) instead of creating a duplicate. Not tested (user preference).
+
+## OCR waste: KPI only, for now (Dec 2026, user request, not tested)
+- `wastepair.WITH_EMISSION = False`: a waste line is only the Waste KPI line; no Scope 3 C5 row or record. Set True to restore the linked pair.
+- Jobs extracted earlier: saving moves their unsaved waste GHG row to Rejected. Factor classification still runs in the background (it decides that a line is waste).
+- Limitation: a Waste KPI line opens only the Waste form, so a wrongly detected waste line cannot be reclassified to GHG in the UI.
+
+## OCR: waste and water rules (Dec 2026, user)
+- A waste line records ONE subcategory: Generated, Recovered or Disposal (no automatic Generated).
+- Recovered only when the company itself recycles/reuses; sent or sold to a third party = Disposal (user rule; note GRI 306-4 counts offsite third-party recycling as recovery).
+- Water: no input is asked when the line reading or both model picks give one record (`_one_record`). Waste KPI rows never ask over model picks.
+- Review tab: one chip row, "All extractions" + one chip per uploaded file (`ReviewFilter.files`, "job_id:name").
+
+## OCR: review fixes (Dec 2026, user)
+- "ML" on a water line = million litres (`_megalitres`). Title/unreadable lines are never routed to water.
+- Months outside 2000..next year are left empty with a message. Upload errors give a next step (`uploadErrText`).
+- Review: no "To do" tab (default "All"); quantity column shows the amount for spend-based lines, else the quantity.
+
+## OCR: wrong-value fixes (Dec 2026)
+- Numbers: one European number no longer changes a whole sheet; "lakh/crore" multiply; ambiguous "1.250" in mixed sheets is flagged.
+- Tanker size with a comma (12,000 L) multiplies correctly. Two-row headers match on the column's own name.
+- Tables side by side are split (`normalise.split_side_by_side`). DG logs count fuel consumed, not filled.
+- Route columns (`item.route`) feed the water/waste reading; months written on a line or bill title are split (`periods.month_range`).
+- Discharge destination is chosen on the line (`DischargeChoice.jsx`), with an optional facility-wide apply (`discharge.py`, `ocr_ext_facility_defaults`).
+- "Usual value" compares the same item only, after 6 earlier values. kVAh converts only with a written power factor.
+- `extractor_core/rowfacts.py`: ditto, nameless and shifted rows are asked, never guessed. SAP field names recognised.
+- Open: PO ordered vs received/cancelled; SAP reversal leaves the reversed original counted.
+
+## OCR: only used values raise warnings (Dec 2026, user)
+- "Apr-25" = April 2025 (`periods._MONTH_YEAR`). A date with no year still takes the current year.
+- `validate.unused_side`: spend-based lines raise no quantity/unit warnings; other lines raise no amount/currency warnings.
+- Price-per-unit check removed. Known gap: PO ordered vs received quantity is not handled.
+
+## OCR: large files and speed (Dec 2026)
+- One request per file: `POST /api/ocr-invoice/uploads`, then `POST /jobs` with `uploads` (ids). Unused uploads removed after a day.
+- Jobs run in a separate process (`ocr_extraction/worker.py`, started by the web app); progress is kept in `ocr_ext_queue.progress`.
+- Parts of 200 distinct items are classified as each file is read (2 parts at once), shown read-only while running (`partial.py`, `PartialLines.jsx`, `GET /jobs/{id}/partial`).
+- File reading results (`ocr_ext_read_checkpoints`) and product readings (`ocr_ext_readings`) are kept, so retry/restart does not pay again.
+- Negative lines are not classified; waste lines get no emission factor; water/waste is read inside classification.
+- Limits: Jev 24, Claude 24, classifier 32 calls at once; 20,000 unclear rows per sheet.
+- Checked: one small end-to-end job on a throwaway org passed. Not load tested, not checked in the browser.
+
+## OCR review navigation (Dec 2026)
+- `ocr2/Pager.jsx` (previous, next, numbered pages), list scrolls to top on page change, search includes sheet names (`index.sheet`, `RowStore.add_missing_sheets`). Checked by screenshot.
+- `ocr2/lineMessages.js`: one problem is shown once per review line (most specific message wins; same wording with different values is merged). Display only; stored checks are unchanged.
+- Waste of no stated type is counted in the total only (no hazardous / non-hazardous split, no question). User rule: do not ask for waste type.
+- Heading rows ending in a units row are read together: "Withdrawal - Tanker (Litres)" (`normalise._grouped_heading`).
+- Water source comes only from the words on the line/supplier or a person's choice, never from the category model; otherwise "Choose source" on the line (status Check). Existing extractions need a re-upload.
+- Known gaps explained to user, not fixed: month-wise sheets with a section row above data fail header detection (CL04_Energy_Monthly); stale "usual value" warnings on old jobs; "5 LPG cylinders 19 kg each" with no qty column stays empty; count in description ignored when a qty column exists; downstream electricity asks because Haiku picks "none".
+
+- Upload tab: 24px gap above the live extraction card (flex gap); Cancel / View lines buttons aligned with light backgrounds.
+- Removed the 'distinct items classified' count from the live card; shortened the post-save message in Review.
+- GHG Logs ledger has a tCO₂e / kgCO₂e switch (`pages/emissions/components/EmissionUnitSwitch.jsx`, not saved: a reload goes back to tCO₂e). Display only; stored values, calculations, history/view/edit windows and dashboards stay in tCO₂e.

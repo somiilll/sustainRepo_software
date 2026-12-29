@@ -7,6 +7,7 @@ cannot be calculated and goes to review; Scope 3 falls back to spend-based (poli
 """
 from __future__ import annotations
 
+from . import packsize
 from .config import load
 from .units import emergent_unit, to_canonical
 
@@ -57,22 +58,17 @@ def _value_for(key: str, field: dict, item: dict, qty_c, unit_c, dim):
     return None, None
 
 
-def capacity_conversion(activity: dict, item: dict) -> tuple[dict, str | None]:
-    """'5 Nos CO2 type 4.5 kg extinguisher' -> 22.5 kg of CO2 refilled (fugitive gases only). Returns (item, note)."""
-    import re
-    qty_c, unit_c, dim, _ = to_canonical(item.get("quantity"), item.get("unit"))
-    if dim != "count" or not qty_c or "s1_fugitive" not in activity.get("formulas", []):
-        return item, None
-    m = re.search(r"(\d+(?:\.\d+)?)\s*kg", " ".join(str(item.get(k) or "") for k in ("description", "description_en")), re.I)
-    if not m:
-        return item, None
-    cap = float(m.group(1))
-    return {**item, "quantity": qty_c * cap, "unit": "kg"}, f"{qty_c:g} x {cap:g} kg capacity = {qty_c * cap:g} kg gas refilled"
+def capacity_conversion(activity: dict, item: dict) -> tuple[dict, str | None, str | None]:
+    """'36 Number of 19 kg cylinders' -> 684 kg. Returns (item, note, kind); see packsize.apply."""
+    dims = set(activity.get("dimensions") or [])
+    if "s1_fugitive" in activity.get("formulas", []):
+        dims.discard("count")           # fugitive gas is always worked out from kg of gas, never from a count of cylinders
+    return packsize.apply(item, dims or None)
 
 
 def lump_sum_note(activity: dict, qty, unit, amount) -> str | None:
     """'1 L of diesel for Rs 1.3 crore' is a lump-sum reimbursement, not one litre: drop the quantity."""
-    if qty != 1 or not amount:
+    if qty != 1 or not amount or activity["id"].startswith(("water.", "wastewater.")):
         return None
     import re
     from .validate import PRICE_RANGES
@@ -87,10 +83,12 @@ def build_calc(activity: dict, ghg: dict, item: dict) -> dict:
     qty_c, unit_c, dim, unit_warn = to_canonical(item.get("quantity"), item.get("unit"))
     notes = [unit_warn] if unit_warn else []
     info: list[str] = []          # explanations, not problems
-    item, cap_note = capacity_conversion(activity, item)
-    if cap_note:
+    item, cap_note, cap_kind = capacity_conversion(activity, item)
+    if cap_kind == "converted":
         info.append(cap_note)
         qty_c, unit_c, dim, _ = to_canonical(item.get("quantity"), item.get("unit"))
+    elif cap_note:
+        notes.append(cap_note)
     inr = (item.get("currency") or "INR").upper() == "INR"
     lump = lump_sum_note(activity, qty_c, unit_c, item.get("amount") if inr else None)
     if lump:

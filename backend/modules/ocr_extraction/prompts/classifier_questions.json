@@ -9,7 +9,7 @@
     "industrial_gas": "Industrial and welding gases bought in cylinders or bulk: argon, nitrogen, oxygen, acetylene, CO2 shielding gas, gas blends",
     "electricity": "Purchased electricity: grid utility bills (MSEDCL, DVVNL...), open access, green tariff, renewable PPA; also lines that are explicitly grid T&D losses",
     "heat_steam_cooling": "Purchased steam, hot water, district heating or chilled water",
-    "water": "Water supply or withdrawal: municipal water bills, tanker water, borewell, recycled water",
+    "water": "Water itself that is supplied, withdrawn or bought: municipal water bills, tanker water, borewell, recycled water, packaged drinking water in jars, cans or bottles. Not pumps, filters, coolers or water treatment chemicals",
     "wastewater": "Effluent or sewage discharge and treatment (CETP, ETP, STP charges)",
     "waste": "Waste disposal, treatment or recycling: hazardous waste, scrap, e-waste, used oil, sludge, MSW; also waste hauling",
     "freight": "Transport of goods by a third party: trucking, lorry receipts, courier, rail, sea or air freight, freight forwarding",

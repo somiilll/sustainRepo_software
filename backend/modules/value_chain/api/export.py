@@ -115,6 +115,11 @@ async def export_xlsx(year: int | None = None, p: Principal = Depends(customer_u
            [[g["product"], g["item"], g["supplier"], g["share_pct"], g["status"], g["reason"]] for g in r["gaps"]], [30, 28, 28, 10, 14, 32], {4: PCT})
 
     buf = BytesIO()
+    for sheet in wb.worksheets:
+        for row in sheet.iter_rows():
+            for cell in row:
+                if cell.data_type == "f" or (isinstance(cell.value, str) and cell.value[:1] in ("=", "+", "-", "@")):
+                    cell.data_type = "s"
     wb.save(buf)
     name = f"value-chain-footprint-{year or 'all-years'}-{date.today().isoformat()}.xlsx"
     return Response(buf.getvalue(), media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

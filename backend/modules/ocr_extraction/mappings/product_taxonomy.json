@@ -1,0 +1,41 @@
+{
+ "_about": "Product profile values (material, function) to the factor sectors that hold such products. Used as a retrieval hint only.",
+ "material": {
+  "paper_cardboard": ["paper_wood_printing"],
+  "plastic": ["chemicals_plastics_rubber"],
+  "rubber": ["chemicals_plastics_rubber"],
+  "steel_iron": ["metals_primary", "metals_fabricated"],
+  "aluminium": ["metals_primary", "metals_fabricated"],
+  "copper": ["metals_primary", "metals_fabricated"],
+  "other_metal": ["metals_primary", "metals_fabricated"],
+  "glass": ["minerals_cement_glass"],
+  "ceramic_mineral": ["minerals_cement_glass"],
+  "wood": ["paper_wood_printing"],
+  "textile": ["textiles_apparel"],
+  "chemical_compound": ["chemicals_plastics_rubber"],
+  "oil_lubricant": ["energy_fuels", "chemicals_plastics_rubber"],
+  "fuel": ["energy_fuels"],
+  "electronic_assembly": ["electrical_electronics"]
+ },
+ "material_words": {
+  "paper_cardboard": "paper paperboard cardboard",
+  "plastic": "plastic plastics",
+  "rubber": "rubber",
+  "steel_iron": "steel iron",
+  "aluminium": "aluminum aluminium",
+  "copper": "copper",
+  "glass": "glass",
+  "ceramic_mineral": "ceramic",
+  "wood": "wood",
+  "textile": "textile"
+ },
+ "function": {
+  "component_or_spare": ["machinery_equipment", "electrical_electronics", "vehicles_transport_equipment", "metals_fabricated"],
+  "tool_or_equipment": ["machinery_equipment", "metals_fabricated", "electrical_electronics"],
+  "chemical": ["chemicals_plastics_rubber"],
+  "construction_material": ["construction_infrastructure", "minerals_cement_glass"],
+  "office_or_admin": ["paper_wood_printing", "information_telecom"],
+  "safety_or_medical": ["other_manufacturing", "textiles_apparel"],
+  "service": ["professional_business_services", "repair_maintenance_other_services"]
+ }
+}

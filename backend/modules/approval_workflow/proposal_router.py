@@ -108,30 +108,19 @@ async def get_proposals_for_record(
     # Check if user is admin/approver
     is_admin = user_role in ["admin", "super_admin"]
     
-    # Fetch the current record based on entity_type
+    org_id = current_user.get("organization_id")
+    org_filter = {"id": record_id, "$or": [{"organization_id": org_id}, {"org_id": org_id}]}
     current_record = None
     if entity_type == "esg_record":
-        current_record = await db.environment_records.find_one(
-            {"id": record_id},
-            {"_id": 0}
-        )
-        if not current_record:
-            # Try social_records
-            current_record = await db.social_records.find_one(
-                {"id": record_id},
-                {"_id": 0}
-            )
-        if not current_record:
-            # Try governance_records
-            current_record = await db.governance_records.find_one(
-                {"id": record_id},
-                {"_id": 0}
-            )
+        for coll in ("environment_records", "social_records", "governance_records"):
+            current_record = await db[coll].find_one(org_filter, {"_id": 0})
+            if current_record:
+                break
     elif entity_type == "emission_record":
-        current_record = await db.emission_records.find_one(
-            {"id": record_id},
-            {"_id": 0}
-        )
+        current_record = await db.emission_records.find_one(org_filter, {"_id": 0})
+
+    if not current_record:
+        return {"proposals": [], "count": 0, "is_approver_view": False, "current_record": None, "data_level": None}
     
     data_level = None
     if current_record and entity_type == "esg_record":

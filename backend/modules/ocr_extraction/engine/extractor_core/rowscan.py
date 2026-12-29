@@ -11,6 +11,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from functools import lru_cache
 from typing import Callable
 
@@ -24,7 +25,7 @@ from .config import load
 from .units import normalize_unit, parse_locale_number
 
 ROLES = ["quantity", "amount", "distance", "weight", "count", "identifier", "unclear"]
-BATCH, MAX_AI_ROWS = 10, 400
+BATCH, MAX_AI_ROWS, PARALLEL = 10, 20000, 8      # MAX_AI_ROWS is per sheet
 LEVELS = ["certain", "likely", "uncertain", "guess"]
 TAGS = ["unit_printed", "currency_printed", "column_pattern", "spec_in_name", "only_number_in_row", "code_or_serial", "unit_assumed", "ambiguous_between_roles", "no_context"]
 LEVEL_CAP = {"certain": 0.95, "likely": 0.8}
@@ -56,6 +57,7 @@ def _rx() -> dict:
         "before": re.compile(rf"(?<![A-Za-z])({cur})\.?\s*({_NUM})(?:\s*({mult})\b)?", re.I),
         "after": re.compile(rf"(?<![\w.,])({_NUM})\s*(?:({mult})\s*)?({cur})\.?(?![A-Za-z])", re.I),
         "unit": re.compile(rf"(?<![\w.,/-])({_NUM})\s*([A-Za-z][A-Za-z0-9³²./]{{0,11}})(?![A-Za-z0-9])"),
+        "multiplied": re.compile(rf"(?<![\w.,/-])({_NUM})\s*(lakhs?|lacs?|crores?|thousand|million|billion)\b", re.I),
         "bare": re.compile(rf"(?<![\w.,/-])({_NUM})(?![\w/]|[.,'’-]\d)"),
     }
 
@@ -105,6 +107,9 @@ def extract_numbers(text: str, col: int | None = None, decimal_comma: bool | Non
     for m in rx["after"].finditer(text):
         if free(m) and (v := num(m.group(1))) is not None:
             take(m, _cand("amount", v * _mult(m.group(2)), m.group(0), col, currency=_currency(m.group(3))))
+    for m in rx["multiplied"].finditer(text):
+        if free(m) and (v := num(m.group(1))) is not None:
+            take(m, _cand("bare", v * _mult(m.group(2)), m.group(0), col))
     for m in rx["unit"].finditer(text):
         if free(m) and (v := num(m.group(1))) is not None and (c := _unit_cand(v, m.group(2), m.group(0), col)):
             take(m, c)
@@ -355,8 +360,9 @@ def _apply_answer(item: dict, answers: list[dict]) -> None:
         item["scan"]["ai_resolved"] = True
         if role in ("quantity", "amount", "distance", "weight", "count"):
             item["description"] = re.sub(r"\s+", " ", item["description"].replace(c["text"], " ", 1)).strip(" -–,;:|")
-        if not _put(item, "distance" if role == "distance" else "amount" if role == "amount" else "quantity", c, unit, currency):
-            notes.append(f"Two values for the same field in this row ({c['text']!r}) - choose which to use")
+        field = "distance" if role == "distance" else "amount" if role == "amount" else "quantity"
+        if not _put(item, field, c, unit, currency):
+            notes.append(f"Two values for the {field} in this row ({c['text']!r}) - choose which to use")
     left = [i for i in item["scan"]["pending"] if i not in answered and by_id[i]["kind"] == "bare"]
     notes += [f"Could not tell what {by_id[i]['text']!r} means - please check" for i in left]
 
@@ -386,8 +392,7 @@ def interpret(items: list[dict], metrics: dict, use_ai: bool = True) -> None:
             it["read_notes"].append("AI is switched off, so the meaning of the unlabelled numbers needs your confirmation")
         todo = []
     hints = column_hints(items)
-    for chunk_at in range(0, min(len(todo), MAX_AI_ROWS), BATCH):
-        chunk = todo[chunk_at:chunk_at + BATCH]
+    def ask(chunk: list[dict]) -> None:
         try:
             if not llm.enabled():
                 raise llm.AIUnavailable("No AI provider is configured", "auth")
@@ -401,8 +406,10 @@ def interpret(items: list[dict], metrics: dict, use_ai: bool = True) -> None:
             metrics.setdefault("ai_failures", []).extend(e.failures)
             for it in chunk:
                 it["processing_error"] = f"AI could not interpret this row ({e.kind.replace('_', ' ')}) - the numbers found are kept for review"
+    with ThreadPoolExecutor(max_workers=PARALLEL) as ex:
+        list(ex.map(ask, [todo[at:at + BATCH] for at in range(0, min(len(todo), MAX_AI_ROWS), BATCH)]))
     for it in todo[MAX_AI_ROWS:]:
-        it["read_notes"].append("Too many unstructured rows in this upload for AI to interpret - please check the numbers")
+        it["read_notes"].append("Too many unstructured rows in this sheet for AI to interpret - please check the numbers")
     for it in items:
         _finalise(it)
         schema.validate_item(it)

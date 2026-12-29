@@ -814,9 +814,12 @@ async def get_tasks_for_assignment(
     assignment_id: str,
     status_filter: Optional[str] = None,
     task_type_filter: Optional[str] = None,
+    organization_id: Optional[str] = None,
 ) -> List[Dict[str, Any]]:
     """Get all tasks for an assignment with optional filters."""
     query = {"assignment_id": assignment_id}
+    if organization_id:
+        query["organization_id"] = organization_id
     
     if status_filter:
         query["status"] = status_filter

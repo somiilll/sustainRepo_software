@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import re
 from collections import Counter
+from functools import lru_cache
 from difflib import SequenceMatcher
 
 from . import layout, normalise
@@ -63,12 +64,13 @@ def suggest(name: str, facilities: list[dict], alias_of=None) -> dict | None:
             "level": m["level"], "confirm": m["level"] == "approximate"}
 
 
-def _names_in_rows(grid: list[list], facilities: list[dict], alias_of=None, limit: int = 2000) -> Counter:
+def _names_in_rows(grid: list[list], facilities: list[dict], alias_of=None) -> Counter:
     """Facility names written inside the rows of a sheet that has no facility column (one per row)."""
     names: Counter = Counter()
-    for _, cells in normalise.non_empty_rows(grid)[:limit]:
+    find = lru_cache(maxsize=None)(lambda text: detect_in_text(text, facilities, alias_of))     # each distinct cell is looked at once
+    for _, cells in normalise.non_empty_rows(grid):
         for v in cells:
-            hit = detect_in_text(v.strip(), facilities, alias_of) if isinstance(v, str) and v.strip() else None
+            hit = find(v.strip()) if isinstance(v, str) and v.strip() else None
             if hit:
                 names[hit[0]] += 1
                 break
@@ -79,24 +81,29 @@ def peek_sheet(path, facilities: list[dict], alias_of=None) -> dict:
     """What a spreadsheet says about facilities, read from its headers with no AI: the facility column's distinct names
     (each with a suggested match) and the sheet names."""
     tables, sheets = [], {}
-    for t in normalise.read_tables(path):
+    if alias_of:
+        alias_of = lru_cache(maxsize=None)(alias_of)
+    grids = normalise.read_preview_grids(path)         # read once, used for both the column and the in-row search
+    for t in (t for name, grid, hidden in grids for t in normalise.tables_from_grid(name, grid, hidden)):
         names: Counter = Counter()
-        col = None
         try:
-            col = (layout.heuristic_spec(t).get("columns") or {}).get("facility")
+            cols = layout.heuristic_spec(t).get("columns") or {}
         except Exception:                                    # a strange table must not block the upload
-            col = None
+            cols = {}
+        col = cols.get("facility")
+        key = [cols[k] for k in ("description", "unit", "vendor", "hsn") if cols.get(k) is not None]
+        items = len({tuple(layout._cell_str(layout._get(r, c)).lower() for c in key) for r in t.rows}) if "description" in cols else len(t.rows)
         if col is not None and col < t.ncols:
             for r in t.rows:
                 v = layout._cell_str(layout._get(r, col))
                 if v:
                     names[v] += 1
-        tables.append({"sheet": t.sheet, "first_row": t.first_row, "rows": len(t.rows),
+        tables.append({"sheet": t.sheet, "first_row": t.first_row, "rows": len(t.rows), "items": items,
                        "facility_column": t.header[col] if col is not None and col < t.ncols else None,
                        "names": [{"name": n, "count": c, "suggestion": suggest(n, facilities, alias_of)} for n, c in names.most_common(40)]})
         sheets.setdefault(t.sheet, suggest(t.sheet, facilities, alias_of))
     if not any(t["names"] for t in tables):
-        for sheet, grid, _ in normalise.read_grids(path):
+        for sheet, grid, _ in grids:
             found = _names_in_rows(grid, facilities, alias_of)
             if found:
                 tables.append({"sheet": sheet, "first_row": None, "rows": sum(found.values()), "facility_column": None,

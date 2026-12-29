@@ -472,6 +472,7 @@ class GHGIntegrationService:
     ) -> List[Dict[str, Any]]:
         """
         Calculate energy consumption from GHG module data.
+        Returns nothing when the organization has switched off the GHG energy import.
         
         Scope 1 (Fuel): Energy = Σ(Quantity × Calorific Value) in TJ
         Scope 2 (Electricity): Energy = Σ(Quantity) in MWh (direct)
@@ -484,6 +485,9 @@ class GHGIntegrationService:
         2. Else if financial_year provided, filter by FY
         3. Else return all records
         """
+        from modules.entitlements.service import ghg_energy_import_enabled
+        if not await ghg_energy_import_enabled(org_id):
+            return []
         # Parse start/end dates for range filtering
         start_year_filter, start_month_filter = None, None
         end_year_filter, end_month_filter = None, None

@@ -71,6 +71,26 @@
       "L",
       1000
     ],
+    "million litre": [
+      "L",
+      1000000
+    ],
+    "million litres": [
+      "L",
+      1000000
+    ],
+    "million liter": [
+      "L",
+      1000000
+    ],
+    "million liters": [
+      "L",
+      1000000
+    ],
+    "mld": [
+      "L",
+      1000000
+    ],
     "kilolitre": [
       "L",
       1000
@@ -203,10 +223,6 @@
       "kWh",
       1
     ],
-    "kvah": [
-      "kWh",
-      1
-    ],
     "mwh": [
       "kWh",
       1000
@@ -236,6 +252,10 @@
       1
     ],
     "cu m": [
+      "m3",
+      1
+    ],
+    "cbm": [
       "m3",
       1
     ],
@@ -417,7 +437,6 @@
     ]
   },
   "warn_units": {
-    "kvah": "kVAh is apparent energy; billed kWh is usually also printed - prefer kWh. Treated 1:1 and flagged.",
     "units": "'Units' read as kWh because the item is electricity - confirm.",
     "cyl": "Cylinder count - quantity needs the cylinder capacity (e.g. LPG 19 kg commercial / 14.2 kg domestic).",
     "drum": "Drum count - quantity needs the drum capacity.",

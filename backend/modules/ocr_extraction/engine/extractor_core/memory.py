@@ -20,7 +20,7 @@ class Memory:
         with self._lock:
             self._db.executescript("""
             CREATE TABLE IF NOT EXISTS decisions(org TEXT, key TEXT, activity_id TEXT, context TEXT, source TEXT,
-                hits INTEGER DEFAULT 1, updated REAL, PRIMARY KEY(org, key));
+                hits INTEGER DEFAULT 1, updated REAL, record TEXT, PRIMARY KEY(org, key));
             CREATE TABLE IF NOT EXISTS layouts(org TEXT, fingerprint TEXT, spec TEXT, updated REAL, PRIMARY KEY(org, fingerprint));
             CREATE TABLE IF NOT EXISTS seen_docs(org TEXT, doc_key TEXT, file_name TEXT, job_id TEXT, seen_at REAL,
                 PRIMARY KEY(org, doc_key));
@@ -32,21 +32,21 @@ class Memory:
     # -------------------------------------------------------------- classification decisions
     def get_decision(self, org: str, key: str) -> dict | None:
         with self._lock:
-            r = self._db.execute("SELECT activity_id, context, source, hits FROM decisions WHERE org=? AND key=?", (org, key)).fetchone()
+            r = self._db.execute("SELECT activity_id, context, source, hits, record FROM decisions WHERE org=? AND key=?", (org, key)).fetchone()
         if not r:
             return None
-        return {"activity_id": r[0], "context": json.loads(r[1] or "{}"), "source": r[2], "hits": r[3]}
+        return {"activity_id": r[0], "context": json.loads(r[1] or "{}"), "source": r[2], "hits": r[3], "record": json.loads(r[4]) if r[4] else None}
 
-    def save_decision(self, org: str, key: str, activity_id: str, context: dict | None, source: str) -> None:
+    def save_decision(self, org: str, key: str, activity_id: str, context: dict | None, source: str, record: dict | None = None) -> None:
         """source='user' (a correction) always wins over source='auto' (a confident AI decision)."""
         with self._lock:
             cur = self._db.execute("SELECT source FROM decisions WHERE org=? AND key=?", (org, key)).fetchone()
             if cur and cur[0] == "user" and source != "user":
                 self._db.execute("UPDATE decisions SET hits=hits+1, updated=? WHERE org=? AND key=?", (time.time(), org, key))
             else:
-                self._db.execute("INSERT OR REPLACE INTO decisions(org,key,activity_id,context,source,hits,updated) VALUES(?,?,?,?,?,"
-                                 "COALESCE((SELECT hits FROM decisions WHERE org=? AND key=?),0)+1,?)",
-                                 (org, key, activity_id, json.dumps(context or {}), source, org, key, time.time()))
+                self._db.execute("INSERT OR REPLACE INTO decisions(org,key,activity_id,context,source,hits,updated,record) VALUES(?,?,?,?,?,"
+                                 "COALESCE((SELECT hits FROM decisions WHERE org=? AND key=?),0)+1,?,?)",
+                                 (org, key, activity_id, json.dumps(context or {}), source, org, key, time.time(), json.dumps(record) if record else None))
             self._db.commit()
 
     # -------------------------------------------------------------- viewing and fixing what was learned
@@ -65,7 +65,7 @@ class Memory:
     def set_decision(self, org: str, key: str, activity_id: str, context: dict | None = None) -> bool:
         """The customer changes what a remembered item means. Counts as their own decision (source 'user')."""
         with self._lock:
-            n = self._db.execute("UPDATE decisions SET activity_id=?, context=?, source='user', updated=? WHERE org=? AND key=?",
+            n = self._db.execute("UPDATE decisions SET activity_id=?, context=?, source='user', record=NULL, updated=? WHERE org=? AND key=?",
                                  (activity_id, json.dumps(context or {}), time.time(), org, key)).rowcount
             self._db.commit()
         return n > 0
@@ -88,9 +88,9 @@ class Memory:
         desc, dim, _vendor = (key[2:].split("|") + ["", "", ""])[:3]
         new = f"d:{desc}|{dim}"
         with self._lock:
-            self._db.execute("INSERT OR REPLACE INTO decisions(org,key,activity_id,context,source,hits,updated) VALUES(?,?,?,?,?,"
-                             "COALESCE((SELECT hits FROM decisions WHERE org=? AND key=?),0),?)",
-                             (org, new, d["activity_id"], json.dumps(d["context"]), "user", org, new, time.time()))
+            self._db.execute("INSERT OR REPLACE INTO decisions(org,key,activity_id,context,source,hits,updated,record) VALUES(?,?,?,?,?,"
+                             "COALESCE((SELECT hits FROM decisions WHERE org=? AND key=?),0),?,?)",
+                             (org, new, d["activity_id"], json.dumps(d["context"]), "user", org, new, time.time(), json.dumps(d["record"]) if d["record"] else None))
             self._db.commit()
         return new
 

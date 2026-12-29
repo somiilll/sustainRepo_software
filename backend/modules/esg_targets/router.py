@@ -23,6 +23,7 @@ from shared.utils.period_utils import (
     format_period, extract_year, detect_type, period_variants, normalize_period
 )
 from shared.utils.emission_records import eligible_ghg_record_filter
+from app.logging import timed_op
 
 router = APIRouter()
 
@@ -405,6 +406,7 @@ async def list_targets(
 
 
 @router.get("/with-progress")
+@timed_op("esg_targets.with_progress")
 async def list_targets_with_progress(
     section: Optional[str] = Query(None, description="ESG section filter"),
     category: Optional[str] = Query(None, description="Category filter"),

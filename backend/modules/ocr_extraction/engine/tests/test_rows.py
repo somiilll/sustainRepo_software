@@ -1,6 +1,7 @@
 """Classification -> formula fields -> companions -> checks -> review status, with fake classifiers."""
 from __future__ import annotations
 
+from datetime import date
 import pytest
 
 from extractor_core import fields, units
@@ -87,7 +88,7 @@ def test_engine_never_adds_its_own_waste_transport_row():
 def test_all_providers_down_still_gives_rows():
     clf = Classifier(providers=[FakeProvider(FAKE_TABLE, fail=True)])
     d = clf.classify(item(description="HSD diesel for DG set", quantity=100, unit="L"))
-    assert d["activity_id"] == "fuel.diesel" and d["confidence"] <= 0.8 and "AI unavailable" in d["reason"]
+    assert d["activity_id"] is None and d["question"] and "AI unavailable" in d["reason"]
 
 
 def test_fuel_without_use_context_asks():
@@ -121,14 +122,14 @@ def test_billing_period_split():
 
 def test_future_period_is_error(fake):
     eng = Engine(providers=[fake])
-    [r, _] = rows_for(eng, item(description="Grid electricity", quantity=1000, unit="kWh", period_hint="2099-01"))
+    [r, _] = rows_for(eng, item(description="Grid electricity", quantity=1000, unit="kWh", period_hint=f"{date.today().year + 1}-01"))
     assert any(c["code"] == "future_period" and c["level"] == "error" for c in r["checks"])
 
 
-def test_unit_price_check_catches_wrong_unit(fake):
+def test_amount_is_not_checked_when_quantity_is_used(fake):
     eng = Engine(providers=[fake])
     [r, _] = rows_for(eng, item(description="HSD diesel for DG set", quantity=5, unit="L", amount=45000))
-    assert any(c["code"] == "unit_price" for c in r["checks"])
+    assert not any(c["code"] == "unit_price" for c in r["checks"])
 
 
 # ------------------------------------------------------------------ duplicates
@@ -152,8 +153,8 @@ def test_big_sheet_classifies_unique_items_only(tmp_path, fake):
     assert fake.calls <= 6                              # two-stage questions at most, per unique item
 
 
-def test_extinguisher_row_shows_kg(fake):
-    eng = Engine(use_ai=False)
+def test_extinguisher_row_shows_kg():
+    eng = Engine(providers=[FakeProvider({"extinguisher": ("industrial_gas", "gas.co2_process", None)})])
     [r] = rows_for(eng, item(description="Refilling of CO2 type 4.5 kg fire extinguisher", quantity=5, unit="Nos"))
     assert r["quantity"] == pytest.approx(22.5) and r["unit"] == "kg" and r["raw_quantity"] == 5
 
@@ -192,3 +193,9 @@ def test_job_stops_when_the_credit_budget_is_exceeded(fake, tmp_path):
     eng = Engine(providers=[fake])
     with pytest.raises(OutOfCredits):
         eng.run([f], budget=-1)         # any spend (even 0) is over a negative budget
+
+
+@pytest.mark.parametrize("q,a", [(-500, 45000), (500, -45000), (-500, None)])
+def test_negative_quantity_or_amount_is_ignored(fake, q, a):
+    eng = Engine(providers=[fake])
+    assert rows_for(eng, item(description="HSD diesel for DG set", quantity=q, unit="Ltr", amount=a)) == []

@@ -25,6 +25,11 @@ NATURE_INTENT = {"waste": "waste", "freight": "freight", "travel": "travel"}
 MASS = {"kg": 1.0, "g": 0.001, "t": 1000.0, "tonne": 1000.0, "tonnes": 1000.0, "mt": 1000.0}
 VOLUME = {"l": 1.0, "ml": 0.001, "kl": 1000.0, "m3": 1000.0}
 UNIT_TABLE = {"mass": MASS, "volume": VOLUME}
+FUEL_ALIASES = {"gas diesel oil": ["diesel"], "motor gasoline": ["petrol motor gasoline"], "natural gas": ["natural gas"], "mixed solid waste landfill": ["mixed msw municipal solid waste landfilled"]}
+
+
+def _norm(text) -> str:
+    return re.sub(r"[^a-z0-9]+", " ", str(text or "").lower()).strip()
 MAIN_FIELD = {"scope_1": "qty", "biogenic": "qty", "scope_2": "qty_energy", "scope_3": "activity_value"}
 SCOPE_CODE = {"scope1": "scope_1", "scope2": "scope_2", "scope3": "scope_3", "biogenic": "biogenic"}
 FUEL_CATEGORY = {"stationary_equipment": "Stationary Combustion", "company_vehicle": "Mobile Combustion", "offroad_equipment": "Mobile Combustion"}
@@ -129,6 +134,14 @@ def _gas_tokens(text: str) -> list[str]:
     return [re.sub(r"[^a-z0-9]", "", m.group(0).lower()) for m in _GAS.finditer(text.replace("/", " / "))]
 
 
+# factors for water itself: water is reported as a Water KPI, never as a Scope 3 emission
+WATER_FACTORS = frozenset({"water supply and irrigation systems", "sewage treatment facilities", "waste water treatment", "bottled water manufacturing"})
+
+
+def is_water_factor(name: str | None) -> bool:
+    return str(name or "").strip().lower() in WATER_FACTORS
+
+
 class FactorIndex:
     def __init__(self, entries: list[dict]):
         self.scope3: dict[tuple, dict[str, Rec]] = {}
@@ -138,12 +151,29 @@ class FactorIndex:
         for e in entries:
             if e["collection"] == "scope3_ef":
                 m = re.match(r"C(\d+)\b", e["category"])
-                if m:
+                if m and not is_water_factor(e["name"]):
                     self.scope3.setdefault((e["name"].lower(), e["method"]), {})[f"C{m.group(1)}"] = Rec(e)
             elif e["scope"] == "scope1" and e["category"] == "Fugitive Emissions":
                 self.gases.append((frozenset(_gas_tokens(e["name"])), e))
             elif e["scope"] == "scope1":
                 self.fuel.setdefault((e["name"].lower(), "activity"), {})[e["category"]] = Rec(e)
+
+    def fuel_entry(self, name: str | None, category: str | None) -> dict | None:
+        """The fuel factor the main line is saved against: same name rules as the save step (aliases and the factor-name list), 'C1 - ' prefix of the category ignored."""
+        from ..config import load
+        want = _norm(name)
+        names = {want, *FUEL_ALIASES.get(want, []), *(_norm(x) for x in load().factor_name_list(name, "activity"))}
+        cat = re.sub(r"^C\d+ - ", "", category or "").strip().lower()
+        hits = [(c, r.entry) for (n, _m), by in self.fuel.items() if _norm(n) in names for c, r in by.items()]
+        return next((e for c, e in hits if c.lower() == cat), None) or (hits[0][1] if len(hits) == 1 else None)
+
+    @staticmethod
+    def physical_first(entries: list[dict], qty, unit, dim) -> list[dict]:
+        """A category with a physical (activity) factor the line's quantity fits keeps no spend factor: the quantity is better data than the amount."""
+        if qty is None:
+            return entries
+        physical = {e["category"] for e in entries if e["method"] == "activity" and e["allowed_units"] and _fit(e["allowed_units"], qty, unit, dim)[0] == "ok"}
+        return [e for e in entries if not (e["method"] == "spend" and e["category"] in physical)]
 
     def candidates(self, item: dict, domain: str) -> list[dict]:
         """Every factor an item of this domain could use and that its data can feed (spend needs an amount, a physical factor needs a quantity)."""
@@ -154,6 +184,7 @@ class FactorIndex:
         entries = [r.entry for r in self._pool(self.scope3, prefs, qty, unit, dim, item.get("amount"))]
         if qty is not None:          # a physical factor whose units cannot take this quantity (litres for a tonnage) cannot be calculated
             entries = [e for e in entries if e["method"] == "spend" or _fit(e["allowed_units"], qty, unit, dim)[0] != "mismatch"] or entries
+        entries = self.physical_first(entries, qty, unit, dim) or entries
         if item.get("amount") is not None and qty is None and not item.get("distance_km"):
             entries = [e for e in entries if e["method"] == "spend"] or entries      # money only: the spend-based factor is the one that can be calculated
         elif domain == "freight" and dim == "mass" and item.get("amount") is not None:
@@ -164,12 +195,18 @@ class FactorIndex:
             entries = [e for e in entries if e["method"] == "spend"] or entries      # a journey without a distance can only be spend-based
         return entries
 
+    def spend_candidates(self, item: dict, domain: str) -> list[dict]:
+        """The spend-based factors of this domain, for an item no physical factor describes."""
+        prefs = DOMAIN_CATS.get(domain) or []
+        qty, unit, dim = display_quantity(item)
+        return [r.entry for r in self._pool(self.scope3, prefs, qty, unit, dim, item.get("amount")) if r.entry["method"] == "spend"] if prefs else []
+
     @staticmethod
     def sector_of(entry: dict) -> str | None:
         return sector_map()[1].get(entry["name"].strip().lower())
 
     @staticmethod
-    def rank(item: dict, entries: list[dict], extra: str = "") -> list[dict]:
+    def rank(item: dict, entries: list[dict], extra: str = "", matching_only: bool = False) -> list[dict]:
         """Closest name first (most shared words, fewest unrelated words); at equal closeness the physical (activity) factor beats the spend one."""
         dw = words(item_text(item) + " " + extra)
 
@@ -177,7 +214,7 @@ class FactorIndex:
             fw = name_parts(e["name"])[0]
             common = len(fw & dw)
             return (-common, len(fw) - common, 0 if e["method"] == "activity" else 1)
-        return sorted(entries, key=key)
+        return sorted((e for e in entries if key(e)[0]) if matching_only else entries, key=key)
 
     @staticmethod
     def _core_words(entry: dict) -> frozenset:
@@ -188,6 +225,8 @@ class FactorIndex:
         """Factors whose names are almost the same words as `entry` (same category and method) differ only in a few words (a treatment,
         a fuel, a class, 'Recycled'...). Returns (siblings, unresolved): unresolved when the row's own wording names none of the picked
         factor's distinguishing words, so the choice between the variants is a guess."""
+        if entry["method"] == "spend":      # industry class names: their words are not variants a line would print
+            return [], False
         fw = cls._core_words(entry)
         sibs = []
         for e in entries:
@@ -200,8 +239,8 @@ class FactorIndex:
                 sibs.append(e)
         if not sibs:
             return [], False
-        others = frozenset().union(*(cls._core_words(x) for x in sibs))
-        return sibs, not ((fw - others) & words(text))
+        own = fw - frozenset().union(*(cls._core_words(x) for x in sibs))
+        return sibs, bool(own) and not (own & words(text))      # a generic factor (its words all appear in its siblings) has nothing the line must name
 
     def entry_by_id(self, factor_id: str) -> dict | None:
         return self._by_id.get(factor_id)
@@ -292,6 +331,8 @@ class FactorIndex:
                 scored.append(s)
         if not scored:
             return None
+        keep = {e["id"] for e in self.physical_first([s["rec"].entry for s in scored], qty, unit, dim)}
+        scored = [s for s in scored if s["rec"].entry["id"] in keep] or scored
         scored.sort(key=lambda s: -s["score"])
         if scored[0]["common"] >= 2:
             scored = [s for s in scored if s["common"] >= 2]
@@ -310,11 +351,16 @@ class FactorIndex:
     def wtt_key(item: dict) -> str:
         return "wtt|" + " ".join(sorted(words(item_text(item))))
 
+    def wtt_entries(self) -> list[dict]:
+        return [r.entry for (n, m), by in self.scope3.items() if m == "activity" for c, r in by.items()
+                if c == "C3" and not re.search(r"t&d|loss and generation", n)]
+
     def fuel_wtt_factor(self, item: dict, remembered_id: str | None = None) -> tuple[dict | None, list[str]]:
         """(the C3 'fuel and energy-related' factor named after this fuel, []) or (None, names of the equally close factors)."""
         dw = words(item_text(item))
-        entries = [r.entry for (n, m), by in self.scope3.items() if m == "activity" for c, r in by.items()
-                   if c == "C3" and not re.search(r"t&d|loss and generation", n)]
+        entries = self.wtt_entries()
+        if remembered_id and (chosen := next((e for e in entries if e["id"] == remembered_id), None)):
+            return chosen, []
         scored = sorted(((len(name_parts(e["name"])[0] & dw), e) for e in entries), key=lambda t: t[0], reverse=True)
         if not scored or scored[0][0] == 0:
             return None, []
@@ -477,10 +523,19 @@ def row_parts(fm: dict, item: dict, spec: list[dict] | None = None) -> dict:
     `spec` = the inputs the factor's formula declares as required (from the calculation engine's decision tree)."""
     from ..config import load
     sk = SCOPE_CODE[fm["scope"]]
-    qty, unit, dim = display_quantity(item)
     spend = fm["method"] == "spend"
+    pack_note = None
+    if not spend and fm.get("allowed_units"):
+        from ..packsize import apply as pack_apply
+        from ..units import normalize_unit
+        dims = {n["dimension"] for n in (normalize_unit(a) for a in fm["allowed_units"]) if n}
+        item, pack_note, pack_kind = pack_apply(item, dims or None)
+        pack_note = pack_note if pack_kind else None
+    qty, unit, dim = display_quantity(item)
     ef_method = "spend" if spend else "activity"
     notes, missing, fields, shown_q, shown_u = [], [], {}, qty, unit
+    info_notes = [pack_note] if pack_note and "pack size read" in pack_note else []
+    notes += [pack_note] if pack_note and not info_notes else []
     if spend:
         if item.get("amount") is not None:
             fields = {"spent_value": item.get("spend_amount") or item["amount"], "spent_value_unit": item.get("currency") or load().policy["currency_default"]}
@@ -507,7 +562,7 @@ def row_parts(fm: dict, item: dict, spec: list[dict] | None = None) -> dict:
            "category_label": fm["category"], "subcategory_label": fm["name"], "category_id": fm["category_id"], "subcategory_id": fm["id"]}
     required = [i["variable"] for i in spec] if spec and not spend else None
     calc = {"formula_id": "reviewer_selection" if fields else None, "formula_label": "Matched to the emission factor name - calculated when saved",
-            "ef_method": ef_method, "fields": fields, "missing": missing, "notes": notes, "info": [],
+            "ef_method": ef_method, "fields": fields, "missing": missing, "notes": notes, "info": info_notes,
             "status": "ok" if fields else "incomplete", "emergent_formula_id": None, "required_inputs": required}
     ref = {"collection": fm["collection"], "id": fm["id"]}
     review = {"factor": ref, "override": {"scope": fm["scope"], "category_id": fm["category_id"], "ef_method": ef_method, "factor": ref, "dynamic": None}}

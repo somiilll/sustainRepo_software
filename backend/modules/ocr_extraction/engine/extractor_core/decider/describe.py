@@ -1,50 +1,61 @@
-"""Internal plain-words reading of unmatched line items, used only to rank factor names and to inform classification.
-Never stored on a row or shown to users. Haiku describes 10 items per call; answers are cached per normalised description."""
+"""Product readings of unmatched line items, used to find factor names and to inform classification.
+Haiku reads 10 items per call; answers are cached per set of product facts (description, HSN, unit, details, notes)."""
 from __future__ import annotations
 
+import hashlib
 import re
 import threading
+from concurrent.futures import ThreadPoolExecutor
 
 from .. import llm
+from ..config import load
+from . import profile
 
 BATCH = 10
-SYSTEM = ("You help a carbon-accounting tool understand purchase descriptions. For each numbered line item write what it is in plain words "
-          "(what the product, material, equipment or service is, what it is made of and what it is used for), plus up to 6 synonyms or "
-          "alternative names a catalogue of industries or materials might use. Use the company context to interpret abbreviations. "
-          "If you do not recognise a brand, code or abbreviation, say so: set unknown to true and describe only what the visible words support. "
-          "Never invent facts.")
-SCHEMA = llm.obj({"items": {"type": "array", "items": llm.obj({"i": {"type": "integer"}, "plain": {"type": "string"},
-                                                              "synonyms": {"type": "array", "items": {"type": "string"}}, "unknown": {"type": "boolean"}})}})
+PARALLEL = 8
+STORE = None      # optional keeper of readings across restarts: get_many(org, version, keys), put_many(org, version, readings)
 _CACHE: dict[str, dict] = {}
 _LOCK = threading.Lock()
 
 
-def norm(text: str) -> str:
-    return re.sub(r"[^a-z0-9 ]+", " ", str(text or "").lower()).strip()
+def key_of(item: dict) -> str:
+    return re.sub(r"[^a-z0-9 ]+", " ", profile.facts_text(item).lower()).strip()
 
 
 def text_of(item: dict) -> str:
     return item.get("description_en") or item.get("description") or ""
 
 
-def lookup(text: str) -> dict | None:
+def lookup(item: dict) -> dict | None:
     with _LOCK:
-        return _CACHE.get(norm(text))
+        return _CACHE.get(key_of(item))
 
 
-def describe_missing(texts: list[str], context: str) -> None:
-    todo = list(dict.fromkeys(t for t in texts if norm(t) and lookup(t) is None))
-    for k in range(0, len(todo), BATCH):
-        chunk = todo[k:k + BATCH]
-        content = (f"Company context: {context}\n\nLine items:\n" if context else "Line items:\n") + "\n".join(f"{i}: {t[:300]}" for i, t in enumerate(chunk))
+def describe_missing(items: list[dict], context: str, org: str = "default") -> None:
+    if len(_CACHE) > 200000:
+        with _LOCK:
+            _CACHE.clear()
+    wanted = {key_of(x): x for x in items if text_of(x).strip() and lookup(x) is None}
+    # a changed prompt, model or company profile gives a new version, so an old reading is never reused for it
+    version = hashlib.sha1(f"{profile.SYSTEM}|{load().policy['models']['classify_fallback']}|{context}".encode()).hexdigest()[:16]
+    if STORE and wanted:
+        for key, reading in STORE.get_many(org, version, list(wanted)).items():
+            with _LOCK:
+                _CACHE[key] = reading
+            wanted.pop(key, None)
+    todo = list(wanted.values())
+
+    def ask(chunk: list[dict]) -> None:
+        lines = "\n".join(f"{i}: {profile.facts_text(x)}" for i, x in enumerate(chunk))
+        content = (f"Company context: {context}\n\nLine items:\n" if context else "Line items:\n") + lines
         try:
-            data, _ = llm.call_json("classify_fallback", SYSTEM, content, SCHEMA, max_tokens=3000)
+            data, _ = llm.call_json("classify_fallback", profile.SYSTEM, content, profile.SCHEMA, max_tokens=12000)
         except llm.AIUnavailable:
             return
+        read = {key_of(chunk[r["i"]]): profile.checked(r, chunk[r["i"]]) for r in data.get("items", []) if 0 <= r["i"] < len(chunk)}
         with _LOCK:
-            for r in data.get("items", []):
-                if 0 <= r["i"] < len(chunk):
-                    _CACHE[norm(chunk[r["i"]])] = {"plain": r["plain"], "synonyms": r.get("synonyms") or [], "unknown": bool(r.get("unknown"))}
-        if len(_CACHE) > 20000:
-            with _LOCK:
-                _CACHE.clear()
+            _CACHE.update(read)
+        if STORE and read:
+            STORE.put_many(org, version, read)
+    with ThreadPoolExecutor(max_workers=PARALLEL) as ex:
+        list(ex.map(ask, [todo[k:k + BATCH] for k in range(0, len(todo), BATCH)]))

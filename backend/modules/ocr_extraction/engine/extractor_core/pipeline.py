@@ -8,13 +8,16 @@ background-job runner and stores the returned rows in its staging collection.
 """
 from __future__ import annotations
 
+from functools import lru_cache
+
 import re
 import time
 import uuid
 from collections import Counter
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from pathlib import Path
 
+from . import environment, product, rowfacts, wastepair
 from . import crosscheck, extract, layout, llm, normalise, rowscan, rowstate, schema, usage
 from . import facilities as fac_mod
 from .config import load
@@ -23,14 +26,14 @@ from .decider.factors import _fit, clear_descriptor_notes, row_parts, settle_fac
 from .derive import co2_share, companion_specs
 from .fields import capacity_conversion
 from .fields import build_calc, display_quantity
-from .group import group_items
+from .group import UNREADABLE_KEY, group_items
 from . import plausibility
 from .facilities import apply_choice, resolve as resolve_facility
 from .periods import fy_start_year
-from .units import detect_decimal_comma
+from .units import detect_decimal_comma, to_canonical
+from . import energyrow, fuelfit
 from .validate import doc_key, finish, resolve_period, row_checks
 
-UNREADABLE_KEY = "__unreadable__"
 UNREADABLE_DECISION = {"activity_id": None, "confidence": 0.0, "source": "none", "context": {}, "alternatives": [],
                        "reason": "The row could not be read, so it was not classified", "question": "This row could not be read - enter or fix its values"}
 
@@ -43,16 +46,33 @@ class OutOfCredits(Exception):
     """The customer's balance ran out during a job."""
 
 
+CHECKPOINT_EVERY = 200      # distinct items in one part: classified, saved and shown together
+READERS, PARTS_AT_ONCE = 4, 2
+IGNORED_KEY = "__ignored__"      # credit notes and reversals: never classified
+DOUBT_KEY = "__unclear__"        # ditto marks, missing names, moved columns: asked, never guessed
+DOUBT_DECISION = {"activity_id": None, "confidence": 0.0, "source": "none", "context": {}, "alternatives": [],
+                  "question": "This row is not clear. Enter the item and check the values.", "reason": "Unclear row"}
+IGNORED_DECISION = {"activity_id": None, "confidence": 0.0, "source": "none", "context": {}, "alternatives": [], "question": None, "reason": "Ignored line"}
+
+
+def _answered(decision: dict) -> bool:
+    """Only real answers are kept for a retry; a line the AI could not be reached for is tried again."""
+    return decision.get("source") != "none" and "AI unavailable" not in (decision.get("reason") or "")
+
+
 class Engine:
     def __init__(self, memory=None, org: str = "default", org_context: dict | None = None,
-                 facilities: list[dict] | None = None, use_ai: bool = True, providers=None, reference_date=None, factors=None, factor_inputs=None):
+                 facilities: list[dict] | None = None, use_ai: bool = True, providers=None, reference_date=None, factors=None, factor_inputs=None, energy_rows: bool = False,
+                 discharge_defaults: dict[str, str] | None = None):
         self.memory, self.org = memory, org
+        self.discharge_defaults = discharge_defaults or {}      # facility id -> where its water is discharged
         self.reference_date = reference_date          # "today" for date checks; tests pin it
         self.org_context = org_context or {}
         self.facilities = facilities or []
         self.use_ai = use_ai
         self.classifier = Classifier(memory, org, self.org_context, use_ai=use_ai, providers=providers, factors=factors)
         self.factor_inputs = factor_inputs
+        self.energy_rows = energy_rows
         self._alias_of = (lambda name: memory.get_facility_alias(org, name)) if memory is not None else None
 
     # ------------------------------------------------------------------ ingest
@@ -62,7 +82,11 @@ class Engine:
         info = {"tables": [], "warnings": [], "sheets": [], "source_rows": []}
         items: list[dict] = []
         is_facility = lambda s: fac_mod.names_a_facility(s, self.facilities, self._alias_of)   # noqa: E731
-        for sheet, grid, hidden in normalise.read_grids(path):
+        grids = normalise.read_grids(path)
+        limit = load().policy["limits"]["max_excel_rows"]
+        if (total := sum(len(normalise.non_empty_rows(g)) for _, g, _ in grids)) > limit:
+            raise ValueError(f"This file has {total:,} rows. The limit is {limit:,} rows - split the file.")
+        for sheet, grid, hidden in ((s, part, h) for s, g, h in grids for part in normalise.split_side_by_side(g)):
             rows = normalise.non_empty_rows(grid)
             text_of = {no: " | ".join(str(v).strip() for v in cells if v is not None and str(v).strip()) for no, cells in rows}
             ctx = rowscan.Context(sheet=sheet, source=src, hidden=hidden, fy0=fy_start_year(sheet), facilities=self.facilities, alias_of=self._alias_of,
@@ -70,6 +94,7 @@ class Engine:
             fate: dict[int, tuple[str, str | None]] = {}
             reread: dict[int, list[str]] = {}
             by_layout: list[dict] = []
+            european = any(isinstance(v, str) and re.search(r"\d\.\d{3},\d", v) for _, c in rows for v in c)
             for t in normalise.tables_from_grid(sheet, grid, hidden):
                 spec = layout.map_table(t, self.org, self.memory, self.use_ai and len(t.rows) >= 3, metrics)
                 got = layout.apply_spec(t, spec, src) if spec["shape"] != "unknown" else []
@@ -82,8 +107,13 @@ class Engine:
                     repeated = crosscheck.repeated_descriptions(got) if not spec.get("constant_description") else set()
                     bad: dict[int, list[str]] = {}
                     for it in got:
+                        if it.get("doubt"):      # kept as it is: a second reading would have to guess
+                            continue
                         res = crosscheck.check_item(it, grid[it["source"]["row"] - 1], ctx, repeated, from_row_text=spec.get("columns", {}).get("description") is not None and spec["shape"] != "column_items")
                         it["read_notes"] += res["notes"]
+                        written = (it.get("raw") or {}).get("quantity", "")
+                        if european and re.fullmatch(r"\d{1,3}\.\d{3}", written):      # the sheet uses both number styles
+                            it["read_notes"].append(f"Quantity '{written}' can mean {it['quantity']:g} or {written.replace('.', '')} - confirm it")
                         if res["issues"]:
                             bad.setdefault(it["source"]["row"], []).extend(res["issues"])
                     if len(bad) >= 0.5 * len({it["source"]["row"] for it in got}):
@@ -97,6 +127,7 @@ class Engine:
                 elif got:
                     layout.remember(self.memory, self.org, t, spec)
                     fate.update({no: ("structure", "Column titles or sheet title") for no in t.meta_rows})
+                    fate.update({no: ("summary", "Fuel filled is not counted: the fuel consumed column is used") for no in layout.filled_only_rows(t, spec)})
                 info["tables"].append({"sheet": t.sheet, "first_row": t.first_row, "rows": len(t.rows), "shape": spec["shape"],
                                        "layout_source": spec["source"], "layout_score": round(spec.get("score", 0), 2), "items": len(got),
                                        "checks": quality["signals"], "rejected": rejected, "reread_rows": len(reread),
@@ -209,8 +240,38 @@ class Engine:
                                         + " - re-read with the stronger model")
         return [x for i in range(len(invs)) for x in out[i]]
 
+    def _factors_after_all(self, part: list[dict], lines: list[dict], found: dict) -> dict:
+        """A line thought to be waste that is not a waste record needs an emission factor like any other line."""
+        not_waste = {it["group_key"] for it in lines if (it.get("env") or {}).get("kind") not in ("waste", "water")}
+        return {g["key"]: self.classifier.classify(g["rep"], factor_for_waste=True)
+                for g in part if found.get(g["key"], {}).get("waste_only") and g["key"] in not_waste}
+
     # ------------------------------------------------------------------ rows
-    def rows_for_item(self, item: dict, decision: dict) -> list[dict]:
+    @staticmethod
+    def is_negative(item: dict) -> bool:
+        """A credit note / reversal line: it is ignored, not turned into a record."""
+        return any(isinstance(item.get(k), (int, float)) and item[k] < 0 for k in ("quantity", "amount"))
+
+    def rows_for_item(self, item: dict, decision: dict, pair: bool = True) -> list[dict]:
+        if self.is_negative(item):
+            return []
+        rows = self._rows_core(item, decision)
+        if self.energy_rows:
+            idx = self.classifier._index()
+            for main in [r for r in rows if not r.get("derived")]:
+                er = energyrow.build(main, item, idx)
+                if er:
+                    er["checks"] = row_checks(er, item)
+                    rows.append(finish(er, item))
+        if pair:
+            rows = wastepair.split(rows, item)
+        for r in rows:
+            r["match"] = product.match_key(item)
+            if item.get("profile"):
+                r["product"] = item["profile"]
+        return rows
+
+    def _rows_core(self, item: dict, decision: dict) -> list[dict]:
         tax = load().taxonomy
         aid = decision.get("activity_id")
         if decision.get("factor_match"):
@@ -223,7 +284,7 @@ class Engine:
         fac = resolve_facility(item, self.facilities, self._alias_of)
         per = resolve_period(item)
         if aid:
-            conv, _ = capacity_conversion(tax.get(aid), item)
+            conv, _, _ = capacity_conversion(tax.get(aid), item)
             if conv is not item:              # show the converted quantity (22.5 kg CO2); raw_quantity keeps the printed one
                 qty, unit, dim = display_quantity(conv)
 
@@ -242,9 +303,19 @@ class Engine:
                 "facility": fac, "period": per, "reporting_period": per["reporting_period"],
                 "decision": dec or decision,
             }
+            if not derived and (env := environment.for_row(item, r["decision"], activity_id, ghg)):
+                default = self.discharge_defaults.get((fac or {}).get("id"))
+                if default and env.get("stream") == "discharge" and not env.get("destination"):
+                    env = {**env, "destination": default}
+                r["env"] = env
+                r["ghg"] = environment.labelled(r["ghg"], env)
             named = load().factor_name_list(ghg.get("subcategory"), (calc or {}).get("ef_method"))
             if named:
                 r["ghg"] = {**ghg, "subcategory_label": named[0]}
+            if ghg.get("scope") == "scope_1" and not derived and activity_id:
+                idx = self.classifier._index()
+                if idx:
+                    fuelfit.apply(r, idx.fuel_entry(r["ghg"].get("subcategory_label"), ghg.get("category_label")))
             r["checks"] = row_checks(r, item)
             return finish(r, item)
 
@@ -271,6 +342,9 @@ class Engine:
 
         if not aid:
             ghg = {"scope": None, "category": None, "subcategory": None, "scope_label": "Unclassified", "category_label": "", "subcategory_label": ""}
+            if decision.get("domain") == "waste":      # no factor was chosen: this becomes the Waste KPI line
+                c5 = "C5 - Waste Generated in Operations"
+                ghg.update(scope="scope_3", category=c5, scope_label="Scope 3", category_label=c5)
             calc = {"formula_id": None, "fields": {}, "missing": ["classification"], "notes": [], "status": "incomplete"}
             return [make(f"{base_id}-0", None, ghg, calc, item.get("description_en") or item.get("description"), amount=item.get("amount"))]
 
@@ -314,6 +388,26 @@ class Engine:
                              dec={**decision, "reason": f"Auto-added companion of {main['row_id']} ({c['kind']})"}))
         return rows
 
+    @staticmethod
+    def _density_bridge(main: dict, wtt: dict, idx) -> tuple[str, float | None, str | None, str | None]:
+        """(status, qty, unit, note) after converting the main fuel's mass to volume (or back) with its own density (kg/L)."""
+        ref = (main.get("review") or {}).get("factor") or {}
+        g = main.get("ghg") or {}
+        ent = idx.entry_by_id(ref["id"]) if ref.get("id") else idx.fuel_entry(g.get("subcategory_label"), g.get("category_label"))
+        dens = float((ent or {}).get("density") or 0)
+        q, u, dim, _ = to_canonical(main["quantity"], main["unit"])
+        if not dens or q is None:
+            return "mismatch", None, None, None
+        if dim == "mass":
+            st, q2, u2 = _fit(wtt["allowed_units"], q / dens, "L", "volume")
+            note = f"{q:,.0f} kg / {dens:.4g} kg/L = {q / dens:,.0f} L (density of {ent['name']})"
+        elif dim == "volume":
+            st, q2, u2 = _fit(wtt["allowed_units"], q * dens, "kg", "mass")
+            note = f"{q:,.0f} L x {dens:.4g} kg/L = {q * dens:,.0f} kg (density of {ent['name']})"
+        else:
+            return "mismatch", None, None, None
+        return (st, q2, u2, note) if st == "ok" else ("mismatch", None, None, None)
+
     def _wtt_row(self, make, item: dict, main: dict, k: int, aid: str | None, decision: dict, label: str) -> dict:
         """Scope 3 Cat 3 well-to-tank row of a fuel row: the C3 factor named after the fuel, or 'needs input' listing the equally close ones."""
         tax = load().taxonomy
@@ -324,10 +418,19 @@ class Engine:
         mem = self.classifier.memory
         remembered = mem.get_factor_choice(self.classifier.org, idx.wtt_key(item)) if idx and mem is not None else None
         wtt, tied = idx.fuel_wtt_factor(item, remembered) if idx else (None, [])
+        if idx and not wtt:                    # words alone cannot tell (ties, abbreviations): the AI picks from the real WTT factors, once, and it is remembered
+            fm = (decision or {}).get("factor_match") or {}
+            cands = [e for e in idx.wtt_entries() if e["name"] in tied] if tied else idx.wtt_entries()
+            wtt, conf = self.classifier.pick_wtt(item, fm.get("name") or (main.get("ghg") or {}).get("subcategory_label"), cands)
+            if wtt and hasattr(mem, "save_factor_choice"):
+                mem.save_factor_choice(self.classifier.org, idx.wtt_key(item), wtt["id"], wtt["collection"])
         sub = wtt["name"] if wtt else pol["subcategory_label"]
         cg = {"scope": "scope_3", "category": "cat_3", "subcategory": sub, "subcategory_label": sub, "scope_label": tax.raw["scope_labels"]["scope_3"],
               "category_label": tax.raw["category_labels"].get("cat_3", "cat_3"), "category_id": wtt["category_id"] if wtt else None, "subcategory_id": wtt["id"] if wtt else None}
         st, q2, u2 = _fit(wtt["allowed_units"], main["quantity"], main["unit"], main.get("dimension")) if wtt and main["quantity"] is not None else ("mismatch", None, None)
+        bridge = None
+        if wtt and st == "mismatch" and main["quantity"] is not None:      # mass vs volume: the fuel's own density bridges them (kg of LPG -> litres)
+            st, q2, u2, bridge = self._density_bridge(main, wtt, idx)
         ok = bool(wtt) and st == "ok" and bool(main["calc"].get("formula_id"))
         fields = {key: q2, f"{key}_unit": u2} if ok else {}
         if not wtt:
@@ -335,9 +438,9 @@ class Engine:
         else:
             missing = [] if ok else [f"Quantity in {', '.join(wtt['allowed_units'])}" if st != "details" else "Activity details for this factor - use Edit"]
         calc = {"formula_id": "s3_activity" if ok else None, "formula_label": f["label"], "ef_method": "activity", "fields": fields, "missing": missing,
-                "notes": [], "status": "ok", "emergent_formula_id": f.get("emergent_formula_id")}
+                "notes": [], "info": [bridge] if bridge and ok else [], "status": "ok", "emergent_formula_id": f.get("emergent_formula_id")}
         row = make(f"{main['row_id'].rsplit('-', 1)[0]}-{k}", aid, cg, calc, label, derived=True, parent=main["row_id"], amount=None,
-                   dec={**decision, "reason": f"Auto-added companion of {main['row_id']} (c3_wtt)"})
+                   quantity=main["quantity"], unit_=main["unit"], dec={**decision, "reason": f"Auto-added companion of {main['row_id']} (c3_wtt)"})
         row["companion"] = "c3_wtt"
         if wtt:
             ref = {"collection": wtt["collection"], "id": wtt["id"]}
@@ -346,7 +449,8 @@ class Engine:
 
     # ------------------------------------------------------------------ run
     def run(self, files: list[str | Path], mode: str = "fast", progress=None, job_id: str | None = None,
-            budget: float | None = None, cancel=None, facility_choices: dict | None = None) -> dict:
+            budget: float | None = None, cancel=None, facility_choices: dict | None = None,
+            checkpoint=None, on_part=None) -> dict:
         """budget: stop (OutOfCredits) once this many credits are spent. Calls made so far stay in self.metrics.
         cancel: a threading.Event; when set the job stops at the next safe point (JobCancelled)."""
         t0 = time.time()
@@ -363,11 +467,14 @@ class Engine:
             evs = [usage.from_llm_call(c) for c in list(metrics["llm_calls"])] +                   [usage.from_classifier_call(c) for c in list(self.classifier.calls)]
             return round(sum(e["credits"] for e in evs), 2)
 
-        def say(stage, done=None, total=None, msg=None):
+        def guard() -> None:
             if cancel is not None and cancel.is_set():
                 raise JobCancelled("Cancelled")
             if budget is not None and spent() > budget:
                 raise OutOfCredits(f"Stopped: this extraction used all {budget:g} credits available ({spent():g} spent).")
+
+        def say(stage, done=None, total=None, msg=None):
+            guard()
             if progress:
                 progress({"stage": stage, "done": done, "total": total, "message": msg, "items": live["items"],
                           "files_total": len(paths), "files_done": live["files_done"], "credits": spent(),
@@ -385,6 +492,11 @@ class Engine:
             try:
                 h = normalise.file_hash(path)
                 src["file_hash"] = h
+                if (load_file := getattr(checkpoint, "load_file", None)) and (kept := load_file(path.name, h)):
+                    for it in kept[1]:                     # this run downloaded the file to a new place
+                        if "path" in it.get("source", {}):
+                            it["source"]["path"] = str(path)
+                    return kept                            # read by an earlier run of this job: not paid for again
                 if first_by_hash[h] != path.name:
                     d.update(status="duplicate", warnings=[f"Same file as {first_by_hash[h]} in this upload"])
                     return d, []
@@ -400,6 +512,9 @@ class Engine:
                     return d, []
                 d["warnings"] += info.pop("warnings", [])
                 d.update(info)
+                unfinished = any(i.get("processing_error") for i in its)
+                if (save_file := getattr(checkpoint, "save_file", None)) and d["status"] == "ok" and not unfinished:
+                    save_file(path.name, h, d, its)
                 return d, its
             except JobCancelled:
                 raise
@@ -407,39 +522,93 @@ class Engine:
                 d.update(status="error", warnings=d["warnings"] + [f"{type(e).__name__}: {e}"])
                 return d, []
 
-        # Classification starts as soon as a file has been read, while the other files are still being read:
-        # the workers keep reading in the background and this loop classifies the lines of the file that just finished.
+        # Each file is classified as soon as it is read; parts run side by side and water/waste is read inside each part.
         groups_by_key: dict[str, dict] = {}
-        decisions: dict[str, dict] = {UNREADABLE_KEY: UNREADABLE_DECISION}
+        by_item: dict[str, dict] = {}
+        decisions: dict[str, dict] = {UNREADABLE_KEY: UNREADABLE_DECISION, IGNORED_KEY: IGNORED_DECISION, DOUBT_KEY: DOUBT_DECISION}
+        env_cache: dict = {}
         say("reading", 0, len(paths))
-        with ThreadPoolExecutor(max_workers=4) as ex:
-            for n, (d, its) in enumerate(ex.map(ingest, paths), start=1):
-                for k, it in enumerate(its):
-                    it["item_id"] = f"{d['doc_id']}-{k}"
-                    it.setdefault("evidence", [])
-                apply_choice(its, (facility_choices or {}).get(d["file"]), self.facilities)
-                d["items"] = len(its)
-                docs.append(d)
-                items += its
-                live["items"], live["files_done"] = len(items), n
-                fresh = []
-                for it in its:
-                    if it.get("read_state") == "unreadable":
-                        it["group_key"] = UNREADABLE_KEY
-                for g in group_items([it for it in its if it.get("read_state") != "unreadable"]):
-                    if g["key"] in groups_by_key:                    # the same item was already seen in an earlier file
-                        groups_by_key[g["key"]]["item_ids"] += g["item_ids"]
-                    else:
-                        groups_by_key[g["key"]] = g
-                        fresh.append(g)
-                if fresh:
-                    decisions.update(self.classifier.classify_groups(fresh))
-                say("reading", n, len(paths), d["file"])
+        saved = checkpoint.load() if checkpoint else {}      # decisions already paid for by an earlier run of this job
+        if self.use_ai:
+            self.classifier._index()                         # built once, before the parts need it together
 
+        def classify_part(part: list[dict], lines: list[dict]) -> dict:
+            guard()
+            found = {g["key"]: saved[g["key"]] for g in part if g["key"] in saved}
+            new = self.classifier.classify_groups([g for g in part if g["key"] not in saved])
+            found.update(new)
+            if self.use_ai:
+                metrics["llm_calls"] += environment.read(lines, found, env_cache)
+                new.update(found_again := self._factors_after_all(part, lines, found))
+                found.update(found_again)
+            if checkpoint:
+                checkpoint.save({k: v for k, v in new.items() if _answered(v)})
+            if on_part:
+                on_part(lines, found)
+            return found
+
+        readers, classifiers = ThreadPoolExecutor(max_workers=READERS), ThreadPoolExecutor(max_workers=PARTS_AT_ONCE)
+        try:
+            reading = {readers.submit(ingest, p) for p in paths}
+            classifying: dict = {}
+            classified, last_read = 0, None
+            while reading or classifying:
+                ready, _ = wait([*reading, *classifying], timeout=2, return_when=FIRST_COMPLETED)
+                for future in ready:
+                    if future in classifying:
+                        decisions.update(future.result())
+                        classified += classifying.pop(future)
+                        continue
+                    reading.discard(future)
+                    d, its = future.result()
+                    for k, it in enumerate(its):
+                        it["item_id"] = f"{d['doc_id']}-{k}"
+                        rowfacts.kvah_to_kwh(it)
+                        it.setdefault("evidence", [])
+                        by_item[it["item_id"]] = it
+                    apply_choice(its, (facility_choices or {}).get(d["file"]), self.facilities)
+                    d["items"] = len(its)
+                    docs.append(d)
+                    items += its
+                    last_read = d["file"]
+                    live["items"], live["files_done"] = len(items), len(docs)
+                    for it in its:
+                        if it.get("read_state") == "unreadable":
+                            it["group_key"] = UNREADABLE_KEY
+                        elif self.is_negative(it):
+                            it["group_key"] = IGNORED_KEY
+                        elif it.get("doubt"):
+                            it["group_key"] = DOUBT_KEY
+                    fresh = []
+                    for g in group_items([it for it in its if it.get("group_key") not in (UNREADABLE_KEY, IGNORED_KEY, DOUBT_KEY)]):
+                        if g["key"] in groups_by_key:                    # the same item was already seen in another file
+                            groups_by_key[g["key"]]["item_ids"] += g["item_ids"]
+                        else:
+                            groups_by_key[g["key"]] = g
+                            fresh.append(g)
+                    fresh.sort(key=lambda g: product.family_key(g["rep"]) or g["key"])      # one product stays in one part
+                    for at in range(0, len(fresh), CHECKPOINT_EVERY):
+                        part = fresh[at:at + CHECKPOINT_EVERY]
+                        lines = [by_item[i] for g in part for i in g["item_ids"]]
+                        classifying[classifiers.submit(classify_part, part, lines)] = len(part)
+                say("reading" if reading else "classifying", classified, len(groups_by_key), last_read)
+        finally:
+            readers.shutdown(cancel_futures=True)
+            classifiers.shutdown(cancel_futures=True)
+
+        upload_order = {p.name: n for n, p in enumerate(paths)}      # results keep the order of the upload
+        docs.sort(key=lambda d: upload_order[d["file"]])
+        items.sort(key=lambda it: upload_order[it["source"]["file"]])
         groups = list(groups_by_key.values())
+        for g in groups:
+            product.tag([by_item[i] for i in g["item_ids"]], g["rep"])
         say("classifying", len(groups), len(groups), f"{len(items)} lines -> {len(groups)} distinct items")
 
         say("building rows")
+        skipped = (IGNORED_KEY, UNREADABLE_KEY, DOUBT_KEY)      # these lines share one decision each and are never water or waste
+        later = [it for it in items if "env" not in it and it.get("group_key") not in skipped]      # e.g. a repeat found in a later file
+        metrics["llm_calls"] += environment.read(later, decisions, env_cache) if self.use_ai else []
+        environment.route_water([it for it in items if it.get("group_key") not in skipped], decisions)
         rows, skipped = [], []
         by_doc: dict[str, int] = {}
         for it in items:
@@ -447,30 +616,34 @@ class Engine:
             rs = self.rows_for_item(it, dec)
             if not rs:
                 skipped.append({"item_id": it["item_id"], "file": it["source"]["file"], "text": it.get("description_en") or it.get("description"),
-                                "amount": it.get("amount"), "reason": "Not an emissions activity (tax/fee/permit)"})
+                                "amount": it.get("amount"),
+                                "reason": "Negative quantity or amount (credit note or reversal) - ignored" if self.is_negative(it) else "Not an emissions activity (tax/fee/permit)"})
             rows += rs
             by_doc[it["item_id"].split("-")[0]] = by_doc.get(it["item_id"].split("-")[0], 0) + len(rs)
 
         # duplicates across this upload and earlier uploads
         dk_first: dict[str, str] = {}
+        rows_of: dict[str, list[dict]] = {}
+        for r in rows:
+            rows_of.setdefault(r["item_id"], []).append(r)
+        seen = lru_cache(maxsize=None)(lambda key: self.memory.seen(self.org, key) if self.memory is not None else None)
         for it in items:
             k = doc_key(it)
             if not k:
                 continue
             first = dk_first.setdefault(k, it["source"]["file"])
-            prev = self.memory.seen(self.org, "doc:" + k) if self.memory is not None else None
+            prev = seen("doc:" + k)
             msg = None
             if first != it["source"]["file"]:
                 msg = f"Same invoice ({it.get('invoice_number')}) also in {first}"
             elif prev and prev["job_id"] != job_id:
                 msg = f"Invoice {it.get('invoice_number')} was already uploaded ({prev['file_name']})"
             if msg:
-                for r in rows:
-                    if r["item_id"] == it["item_id"]:
-                        r["checks"].append({"code": "duplicate", "level": "warn", "message": msg})
-                        finish(r, it)
+                for r in rows_of.get(it["item_id"], []):
+                    r["checks"].append({"code": "duplicate", "level": "warn", "message": msg})
+                    finish(r, it)
         item_of = {it["item_id"]: it for it in items}
-        plausibility.apply(items, rows, docs, history=(lambda k: self.memory.get_history(self.org, k)) if self.memory is not None else None,
+        plausibility.apply(items, rows, docs, history=lru_cache(maxsize=None)(lambda k: self.memory.get_history(self.org, k)) if self.memory is not None else None,
                            today=self.reference_date)
         for r in rows:
             r["state"] = rowstate.of(r, item_of[r["item_id"]])
@@ -479,15 +652,19 @@ class Engine:
         for d in docs:
             d["rows"] = by_doc.get(d["doc_id"], 0)
         if self.memory is not None:
-            for d in docs:
-                for it in (i for i in items if i["item_id"].startswith(d["doc_id"] + "-")):
-                    if (h := it["source"].get("file_hash")):
-                        self.memory.mark_seen(self.org, "file:" + h, d["file"], job_id)
-                    if (k := doc_key(it)):
-                        self.memory.mark_seen(self.org, "doc:" + k, d["file"], job_id)
+            names = {d["doc_id"]: d["file"] for d in docs}
+            marks: dict[str, str] = {}
+            for it in items:
+                name = names.get(it["item_id"].split("-")[0])
+                if (h := it["source"].get("file_hash")):
+                    marks.setdefault("file:" + h, name)
+                if (k := doc_key(it)):
+                    marks.setdefault("doc:" + k, name)
+            for key, name in marks.items():
+                self.memory.mark_seen(self.org, key, name, job_id)
             for g in groups:     # confident AI decisions speed up the next upload
                 dec = decisions[g["key"]]
-                if dec.get("activity_id") and dec["source"] not in ("memory", "rules") and (dec.get("confidence") or 0) >= 0.95:
+                if dec.get("activity_id") and dec["source"] != "memory" and (dec.get("confidence") or 0) >= 0.95:
                     self.classifier.remember(g["rep"], dec, "auto")
 
         calls = self.classifier.calls

@@ -125,6 +125,7 @@
             posthog.init("phc_xAvL2Iq4tFmANRE7kzbKwaSqp1HJjN7x48s3vr0CMjs", {
                 api_host: "https://us.i.posthog.com",
                 person_profiles: "identified_only", // or 'always' to create profiles for anonymous users as well,
+                opt_out_capturing_by_default: true,
                 session_recording: {
                     recordCrossOriginIframes: true,
                     capturePerformance: false,

@@ -9,6 +9,9 @@ MONTHS = {m.lower(): i for i, m in enumerate(calendar.month_abbr) if m}
 MONTHS.update({m.lower(): i for i, m in enumerate(calendar.month_name) if m})
 MONTHS.update({"sept": 9})
 
+_MONTH_YEAR = re.compile(r"^([a-z]{3,9})\.?[\s\-/'’]*(\d{2}|\d{4})$", re.I)
+_MONTH = "|".join(sorted(MONTHS, key=len, reverse=True))
+_RANGE = re.compile(rf"\b({_MONTH})\b[\s\-'’]*(\d{{4}}|\d{{2}})?\s*(?:\bto\b|\btill\b|–|—)\s*({_MONTH})\b[\s\-'’]*(\d{{4}}|\d{{2}}(?!\d))?", re.I)
 _FY = re.compile(r"\bFY\s*'?(\d{2,4})\s*[-/–]\s*'?(\d{2,4})\b|\bFY\s*'?(\d{2,4})\b", re.I)
 
 
@@ -24,6 +27,10 @@ def parse_date(val) -> date | None:
     s = str(val).strip()
     if not s or not any(ch.isdigit() for ch in s):
         return None
+    m = _MONTH_YEAR.match(s)
+    if m and (month := MONTHS.get(m.group(1).lower())):      # "Apr-25" is April 2025, not 25 April
+        year = int(m.group(2))
+        return date(year + 2000 if year < 100 else year, month, 1)
     m = re.match(r"^(\d{4})-(\d{1,2})-(\d{1,2})", s)
     if m:
         try:
@@ -83,6 +90,25 @@ def parse_month(val, fy_start: int | None = None, fy_start_month: int = 4) -> st
         return f"{y:04d}-{mo:02d}"
     d = parse_date(val) if re.search(r"\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4}", s) else None
     return f"{d.year:04d}-{d.month:02d}" if d else None
+
+
+def plausible_month(period: str) -> bool:
+    """A reporting month from 2000 up to next year."""
+    m = re.fullmatch(r"(\d{4})-(\d{2})", period)
+    return bool(m) and 2000 <= int(m.group(1)) <= date.today().year + 1 and 1 <= int(m.group(2)) <= 12
+
+
+def month_range(text: str, near: date | None = None) -> tuple[date, date] | None:
+    """'Jun-25 to Jul-25' or 'April to September' -> first and last day; a missing year comes from `near`."""
+    m = _RANGE.search(text or "")
+    if not m:
+        return None
+    first, last = MONTHS[m.group(1).lower()], MONTHS[m.group(3).lower()]
+    start, end = (int(y) + (2000 if len(y) == 2 else 0) if y else None for y in (m.group(2), m.group(4)))
+    end = end or (start + (first > last) if start else near.year - (last > near.month) if near else None)
+    if not end:
+        return None
+    return date(start or end - (first > last), first, 1), date(end, last, calendar.monthrange(end, last)[1])
 
 
 def month_of(d: date | None) -> str | None:

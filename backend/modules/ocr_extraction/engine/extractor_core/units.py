@@ -41,7 +41,7 @@ def parse_locale_number(token: str, decimal_comma: bool | None = None) -> float 
         sep = "," if has_c else "."
         parts = t.split(sep)
         three = len(parts) == 2 and len(parts[1]) == 3
-        if len(parts) > 2 or (three and (decimal_comma is False or (decimal_comma is None and sep == ","))):
+        if len(parts) > 2 or (three and sep == "," and decimal_comma is not True):
             dec = None                                       # repeated, or 'x,yyy' in an English-style file: grouping
         elif three and decimal_comma is True and sep == ".":
             dec = None
@@ -57,19 +57,41 @@ def parse_locale_number(token: str, decimal_comma: bool | None = None) -> float 
 
 
 def detect_decimal_comma(texts) -> bool | None:
-    """True/False when a sheet's own numbers show its convention ('1.234,56' vs '1,234.56'); None when they do not."""
+    """True/False when all the sheet's numbers show one convention ('1.234,56' vs '1,234.56'); None when mixed or unknown.
+    A mixed sheet never lets one European number change how '14,800' is read."""
     eu = en = 0
     for s in texts:
+        s = re.sub(r"\d{1,2}[./-]\d{1,2}[./-]\d{2,4}", " ", s)      # dates are not numbers
         eu += len(re.findall(r"\d\.\d{3},\d|\d,\d{1,2}(?!\d)", s))
         en += len(re.findall(r"\d,\d{3}\.\d|\d\.\d{1,2}(?![\d,])", s))
-    return True if eu > en else False if en > eu else None
+    return True if eu and not en else False if en and not eu else None
 
 
 def _clean(u: str) -> str:
     u = str(u).strip().lower().replace("³", "3").replace("²", "2")
     u = re.sub(r"^(in|per)\s+", "", u)
     u = u.strip(" .()[]")
-    return re.sub(r"\s+", " ", u)
+    u = re.sub(r"\s+", " ", u)
+    return _spelled_out(u)
+
+
+_SPELLED = [
+    (r"\b(kilo|mega|giga)[\s\-]*watt[\s\-]*(?:hours?|hrs?|h)\b", lambda m: {"kilo": "kwh", "mega": "mwh", "giga": "gwh"}[m.group(1)]),
+    (r"\bk[\s\-]*w[\s\-/]*(?:hours?|hrs?|h)\b", lambda m: "kwh"),
+    (r"\bm[\s\-]*w[\s\-/]*(?:hours?|hrs?|h)\b", lambda m: "mwh"),
+    (r"\bgiga[\s\-]*joules?\b", lambda m: "gj"),
+    (r"\bmetric[\s\-]*tonnes?\b", lambda m: "tonne"),
+    (r"\b(?:standard|normal)[\s\-]*cubic[\s\-]*met(?:re|er)s?\b", lambda m: "scm"),
+    (r"\bcubic[\s\-]*met(?:re|er)s?\b", lambda m: "cubic metre"),
+    (r"\bkilo[\s\-]*(?:litre|liter)s?\b", lambda m: "kl"),
+]
+
+
+def _spelled_out(u: str) -> str:
+    """'Kilowatt Hour', 'kw-hr', 'Metric Tonne' -> the short forms the alias table knows."""
+    for rx, fn in _SPELLED:
+        u = re.sub(rx, fn, u)
+    return u
 
 
 def normalize_unit(raw) -> dict | None:

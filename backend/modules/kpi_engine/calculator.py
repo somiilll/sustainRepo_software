@@ -46,6 +46,7 @@ from .filters import FilterBuilder
 from .aggregators import Aggregator
 from .ghg_adapter import is_ghg_kpi, calculate_ghg_kpi
 from .energy_adapter import is_energy_kpi, calculate_total_energy
+from app.logging import timed_op
 
 
 class KPICalculator:
@@ -233,6 +234,7 @@ class KPICalculator:
             additional_filters=additional_filters,
         )
     
+    @timed_op("kpi_engine.calculate_batch")
     async def calculate_batch(
         self,
         kpi_ids: List[str],
@@ -267,6 +269,7 @@ class KPICalculator:
         
         return results
     
+    @timed_op("kpi_engine.execute_calculation")
     async def _execute_calculation(
         self,
         kpi: Dict[str, Any],

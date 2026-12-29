@@ -30,11 +30,15 @@ class JevOpenRouter(Provider):
         payload = {"model": model, "state": state,
                    "questions": {q.name: {"type": "choice", "instructions": q.instructions, "criteria": q.choices} for q in questions}}
         t0 = time.time()
-        try:
-            r = requests.post(url, json=payload, timeout=cfg["timeout_s"],
-                              headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json", "X-Title": "SustainRepo extractor"})
-        except requests.RequestException as e:
-            raise ProviderError(f"Jev network error: {e}") from e
+        for attempt in range(4):
+            try:
+                r = requests.post(url, json=payload, timeout=cfg["timeout_s"],
+                                  headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json", "X-Title": "SustainRepo extractor"})
+            except requests.RequestException as e:
+                raise ProviderError(f"Jev network error: {e}") from e
+            if r.status_code not in (429, 503) or attempt == 3:      # too many calls at once: wait and ask again
+                break
+            time.sleep(min(float(r.headers.get("retry-after") or 2 ** attempt), 10))
         if r.status_code != 200:
             raise ProviderError(f"Jev HTTP {r.status_code}: {r.text[:200]}")
         data = r.json()

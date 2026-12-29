@@ -8,13 +8,14 @@ from __future__ import annotations
 
 import base64
 import csv
+import datetime
 import hashlib
 import io
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .units import parse_number
+from .units import normalize_unit, parse_number
 
 SHEET_EXT = {".xlsx", ".xlsm", ".xls", ".csv", ".tsv"}
 DOC_EXT = {".pdf", ".jpg", ".jpeg", ".png", ".webp", ".tif", ".tiff", ".bmp", ".gif", ".avif", ".heic", ".heif"}
@@ -48,6 +49,8 @@ class Table:
     hidden_sheet: bool = False
     row_nums: list[int] = field(default_factory=list)      # Excel row number of each entry of rows
     meta_rows: list[int] = field(default_factory=list)     # Excel rows holding this table's header and title lines
+    own_header: list[str] = field(default_factory=list)    # two-row headers: each column's own name, without the group name
+    grouped: bool = False                 # header read from group / name / unit rows
 
     @property
     def ncols(self) -> int:
@@ -135,6 +138,69 @@ def _grid_from_openpyxl(ws) -> list[list]:
     return grid
 
 
+def _is_table_header(cells: list) -> bool:
+    """Titles of a table of its own: a quantity or amount column, and a date or description column."""
+    from .layout import ROLE_ALIASES, _clean_header          # late import: layout imports this module
+    names = {_clean_header(v) for v in cells if isinstance(v, str)}
+    has = lambda *roles: any(names & set(ROLE_ALIASES[r]) for r in roles)   # noqa: E731
+    return not _numeric_cells(cells) and has("quantity", "amount") and has("description", "date", "period")
+
+
+def _is_label_block(rows: list[list]) -> bool:
+    """'Bill No | WB-7781' and 'Period | Jun-25 to Jul-25': label and value pairs, not columns of data."""
+    from .layout import ROLE_ALIASES, _clean_header          # late import: layout imports this module
+    columns = {a for role in ("description", "quantity", "amount") for a in ROLE_ALIASES[role]}
+    return all(_nonempty(r) <= 2 for r in rows) and not any(_clean_header(v) in columns for v in rows[0] if isinstance(v, str)) \
+        and any("period" in _cell_str(v).lower() for r in rows for v in r)
+
+
+def split_side_by_side(grid: list[list]) -> list[list[list]]:
+    """Two tables with an empty column between them -> one grid each. Row and column positions stay the same."""
+    width = max((len(r) for r in grid), default=0)
+    used = [any(c < len(r) and _cell_str(r[c]) for r in grid) for c in range(width)]
+    for gap in range(1, width - 1):
+        if used[gap] or not any(used[:gap]) or not any(used[gap + 1:]):
+            continue
+        if any(_is_table_header(r[:gap]) and _is_table_header(r[gap + 1:]) for r in grid[:40]):
+            left = [r[:gap] + [None] * len(r[gap:]) for r in grid]
+            right = [[None] * len(r[:gap + 1]) + r[gap + 1:] for r in grid]
+            return [left, *split_side_by_side(right)]
+    return [grid]
+
+
+def _unit_of(v) -> str | None:
+    s = _cell_str(v).strip("()[] ")
+    return s if s and normalize_unit(s) else None
+
+
+def _grouped_heading(grid: list[list], i: int) -> tuple[list[str], list[str], int] | None:
+    """Heading rows ending in a row of units ('Withdrawal' / 'Tanker' / 'Litres') -> (headers, own names, rows used)."""
+    rows = [grid[i]]
+    while i + len(rows) < len(grid) and len(rows) < 4:
+        r = grid[i + len(rows)]
+        if _nonempty(r) < 2 or _numeric_cells(r):
+            break
+        rows.append(r)
+    end = i + len(rows)
+    if len(rows) < 2 or end >= len(grid) or not _numeric_cells(grid[end]):
+        return None
+    below = [(c, v) for c, v in enumerate(rows[-1]) if _cell_str(v) and _cell_str(v) != _cell_str(rows[0][c])]
+    if len(below) < 2 or not all(_unit_of(v) for _c, v in below):
+        return None
+    cells = [[_cell_str(v) for v in r] for r in rows[:-1]]
+    for upper, lower in zip(cells, cells[1:]):          # a group title covers the named columns to its right
+        for c in range(1, len(upper)):
+            upper[c] = upper[c] or (upper[c - 1] if lower[c] else "")
+    units = dict(below)
+    header, own = [], []
+    for c in range(len(rows[0])):
+        parts = list(dict.fromkeys(r[c] for r in cells if r[c]))
+        name, unit = " - ".join(parts), _unit_of(units.get(c))
+        header.append(f"{name} ({unit})" if name and unit else name or unit or "")
+        own.append(parts[-1] if parts else "")
+    return header, own, len(rows)
+
+
 def tables_from_grid(sheet: str, grid: list[list], hidden: bool) -> list[Table]:
     width = max((len(r) for r in grid), default=0)
     grid = [list(r) + [None] * (width - len(r)) for r in grid]
@@ -160,10 +226,17 @@ def tables_from_grid(sheet: str, grid: list[list], hidden: bool) -> list[Table]:
             continue
         header = [_cell_str(v) for v in row]
         header_rows = [i + 1]
+        own = list(header)
         j = i + 1
+        heading = _grouped_heading(grid, i)
+        if heading:
+            header, own, used = heading
+            header_rows = list(range(i + 1, i + used + 1))
+            j = i + used
         # two-row header: next row also mostly text and the one after has numbers
-        if j < n and _nonempty(grid[j]) >= 2 and _numeric_cells(grid[j]) == 0 and j + 1 < n and _numeric_cells(grid[j + 1]) >= 1:
+        elif j < n and _nonempty(grid[j]) >= 2 and _numeric_cells(grid[j]) == 0 and j + 1 < n and _numeric_cells(grid[j + 1]) >= 1:
             sub = [_cell_str(v) for v in grid[j]]
+            own = [b or a for a, b in zip(header, sub)]
             header = [(f"{a} {b}".strip() if a != b else a) for a, b in zip(header, sub)]
             header_rows.append(j + 1)
             j += 1
@@ -186,10 +259,14 @@ def tables_from_grid(sheet: str, grid: list[list], hidden: bool) -> list[Table]:
             body.append(r)
             nums.append(j + 1)
             j += 1
-        if body:
-            tables.append(Table(sheet, header, body, nums[0], titles[-3:], hidden, nums, header_rows + title_rows[-3:]))
-        titles, title_rows = [], []
         i = j
+        if body and _is_label_block([row, *body]):      # kept as title lines of the table below
+            titles += [" ".join(_cell_str(v) for v in r if _cell_str(v)) for r in (row, *body)]
+            title_rows += [*header_rows, *nums]
+            continue
+        if body:
+            tables.append(Table(sheet, header, body, nums[0], titles[-3:], hidden, nums, header_rows + title_rows[-3:], own, bool(heading)))
+        titles, title_rows = [], []
     return tables
 
 
@@ -220,6 +297,37 @@ def read_grids(path: str | Path) -> list[tuple[str, list[list], bool]]:
     import openpyxl
     wb = openpyxl.load_workbook(p, data_only=True)
     return [(ws.title, _grid_from_openpyxl(ws), ws.sheet_state != "visible") for ws in wb.worksheets]
+
+
+def _calamine_value(v):
+    if v == "":
+        return None
+    if isinstance(v, float) and v.is_integer():
+        return int(v)
+    if type(v) is datetime.date:
+        return datetime.datetime(v.year, v.month, v.day)
+    return v
+
+
+def read_preview_grids(path: str | Path) -> list[tuple[str, list[list], bool]]:
+    """Same shape as read_grids through a much faster reader, for the quick look at facility names before a job starts."""
+    if Path(path).suffix.lower() in (".csv", ".tsv"):
+        return read_grids(path)
+    try:
+        from python_calamine import CalamineWorkbook
+        wb, out = CalamineWorkbook.from_path(str(path)), []
+        for name in wb.sheet_names:
+            sheet = wb.get_sheet_by_name(name)
+            grid = [[_calamine_value(v) for v in row] for row in sheet.to_python(skip_empty_area=False)]
+            for (r0, c0), (r1, c1) in sheet.merged_cell_ranges or []:      # fill merged areas with the top-left value
+                if r0 < len(grid) and c0 < len(grid[r0]):
+                    for r in range(r0, min(r1 + 1, len(grid))):
+                        for c in range(c0, min(c1 + 1, len(grid[r]))):
+                            grid[r][c] = grid[r0][c0]
+            out.append((name, grid, False))
+        return out
+    except Exception:                       # a file the fast reader cannot open is read the usual way
+        return read_grids(path)
 
 
 def read_tables(path: str | Path) -> list[Table]:

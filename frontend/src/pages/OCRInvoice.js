@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { ModulePageHeader } from '../components/ModulePageHeader';
 import { useAuth } from '../contexts/AuthContext';
 import { makeOcrApi, errText } from '../modules/ocr2/api';
+import { BulkActionBar } from '../modules/ocr2/BulkActionBar';
 import { ReviewTab } from '../modules/ocr2/ReviewTab';
 import { UploadTab } from '../modules/ocr2/UploadTab';
 import { fmtCr } from '../modules/ocr2/utils';
@@ -62,6 +63,7 @@ export default function OCRInvoice() {
         {route.view === 'upload' && <UploadTab api={api} usage={usage} refreshUsage={refreshUsage} onOpenJob={() => go('review')} />}
         {route.view === 'review' && <ReviewTab api={api} meta={meta} goUpload={() => go('upload')} />}
       </>}
+      <BulkActionBar />
     </main>
   );
 }

@@ -53,6 +53,7 @@ import {
 } from '../modules/ghg/emissions/shared/utils/unitHelpers';
 import EmissionHistoryDialog from './emissions/components/EmissionHistoryDialog';
 import EmissionDataGrid from './emissions/components/EmissionDataGrid';
+import { EmissionUnitSwitch } from './emissions/components/EmissionUnitSwitch';
 import {
   filterSupplierVisibleScopes,
   filterSupplierVisibleCategories,
@@ -244,6 +245,7 @@ export default function Emissions({ organizationGhgOverrides = null }) {
   const [scope3EFData, setScope3EFData] = useState([]);
   const emissionDataGridRef = useRef(null);
   const [hasCustomizedColumnWidths, setHasCustomizedColumnWidths] = useState(false);
+  const [emissionUnit, setEmissionUnit] = useState('t');
   const scope3Method = editDraft.scope3Method;
   
   const spendCurrencyConversionMethod = editDraft.spendCurrencyConversionMethod;
@@ -3898,9 +3900,12 @@ export default function Emissions({ organizationGhgOverrides = null }) {
             );
           })}
         </TabsList>
-        {hasCustomizedColumnWidths && <Button type="button" variant="ghost" size="sm" onClick={() => { emissionDataGridRef.current?.resetColumnWidths(); setHasCustomizedColumnWidths(false); }} className="ml-auto h-9 shrink-0 gap-1.5 text-xs text-stone-600 hover:bg-emerald-50 hover:text-emerald-700" data-testid="emissions-reset-column-widths-button">
-          <RotateCcw className="h-3.5 w-3.5" />Reset widths
-        </Button>}
+        <div className="ml-auto flex items-center gap-2">
+          {hasCustomizedColumnWidths && <Button type="button" variant="ghost" size="sm" onClick={() => { emissionDataGridRef.current?.resetColumnWidths(); setHasCustomizedColumnWidths(false); }} className="h-9 shrink-0 gap-1.5 text-xs text-stone-600 hover:bg-emerald-50 hover:text-emerald-700" data-testid="emissions-reset-column-widths-button">
+            <RotateCcw className="h-3.5 w-3.5" />Reset widths
+          </Button>}
+          <EmissionUnitSwitch unit={emissionUnit} onChange={setEmissionUnit} />
+        </div>
         </div>
 
         <TabsContent value={activeScope} className="mt-6">
@@ -3908,6 +3913,7 @@ export default function Emissions({ organizationGhgOverrides = null }) {
             {/* Enterprise Data Grid Layout */}
             <EmissionDataGrid
               ref={emissionDataGridRef}
+              emissionUnit={emissionUnit}
               activeScope={activeScope}
               onColumnWidthsCustomizedChange={setHasCustomizedColumnWidths}
               filteredEmissions={filteredEmissions}

@@ -5,6 +5,7 @@ Single collection: organization_config
 Endpoints for admin CRUD + user-facing resolved config.
 """
 
+import logging
 from fastapi import APIRouter, Depends, HTTPException, Query
 from typing import Optional
 
@@ -82,6 +83,13 @@ async def update_org_config(
         payload["organization_settings"] = data.organization_settings.model_dump()
 
     result = await service.upsert_org_config(org_id, payload, current_user["id"])
+    if data.entitlements is not None:
+        from modules.esg_records.ghg_energy_sync import get_ghg_energy_sync_service
+        from shared.database.mongo import db as _db
+        try:
+            await get_ghg_energy_sync_service(_db).sync_organization(org_id)
+        except Exception:
+            logging.getLogger(__name__).exception("GHG energy sync after entitlement save failed", extra={"organization_id": org_id})
     if data.supplier_assessment is not None:
         from modules.supplier_assessment.questionnaire_service import sync_questionnaire_banks_for_organization
         await sync_questionnaire_banks_for_organization(org_id, current_user["id"], data.supplier_assessment.model_dump())

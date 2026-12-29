@@ -5,6 +5,7 @@ import { logItems } from "./logItems";
 import { Database, Plus } from "lucide-react";
 import { ActivityPanels } from "./ActivityPanels";
 import { ActivityRail } from "./ActivityRail";
+import { ProcessHeader } from "./ProcessHeader";
 import { entryProgress, ioCounts } from "./activityStatus";
 import { MASS_UNITS } from "./fuelUnits";
 import { IN_TYPES, OUT_TYPES, UNITS, rowLabel } from "./processIo";

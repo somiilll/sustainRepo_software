@@ -3,9 +3,11 @@ import { AlertTriangle, CheckCircle2, CloudUpload, FileSpreadsheet, FileText, Im
 import { toast } from 'sonner';
 import { Button } from '../../components/ui/button';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '../../components/ui/dialog';
-import { errText } from './api';
+import { errText, uploadErrText } from './api';
+import { useBulkAction } from './bulkAction';
 import { STATUS_BAR, STATUS_LABEL, STATUS_ORDER, SCOPE_LABEL, ago, fileKind, fmtCr, fmtWait, mmss } from './utils';
 import { FacilityDialog } from './FacilityDialog';
+import { PartialLines } from './PartialLines';
 
 const KIND_ICON = { pdf: FileText, img: ImageIcon, sheet: FileSpreadsheet, other: FileText };
 const STAGES = [['queued', 'Uploaded'], ['reading', 'Reading documents'], ['classifying', 'Classifying lines'], ['building rows', 'Building records'], ['done', 'Ready to review']];
@@ -30,7 +32,8 @@ const countPdfPages = async (f) => {
   } catch { return 2; }
 };
 
-const LiveCard = ({ j, onCancel }) => {
+const LiveCard = ({ j, api, onCancel }) => {
+  const [showLines, setShowLines] = useState(false);
   const p = j.progress || {};
   const queued = j.status === 'queued';
   const stI = Math.max(0, STAGES.findIndex(([k]) => k === (p.stage || 'queued')));
@@ -38,9 +41,8 @@ const LiveCard = ({ j, onCancel }) => {
   const pct = Math.min(hi - 0.5, Math.max(lo, lo + (hi - lo) * 0.3));
   const elapsed = Math.max(0, Date.now() / 1000 - j.created);
   const msg = queued ? (j.wait_seconds ? `Number ${j.position || 1} in line · about ${fmtWait(j.wait_seconds)} until it starts` : 'Starting now...')
-    : p.stage === 'reading' ? (p.message ? `Read ${p.message}` : `Reading ${p.files_total || j.names.length} file(s)...`)
-      : p.stage === 'classifying' ? `${p.done ?? 0} of ${p.total ?? '?'} distinct items classified`
-        : p.stage === 'building rows' ? 'Mapping formula fields, adding linked rows, running checks' : 'Starting...';
+    : p.stage === 'reading' ? p.message ? `Read ${p.message}` : `Reading ${p.files_total || j.names.length} file(s)...`
+      : ['classifying', 'building rows'].includes(p.stage) ? '' : 'Starting...';
   return (
     <div className="rounded-xl border border-emerald-200 bg-white p-5 shadow-sm" data-testid={`ocr-live-${j.job_id}`}>
       <div className="flex items-center gap-2">
@@ -68,7 +70,11 @@ const LiveCard = ({ j, onCancel }) => {
           <div className="rounded-lg bg-stone-50 p-2">Credits used<div className="text-base font-semibold text-stone-900">{fmtCr(p.credits ?? 0)}</div></div>
         </div>
       )}
-      <Button variant="ghost" size="sm" className="mt-3" disabled={j.cancelling} onClick={() => onCancel(j.job_id)} data-testid={`ocr-cancel-${j.job_id}`}><X className="mr-1 h-4 w-4" />{j.cancelling ? 'Cancelling...' : 'Cancel'}</Button>
+      <div className="mt-4 flex items-center gap-2">
+        <Button variant="ghost" size="sm" className="bg-stone-100 text-stone-700 hover:bg-stone-200" disabled={j.cancelling} onClick={() => onCancel(j.job_id)} data-testid={`ocr-cancel-${j.job_id}`}><X className="mr-1 h-4 w-4" />{j.cancelling ? 'Cancelling...' : 'Cancel'}</Button>
+        {!queued && <Button variant="ghost" size="sm" className="bg-emerald-50 text-emerald-800 hover:bg-emerald-100 hover:text-emerald-900" onClick={() => setShowLines((v) => !v)} data-testid={`ocr-partial-toggle-${j.job_id}`}>{showLines ? 'Hide lines' : 'View lines so far'}</Button>}
+      </div>
+      {showLines && !queued && <PartialLines api={api} jobId={j.job_id} />}
     </div>
   );
 };
@@ -94,7 +100,7 @@ const DoneCard = ({ j, onOpen, onDismiss }) => {
 
 const kindTag = (name = '') => { const e = name.split('.').pop().toLowerCase(); return ['xlsx', 'xls', 'xlsm'].includes(e) ? ['XLS', 'bg-emerald-50 text-emerald-700'] : e === 'csv' ? ['CSV', 'bg-emerald-50 text-emerald-700'] : e === 'pdf' ? ['PDF', 'bg-rose-50 text-rose-700'] : ['IMG', 'bg-sky-50 text-sky-700']; };
 
-const JobCard = ({ j, onDelete, onRetry }) => {
+const JobCard = ({ j, saving, onDelete, onRetry }) => {
   const rv = j.review || {};
   const tot = Object.values(rv).reduce((a, b) => a + b, 0) || 1;
   const failed = ['failed', 'cancelled', 'interrupted'].includes(j.status);
@@ -119,21 +125,24 @@ const JobCard = ({ j, onDelete, onRetry }) => {
           <div className="text-xs text-stone-600 lg:w-24 lg:text-center">{fmtCr(j.credits)} credits</div>
         </>
       )}
-      <button type="button" className="rounded-xl border border-stone-200 p-2.5 text-rose-600 hover:bg-rose-50" onClick={() => onDelete(j.job_id)} aria-label="Delete" data-testid={`ocr-delete-${j.job_id}`}><Trash2 className="h-4 w-4" /></button>
+      <button type="button" className="rounded-xl border border-stone-200 p-2.5 text-rose-600 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-40" disabled={saving} title={saving ? 'Wait until saving finishes' : undefined} onClick={() => onDelete(j.job_id)} aria-label="Delete" data-testid={`ocr-delete-${j.job_id}`}><Trash2 className="h-4 w-4" /></button>
     </div>
   );
 };
 
 export const UploadTab = ({ api, usage, refreshUsage, onOpenJob }) => {
+  const saving = !!useBulkAction()?.running;
   const [chosen, setChosen] = useState([]);
   const [mode, setMode] = useState('fast');
   const [busy, setBusy] = useState(false);
+  const [reading, setReading] = useState('');
   const [jobs, setJobs] = useState(null);
   const [fresh, setFresh] = useState(new Set());
   const [facAsk, setFacAsk] = useState(null);
   const [reuse, setReuse] = useState(null);
   const running = useRef(new Set());
   const fileInput = useRef(null);
+  const uploaded = useRef(new Map());      // file -> upload id, so a second try does not send it again
 
   const loadJobs = useCallback(async () => {
     try {
@@ -159,24 +168,61 @@ export const UploadTab = ({ api, usage, refreshUsage, onOpenJob }) => {
     setChosen(next);
   };
 
+  // one request per file, so many large files never make one large request
+  const uploadEach = async (files) => {
+    const ids = [];
+    for (let i = 0; i < files.length; i += 1) {
+      setReading(`Uploading file ${i + 1} of ${files.length}...`);
+      if (!uploaded.current.has(files[i])) {
+        try {
+          uploaded.current.set(files[i], (await api.upload(files[i])).upload_id);
+        } catch (e) { e.fileName = files[i].name; throw e; }
+      }
+      ids.push(uploaded.current.get(files[i]));
+    }
+    return ids;
+  };
+
   const submit = async (choices, force) => {
     try {
-      const res = await api.start(chosen.map((c) => c.file), mode, choices, force);
+      const res = await api.start(await uploadEach(chosen.map((c) => c.file)), mode, choices, force);
       if (res.reused) { setReuse({ ...res, choices }); return; }
+      uploaded.current.clear();
       setChosen([]);
       running.current.add(res.job_id);
       loadJobs();
-    } catch (e) { toast.error(`Upload failed: ${errText(e)}`); }
-    finally { setBusy(false); }
+    } catch (e) {
+      if (e?.response?.status === 404) uploaded.current.clear();
+      toast.error(`Upload failed${e.fileName ? ` for ${e.fileName}` : ''}: ${uploadErrText(e)}`, { duration: 12000 });
+    }
+    finally { setBusy(false); setReading(''); }
+  };
+
+  // one request per file, so no single request has to read every spreadsheet before the server answers
+  const previewEach = async (sheets) => {
+    const out = { files: [], facilities: [], estimate: null };
+    for (let i = 0; i < sheets.length; i += 1) {
+      setReading(`Reading file ${i + 1} of ${sheets.length}...`);
+      let res;
+      try { res = await api.preview([sheets[i]]); } catch (e) { e.fileName = sheets[i].name; throw e; }
+      out.files.push(...res.files); out.facilities = res.facilities;
+      const a = out.estimate; const b = res.estimate;
+      out.estimate = !a ? b : { ...b, lines: a.lines + b.lines, items: a.items + b.items, seconds: a.seconds + b.seconds, credits: a.credits + b.credits };
+    }
+    return out;
   };
 
   const start = async () => {
     setBusy(true);
     try {
       const sheets = chosen.filter((c) => fileKind(c.file.name) === 'sheet');
-      const peek = sheets.length ? await api.preview(sheets.map((c) => c.file)) : { files: [], facilities: (await api.meta()).facilities };
+      const peek = sheets.length ? await previewEach(sheets.map((c) => c.file)) : { files: [], facilities: (await api.meta()).facilities };
       setFacAsk({ peek, files: chosen.map((c) => c.file.name) });
-    } catch (e) { toast.error(`Could not read the files: ${errText(e)}`); setBusy(false); }
+    } catch (e) {
+      const mb = chosen.reduce((a, c) => a + c.file.size, 0) / 1048576;
+      toast.error(`Could not read ${e.fileName || 'the files'} (${chosen.length} file(s), ${mb.toFixed(1)} MB): ${uploadErrText(e)}`, { duration: 12000 });
+      setBusy(false);
+    } finally { setReading(''); }
   };
 
   const est = usage?.estimate || { per_page_fast: 1.2, per_page_think: 27, per_item: 0.05, sec_per_page_fast: 10, sec_per_page_think: 25, sec_per_sheet: 4 };
@@ -194,7 +240,7 @@ export const UploadTab = ({ api, usage, refreshUsage, onOpenJob }) => {
   const act = async (fn, msg) => { try { await fn(); toast.success(msg); } catch (e) { toast.error(errText(e)); } loadJobs(); };
 
   return (
-    <div className="space-y-6" data-testid="ocr-upload-tab">
+    <div className="flex flex-col gap-6" data-testid="ocr-upload-tab">
       <div className="grid gap-6 lg:grid-cols-[1.45fr_1fr] lg:items-stretch">
         <div className="flex flex-col gap-4">
           <div
@@ -235,24 +281,24 @@ export const UploadTab = ({ api, usage, refreshUsage, onOpenJob }) => {
             <div className="text-sm text-stone-500" data-testid="ocr-estimate">
               {!chosen.length ? 'Add files to see the estimated time and credits' : <><b>{chosen.length} file{chosen.length > 1 ? 's' : ''}</b>{pages ? ` · ${pages} page${pages > 1 ? 's' : ''}` : ''} · about <b>{fmtWait(secs)}</b> · estimated <b>{fmtCr(Math.max(lo, 0.1))}{hi > lo * 1.05 ? `-${fmtCr(hi)}` : ''} credits</b></>}
             </div>
-            <Button size="lg" className="mt-4 h-11 w-full rounded-xl text-sm" disabled={!chosen.length || busy} onClick={start} data-testid="ocr-start-button">{busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Start extraction</Button>
+            <Button size="lg" className="mt-4 h-11 w-full rounded-xl text-sm" disabled={!chosen.length || busy} onClick={start} data-testid="ocr-start-button">{busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}{reading || 'Start extraction'}</Button>
           </div>
         </div>
       </div>
 
       {(live.length > 0 || finished.length > 0) && (
         <div className="space-y-3">
-          {live.map((j) => <LiveCard key={j.job_id} j={j} onCancel={(id) => act(() => api.cancel(id), 'Cancelling...')} />)}
+          {live.map((j) => <LiveCard key={j.job_id} j={j} api={api} onCancel={(id) => act(() => api.cancel(id), 'Cancelling...')} />)}
           {finished.map((j) => <DoneCard key={j.job_id} j={j} onOpen={onOpenJob} onDismiss={(id) => setFresh((s) => { const n = new Set(s); n.delete(id); return n; })} />)}
         </div>
       )}
 
       <div>
-        <h2 className="mb-3 text-base font-semibold text-stone-900">Recent extractions {history.length > 0 && <span className="text-sm font-normal text-stone-500">· {history.length}</span>}</h2>
+        <h2 className="mb-3 text-base font-semibold text-stone-900">Recent Extractions {history.length > 0 && <span className="text-sm font-normal text-stone-500">· {history.length}</span>}</h2>
         {jobs === null ? <div className="h-24 animate-pulse rounded-xl bg-stone-100" /> : history.length === 0 ? (
           <div className="rounded-xl border border-dashed border-stone-300 p-8 text-center text-stone-500" data-testid="ocr-no-jobs">No extractions yet. Drop a bill above to start.</div>
         ) : (
-          <div className="space-y-3">{history.map((j) => <JobCard key={j.job_id} j={j} onDelete={del} onRetry={(id) => act(() => api.retry(id), 'Back in line')} />)}</div>
+          <div className="space-y-3">{history.map((j) => <JobCard key={j.job_id} j={j} saving={saving} onDelete={del} onRetry={(id) => act(() => api.retry(id), 'Back in line')} />)}</div>
         )}
       </div>
 

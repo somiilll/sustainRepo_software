@@ -1,10 +1,9 @@
-"""Loads the mapping files (taxonomy, formulas, policy, units, HSN rules) and API keys.
+"""Loads the mapping files (taxonomy, formulas, policy, units) and API keys.
 
 Everything the engine decides comes from ../../mappings, so Emergent can change behaviour by editing JSON.
 """
 from __future__ import annotations
 
-import csv
 import json
 import os
 from dataclasses import dataclass, field
@@ -83,7 +82,6 @@ class Config:
     formulas: dict
     policy: dict
     units: dict
-    hsn_rules: list[dict]
     parsing: dict
     factor_names: dict = field(default_factory=dict)
 
@@ -95,10 +93,7 @@ class Config:
 @lru_cache(maxsize=1)
 def load() -> Config:
     load_env()
-    with open(MAPPINGS / "hsn_sac_rules.csv", encoding="utf-8") as f:
-        hsn = [{**r, "confidence": float(r["confidence"])} for r in csv.DictReader(f)]
-    hsn.sort(key=lambda r: -len(r["code_prefix"]))      # most specific code first
     return Config(taxonomy=Taxonomy(_json("activity_taxonomy.json")),
                   formulas=_json("formula_fields.json")["formulas"],
-                  policy=_json("policy.json"), units=_json("unit_aliases.json"), hsn_rules=hsn,
+                  policy=_json("policy.json"), units=_json("unit_aliases.json"), 
                   parsing=_json("parsing.json"), factor_names=_json("factor_names.json")["map"])

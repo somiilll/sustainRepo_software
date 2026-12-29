@@ -114,9 +114,9 @@ def test_wrong_dimension_and_unknown_facility_stay_flagged(result):             
     assert "facility_unmatched" in codes(parents(result, "Invoice Register", 23)[0])
 
 
-def test_credit_note_and_negative_quantity_are_flagged(result):                      # R08 and R23
-    assert "negative" in codes(parents(result, "Invoice Register", 9)[0])
-    assert "negative" in codes(parents(result, "Invoice Register", 24)[0])
+def test_credit_note_and_negative_quantity_are_ignored(result):                      # R08 and R23
+    assert not parents(result, "Invoice Register", 9) and not parents(result, "Invoice Register", 24)
+    assert any("Negative" in s["reason"] for s in result["skipped"])
 
 
 def test_explicit_zero_is_preserved(result):                                         # R09

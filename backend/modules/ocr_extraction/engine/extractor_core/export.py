@@ -22,7 +22,7 @@ def to_record(row: dict) -> dict:
         "scope": g.get("scope"), "category": g.get("category"), "subcategory": g.get("subcategory"),
         "scope_label": g.get("scope_label"), "category_label": g.get("category_label"), "subcategory_label": g.get("subcategory_label"),
         "category_id": g.get("category_id"), "subcategory_id": g.get("subcategory_id"),
-        "modules": row.get("modules", []),
+        "modules": row.get("modules", []), "energy": row.get("energy"),
         "activity_id": row.get("activity_id"),
         "formula_id": c.get("formula_id"), "emergent_formula_id": c.get("emergent_formula_id"),
         "ef_method": c.get("ef_method"),
@@ -39,10 +39,25 @@ def to_record(row: dict) -> dict:
     }
 
 
+def with_linked(rows: list[dict], ids: set[str], state: str) -> set[str]:
+    """`ids` plus their linked lines, except a linked line already decided the opposite way (rejected stays out of an approval,
+    approved stays out of a rejection), so a decision made on the linked line itself is never overruled from its main line."""
+    keep = "rejected" if state == "approved" else "approved"
+    return set(ids) | {r["row_id"] for r in rows if r.get("parent_id") in ids and (r.get("review") or {}).get("state") != keep}
+
+
+def optional_unresolved(rows: list[dict], ids: set[str]) -> set[str]:
+    """Linked (added-automatically) lines that only lack a calculation. They are left out when their main line is approved
+    instead of blocking it, and can be completed and added later."""
+    return {r["row_id"] for r in rows if r["row_id"] in ids and r.get("derived") and not (r.get("calc") or {}).get("formula_id")
+            and (r.get("facility") or {}).get("id") and r.get("reporting_period")}
+
+
 def approval_blockers(rows: list[dict], ids: set[str]) -> set[str]:
     """Rows among `ids` that cannot be approved yet (no formula, facility or period), plus their parent and companions,
-    because a parent and its linked rows are saved together."""
-    bad = {r["row_id"] for r in rows if r["row_id"] in ids and
+    because a parent and its linked rows are saved together. A linked line that only lacks a calculation does not block."""
+    skipped = optional_unresolved(rows, ids)
+    bad = {r["row_id"] for r in rows if r["row_id"] in ids and r["row_id"] not in skipped and
            (not (r.get("calc") or {}).get("formula_id") or not (r.get("facility") or {}).get("id") or not r.get("reporting_period"))}
     bad |= {r["parent_id"] for r in rows if r["row_id"] in bad and r.get("parent_id")}
     bad |= {r["row_id"] for r in rows if r.get("parent_id") in bad}

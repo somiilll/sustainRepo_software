@@ -4,6 +4,8 @@ Sync pymongo is used on purpose: the engine and job queue run on worker threads.
 """
 from __future__ import annotations
 
+import gzip
+import hashlib
 import io
 import json
 import os
@@ -11,10 +13,15 @@ import socket
 import threading
 import time
 import uuid
+import zlib
 
 import certifi
 import gridfs
-from pymongo import ASCENDING, DESCENDING, MongoClient, ReturnDocument
+from pymongo import ASCENDING, DESCENDING, MongoClient, ReturnDocument, UpdateOne
+
+from extractor_core.validate import doc_key
+
+from .row_store import RowStore
 
 _url, _name = os.environ["MONGO_URL"], os.environ["DB_NAME"]
 _client = MongoClient(_url, tlsCAFile=certifi.where()) if _url.startswith("mongodb+srv://") else MongoClient(_url)
@@ -52,6 +59,13 @@ def ensure_indexes() -> None:
     DB.ocr_ext_queue.create_index([("status", ASCENDING), ("queued_at", ASCENDING)])
     DB.ocr_ext_jobs.create_index([("organization_id", ASCENDING), ("created", DESCENDING)])
     DB.ocr_ext_jobs.create_index([("job_id", ASCENDING)], unique=True)
+    RowStore(DB).ensure_indexes()
+    DB.ocr_ext_checkpoints.create_index([("organization_id", ASCENDING), ("job_id", ASCENDING), ("key", ASCENDING)], unique=True)
+    DB.ocr_ext_read_checkpoints.create_index([("organization_id", ASCENDING), ("job_id", ASCENDING), ("file", ASCENDING), ("part", ASCENDING)], unique=True)
+    DB.ocr_ext_readings.create_index([("organization_id", ASCENDING), ("version", ASCENDING), ("key", ASCENDING)], unique=True)
+    DB.ocr_ext_uploads.create_index([("organization_id", ASCENDING), ("upload_id", ASCENDING)], unique=True)
+    DB.ocr_ext_partial.create_index([("organization_id", ASCENDING), ("job_id", ASCENDING)])
+    DB.ocr_ext_facility_defaults.create_index([("organization_id", ASCENDING), ("facility_id", ASCENDING)], unique=True)
 
 
 class MongoMemory:
@@ -60,13 +74,18 @@ class MongoMemory:
 
     def get_decision(self, org, key):
         d = DB.ocr_ext_decisions.find_one({"organization_id": org, "key": key}, _NOID)
-        return {"activity_id": d["activity_id"], "context": d.get("context") or {}, "source": d["source"], "hits": d.get("hits", 1)} if d else None
+        return {"activity_id": d["activity_id"], "context": d.get("context") or {}, "source": d["source"], "hits": d.get("hits", 1),
+                "record": d.get("record")} if d else None
 
     def get_factor_choice(self, org, key):
         d = DB.ocr_ext_factor_choices.find_one({"organization_id": org, "key": key}, {"_id": 0, "factor_id": 1})
         return d["factor_id"] if d else None
 
-    def save_decision(self, org, key, activity_id, context, source):
+    def save_factor_choice(self, org, key, factor_id, collection="scope3_ef"):
+        """An AI pick never overwrites a person's choice."""
+        DB.ocr_ext_factor_choices.update_one({"organization_id": org, "key": key}, {"$setOnInsert": {"collection": collection, "factor_id": factor_id}}, upsert=True)
+
+    def save_decision(self, org, key, activity_id, context, source, record=None):
         with self._lock:
             cur = DB.ocr_ext_decisions.find_one({"organization_id": org, "key": key}, {"source": 1})
             now = time.time()
@@ -74,7 +93,7 @@ class MongoMemory:
                 DB.ocr_ext_decisions.update_one({"organization_id": org, "key": key}, {"$inc": {"hits": 1}, "$set": {"updated": now}})
             else:
                 DB.ocr_ext_decisions.update_one({"organization_id": org, "key": key}, {"$set": {"activity_id": activity_id, "context": context or {},
-                                                "source": source, "updated": now}, "$inc": {"hits": 1}}, upsert=True)
+                                                "source": source, "record": record, "updated": now}, "$inc": {"hits": 1}}, upsert=True)
 
     def list_decisions(self, org, limit=500):
         cur = DB.ocr_ext_decisions.find({"organization_id": org}, _NOID).sort("updated", DESCENDING).limit(limit)
@@ -89,11 +108,7 @@ class MongoMemory:
 
     def set_decision(self, org, key, activity_id, context=None):
         return DB.ocr_ext_decisions.update_one({"organization_id": org, "key": key}, {"$set": {"activity_id": activity_id, "context": context or {},
-                                               "source": "user", "updated": time.time()}}).matched_count > 0
-
-    def confirm(self, org, key, activity_id):
-        return DB.ocr_ext_decisions.update_one({"organization_id": org, "key": key, "source": "auto", "activity_id": activity_id},
-                                               {"$set": {"source": "user"}}).matched_count > 0
+                                               "source": "user", "record": None, "updated": time.time()}}).matched_count > 0
 
     def share_with_all_vendors(self, org, key):
         if not key.startswith("x:"):
@@ -104,7 +119,7 @@ class MongoMemory:
         desc, dim, _vendor = (key[2:].split("|") + ["", "", ""])[:3]
         new = f"d:{desc}|{dim}"
         DB.ocr_ext_decisions.update_one({"organization_id": org, "key": new}, {"$set": {"activity_id": d["activity_id"], "context": d["context"],
-                                        "source": "user", "updated": time.time()}, "$setOnInsert": {"hits": 0}}, upsert=True)
+                                        "source": "user", "record": d["record"], "updated": time.time()}, "$setOnInsert": {"hits": 0}}, upsert=True)
         return new
 
     def add_history(self, org, key, period, quantity, unit, job_id, row_id):
@@ -140,7 +155,21 @@ class MongoMemory:
 
     def seen(self, org, doc_key):
         d = DB.ocr_ext_seen_docs.find_one({"organization_id": org, "doc_key": doc_key})
-        return {"file_name": d["file_name"], "job_id": d["job_id"], "seen_at": d["seen_at"]} if d else None
+        if not d:
+            return None
+        job = {"organization_id": org, "job_id": d["job_id"]}
+        if not DB.ocr_ext_jobs.find_one(job, {"_id": 1}) and not DB.ocr_ext_audit.find_one({**job, "action": "saved"}, {"_id": 1}):
+            DB.ocr_ext_seen_docs.delete_one({"_id": d["_id"]})      # that extraction was deleted with nothing saved
+            return None
+        return {"file_name": d["file_name"], "job_id": d["job_id"], "seen_at": d["seen_at"]}
+
+    def mark_saved(self, org, item, job_id):
+        """A saved line owns its file and invoice keys, so a later upload is flagged even if this extraction is removed."""
+        src = item.get("source") or {}
+        invoice = doc_key(item)
+        for key in filter(None, [src.get("file_hash") and "file:" + src["file_hash"], invoice and "doc:" + invoice]):
+            DB.ocr_ext_seen_docs.update_one({"organization_id": org, "doc_key": key},
+                                            {"$set": {"file_name": src.get("file"), "job_id": job_id, "seen_at": time.time()}}, upsert=True)
 
     def mark_seen(self, org, doc_key, file_name, job_id):
         DB.ocr_ext_seen_docs.update_one({"organization_id": org, "doc_key": doc_key},
@@ -214,24 +243,81 @@ class MongoLedger:
 
 
 class JobStore:
-    """Job summaries in `ocr_ext_jobs`; the full result (rows, items, decisions) in GridFS so size is never a limit."""
+    """The job-level part of a result (documents, skipped rows, usage) in GridFS; rows and items live in `row_store`."""
 
     def __init__(self):
         self.fs = gridfs.GridFS(DB, collection="ocr_ext_results")
 
     def write(self, org: str, job: dict) -> None:
-        blob = json.dumps(job, default=str).encode("utf-8")
+        blob = gzip.compress(json.dumps(job, default=str).encode("utf-8"), 5)
         for old in self.fs.find({"filename": job["job_id"]}):
             self.fs.delete(old._id)
         self.fs.put(io.BytesIO(blob), filename=job["job_id"], organization_id=org)
 
     def read(self, org: str, job_id: str) -> dict | None:
         f = self.fs.find_one({"filename": job_id, "organization_id": org})
-        return json.loads(f.read().decode("utf-8")) if f else None
+        if not f:
+            return None
+        blob = f.read()
+        return json.loads((gzip.decompress(blob) if blob[:2] == b"\x1f\x8b" else blob).decode("utf-8"))
 
     def delete(self, job_id: str) -> None:
         for old in self.fs.find({"filename": job_id}):
             self.fs.delete(old._id)
+
+
+class Checkpoint:
+    """Classification decisions of a job that has not finished, so a retry does not pay for them again."""
+
+    def __init__(self, org: str, job_id: str):
+        self.q = {"organization_id": org, "job_id": job_id}
+
+    def load(self) -> dict:
+        return {d["key"]: json.loads(d["decision"]) for d in DB.ocr_ext_checkpoints.find(self.q, _NOID)}
+
+    def save(self, decisions: dict) -> None:
+        ops = [UpdateOne({**self.q, "key": k}, {"$set": {"decision": json.dumps(v, default=str)}}, upsert=True) for k, v in decisions.items()]
+        if ops:
+            DB.ocr_ext_checkpoints.bulk_write(ops, ordered=False)
+
+    def clear(self) -> None:
+        DB.ocr_ext_checkpoints.delete_many(self.q)
+        DB.ocr_ext_read_checkpoints.update_many(self.q, {"$set": {"deleted_at": time.time()}, "$unset": {"blob": ""}})
+
+    # what was read from each file, so a retry does not read (or pay for) it again
+    FILE_PART = 2000      # lines per stored part, well under the document size limit
+
+    def load_file(self, name: str, file_hash: str) -> tuple[dict, list[dict]] | None:
+        saved = list(DB.ocr_ext_read_checkpoints.find({**self.q, "file": name, "hash": file_hash, "deleted_at": None}).sort("part", ASCENDING))
+        if not saved or len(saved) != saved[0]["parts"]:
+            return None
+        data = [json.loads(zlib.decompress(part["blob"])) for part in saved]
+        return data[0]["doc"], [item for part in data for item in part["items"]]
+
+    def save_file(self, name: str, file_hash: str, doc: dict, items: list[dict]) -> None:
+        chunks = [items[at:at + self.FILE_PART] for at in range(0, len(items), self.FILE_PART)] or [[]]
+        for n, chunk in enumerate(chunks):
+            blob = zlib.compress(json.dumps({"doc": doc, "items": chunk}, default=str).encode("utf-8"), 5)
+            DB.ocr_ext_read_checkpoints.update_one({**self.q, "file": name, "part": n},
+                                                   {"$set": {"hash": file_hash, "parts": len(chunks), "blob": blob, "deleted_at": None}}, upsert=True)
+
+
+class Readings:
+    """Product readings kept across restarts, per organisation and per version of the prompt and company profile."""
+
+    @staticmethod
+    def _id(key: str) -> str:
+        return hashlib.sha1(key.encode("utf-8")).hexdigest()
+
+    def get_many(self, org: str, version: str, keys: list[str]) -> dict[str, dict]:
+        ids = {self._id(k): k for k in keys}
+        found = DB.ocr_ext_readings.find({"organization_id": org, "version": version, "key": {"$in": list(ids)}}, _NOID)
+        return {ids[d["key"]]: json.loads(d["reading"]) for d in found}
+
+    def put_many(self, org: str, version: str, readings: dict[str, dict]) -> None:
+        DB.ocr_ext_readings.bulk_write([UpdateOne({"organization_id": org, "version": version, "key": self._id(k)},
+                                                  {"$set": {"reading": json.dumps(v, default=str)}}, upsert=True)
+                                        for k, v in readings.items()], ordered=False)
 
 
 class MongoJobQueue:
@@ -278,7 +364,7 @@ class MongoJobQueue:
         now = time.time()
         self.col.replace_one({"job_id": job_id}, {"job_id": job_id, "organization_id": org, "mode": mode, "lane": lane, "status": "queued", "names": names,
                              "paths": [str(p) for p in paths], "pages": pages, "est_seconds": est_seconds, "created": created or now,
-                             "queued_at": now, "started": None, "finished": None, "error": None, "credits": 0, "attempts": 1,
+                             "queued_at": now, "started": None, "finished": None, "error": None, "credits": 0, "attempts": 1, "progress": None,
                              "cancel_requested": False}, upsert=True)
         self._wake.set()
 
@@ -301,7 +387,7 @@ class MongoJobQueue:
         if not j or j["status"] not in self.RETRYABLE:
             return False
         self.col.update_one({"job_id": job_id}, {"$set": {"status": "queued", "queued_at": time.time(), "started": None, "finished": None, "error": None,
-                            "cancel_requested": False, "credits": 0}, "$inc": {"attempts": 1}})
+                            "cancel_requested": False, "credits": 0, "progress": None}, "$inc": {"attempts": 1}})
         self._wake.set()
         return True
 
@@ -311,6 +397,10 @@ class MongoJobQueue:
 
     def set_credits(self, job_id, credits):
         self.col.update_one({"job_id": job_id}, {"$set": {"credits": credits}})
+
+    def set_progress(self, job_id, progress):
+        """Kept in the database: the job runs in another process than the one that answers the browser."""
+        self.col.update_one({"job_id": job_id}, {"$set": {"progress": progress, "credits": progress.get("credits") or 0}})
 
     def recover(self):
         """Jobs this server was running when it stopped become 'interrupted'; returns them so their spend can be recorded."""

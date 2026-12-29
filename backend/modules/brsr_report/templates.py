@@ -9,6 +9,8 @@ Based on official MCA/SEBI BRSR Annexure II document (July 2023 Updated Version)
 """
 
 import re
+import html as _html
+import functools
 from typing import Dict, Any, List, Optional
 from datetime import datetime
 
@@ -17,6 +19,13 @@ from .section_c_overrides import apply_overrides
 from .sebi_wording import SECTION_B_NUMBERS, SEBI_QUESTIONS, SUBPART_MARKERS, relabel
 from .generic_render import (ASSURANCE_NOTE, LEADERSHIP_KEYS, PRINCIPLES, QUESTION_RENAMES, AnswerRenderer, esc, is_unnumbered, wellbeing_override)
 
+
+
+def _escaped(fn):
+    @functools.wraps(fn)
+    def wrapper(*args, **kwargs):
+        return _html.escape(str(fn(*args, **kwargs)), quote=True)
+    return wrapper
 
 class BRSRHTMLTemplate:
     """
@@ -297,6 +306,7 @@ class BRSRHTMLTemplate:
         }
         '''
     
+    @_escaped
     def _val(self, key: str, default: str = '') -> str:
         """Get value from section_a data."""
         val = self.section_a.get(key)
@@ -304,6 +314,7 @@ class BRSRHTMLTemplate:
             return default
         return str(val)
     
+    @_escaped
     def _get_response(self, data: Dict, key: str, default: str = '') -> str:
         """Get response value from data dictionary with automatic key mapping for Section C."""
         # Try exact key first
@@ -514,6 +525,7 @@ class BRSRHTMLTemplate:
         
         return alt_keys
     
+    @_escaped
     def _p(self, key: str, default: str = '') -> str:
         """
         Universal principle data getter. Handles both direct keys and nested structures.
@@ -556,6 +568,7 @@ class BRSRHTMLTemplate:
         
         return default
     
+    @_escaped
     def _get_nested(self, data: Dict, *keys, default: str = '') -> str:
         """Get nested value from data dictionary using multiple keys."""
         current = data
@@ -572,6 +585,7 @@ class BRSRHTMLTemplate:
             return default
         return str(current)
     
+    @_escaped
     def _format_address(self, key: str) -> str:
         """Format address from section_a field (stored as object with address, city, state, country, pincode)."""
         addr_data = self.section_a.get(key, {})
@@ -599,7 +613,7 @@ class BRSRHTMLTemplate:
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>BRSR Annexure II - {self.organization.get('name', 'Organization')}</title>
+    <title>BRSR Annexure II - {_html.escape(str(self.organization.get('name', 'Organization')))}</title>
     <style>
     {self.get_css()}
     </style>
@@ -659,7 +673,7 @@ class BRSRHTMLTemplate:
         <div class="answer-value">{self._val('brsr_a_website')}</div>
         
         <div class="question-item"><span class="q-num">9.</span> <span class="q-text">Financial year for which reporting is being done</span></div>
-        <div class="answer-value">{self.reporting_period}</div>
+        <div class="answer-value">{_html.escape(str(self.reporting_period))}</div>
         
         <div class="question-item"><span class="q-num">10.</span> <span class="q-text">Name of the Stock Exchange(s) where shares are listed</span></div>
         <div class="answer-value">{self._val('brsr_a_stock_exchange')}</div>
@@ -748,9 +762,9 @@ class BRSRHTMLTemplate:
             if isinstance(activity, dict):
                 rows.append(f'''<tr>
                 <td class="text-center">{i}</td>
-                <td class="answer-cell">{activity.get('main_activity', '')}</td>
-                <td class="answer-cell">{activity.get('description', '')}</td>
-                <td class="text-center answer-cell">{activity.get('turnover_percentage', '')}</td>
+                <td class="answer-cell">{_html.escape(str(activity.get('main_activity', '')))}</td>
+                <td class="answer-cell">{_html.escape(str(activity.get('description', '')))}</td>
+                <td class="text-center answer-cell">{_html.escape(str(activity.get('turnover_percentage', '')))}</td>
             </tr>''')
         return '\n'.join(rows) if rows else '<tr><td class="text-center">1</td><td class="answer-cell"></td><td class="answer-cell"></td><td class="text-center answer-cell"></td></tr>'
     
@@ -765,9 +779,9 @@ class BRSRHTMLTemplate:
             if isinstance(product, dict):
                 rows.append(f'''<tr>
                 <td class="text-center">{i}</td>
-                <td class="answer-cell">{product.get('product_service', '')}</td>
-                <td class="answer-cell">{product.get('nic_code', '')}</td>
-                <td class="text-center answer-cell">{product.get('turnover_percentage', '')}</td>
+                <td class="answer-cell">{_html.escape(str(product.get('product_service', '')))}</td>
+                <td class="answer-cell">{_html.escape(str(product.get('nic_code', '')))}</td>
+                <td class="text-center answer-cell">{_html.escape(str(product.get('turnover_percentage', '')))}</td>
             </tr>''')
         return '\n'.join(rows) if rows else '<tr><td class="text-center">1</td><td class="answer-cell"></td><td class="answer-cell"></td><td class="text-center answer-cell"></td></tr>'
     
@@ -1099,7 +1113,7 @@ class BRSRHTMLTemplate:
             <thead>
                 <tr>
                     <th></th>
-                    <th colspan="2" class="fy-header">{self.reporting_period} (Current FY)</th>
+                    <th colspan="2" class="fy-header">{_html.escape(str(self.reporting_period))} (Current FY)</th>
                     <th colspan="2" class="fy-header">{self.previous_fy} (Previous FY)</th>
                     <th colspan="2" class="fy-header">FY (Year prior to previous FY)</th>
                 </tr>

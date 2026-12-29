@@ -5,7 +5,7 @@ Every failure is classified so the caller can react correctly:
   rate_limit / timeout / server   temporary: retried with backoff, then the next provider is tried
   no_credit / auth                permanent for now: never retried, the provider is skipped for a cool-down period
   refusal / bad_response / other  this provider cannot answer this request: the next provider is tried
-All failures become AIUnavailable (with .kind and .failures) so callers can fall back to rules or a review flag.
+All failures become AIUnavailable (with .kind and .failures) so callers can fall back to a review flag.
 """
 from __future__ import annotations
 

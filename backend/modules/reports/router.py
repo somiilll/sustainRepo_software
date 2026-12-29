@@ -298,7 +298,9 @@ async def generate_facility_report(
     pending_downloads[download_token] = {
         "buffer": doc_buffer.read(),
         "filename": filename,
-        "created_at": current_time
+        "created_at": current_time,
+        "org_id": current_user.get("organization_id"),
+        "user_id": current_user.get("id"),
     }
     
     return {"download_token": download_token, "filename": filename}
@@ -512,7 +514,9 @@ async def generate_combined_report(
     pending_downloads[download_token] = {
         "buffer": doc_buffer.read(),
         "filename": filename,
-        "created_at": current_time
+        "created_at": current_time,
+        "org_id": current_user.get("organization_id"),
+        "user_id": current_user.get("id"),
     }
     
     return {"download_token": download_token, "filename": filename}
@@ -765,7 +769,7 @@ async def generate_ghg_inventory_report(
         current_time = datetime.now(timezone.utc)
         for token in [key for key, value in pending_downloads.items() if not value.get("created_at") or (current_time - value["created_at"]).total_seconds() > 300]:
             del pending_downloads[token]
-        pending_downloads[download_token] = {"buffer": workbook_bytes, "filename": filename, "created_at": current_time}
+        pending_downloads[download_token] = {"buffer": workbook_bytes, "filename": filename, "created_at": current_time, "org_id": current_user.get("organization_id"), "user_id": current_user.get("id")}
         return {"download_token": download_token, "filename": filename}
     
     # Fetch facility production data from production_quantities collection with proportional allocation
@@ -1044,19 +1048,20 @@ async def generate_ghg_inventory_report(
     pending_downloads[download_token] = {
         "buffer": report_buffer.read(),
         "filename": filename,
-        "created_at": current_time
+        "created_at": current_time,
+        "org_id": current_user.get("organization_id"),
+        "user_id": current_user.get("id"),
     }
     
     return {"download_token": download_token, "filename": filename}
 
 
 @router.get("/reports/download/{download_token}")
-async def download_report(download_token: str):
-    """Download a generated report using token"""
-    if download_token not in pending_downloads:
+async def download_report(download_token: str, current_user: dict = Depends(get_current_user)):
+    """Download a generated report using token (issuing user's organization only)"""
+    download_data = pending_downloads.get(download_token)
+    if not download_data or download_data.get("org_id") != current_user.get("organization_id"):
         raise HTTPException(status_code=404, detail="Download link expired or invalid")
-    
-    download_data = pending_downloads[download_token]
     
     # Create a new BytesIO from the stored bytes
     buffer = io.BytesIO(download_data["buffer"])
@@ -1913,7 +1918,9 @@ async def generate_ai_report_summary(
     pending_downloads[download_token] = {
         "buffer": pdf_buffer.getvalue(),
         "filename": filename,
-        "created_at": current_time
+        "created_at": current_time,
+        "org_id": current_user.get("organization_id"),
+        "user_id": current_user.get("id"),
     }
     
     return {

@@ -50,7 +50,16 @@ class BRSRReportService:
             
             try:
                 # Create a new page
-                page = await browser.new_page()
+                context = await browser.new_context(java_script_enabled=False)
+                page = await context.new_page()
+
+                async def _block_external(route):
+                    if route.request.url.startswith(('data:', 'about:')):
+                        await route.continue_()
+                    else:
+                        await route.abort()
+
+                await page.route('**/*', _block_external)
                 
                 # Set the HTML content
                 await page.set_content(html_content, wait_until='networkidle')

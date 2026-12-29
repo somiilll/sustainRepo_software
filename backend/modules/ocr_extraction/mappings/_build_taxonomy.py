@@ -35,7 +35,7 @@ DOMAINS = {
     "industrial_gas": "Industrial and welding gases bought in cylinders or bulk: argon, nitrogen, oxygen, acetylene, CO2 shielding gas, gas blends",
     "electricity": "Purchased electricity: grid utility bills (MSEDCL, DVVNL...), open access, green tariff, renewable PPA; also lines that are explicitly grid T&D losses",
     "heat_steam_cooling": "Purchased steam, hot water, district heating or chilled water",
-    "water": "Water supply or withdrawal: municipal water bills, tanker water, borewell, recycled water",
+    "water": "Water itself that is supplied, withdrawn or bought: municipal water bills, tanker water, borewell, recycled water, packaged drinking water in jars, cans or bottles. Not pumps, filters, coolers or water treatment chemicals",
     "wastewater": "Effluent or sewage discharge and treatment (CETP, ETP, STP charges)",
     "waste": "Waste disposal, treatment or recycling: hazardous waste, scrap, e-waste, used oil, sludge, MSW; also waste hauling",
     "freight": "Transport of goods by a third party: trucking, lorry receipts, courier, rail, sea or air freight, freight forwarding",
@@ -116,6 +116,10 @@ REFRIGERANTS = [
     ("n2o_fugitive", "N2O", ["nitrous oxide"]),
     ("ch4_fugitive", "CH4", ["methane leak"]),
 ]
+
+
+# water is billed in litres, kL or m3; m3 is read as a gas volume elsewhere
+WATER_VOLUME = ["volume", "gas_volume"]
 
 
 def A(id, domain, label, keywords, dims, ghg, formulas, modules=(), companions=(), **extra):
@@ -205,13 +209,13 @@ for slug, sub, desc, kw in [
     ("recycled", "Recycled / treated water", "Recycled or treated water bought or reused (tertiary treated, STP water)", ["recycled water", "treated water", "tertiary water", "stp water"]),
     ("rainwater", "Rainwater harvested", "Rainwater harvested and used", ["rainwater", "rain water harvesting"]),
 ]:
-    acts.append(A(f"water.{slug}", "water", desc, kw, ["volume"], g("water", "water_withdrawal", sub), ["water_volume"], modules=["water"]))
+    acts.append(A(f"water.{slug}", "water", desc, kw, WATER_VOLUME, g("water", "water_withdrawal", sub), ["water_volume"], modules=["water"]))
 acts.append(A("goods.packaged_water", "purchased_goods", "Packaged drinking water bottles/jars (a purchased good, not a withdrawal)",
               ["packaged drinking water", "mineral water", "water bottle", "water jar", "bisleri", "20 l jar"], ["volume", "count", "currency"],
               g("scope_3", "cat_1", "Packaged water"), ["s3_spend"]))
 acts.append(A("wastewater.discharge", "wastewater", "Effluent/sewage sent to CETP, sewer or third-party treatment",
-              ["cetp", "effluent", "sewage", "sewerage", "wastewater", "waste water", "etp charges", "stp charges"], ["volume", "currency"],
-              g("scope_3", "cat_5", "Wastewater treatment"), ["s3_activity", "s3_spend"], modules=["water"], also_water_discharge=True))
+              ["cetp", "effluent", "sewage", "sewerage", "wastewater", "waste water", "etp charges", "stp charges"], WATER_VOLUME,
+              g("water", "water_discharge", "Effluent / sewage"), ["water_volume"], modules=["water"]))
 
 # ------------------------------------------------------------------ waste (Cat 5 + Waste module)
 WASTE = [

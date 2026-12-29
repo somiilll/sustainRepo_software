@@ -34,7 +34,7 @@ DEFAULT_ENTITLEMENT_CONFIG = {
     "repo_pilot": {"internal_data_ai": False, "data_retrieval": False},
     "environment": {
         "ghg": {"enabled": True, "coverage": "scope_1_2_3", "monthly_rows_allowed": None},
-        "energy": {"enabled": True, "monthly_rows_allowed": None},
+        "energy": {"enabled": True, "monthly_rows_allowed": None, "import_from_ghg": True},
         "water": {"enabled": True, "monthly_rows_allowed": None},
         "waste": {"enabled": True, "monthly_rows_allowed": None},
         "biodiversity": {"enabled": True, "monthly_rows_allowed": None},
@@ -153,6 +153,12 @@ def normalize_entitlements(value: Optional[Dict[str, Any]]) -> Dict[str, bool]:
     """Return the canonical top-level access flags for route guards and navigation."""
     access = entitlement_access_map(value)
     return {code: access[code] for code in ENTITLEMENT_CATALOG}
+
+
+async def ghg_energy_import_enabled(org_id: str) -> bool:
+    """True unless the org's Energy entitlement turns off the GHG-derived Energy import."""
+    config = await resolve_entitlement_config(org_id)
+    return bool(config["environment"]["energy"].get("import_from_ghg", True))
 
 
 async def resolve_entitlements(org_id: str, *, migrate: bool = False) -> Dict[str, bool]:
