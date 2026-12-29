@@ -41,7 +41,7 @@ const LiveCard = ({ j, onCancel }) => {
   const msg = queued ? (j.wait_seconds ? `Number ${j.position || 1} in line · about ${fmtWait(j.wait_seconds)} until it starts` : 'Starting now...')
     : p.stage === 'reading' ? (p.message ? `Read ${p.message}` : `Reading ${p.files_total || j.names.length} file(s)...`)
       : p.stage === 'classifying' ? `${p.done ?? 0} of ${p.total ?? '?'} distinct items classified`
-        : p.stage === 'building rows' ? 'Mapping formula fields, adding linked rows, running checks' : 'Starting...';
+        : p.stage === 'building rows' ? '' : 'Starting...';
   return (
     <div className="rounded-xl border border-emerald-200 bg-white p-5 shadow-sm" data-testid={`ocr-live-${j.job_id}`}>
       <div className="flex items-center gap-2">
@@ -269,7 +269,7 @@ export const UploadTab = ({ api, usage, refreshUsage, onOpenJob }) => {
       )}
 
       <div>
-        <h2 className="mb-3 text-base font-semibold text-stone-900">Recent extractions {history.length > 0 && <span className="text-sm font-normal text-stone-500">· {history.length}</span>}</h2>
+        <h2 className="mb-3 text-base font-semibold text-stone-900">Recent Extractions {history.length > 0 && <span className="text-sm font-normal text-stone-500">· {history.length}</span>}</h2>
         {jobs === null ? <div className="h-24 animate-pulse rounded-xl bg-stone-100" /> : history.length === 0 ? (
           <div className="rounded-xl border border-dashed border-stone-300 p-8 text-center text-stone-500" data-testid="ocr-no-jobs">No extractions yet. Drop a bill above to start.</div>
         ) : (
