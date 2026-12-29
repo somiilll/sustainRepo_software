@@ -7,6 +7,7 @@ import { errText } from './api';
 import { useBulkAction } from './bulkAction';
 import { STATUS_BAR, STATUS_LABEL, STATUS_ORDER, SCOPE_LABEL, ago, fileKind, fmtCr, fmtWait, mmss } from './utils';
 import { FacilityDialog } from './FacilityDialog';
+import { PartialLines } from './PartialLines';
 
 const KIND_ICON = { pdf: FileText, img: ImageIcon, sheet: FileSpreadsheet, other: FileText };
 const STAGES = [['queued', 'Uploaded'], ['reading', 'Reading documents'], ['classifying', 'Classifying lines'], ['building rows', 'Building records'], ['done', 'Ready to review']];
@@ -31,7 +32,8 @@ const countPdfPages = async (f) => {
   } catch { return 2; }
 };
 
-const LiveCard = ({ j, onCancel }) => {
+const LiveCard = ({ j, api, onCancel }) => {
+  const [showLines, setShowLines] = useState(false);
   const p = j.progress || {};
   const queued = j.status === 'queued';
   const stI = Math.max(0, STAGES.findIndex(([k]) => k === (p.stage || 'queued')));
@@ -39,7 +41,7 @@ const LiveCard = ({ j, onCancel }) => {
   const pct = Math.min(hi - 0.5, Math.max(lo, lo + (hi - lo) * 0.3));
   const elapsed = Math.max(0, Date.now() / 1000 - j.created);
   const msg = queued ? (j.wait_seconds ? `Number ${j.position || 1} in line · about ${fmtWait(j.wait_seconds)} until it starts` : 'Starting now...')
-    : p.stage === 'reading' ? (p.message ? `Read ${p.message}` : `Reading ${p.files_total || j.names.length} file(s)...`)
+    : p.stage === 'reading' ? `${p.message ? `Read ${p.message}` : `Reading ${p.files_total || j.names.length} file(s)...`}${p.done ? ` · ${p.done} distinct items classified` : ''}`
       : p.stage === 'classifying' ? `${p.done ?? 0} of ${p.total ?? '?'} distinct items classified`
         : p.stage === 'building rows' ? '' : 'Starting...';
   return (
@@ -70,6 +72,8 @@ const LiveCard = ({ j, onCancel }) => {
         </div>
       )}
       <Button variant="ghost" size="sm" className="mt-3" disabled={j.cancelling} onClick={() => onCancel(j.job_id)} data-testid={`ocr-cancel-${j.job_id}`}><X className="mr-1 h-4 w-4" />{j.cancelling ? 'Cancelling...' : 'Cancel'}</Button>
+      {!queued && <Button variant="ghost" size="sm" className="ml-2 mt-3" onClick={() => setShowLines((v) => !v)} data-testid={`ocr-partial-toggle-${j.job_id}`}>{showLines ? 'Hide lines' : 'View lines so far'}</Button>}
+      {showLines && !queued && <PartialLines api={api} jobId={j.job_id} />}
     </div>
   );
 };
@@ -137,6 +141,7 @@ export const UploadTab = ({ api, usage, refreshUsage, onOpenJob }) => {
   const [reuse, setReuse] = useState(null);
   const running = useRef(new Set());
   const fileInput = useRef(null);
+  const uploaded = useRef(new Map());      // file -> upload id, so a second try does not send it again
 
   const loadJobs = useCallback(async () => {
     try {
@@ -162,15 +167,34 @@ export const UploadTab = ({ api, usage, refreshUsage, onOpenJob }) => {
     setChosen(next);
   };
 
+  // one request per file, so many large files never make one large request
+  const uploadEach = async (files) => {
+    const ids = [];
+    for (let i = 0; i < files.length; i += 1) {
+      setReading(`Uploading file ${i + 1} of ${files.length}...`);
+      if (!uploaded.current.has(files[i])) {
+        try {
+          uploaded.current.set(files[i], (await api.upload(files[i])).upload_id);
+        } catch (e) { e.fileName = files[i].name; throw e; }
+      }
+      ids.push(uploaded.current.get(files[i]));
+    }
+    return ids;
+  };
+
   const submit = async (choices, force) => {
     try {
-      const res = await api.start(chosen.map((c) => c.file), mode, choices, force);
+      const res = await api.start(await uploadEach(chosen.map((c) => c.file)), mode, choices, force);
       if (res.reused) { setReuse({ ...res, choices }); return; }
+      uploaded.current.clear();
       setChosen([]);
       running.current.add(res.job_id);
       loadJobs();
-    } catch (e) { toast.error(`Upload failed: ${errText(e)}`); }
-    finally { setBusy(false); }
+    } catch (e) {
+      if (e?.response?.status === 404) uploaded.current.clear();
+      toast.error(`Upload failed${e.fileName ? ` for ${e.fileName}` : ''}: ${errText(e)}`);
+    }
+    finally { setBusy(false); setReading(''); }
   };
 
   // one request per file, so no single request has to read every spreadsheet before the server answers
@@ -263,7 +287,7 @@ export const UploadTab = ({ api, usage, refreshUsage, onOpenJob }) => {
 
       {(live.length > 0 || finished.length > 0) && (
         <div className="space-y-3">
-          {live.map((j) => <LiveCard key={j.job_id} j={j} onCancel={(id) => act(() => api.cancel(id), 'Cancelling...')} />)}
+          {live.map((j) => <LiveCard key={j.job_id} j={j} api={api} onCancel={(id) => act(() => api.cancel(id), 'Cancelling...')} />)}
           {finished.map((j) => <DoneCard key={j.job_id} j={j} onOpen={onOpenJob} onDismiss={(id) => setFresh((s) => { const n = new Set(s); n.delete(id); return n; })} />)}
         </div>
       )}

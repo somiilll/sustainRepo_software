@@ -28,9 +28,10 @@ from r2_storage import R2Storage
 from shared.database.mongo import db as mongo_db
 
 from .row_store import RowStore, StaleRows, match_of
-from . import energy_preview, factor_inputs, factor_source, review_page, similar, store  # noqa: F401  (also puts the engine package on sys.path via __init__)
+from . import energy_preview, factor_inputs, factor_source, partial, review_page, similar, store, worker  # noqa: F401  (also puts the engine package on sys.path via __init__)
 from extractor_core import audit, facilities as fac_mod, llm, normalise, plausibility, usage  # noqa: E402
 from extractor_core.config import load  # noqa: E402
+from extractor_core.decider import describe  # noqa: E402
 from extractor_core.decider.factors import FactorIndex, is_water_factor, slim  # noqa: E402
 from extractor_core import energyrow  # noqa: E402
 from extractor_core.export import approval_blockers, optional_unresolved, with_linked  # noqa: E402
@@ -56,8 +57,7 @@ MEMORY, LEDGER, AUDIT, JOBS = store.MongoMemory(), store.MongoLedger(), store.Mo
 ROWS = RowStore(DB)
 TRIAL_CREDITS = 1000
 PROGRESS_KEYS = ("stage", "done", "total", "message", "items", "files_total", "files_done", "credits", "elapsed")
-_live: dict[str, dict] = {}
-_live_lock = threading.Lock()
+describe.STORE = store.Readings()
 _r2 = None
 
 
@@ -239,16 +239,21 @@ def _runner(job: dict, cancel: threading.Event, set_credits) -> dict:
     summary = DB.ocr_ext_jobs.find_one({"job_id": job_id, "organization_id": org}, {"_id": 0}) or {}
     choices = summary.get("facility_choices") or {}
     tmp = Path(tempfile.mkdtemp(prefix="ocrx_"))
-    with _live_lock:
-        _live[job_id] = {"stage": "queued", "created": created, "mode": mode, "names": names}
-    last = [0.0]
+    last, state = [0.0], {"stage": "queued"}
+    partial.clear(org, job_id)      # an earlier attempt's preview lines
 
     def progress(p):
-        with _live_lock:
-            _live[job_id].update(p)
-        if time.time() - last[0] > 2:
+        changed = p.get("stage") != state.get("stage")
+        state.update(p)
+        if changed or time.time() - last[0] > 1:
             last[0] = time.time()
-            set_credits(p.get("credits") or 0)
+            QUEUE.set_progress(job_id, state)
+
+    def show_part(lines, decisions):
+        try:
+            partial.save(org, job_id, lines, decisions, load().taxonomy)
+        except Exception:  # noqa: BLE001 - a preview that cannot be written never fails the job
+            logger.exception("Could not save the preview lines of job %s", job_id)
 
     eng = None
     t0 = time.time()
@@ -270,7 +275,7 @@ def _runner(job: dict, cancel: threading.Event, set_credits) -> dict:
             return {"status": "failed", "error": "No credits left. Add credits on the Credits & usage page, then retry.", "credits": 0}
         stage = "extract"
         res = eng.run(files, mode=mode, progress=progress, job_id=job_id, budget=remaining, cancel=cancel, facility_choices=choices,
-                      checkpoint=store.Checkpoint(org, job_id))
+                      checkpoint=store.Checkpoint(org, job_id), on_part=show_part)
         res.update(status="done", created=created, names=names, finished=time.time(), facility_choices=choices)
         for r in res["rows"]:
             r["review"] = {"state": r["review_status"]}
@@ -278,6 +283,7 @@ def _runner(job: dict, cancel: threading.Event, set_credits) -> dict:
         LEDGER.record(org, job_id, res["usage"]["events"])
         _store_result(org, res)
         store.Checkpoint(org, job_id).clear()
+        partial.clear(org, job_id)
         _ev(logging.INFO, "ocr.job.finished", "succeeded", job_id=job_id, org=org, rows=len(res["rows"]), credits=res["usage"]["total"]["credits"],
             seconds=round(time.time() - t0, 1))
         return {"status": "done", "credits": res["usage"]["total"]["credits"]}
@@ -293,8 +299,6 @@ def _runner(job: dict, cancel: threading.Event, set_credits) -> dict:
             _record_spent(eng, org, job_id)
         return {"status": "failed", "error": f"{type(e).__name__}: {e} (failed during {stage}). Items already classified are kept: Retry does not charge them again."}
     finally:
-        with _live_lock:
-            _live.pop(job_id, None)
         shutil.rmtree(tmp, ignore_errors=True)
 
 
@@ -304,8 +308,13 @@ QUEUE = store.MongoJobQueue(_runner, heavy_slots=_timing.get("heavy_slots", 3), 
 
 
 def start_queue() -> None:
-    """Called once at server startup."""
+    """Called once at web server startup: jobs run in a separate worker process."""
     store.ensure_indexes()
+    worker.supervise()
+
+
+def run_queue() -> None:
+    """Called by the worker process."""
     for j in QUEUE.recover():
         if (j.get("credits") or 0) > 0 and not LEDGER.has_job(j["organization_id"], j["job_id"]):
             c = j["credits"]
@@ -327,18 +336,20 @@ def _page_count(path: Path) -> int:
     return 1
 
 
-def _est_seconds(paths: list[Path], mode: str) -> tuple[int, int]:
+def _est_file(path: Path, mode: str) -> tuple[float, int]:
     t = load().policy.get("timing", {})
-    per_page = t.get("sec_per_page_think", 25) if mode == "think" else t.get("sec_per_page_fast", 10)
-    secs, pages = [], 0
-    for p in paths:
-        if normalise.file_kind(p) == "sheet":
-            secs.append(t.get("sec_per_sheet", 4))
-        else:
-            n = _page_count(p)
-            pages += n
-            secs.append(n * per_page)
-    return (round(4 + max(max(secs), sum(secs) / 4)) if secs else 0), pages
+    if normalise.file_kind(path) == "sheet":
+        return t.get("sec_per_sheet", 4), 0
+    pages = _page_count(path)
+    return pages * t.get("sec_per_page_think" if mode == "think" else "sec_per_page_fast", 10), pages
+
+
+def _est_seconds(files: list[dict], mode: str) -> tuple[int, int]:
+    """Files are stored with their 'fast' estimate; 'think' reads documents more slowly."""
+    t = load().policy.get("timing", {})
+    slower = t.get("sec_per_page_think", 25) / t.get("sec_per_page_fast", 10) if mode == "think" else 1
+    secs = [f["seconds"] * (slower if f["kind"] != "sheet" else 1) for f in files]
+    return (round(4 + max(max(secs), sum(secs) / 4)) if secs else 0), sum(f["pages"] for f in files)
 
 
 def _clean_choices(raw: str, files: list[str], facs: list[dict]) -> dict:
@@ -378,78 +389,126 @@ def _find_earlier(org: str, hashes: set[str], choices: dict) -> dict | None:
     return best
 
 
-@router.post("/jobs")
-def create_job(files: list[UploadFile] = File(...), mode: str = Form("fast"), force: bool = Form(False), facilities: str = Form(""),
-               user: dict = Depends(get_current_user)):
-    org = _org(user)
-    t0 = time.time()
-    info = {"org": org, "mode": mode, "files": [{"name": Path(f.filename or "file").name, "mb": round((f.size or 0) / 1048576, 2)} for f in files]}
-    _ev(logging.INFO, "ocr.upload.received", "started", **info)
+def _logged(event: str, info: dict, work):
+    """Runs an upload step and records why it failed, if it did."""
     try:
-        out = _create_job(files, mode, force, facilities, org, user)
+        return work()
     except HTTPException as e:
-        _ev(logging.WARNING, "ocr.upload.rejected", "failed", f"OCR_UPLOAD_{e.status_code}", status=e.status_code, detail=str(e.detail)[:300], **info)
+        _ev(logging.WARNING, f"{event}.rejected", "failed", f"OCR_UPLOAD_{e.status_code}", status=e.status_code, detail=str(e.detail)[:300], **info)
         raise
     except Exception as e:  # noqa: BLE001
-        _ev(logging.ERROR, "ocr.upload.error", "failed", "OCR_UPLOAD_ERROR", exc_info=True, error=f"{type(e).__name__}: {e}"[:300], **info)
+        _ev(logging.ERROR, f"{event}.error", "failed", "OCR_UPLOAD_ERROR", exc_info=True, error=f"{type(e).__name__}: {e}"[:300], **info)
         raise
-    _ev(logging.INFO, "ocr.upload.accepted", "succeeded", job_id=out.get("job_id"), reused=bool(out.get("reused")), seconds=round(time.time() - t0, 2), **info)
+
+
+@router.post("/uploads")
+def upload_file(file: UploadFile = File(...), user: dict = Depends(get_current_user)):
+    """One file per request, so a large batch never becomes one large request."""
+    org = _org(user)
+    info = {"org": org, "files": [{"name": Path(file.filename or "file").name, "mb": round((file.size or 0) / 1048576, 2)}]}
+    out = _logged("ocr.file", info, lambda: _store_upload(file, org))
+    _ev(logging.INFO, "ocr.file.stored", "succeeded", upload_id=out["upload_id"], **info)
     return out
 
 
-def _create_job(files: list[UploadFile], mode: str, force: bool, facilities: str, org: str, user: dict):
-    if mode not in ("fast", "think"):
-        raise HTTPException(400, "mode must be fast or think")
+def _store_upload(f: UploadFile, org: str) -> dict:
     lim = load().policy["limits"]
-    if len(files) > lim.get("max_files", 30):
-        raise HTTPException(413, f"Too many files: {len(files)}. Upload at most {lim.get('max_files', 30)} at a time.")
-    for f in files:
-        ext = Path(f.filename or "").suffix.lower()
-        if ext not in (SHEET_EXT | DOC_EXT):
-            raise HTTPException(415, f"'{Path(f.filename or 'file').name}' is not a supported file type ({ext or 'no extension'}). Use PDF, image, Excel or CSV.")
+    name = Path(f.filename or "file").name
+    ext = Path(name).suffix.lower()
+    if ext not in (SHEET_EXT | DOC_EXT):
+        raise HTTPException(415, f"'{name}' is not a supported file type ({ext or 'no extension'}). Use PDF, image, Excel or CSV.")
     _ensure_trial(org)
     if LEDGER.balance(org)["remaining"] <= 0:
         raise HTTPException(402, "No credits left. Add credits on the Credits & usage page to run another extraction.")
-    job_id = uuid.uuid4().hex[:10]
+    _drop_stale_uploads(org)
+    upload_id = uuid.uuid4().hex[:12]
     tmp = Path(tempfile.mkdtemp(prefix="ocrx_up_"))
     try:
-        paths, names, seen = [], [], set()
-        for f in files:
-            name = Path(f.filename or "file").name
-            if name in seen:
-                raise HTTPException(400, f"Two files are named '{name}'. Rename one and upload again.")
-            seen.add(name)
-            dest = tmp / name
-            with dest.open("wb") as out:
-                shutil.copyfileobj(f.file, out)
-            if dest.stat().st_size > lim.get("max_file_mb", 25) * 1024 * 1024:
-                raise HTTPException(413, f"'{name}' is larger than {lim.get('max_file_mb', 25)} MB. Split it or compress it.")
-            paths.append(dest)
-            names.append(name)
-        facs = _facilities(org)
-        choices = _clean_choices(facilities, names, facs)
-        hashes = {normalise.file_hash(p) for p in paths}
-        if not force:
-            earlier = _find_earlier(org, hashes, choices)
-            if earlier:
-                return {"reused": True, **earlier}
-        for c in choices.values():
-            for raw_name, fid in (c.get("map") or {}).items():
-                MEMORY.save_facility_alias(org, raw_name, fid)
-        est, pages = _est_seconds(paths, mode)
-        lane = "light" if all(normalise.file_kind(p) == "sheet" for p in paths) else "heavy"
-        keys = []
-        for name, p in zip(names, paths):
-            key = f"ocr/{org}/{time.strftime('%Y-%m-%d', time.gmtime())}/{job_id}/{name}"
-            r2().client.upload_file(str(p), _bucket(), key)
-            keys.append(key)
+        dest = tmp / name
+        with dest.open("wb") as out:
+            shutil.copyfileobj(f.file, out)
+        if dest.stat().st_size > lim.get("max_file_mb", 25) * 1024 * 1024:
+            raise HTTPException(413, f"'{name}' is larger than {lim.get('max_file_mb', 25)} MB. Split it or compress it.")
+        seconds, pages = _est_file(dest, "fast")
+        entry = {"organization_id": org, "upload_id": upload_id, "name": name, "key": f"ocr/{org}/{time.strftime('%Y-%m-%d', time.gmtime())}/{upload_id}/{name}",
+                 "hash": normalise.file_hash(dest), "kind": normalise.file_kind(dest), "seconds": seconds, "pages": pages, "created": time.time()}
+        r2().client.upload_file(str(dest), _bucket(), entry["key"])
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
-    now = time.time()
+    DB.ocr_ext_uploads.insert_one(entry)
+    return {"upload_id": upload_id, "name": name}
+
+
+def _drop_stale_uploads(org: str) -> None:
+    """Files uploaded more than a day ago that never became a job are removed from temporary storage."""
+    stale = {"organization_id": org, "used_by": None, "deleted_at": None, "created": {"$lt": time.time() - 86400}}
+    for d in DB.ocr_ext_uploads.find(stale, {"_id": 0, "upload_id": 1, "key": 1}).limit(20):
+        try:
+            r2().client.delete_object(Bucket=_bucket(), Key=d["key"])
+        except Exception:  # noqa: BLE001
+            logger.warning("Could not delete %s from storage", d["key"])
+            continue
+        DB.ocr_ext_uploads.update_one({"organization_id": org, "upload_id": d["upload_id"]}, {"$set": {"deleted_at": time.time()}})
+
+
+@router.post("/jobs")
+def create_job(uploads: str = Form(...), mode: str = Form("fast"), force: bool = Form(False), facilities: str = Form(""),
+               user: dict = Depends(get_current_user)):
+    org = _org(user)
+    info = {"org": org, "mode": mode}
+    out = _logged("ocr.upload", info, lambda: _create_job(uploads, mode, force, facilities, org, user))
+    _ev(logging.INFO, "ocr.upload.accepted", "succeeded", job_id=out.get("job_id"), reused=bool(out.get("reused")), **info)
+    return out
+
+
+def _staged(org: str, uploads: str) -> list[dict]:
+    """The uploaded files of this request, in the order given."""
+    try:
+        ids = [str(i) for i in json.loads(uploads)]
+    except (json.JSONDecodeError, TypeError) as e:
+        raise HTTPException(400, "The list of uploaded files is not valid") from e
+    most = load().policy["limits"].get("max_files", 30)
+    if not ids or len(ids) > most:
+        raise HTTPException(413, f"Upload between 1 and {most} files at a time.")
+    found = {d["upload_id"]: d for d in DB.ocr_ext_uploads.find({"organization_id": org, "upload_id": {"$in": ids}, "used_by": None, "deleted_at": None}, {"_id": 0})}
+    if len(found) != len(set(ids)):
+        raise HTTPException(404, "An uploaded file is no longer available. Choose the files again.")
+    return [found[i] for i in ids]
+
+
+def _create_job(uploads: str, mode: str, force: bool, facilities: str, org: str, user: dict):
+    if mode not in ("fast", "think"):
+        raise HTTPException(400, "mode must be fast or think")
+    files = _staged(org, uploads)
+    names = [f["name"] for f in files]
+    if len(set(names)) != len(names):
+        twice = next(n for n in names if names.count(n) > 1)
+        raise HTTPException(400, f"Two files are named '{twice}'. Rename one and upload again.")
+    if LEDGER.balance(org)["remaining"] <= 0:
+        raise HTTPException(402, "No credits left. Add credits on the Credits & usage page to run another extraction.")
+    choices = _clean_choices(facilities, names, _facilities(org))
+    hashes = {f["hash"] for f in files}
+    if not force and (earlier := _find_earlier(org, hashes, choices)):
+        return {"reused": True, **earlier}
+    for c in choices.values():
+        for raw_name, fid in (c.get("map") or {}).items():
+            MEMORY.save_facility_alias(org, raw_name, fid)
+    est, pages = _est_seconds(files, mode)
+    lane = "light" if all(f["kind"] == "sheet" for f in files) else "heavy"
+    job_id, keys, now = uuid.uuid4().hex[:10], [f["key"] for f in files], time.time()
     DB.ocr_ext_jobs.insert_one({"job_id": job_id, "organization_id": org, "status": "queued", "created": now, "mode": mode, "names": names, "file_keys": keys,
                                 "facility_choices": choices, "file_hashes": sorted(hashes), "created_by": _actor(user), "created_by_id": user.get("id")})
+    DB.ocr_ext_uploads.update_many({"organization_id": org, "upload_id": {"$in": [f["upload_id"] for f in files]}}, {"$set": {"used_by": job_id}})
     QUEUE.submit(job_id, org, mode, lane, names, keys, pages=pages, est_seconds=est, created=now)
     return {"job_id": job_id, "est_seconds": est, **QUEUE.wait_info(job_id)}
+
+
+@router.get("/jobs/{job_id}/partial")
+def partial_lines(job_id: str, page: int = 0, user: dict = Depends(get_current_user)):
+    """Read-only lines of a job that is still running."""
+    org = _org(user)
+    _summary(org, job_id)
+    return partial.page(org, job_id, max(0, page))
 
 
 @router.get("/limits")
@@ -510,8 +569,7 @@ def list_jobs(user: dict = Depends(get_current_user)):
         base = {"job_id": q["job_id"], "created": q["created"], "mode": q["mode"], "names": q["names"], "est_seconds": q["est_seconds"],
                 "attempts": q["attempts"], "lane": q["lane"]}
         if q["status"] == "running":
-            with _live_lock:
-                p = _live.get(q["job_id"], {})
+            p = q.get("progress") or {}
             out.append({**base, "status": "running", "cancelling": q["cancel_requested"], "progress": {k: p.get(k) for k in PROGRESS_KEYS}})
         elif q["status"] == "queued":
             out.append({**base, "status": "queued", **QUEUE.wait_info(q["job_id"])})
@@ -532,8 +590,7 @@ def get_job(job_id: str, user: dict = Depends(get_current_user)):
     s = _summary(org, job_id)
     q = QUEUE.get(job_id)
     if q and q["organization_id"] == org and q["status"] != "done":
-        with _live_lock:
-            p = _live.get(job_id, {})
+        p = q.get("progress") or {}
         return {"job_id": job_id, "status": q["status"], "error": q["error"], "names": q["names"], "created": q["created"],
                 "progress": {k: p.get(k) for k in PROGRESS_KEYS}, **QUEUE.wait_info(job_id)}
     return {k: s.get(k) for k in ("job_id", "status", "error", "mode", "created", "finished", "names", "documents", "skipped", "metrics",
@@ -663,6 +720,7 @@ def _remove_job(org: str, job_id: str) -> None:
     JOBS.delete(job_id)
     ROWS.delete(org, job_id)
     store.Checkpoint(org, job_id).clear()
+    partial.clear(org, job_id)
     DB.ocr_ext_jobs.delete_one({"job_id": job_id, "organization_id": org})
     DB.ocr_ext_deleted.update_one({"job_id": job_id, "organization_id": org}, {"$set": {"names": s.get("names", []), "rows": s.get("row_count", 0), "pages": sum(d.get("pages") or 0 for d in s.get("documents", [])),
                                                                            "mode": s.get("mode"), "extract_credits": (s.get("usage") or {}).get("by_step", {}).get("extract", {}).get("credits", 0),

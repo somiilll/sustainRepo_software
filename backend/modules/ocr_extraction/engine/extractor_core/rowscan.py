@@ -25,7 +25,7 @@ from .config import load
 from .units import normalize_unit, parse_locale_number
 
 ROLES = ["quantity", "amount", "distance", "weight", "count", "identifier", "unclear"]
-BATCH, MAX_AI_ROWS, PARALLEL = 10, 5000, 4
+BATCH, MAX_AI_ROWS, PARALLEL = 10, 20000, 8      # MAX_AI_ROWS is per sheet
 LEVELS = ["certain", "likely", "uncertain", "guess"]
 TAGS = ["unit_printed", "currency_printed", "column_pattern", "spec_in_name", "only_number_in_row", "code_or_serial", "unit_assumed", "ambiguous_between_roles", "no_context"]
 LEVEL_CAP = {"certain": 0.95, "likely": 0.8}
@@ -404,7 +404,7 @@ def interpret(items: list[dict], metrics: dict, use_ai: bool = True) -> None:
     with ThreadPoolExecutor(max_workers=PARALLEL) as ex:
         list(ex.map(ask, [todo[at:at + BATCH] for at in range(0, min(len(todo), MAX_AI_ROWS), BATCH)]))
     for it in todo[MAX_AI_ROWS:]:
-        it["read_notes"].append("Too many unstructured rows in this upload for AI to interpret - please check the numbers")
+        it["read_notes"].append("Too many unstructured rows in this sheet for AI to interpret - please check the numbers")
     for it in items:
         _finalise(it)
         schema.validate_item(it)

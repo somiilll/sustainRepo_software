@@ -118,6 +118,7 @@ class Classifier:
         self.calls: list[dict] = []
         self._lock = threading.Lock()
         self._families: dict[str, dict] = {}      # one decision per product within a job
+        self._family_locks: dict[str, threading.Lock] = {}
         self._fails: dict[str, int] = {}     # consecutive failures per provider
         self.disabled: dict[str, str] = {}   # provider -> why it was switched off for the rest of this job
 
@@ -373,7 +374,7 @@ class Classifier:
             return mem
         return self._factor_first(item) or mem
 
-    def classify(self, item: dict) -> dict:
+    def classify(self, item: dict, factor_for_waste: bool = False) -> dict:
         item = self._read(item)
         if decided := self.known(item):
             return decided
@@ -387,6 +388,12 @@ class Classifier:
                 ai = self._ai(item)
             except ProviderError as e:
                 ai_err = str(e)
+            if ai and ai.get("factor_domain") == "waste" and not factor_for_waste:
+                from .. import wastepair      # imported here: wastepair depends on modules that import this one
+                if not wastepair.WITH_EMISSION:
+                    return {"activity_id": None, "domain": "waste", "waste_only": True, "factor_match": None, "confidence": ai["domain_confidence"],
+                            "source": ai["provider"], "context": ctx, "alternatives": [], "question": None,
+                            "reason": "Waste is reported as a Waste KPI: no emission factor is chosen"}
             if ai and ai.get("factor_domain"):
                 try:
                     if d := self._factor_by_domain(item, ai["factor_domain"]):
@@ -451,7 +458,7 @@ class Classifier:
             if not (m and m["status"] == "strong") and not known:
                 unread.append(rep)
         if unread:
-            describe.describe_missing(unread, build_state({}, self.org_context))
+            describe.describe_missing(unread, build_state({}, self.org_context), self.org)
 
     def classify_groups(self, groups: list[dict], progress=None) -> dict[str, dict]:
         """Lines of one product share one decision; lines a person or an exact name already decided keep their own."""
@@ -487,12 +494,15 @@ class Classifier:
                 open_groups.append(g)
         if not open_groups:
             return out
-        decision = self._families.get(family)
-        if decision is None:                    # the most fully described line speaks for the product
-            best = max(open_groups, key=lambda g: len(describe.text_of(g["rep"])))
-            decision = self.classify(best["rep"])
-            if decision.get("source") != "none":
-                self._families[family] = decision
+        with self._lock:
+            one_at_a_time = self._family_locks.setdefault(family, threading.Lock())
+        with one_at_a_time:                     # two parts running side by side give one product the same answer
+            decision = self._families.get(family)
+            if decision is None:                # the most fully described line speaks for the product
+                best = max(open_groups, key=lambda g: len(describe.text_of(g["rep"])))
+                decision = self.classify(best["rep"])
+                if decision.get("source") != "none":
+                    self._families[family] = decision
         out.update({g["key"]: copy.deepcopy(decision) for g in open_groups})
         return out
 

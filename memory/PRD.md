@@ -1653,3 +1653,13 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 - `wastepair.WITH_EMISSION = False`: a waste line is only the Waste KPI line; no Scope 3 C5 row or record. Set True to restore the linked pair.
 - Jobs extracted earlier: saving moves their unsaved waste GHG row to Rejected. Factor classification still runs in the background (it decides that a line is waste).
 - Limitation: a Waste KPI line opens only the Waste form, so a wrongly detected waste line cannot be reclassified to GHG in the UI.
+
+## OCR: large files and speed (Dec 2026)
+- One request per file: `POST /api/ocr-invoice/uploads`, then `POST /jobs` with `uploads` (ids). Unused uploads removed after a day.
+- Jobs run in a separate process (`ocr_extraction/worker.py`, started by the web app); progress is kept in `ocr_ext_queue.progress`.
+- Parts of 200 distinct items are classified as each file is read (2 parts at once), shown read-only while running (`partial.py`, `PartialLines.jsx`, `GET /jobs/{id}/partial`).
+- File reading results (`ocr_ext_read_checkpoints`) and product readings (`ocr_ext_readings`) are kept, so retry/restart does not pay again.
+- Negative lines are not classified; waste lines get no emission factor; water/waste is read inside classification.
+- Limits: Jev 24, Claude 24, classifier 32 calls at once; 20,000 unclear rows per sheet.
+- Checked: one small end-to-end job on a throwaway org passed. Not load tested, not checked in the browser.
+

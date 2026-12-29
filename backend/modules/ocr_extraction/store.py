@@ -5,6 +5,7 @@ Sync pymongo is used on purpose: the engine and job queue run on worker threads.
 from __future__ import annotations
 
 import gzip
+import hashlib
 import io
 import json
 import os
@@ -12,6 +13,7 @@ import socket
 import threading
 import time
 import uuid
+import zlib
 
 import certifi
 import gridfs
@@ -59,6 +61,10 @@ def ensure_indexes() -> None:
     DB.ocr_ext_jobs.create_index([("job_id", ASCENDING)], unique=True)
     RowStore(DB).ensure_indexes()
     DB.ocr_ext_checkpoints.create_index([("organization_id", ASCENDING), ("job_id", ASCENDING), ("key", ASCENDING)], unique=True)
+    DB.ocr_ext_read_checkpoints.create_index([("organization_id", ASCENDING), ("job_id", ASCENDING), ("file", ASCENDING), ("part", ASCENDING)], unique=True)
+    DB.ocr_ext_readings.create_index([("organization_id", ASCENDING), ("version", ASCENDING), ("key", ASCENDING)], unique=True)
+    DB.ocr_ext_uploads.create_index([("organization_id", ASCENDING), ("upload_id", ASCENDING)], unique=True)
+    DB.ocr_ext_partial.create_index([("organization_id", ASCENDING), ("job_id", ASCENDING)])
 
 
 class MongoMemory:
@@ -275,6 +281,42 @@ class Checkpoint:
 
     def clear(self) -> None:
         DB.ocr_ext_checkpoints.delete_many(self.q)
+        DB.ocr_ext_read_checkpoints.update_many(self.q, {"$set": {"deleted_at": time.time()}, "$unset": {"blob": ""}})
+
+    # what was read from each file, so a retry does not read (or pay for) it again
+    FILE_PART = 2000      # lines per stored part, well under the document size limit
+
+    def load_file(self, name: str, file_hash: str) -> tuple[dict, list[dict]] | None:
+        saved = list(DB.ocr_ext_read_checkpoints.find({**self.q, "file": name, "hash": file_hash, "deleted_at": None}).sort("part", ASCENDING))
+        if not saved or len(saved) != saved[0]["parts"]:
+            return None
+        data = [json.loads(zlib.decompress(part["blob"])) for part in saved]
+        return data[0]["doc"], [item for part in data for item in part["items"]]
+
+    def save_file(self, name: str, file_hash: str, doc: dict, items: list[dict]) -> None:
+        chunks = [items[at:at + self.FILE_PART] for at in range(0, len(items), self.FILE_PART)] or [[]]
+        for n, chunk in enumerate(chunks):
+            blob = zlib.compress(json.dumps({"doc": doc, "items": chunk}, default=str).encode("utf-8"), 5)
+            DB.ocr_ext_read_checkpoints.update_one({**self.q, "file": name, "part": n},
+                                                   {"$set": {"hash": file_hash, "parts": len(chunks), "blob": blob, "deleted_at": None}}, upsert=True)
+
+
+class Readings:
+    """Product readings kept across restarts, per organisation and per version of the prompt and company profile."""
+
+    @staticmethod
+    def _id(key: str) -> str:
+        return hashlib.sha1(key.encode("utf-8")).hexdigest()
+
+    def get_many(self, org: str, version: str, keys: list[str]) -> dict[str, dict]:
+        ids = {self._id(k): k for k in keys}
+        found = DB.ocr_ext_readings.find({"organization_id": org, "version": version, "key": {"$in": list(ids)}}, _NOID)
+        return {ids[d["key"]]: json.loads(d["reading"]) for d in found}
+
+    def put_many(self, org: str, version: str, readings: dict[str, dict]) -> None:
+        DB.ocr_ext_readings.bulk_write([UpdateOne({"organization_id": org, "version": version, "key": self._id(k)},
+                                                  {"$set": {"reading": json.dumps(v, default=str)}}, upsert=True)
+                                        for k, v in readings.items()], ordered=False)
 
 
 class MongoJobQueue:
@@ -321,7 +363,7 @@ class MongoJobQueue:
         now = time.time()
         self.col.replace_one({"job_id": job_id}, {"job_id": job_id, "organization_id": org, "mode": mode, "lane": lane, "status": "queued", "names": names,
                              "paths": [str(p) for p in paths], "pages": pages, "est_seconds": est_seconds, "created": created or now,
-                             "queued_at": now, "started": None, "finished": None, "error": None, "credits": 0, "attempts": 1,
+                             "queued_at": now, "started": None, "finished": None, "error": None, "credits": 0, "attempts": 1, "progress": None,
                              "cancel_requested": False}, upsert=True)
         self._wake.set()
 
@@ -344,7 +386,7 @@ class MongoJobQueue:
         if not j or j["status"] not in self.RETRYABLE:
             return False
         self.col.update_one({"job_id": job_id}, {"$set": {"status": "queued", "queued_at": time.time(), "started": None, "finished": None, "error": None,
-                            "cancel_requested": False, "credits": 0}, "$inc": {"attempts": 1}})
+                            "cancel_requested": False, "credits": 0, "progress": None}, "$inc": {"attempts": 1}})
         self._wake.set()
         return True
 
@@ -354,6 +396,10 @@ class MongoJobQueue:
 
     def set_credits(self, job_id, credits):
         self.col.update_one({"job_id": job_id}, {"$set": {"credits": credits}})
+
+    def set_progress(self, job_id, progress):
+        """Kept in the database: the job runs in another process than the one that answers the browser."""
+        self.col.update_one({"job_id": job_id}, {"$set": {"progress": progress, "credits": progress.get("credits") or 0}})
 
     def recover(self):
         """Jobs this server was running when it stopped become 'interrupted'; returns them so their spend can be recorded."""

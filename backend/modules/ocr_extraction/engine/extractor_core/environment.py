@@ -36,7 +36,7 @@ NAMES_WATER = re.compile(r"\b(water|waste ?water|effluent|sewage)\b", re.I)
 WATER_HSN, ICE_HSN = "2201", "22019010"      # 2201: waters, packaged drinking water included; ice shares the heading
 PLACE_LABELS = {"surface": "Surface water", "ground": "Groundwater", "seawater": "Seawater / desalinated", "produced": "Produced water",
                 "third_party": "Third party", "others": "Others"}
-PARALLEL = 4
+PARALLEL = 8
 
 SYSTEM = (
     "You read water and waste lines for environmental reporting. kind: water (the water itself that is supplied, bought, used or "
@@ -63,7 +63,7 @@ SCHEMA = llm.obj({"lines": {"type": "array", "items": llm.obj({
 def candidate(decision: dict, activity_id: str | None = None) -> str | None:
     """'water' or 'waste' when the classification says the line may belong to the Environment module."""
     aid = activity_id or decision.get("activity_id") or ""
-    domain = aid.split(".")[0]
+    domain = aid.split(".")[0] or decision.get("domain") or ""
     if domain in ("water", "wastewater"):
         return "water"
     category = str((decision.get("factor_match") or {}).get("category") or "")
@@ -124,23 +124,26 @@ def _read_batch(texts: list[str]) -> tuple[list[dict], dict | None]:
     return [{**a, "text": texts[a["i"]]} for a in data.get("lines", []) if 0 <= a["i"] < len(texts)], {**usage, "step": "environment"}
 
 
-def read(items: list[dict], decisions: dict) -> list[dict]:
+def read(items: list[dict], decisions: dict, cache: dict | None = None) -> list[dict]:
     """Sets item['env'] on water and waste lines, reading each distinct line once; returns the usage record of each model call.
 
     A line classified as something else is read when it may be water, and only a water answer is kept for it."""
+    cache = {} if cache is None else cache      # line text -> answer, so a later call does not ask again
     todo: dict[str, list[dict]] = {}
     for it in items:
         if candidate(decisions.get(it.get("group_key"), {})) or may_be_water(it):
             todo.setdefault(facts_text(it), []).append(it)
-    texts = list(todo)
+    texts = [t for t in todo if t not in cache]
     with ThreadPoolExecutor(max_workers=PARALLEL) as ex:
         results = list(ex.map(_read_batch, [texts[k:k + BATCH] for k in range(0, len(texts), BATCH)]))
     for answers, _usage in results:
         for answer in answers:
-            env = checked(answer, answer["text"]) or {"kind": "neither"}
-            for it in todo[answer["text"]]:
-                if env["kind"] == "water" or candidate(decisions.get(it.get("group_key"), {})):
-                    it["env"] = dict(env)
+            cache[answer["text"]] = checked(answer, answer["text"]) or {"kind": "neither"}
+    for text, lines in todo.items():
+        env = cache.get(text)
+        for it in lines if env else []:
+            if env["kind"] == "water" or candidate(decisions.get(it.get("group_key"), {})):
+                it["env"] = dict(env)
     return [usage for _answers, usage in results if usage]
 
 

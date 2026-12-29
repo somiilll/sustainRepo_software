@@ -14,7 +14,7 @@ import re
 import time
 import uuid
 from collections import Counter
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from pathlib import Path
 
 from . import environment, product, wastepair
@@ -46,7 +46,10 @@ class OutOfCredits(Exception):
     """The customer's balance ran out during a job."""
 
 
-CHECKPOINT_EVERY = 200      # distinct items classified between two saves of the decisions
+CHECKPOINT_EVERY = 200      # distinct items in one part: classified, saved and shown together
+READERS, PARTS_AT_ONCE = 4, 2
+IGNORED_KEY = "__ignored__"      # credit notes and reversals: never classified
+IGNORED_DECISION = {"activity_id": None, "confidence": 0.0, "source": "none", "context": {}, "alternatives": [], "question": None, "reason": "Ignored line"}
 
 
 def _answered(decision: dict) -> bool:
@@ -225,6 +228,12 @@ class Engine:
                                         + " - re-read with the stronger model")
         return [x for i in range(len(invs)) for x in out[i]]
 
+    def _factors_after_all(self, part: list[dict], lines: list[dict], found: dict) -> dict:
+        """A line thought to be waste that is not a waste record needs an emission factor like any other line."""
+        not_waste = {it["group_key"] for it in lines if (it.get("env") or {}).get("kind") not in ("waste", "water")}
+        return {g["key"]: self.classifier.classify(g["rep"], factor_for_waste=True)
+                for g in part if found.get(g["key"], {}).get("waste_only") and g["key"] in not_waste}
+
     # ------------------------------------------------------------------ rows
     @staticmethod
     def is_negative(item: dict) -> bool:
@@ -318,6 +327,9 @@ class Engine:
 
         if not aid:
             ghg = {"scope": None, "category": None, "subcategory": None, "scope_label": "Unclassified", "category_label": "", "subcategory_label": ""}
+            if decision.get("domain") == "waste":      # no factor was chosen: this becomes the Waste KPI line
+                c5 = "C5 - Waste Generated in Operations"
+                ghg.update(scope="scope_3", category=c5, scope_label="Scope 3", category_label=c5)
             calc = {"formula_id": None, "fields": {}, "missing": ["classification"], "notes": [], "status": "incomplete"}
             return [make(f"{base_id}-0", None, ghg, calc, item.get("description_en") or item.get("description"), amount=item.get("amount"))]
 
@@ -423,7 +435,7 @@ class Engine:
     # ------------------------------------------------------------------ run
     def run(self, files: list[str | Path], mode: str = "fast", progress=None, job_id: str | None = None,
             budget: float | None = None, cancel=None, facility_choices: dict | None = None,
-            checkpoint=None) -> dict:
+            checkpoint=None, on_part=None) -> dict:
         """budget: stop (OutOfCredits) once this many credits are spent. Calls made so far stay in self.metrics.
         cancel: a threading.Event; when set the job stops at the next safe point (JobCancelled)."""
         t0 = time.time()
@@ -440,11 +452,14 @@ class Engine:
             evs = [usage.from_llm_call(c) for c in list(metrics["llm_calls"])] +                   [usage.from_classifier_call(c) for c in list(self.classifier.calls)]
             return round(sum(e["credits"] for e in evs), 2)
 
-        def say(stage, done=None, total=None, msg=None):
+        def guard() -> None:
             if cancel is not None and cancel.is_set():
                 raise JobCancelled("Cancelled")
             if budget is not None and spent() > budget:
                 raise OutOfCredits(f"Stopped: this extraction used all {budget:g} credits available ({spent():g} spent).")
+
+        def say(stage, done=None, total=None, msg=None):
+            guard()
             if progress:
                 progress({"stage": stage, "done": done, "total": total, "message": msg, "items": live["items"],
                           "files_total": len(paths), "files_done": live["files_done"], "credits": spent(),
@@ -462,6 +477,11 @@ class Engine:
             try:
                 h = normalise.file_hash(path)
                 src["file_hash"] = h
+                if (load_file := getattr(checkpoint, "load_file", None)) and (kept := load_file(path.name, h)):
+                    for it in kept[1]:                     # this run downloaded the file to a new place
+                        if "path" in it.get("source", {}):
+                            it["source"]["path"] = str(path)
+                    return kept                            # read by an earlier run of this job: not paid for again
                 if first_by_hash[h] != path.name:
                     d.update(status="duplicate", warnings=[f"Same file as {first_by_hash[h]} in this upload"])
                     return d, []
@@ -477,6 +497,9 @@ class Engine:
                     return d, []
                 d["warnings"] += info.pop("warnings", [])
                 d.update(info)
+                unfinished = any(i.get("processing_error") for i in its)
+                if (save_file := getattr(checkpoint, "save_file", None)) and d["status"] == "ok" and not unfinished:
+                    save_file(path.name, h, d, its)
                 return d, its
             except JobCancelled:
                 raise
@@ -484,50 +507,88 @@ class Engine:
                 d.update(status="error", warnings=d["warnings"] + [f"{type(e).__name__}: {e}"])
                 return d, []
 
-        # Classification starts as soon as a file has been read, while the other files are still being read:
-        # the workers keep reading in the background and this loop classifies the lines of the file that just finished.
+        # Each file is classified as soon as it is read; parts run side by side and water/waste is read inside each part.
         groups_by_key: dict[str, dict] = {}
-        decisions: dict[str, dict] = {UNREADABLE_KEY: UNREADABLE_DECISION}
+        by_item: dict[str, dict] = {}
+        decisions: dict[str, dict] = {UNREADABLE_KEY: UNREADABLE_DECISION, IGNORED_KEY: IGNORED_DECISION}
+        env_cache: dict = {}
         say("reading", 0, len(paths))
         saved = checkpoint.load() if checkpoint else {}      # decisions already paid for by an earlier run of this job
-        with ThreadPoolExecutor(max_workers=4) as ex:
-            for n, (d, its) in enumerate(ex.map(ingest, paths), start=1):
-                for k, it in enumerate(its):
-                    it["item_id"] = f"{d['doc_id']}-{k}"
-                    it.setdefault("evidence", [])
-                apply_choice(its, (facility_choices or {}).get(d["file"]), self.facilities)
-                d["items"] = len(its)
-                docs.append(d)
-                items += its
-                live["items"], live["files_done"] = len(items), n
-                fresh = []
-                for it in its:
-                    if it.get("read_state") == "unreadable":
-                        it["group_key"] = UNREADABLE_KEY
-                for g in group_items([it for it in its if it.get("read_state") != "unreadable"]):
-                    if g["key"] in groups_by_key:                    # the same item was already seen in an earlier file
-                        groups_by_key[g["key"]]["item_ids"] += g["item_ids"]
-                    else:
-                        groups_by_key[g["key"]] = g
-                        fresh.append(g)
-                decisions.update({g["key"]: saved[g["key"]] for g in fresh if g["key"] in saved})
-                todo = [g for g in fresh if g["key"] not in saved]
-                for at in range(0, len(todo), CHECKPOINT_EVERY):
-                    part = self.classifier.classify_groups(todo[at:at + CHECKPOINT_EVERY])
-                    decisions.update(part)
-                    if checkpoint:
-                        checkpoint.save({k: v for k, v in part.items() if _answered(v)})
-                    say("classifying", min(at + CHECKPOINT_EVERY, len(todo)), len(todo), d["file"])
-                say("reading", n, len(paths), d["file"])
+        if self.use_ai:
+            self.classifier._index()                         # built once, before the parts need it together
 
+        def classify_part(part: list[dict], lines: list[dict]) -> dict:
+            guard()
+            found = {g["key"]: saved[g["key"]] for g in part if g["key"] in saved}
+            new = self.classifier.classify_groups([g for g in part if g["key"] not in saved])
+            found.update(new)
+            if self.use_ai:
+                metrics["llm_calls"] += environment.read(lines, found, env_cache)
+                new.update(found_again := self._factors_after_all(part, lines, found))
+                found.update(found_again)
+            if checkpoint:
+                checkpoint.save({k: v for k, v in new.items() if _answered(v)})
+            if on_part:
+                on_part(lines, found)
+            return found
+
+        readers, classifiers = ThreadPoolExecutor(max_workers=READERS), ThreadPoolExecutor(max_workers=PARTS_AT_ONCE)
+        try:
+            reading = {readers.submit(ingest, p) for p in paths}
+            classifying: dict = {}
+            classified, last_read = 0, None
+            while reading or classifying:
+                ready, _ = wait([*reading, *classifying], timeout=2, return_when=FIRST_COMPLETED)
+                for future in ready:
+                    if future in classifying:
+                        decisions.update(future.result())
+                        classified += classifying.pop(future)
+                        continue
+                    reading.discard(future)
+                    d, its = future.result()
+                    for k, it in enumerate(its):
+                        it["item_id"] = f"{d['doc_id']}-{k}"
+                        it.setdefault("evidence", [])
+                        by_item[it["item_id"]] = it
+                    apply_choice(its, (facility_choices or {}).get(d["file"]), self.facilities)
+                    d["items"] = len(its)
+                    docs.append(d)
+                    items += its
+                    last_read = d["file"]
+                    live["items"], live["files_done"] = len(items), len(docs)
+                    for it in its:
+                        if it.get("read_state") == "unreadable":
+                            it["group_key"] = UNREADABLE_KEY
+                        elif self.is_negative(it):
+                            it["group_key"] = IGNORED_KEY
+                    fresh = []
+                    for g in group_items([it for it in its if it.get("group_key") not in (UNREADABLE_KEY, IGNORED_KEY)]):
+                        if g["key"] in groups_by_key:                    # the same item was already seen in another file
+                            groups_by_key[g["key"]]["item_ids"] += g["item_ids"]
+                        else:
+                            groups_by_key[g["key"]] = g
+                            fresh.append(g)
+                    fresh.sort(key=lambda g: product.family_key(g["rep"]) or g["key"])      # one product stays in one part
+                    for at in range(0, len(fresh), CHECKPOINT_EVERY):
+                        part = fresh[at:at + CHECKPOINT_EVERY]
+                        lines = [by_item[i] for g in part for i in g["item_ids"]]
+                        classifying[classifiers.submit(classify_part, part, lines)] = len(part)
+                say("reading" if reading else "classifying", classified, len(groups_by_key), last_read)
+        finally:
+            readers.shutdown(cancel_futures=True)
+            classifiers.shutdown(cancel_futures=True)
+
+        upload_order = {p.name: n for n, p in enumerate(paths)}      # results keep the order of the upload
+        docs.sort(key=lambda d: upload_order[d["file"]])
+        items.sort(key=lambda it: upload_order[it["source"]["file"]])
         groups = list(groups_by_key.values())
-        by_item = {it["item_id"]: it for it in items}
         for g in groups:
             product.tag([by_item[i] for i in g["item_ids"]], g["rep"])
         say("classifying", len(groups), len(groups), f"{len(items)} lines -> {len(groups)} distinct items")
 
         say("building rows")
-        metrics["llm_calls"] += environment.read(items, decisions) if self.use_ai else []
+        later = [it for it in items if "env" not in it and it.get("group_key") != IGNORED_KEY]      # e.g. a repeat found in a later file
+        metrics["llm_calls"] += environment.read(later, decisions, env_cache) if self.use_ai else []
         environment.route_water(items, decisions)
         rows, skipped = [], []
         by_doc: dict[str, int] = {}

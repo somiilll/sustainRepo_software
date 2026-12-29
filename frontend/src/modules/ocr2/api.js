@@ -20,14 +20,20 @@ export const makeOcrApi = (headers) => {
       files.forEach((f) => fd.append('files', f));
       return axios.post(`${BASE}/preview`, fd, { headers }).then((r) => r.data);
     },
-    start: (files, mode, choices, force) => {
+    upload: (file) => {
       const fd = new FormData();
-      files.forEach((f) => fd.append('files', f));
+      fd.append('file', file);
+      return axios.post(`${BASE}/uploads`, fd, { headers }).then((r) => r.data);
+    },
+    start: (uploadIds, mode, choices, force) => {
+      const fd = new FormData();
+      fd.append('uploads', JSON.stringify(uploadIds));
       fd.append('mode', mode);
       if (force) fd.append('force', 'true');
       if (choices && Object.keys(choices).length) fd.append('facilities', JSON.stringify(choices));
       return axios.post(`${BASE}/jobs`, fd, { headers }).then((r) => r.data);
     },
+    partial: (id, page) => get(`/jobs/${id}/partial`, { params: { page } }),
     cancel: (id) => send('post', `/jobs/${id}/cancel`),
     retry: (id) => send('post', `/jobs/${id}/retry`),
     remove: (id) => send('delete', `/jobs/${id}`),
