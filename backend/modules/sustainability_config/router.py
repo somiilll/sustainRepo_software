@@ -10,11 +10,12 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from typing import Optional
 
 from modules.auth.dependencies import get_current_user, get_super_admin_user
-from . import service
+from . import credit_ledger, service
 from .contracts import OrganizationConfigUpdate
 from modules.entitlements.service import DEFAULT_ENTITLEMENT_CONFIG, resolve_entitlements
 
 router = APIRouter(prefix="/sustainability-config", tags=["Sustainability Config"])
+router.include_router(credit_ledger.router)
 
 
 # =========================================================================

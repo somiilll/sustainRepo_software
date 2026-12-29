@@ -9,4 +9,5 @@ export { AIQueryAliasesTab } from './AIQueryAliasesTab';
 export { GhgCapabilitiesTab } from './GhgCapabilitiesTab';
 export { SupplierAssessmentTab } from './SupplierAssessmentTab';
 export { EntitlementsTab } from './EntitlementsTab';
+export { CreditLedgerTab } from './CreditLedgerTab';
 export { EsgDataSetupTab } from './EsgDataSetupTab';

@@ -18,7 +18,7 @@ import {
   TargetOverridesTab,
   GhgCapabilitiesTab,
   SupplierAssessmentTab,
-  EntitlementsTab,
+  EntitlementsTab, CreditLedgerTab,
   EsgDataSetupTab,
 } from '../components/sustainability-config';
 
@@ -118,6 +118,7 @@ export default function SustainabilityConfig() {
               <TabsTrigger value="target-overrides" data-testid="target-overrides-tab-trigger">Target Overrides</TabsTrigger>
               <TabsTrigger value="ghg-capabilities" data-testid="ghg-capabilities-tab-trigger">GHG Capabilities</TabsTrigger>
               <TabsTrigger value="supplier-assessment" data-testid="supplier-assessment-tab-trigger">Supplier Assessment</TabsTrigger>
+              <TabsTrigger value="credit-ledger" data-testid="credit-ledger-tab-trigger">Credit Ledger</TabsTrigger>
             </TabsList>
 
             <TabsContent value="entitlements" className="mt-4">
@@ -134,6 +135,9 @@ export default function SustainabilityConfig() {
             </TabsContent>
             <TabsContent value="supplier-assessment" className="mt-4">
               <SupplierAssessmentTab orgConfig={orgConfig} onSave={saveConfig} saving={saving} />
+            </TabsContent>
+            <TabsContent value="credit-ledger" className="mt-4">
+              <CreditLedgerTab key={selectedOrgId} orgId={selectedOrgId} orgName={selectedOrgName} token={token} />
             </TabsContent>
           </Tabs>
         </>
