@@ -37,7 +37,10 @@ WATER_HSN, ICE_HSN = "2201", "22019010"      # 2201: waters, packaged drinking w
 PLACE_LABELS = {"surface": "Surface water", "ground": "Groundwater", "seawater": "Seawater / desalinated", "produced": "Produced water",
                 "third_party": "Third party", "others": "Others"}
 PARALLEL = 8
-TANKER_OR_SUPPLY = {"water.municipal", "water.tanker"}      # both are third-party water: the same record
+RECORD_OF_ACTIVITY = {"water.municipal": ("withdrawal", "third_party"), "water.tanker": ("withdrawal", "third_party"),
+                      "water.groundwater": ("withdrawal", "ground"), "water.surface": ("withdrawal", "surface"),
+                      "water.rainwater": ("withdrawal", "others"), "water.recycled": ("recycled", None),
+                      "wastewater.discharge": ("discharge", None)}
 
 SYSTEM = (
     "You read water and waste lines for environmental reporting. kind: water (the water itself that is supplied, bought, used or "
@@ -161,10 +164,23 @@ def water_decision(env: dict, by_person: bool = False) -> dict:
     return {"activity_id": _water_activity(env), "factor_match": None, "context": {}, "alternatives": [], "question": None, **basis}
 
 
-def _same_record(decision: dict) -> bool:
-    """The two models only differ between tanker and municipal water, which is recorded the same way."""
-    picks = {decision.get("activity_id"), *(a.get("activity_id") for a in decision.get("alternatives", [])[:1])}
-    return "please check" in (decision.get("reason") or "") and picks <= TANKER_OR_SUPPLY
+def _one_record(env: dict, decision: dict) -> bool:
+    """True when the line's reading, or every model's pick, leads to one record, so there is nothing to ask."""
+    if env.get("stream") and (env["stream"] != "withdrawal" or env.get("source")):
+        return True
+    picks = [decision.get("activity_id")]
+    if "please check" in (decision.get("reason") or ""):      # the second model's different pick
+        picks += [a.get("activity_id") for a in decision.get("alternatives", [])[:1]]
+    records = {RECORD_OF_ACTIVITY.get(p) for p in picks}
+    if len(records) != 1 or None in records:
+        return False
+    stream, source = records.pop()
+    if env.get("stream") not in (None, stream):
+        return False
+    env["stream"] = stream
+    if source:
+        env.setdefault("source", source)
+    return True
 
 
 def route_water(items: list[dict], decisions: dict) -> None:
@@ -178,9 +194,9 @@ def route_water(items: list[dict], decisions: dict) -> None:
             env = it["env"] = {"kind": "water", "stream": "withdrawal", "source": "third_party"}
         if env and env["kind"] == "water" and candidate(decisions[key]) != "water":
             decisions[key] = water_decision(env)
-        elif env and env["kind"] == "water" and _same_record(decisions[key]):
+        elif env and env["kind"] == "water" and _one_record(env, decisions[key]):
             decisions[key] = {**decisions[key], "level": "likely", "tags": ["water_line"], "question": None, "alternatives": [],
-                              "reason": "Tanker and municipal water are both third-party water"}
+                              "reason": "The water record is the same whichever water type the models picked"}
 
 
 def labelled(ghg: dict, env: dict) -> dict:
