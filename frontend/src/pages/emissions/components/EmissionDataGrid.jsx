@@ -8,6 +8,7 @@ import { resolveEmissionQuantity } from '../../../modules/ghg/emissions/shared/u
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../../../components/ui/dropdown-menu';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../../../components/ui/tooltip';
 import { downloadSecureFile, getSecureFileInfo, getUploadedFileId, isPreviewableFile, openSecureFile } from '../../../lib/secureFileAccess';
+import { EMISSION_UNITS } from './EmissionUnitSwitch';
 
 /**
  * EmissionDataGrid
@@ -234,7 +235,9 @@ const EmissionDataGrid = forwardRef(({
   filterCategory,
   filterFrequency,
   onColumnWidthsCustomizedChange,
+  emissionUnit = 't',
 }, ref) => {
+  const unit = EMISSION_UNITS[emissionUnit];
   // Sorting state
   const [sort, setSort] = useState({ key: null, direction: 'desc' });
   
@@ -592,7 +595,7 @@ const EmissionDataGrid = forwardRef(({
                 <SortableHeader label="Method" sortKey="method" currentSort={sort} onSort={handleSort} className="justify-center" />
               </ResizableColumnHeader>
               <ResizableColumnHeader columnKey="emissions" width={columnWidths.emissions} onResize={resizeColumn}>
-                <SortableHeader label="tCO₂e" sortKey="emissions" currentSort={sort} onSort={handleSort} className="justify-center normal-case" />
+                <SortableHeader label={unit.label} sortKey="emissions" currentSort={sort} onSort={handleSort} className="justify-center normal-case" />
               </ResizableColumnHeader>
               <ResizableColumnHeader columnKey="status" width={columnWidths.status} onResize={resizeColumn}><SortableHeader label="Status" sortKey="status" currentSort={sort} onSort={handleSort} className="justify-center" /></ResizableColumnHeader>
               <ResizableColumnHeader columnKey="updated" width={columnWidths.updated} onResize={resizeColumn}><SortableHeader label="Updated" sortKey="lastUpdated" currentSort={sort} onSort={handleSort} className="justify-center" /></ResizableColumnHeader>
@@ -615,7 +618,7 @@ const EmissionDataGrid = forwardRef(({
                 <SortableHeader label="Sub-category" sortKey="subcategory" currentSort={sort} onSort={handleSort} className="justify-center" />
               </ResizableColumnHeader>
               <ResizableColumnHeader columnKey="emissions" width={columnWidths.emissions} onResize={resizeColumn}>
-                <SortableHeader label="tCO₂e" sortKey="emissions" currentSort={sort} onSort={handleSort} className="justify-center normal-case" />
+                <SortableHeader label={unit.label} sortKey="emissions" currentSort={sort} onSort={handleSort} className="justify-center normal-case" />
               </ResizableColumnHeader>
               <ResizableColumnHeader columnKey="status" width={columnWidths.status} onResize={resizeColumn}><SortableHeader label="Status" sortKey="status" currentSort={sort} onSort={handleSort} className="justify-center" /></ResizableColumnHeader>
               <ResizableColumnHeader columnKey="updated" width={columnWidths.updated} onResize={resizeColumn}><SortableHeader label="Updated" sortKey="lastUpdated" currentSort={sort} onSort={handleSort} className="justify-center" /></ResizableColumnHeader>
@@ -641,7 +644,7 @@ const EmissionDataGrid = forwardRef(({
                 <SortableHeader label="Activity / Fuel" sortKey="activityFuel" currentSort={sort} onSort={handleSort} className="justify-center" />
               </ResizableColumnHeader>
               <ResizableColumnHeader columnKey="emissions" width={columnWidths.emissions} onResize={resizeColumn}>
-                <SortableHeader label="tCO₂e" sortKey="emissions" currentSort={sort} onSort={handleSort} className="justify-center normal-case" />
+                <SortableHeader label={unit.label} sortKey="emissions" currentSort={sort} onSort={handleSort} className="justify-center normal-case" />
               </ResizableColumnHeader>
               <ResizableColumnHeader columnKey="status" width={columnWidths.status} onResize={resizeColumn}><SortableHeader label="Status" sortKey="status" currentSort={sort} onSort={handleSort} className="justify-center" /></ResizableColumnHeader>
               <ResizableColumnHeader columnKey="updated" width={columnWidths.updated} onResize={resizeColumn}><SortableHeader label="Updated" sortKey="lastUpdated" currentSort={sort} onSort={handleSort} className="justify-center" /></ResizableColumnHeader>
@@ -767,7 +770,7 @@ const EmissionDataGrid = forwardRef(({
                   </div>
                   <div className="flex-shrink-0 text-center" style={columnStyle('emissions')}>
                     <span className="text-sm font-semibold text-primary">
-                      {totalEmissions.toFixed(2)}
+                      {(totalEmissions * unit.factor).toFixed(2)}
                     </span>
                   </div>
                   <div className="flex flex-shrink-0 items-center justify-center gap-2 text-center" style={columnStyle('status')}>
@@ -805,7 +808,7 @@ const EmissionDataGrid = forwardRef(({
                   </div>
                   <div className="flex-shrink-0 text-center" style={columnStyle('emissions')}>
                     <span className="text-sm font-semibold text-primary">
-                      {totalEmissions.toFixed(2)}
+                      {(totalEmissions * unit.factor).toFixed(2)}
                     </span>
                   </div>
                   <div className="flex flex-shrink-0 items-center justify-center gap-2 text-center" style={columnStyle('status')}>
@@ -854,7 +857,7 @@ const EmissionDataGrid = forwardRef(({
                   </div>
                   <div className="flex-shrink-0 text-center" style={columnStyle('emissions')}>
                     <span className="text-sm font-semibold text-primary">
-                      {totalEmissions.toFixed(2)}
+                      {(totalEmissions * unit.factor).toFixed(2)}
                     </span>
                   </div>
                   <div className="flex flex-shrink-0 items-center justify-center gap-2 text-center" style={columnStyle('status')}>

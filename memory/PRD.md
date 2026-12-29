@@ -1699,3 +1699,4 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 
 - Upload tab: 24px gap above the live extraction card (flex gap); Cancel / View lines buttons aligned with light backgrounds.
 - Removed the 'distinct items classified' count from the live card; shortened the post-save message in Review.
+- GHG Logs ledger has a tCO₂e / kgCO₂e switch (`pages/emissions/components/EmissionUnitSwitch.jsx`, remembered per browser). Display only; stored values, calculations, history/view/edit windows and dashboards stay in tCO₂e.
