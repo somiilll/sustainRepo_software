@@ -1698,3 +1698,4 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 - Known gaps explained to user, not fixed: month-wise sheets with a section row above data fail header detection (CL04_Energy_Monthly); stale "usual value" warnings on old jobs; "5 LPG cylinders 19 kg each" with no qty column stays empty; count in description ignored when a qty column exists; downstream electricity asks because Haiku picks "none".
 
 - Upload tab: 24px gap above the live extraction card (flex gap); Cancel / View lines buttons aligned with light backgrounds.
+- Removed the 'distinct items classified' count from the live card; shortened the post-save message in Review.

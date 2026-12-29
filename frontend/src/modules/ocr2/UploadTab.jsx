@@ -41,9 +41,8 @@ const LiveCard = ({ j, api, onCancel }) => {
   const pct = Math.min(hi - 0.5, Math.max(lo, lo + (hi - lo) * 0.3));
   const elapsed = Math.max(0, Date.now() / 1000 - j.created);
   const msg = queued ? (j.wait_seconds ? `Number ${j.position || 1} in line · about ${fmtWait(j.wait_seconds)} until it starts` : 'Starting now...')
-    : p.stage === 'reading' ? `${p.message ? `Read ${p.message}` : `Reading ${p.files_total || j.names.length} file(s)...`}${p.done ? ` · ${p.done} distinct items classified` : ''}`
-      : p.stage === 'classifying' ? `${p.done ?? 0} of ${p.total ?? '?'} distinct items classified`
-        : p.stage === 'building rows' ? '' : 'Starting...';
+    : p.stage === 'reading' ? p.message ? `Read ${p.message}` : `Reading ${p.files_total || j.names.length} file(s)...`
+      : ['classifying', 'building rows'].includes(p.stage) ? '' : 'Starting...';
   return (
     <div className="rounded-xl border border-emerald-200 bg-white p-5 shadow-sm" data-testid={`ocr-live-${j.job_id}`}>
       <div className="flex items-center gap-2">

@@ -283,7 +283,7 @@ export const ReviewTab = ({ api, meta, goUpload }) => {
         <Dialog open onOpenChange={(o) => !o && setSaveRes(null)}>
           <DialogContent className="max-h-[85vh] max-w-xl overflow-y-auto" data-testid="ocr-save-result">
             <DialogHeader><DialogTitle>{saveRes.saved} saved{saveRes.failed.length ? `, ${saveRes.failed.length} not saved` : ''}</DialogTitle></DialogHeader>
-            {saveRes.saved > 0 && <p className="text-sm text-emerald-800">Saved lines are now GHG emission records and Water or Waste records, with the source document attached as evidence. Find them under Emissions, and Environment &gt; Water and Waste.</p>}
+            {saveRes.saved > 0 && <p className="text-sm text-emerald-800">Saved lines are now GHG emission records or Water or Waste records, with the source document attached as evidence.</p>}
             {saveRes.failed.map((f) => (
               <div key={f.row_id} className="rounded-md border border-rose-200 bg-rose-50 p-2 text-sm" data-testid={`ocr-save-failed-${f.row_id}`}><b>{f.label}</b><div className="text-rose-800">{f.reason}</div>
                 {f.needs_factor && <Button size="sm" variant="outline" className="mt-1" onClick={() => chooseFactor(f)}>Choose emission factor</Button>}</div>))}
