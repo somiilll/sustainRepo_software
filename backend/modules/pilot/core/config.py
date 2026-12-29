@@ -3,6 +3,8 @@ import os
 import tempfile
 from pathlib import Path
 
+from shared.ai_models import ai_model
+
 BACKEND_DIR = Path(__file__).resolve().parents[3]
 
 
@@ -15,12 +17,12 @@ class _Settings:
     max_upload_mb = 60
     max_pages = 600
     top_k = 8
-    ai_ask_standard = "claude-sonnet-5-5:medium"
-    ai_ask_deep = "claude-opus-5-5:high"
-    ai_extract_standard = "claude-haiku-5-5:medium"
-    ai_extract_deep = "claude-opus-5-5:high"
-    ai_briefing_standard = "claude-haiku-5-5:medium"
-    ai_briefing_deep = "claude-sonnet-5-5:high"
+    ai_ask_standard = property(lambda self: ai_model("PILOT_ASK_STANDARD") + ":medium")
+    ai_ask_deep = property(lambda self: ai_model("PILOT_ASK_DEEP") + ":high")
+    ai_extract_standard = property(lambda self: ai_model("PILOT_EXTRACT_STANDARD") + ":medium")
+    ai_extract_deep = property(lambda self: ai_model("PILOT_EXTRACT_DEEP") + ":high")
+    ai_briefing_standard = property(lambda self: ai_model("PILOT_BRIEFING_STANDARD") + ":medium")
+    ai_briefing_deep = property(lambda self: ai_model("PILOT_BRIEFING_DEEP") + ":high")
 
     @property
     def llama_cloud_api_key(self) -> str:

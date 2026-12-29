@@ -26,6 +26,7 @@ from io import BytesIO
 from typing import Any, Dict, List, Optional
 
 import anthropic
+from shared.ai_models import ai_model
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
@@ -1524,7 +1525,7 @@ Example for Decarbonization Priorities / Recommendations:
         client = anthropic.Anthropic(api_key=ANTHROPIC_API_KEY)
         
         message = client.messages.create(
-            model="claude-haiku-5-5",
+            model=ai_model("REPORTS_SUMMARY"),
             max_tokens=10000,
             temperature=0.3,
             system=system_prompt,

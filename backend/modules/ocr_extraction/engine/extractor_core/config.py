@@ -19,6 +19,15 @@ def _json(name: str) -> dict:
     return json.loads((MAPPINGS / name).read_text(encoding="utf-8"))
 
 
+def _from_env(value):
+    """Replace every "env:NAME" value (the model names) with that environment variable."""
+    if isinstance(value, dict):
+        return {k: _from_env(v) for k, v in value.items()}
+    if isinstance(value, str) and value.startswith("env:"):
+        return os.environ[value[4:]]
+    return value
+
+
 def load_env() -> None:
     """Read KEY=VALUE lines from EXTRACTOR_ENV_FILE (or testbench/.env) into os.environ without overriding."""
     candidates = [os.environ.get("EXTRACTOR_ENV_FILE"), str(ROOT / "testbench" / ".env")]
@@ -95,5 +104,5 @@ def load() -> Config:
     load_env()
     return Config(taxonomy=Taxonomy(_json("activity_taxonomy.json")),
                   formulas=_json("formula_fields.json")["formulas"],
-                  policy=_json("policy.json"), units=_json("unit_aliases.json"), 
+                  policy=_from_env(_json("policy.json")), units=_json("unit_aliases.json"), 
                   parsing=_json("parsing.json"), factor_names=_json("factor_names.json")["map"])
