@@ -36,6 +36,7 @@ from extractor_core.decider.factors import FactorIndex, is_water_factor, slim  #
 from extractor_core import energyrow  # noqa: E402
 from extractor_core.export import approval_blockers, optional_unresolved, with_linked  # noqa: E402
 from extractor_core import environment, mapping, wastepair  # noqa: E402
+from extractor_core.periods import plausible_month  # noqa: E402
 from extractor_core.units import to_canonical  # noqa: E402
 from extractor_core.learning import answer_of, learn_from_approvals  # noqa: E402
 from extractor_core.normalise import DOC_EXT, SHEET_EXT  # noqa: E402
@@ -895,7 +896,7 @@ def edit_linked_row(job_id: str, row_id: str, e: ItemEdit, user: dict = Depends(
         row["facility"] = {"id": fac["id"], "name": fac["name"], "method": "set by reviewer", "confidence": 0.99}
         item["facility_hint"] = fac["name"]
     if e.reporting_period:
-        if not re.fullmatch(r"\d{4}-\d{2}", e.reporting_period):
+        if not plausible_month(e.reporting_period):
             raise HTTPException(400, "Period must be YYYY-MM")
         row["reporting_period"] = e.reporting_period
         item["period_hint"], item["period_start"], item["period_end"], item["date"] = e.reporting_period, None, None, None
@@ -944,7 +945,7 @@ def edit_item(job_id: str, item_id: str, e: ItemEdit, user: dict = Depends(get_c
     if e.amount is not None:          # the reviewer's amount is the full amount: no share of extras, nothing left to doubt
         item["spend_amount"], item["spend_note"], item["spend_warning"] = e.amount, None, None
     if e.reporting_period:
-        if not re.fullmatch(r"\d{4}-\d{2}", e.reporting_period):
+        if not plausible_month(e.reporting_period):
             raise HTTPException(400, "Period must be YYYY-MM")
         item["period_hint"], item["period_start"], item["period_end"], item["date"] = e.reporting_period, None, None, None
     facs = _facilities(org)

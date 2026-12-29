@@ -10,7 +10,7 @@ from datetime import date
 from . import environment
 from .config import load
 from .group import norm_vendor
-from .periods import allocate, month_of, parse_date
+from .periods import allocate, month_of, parse_date, plausible_month
 
 PRICE_RANGES = [   # INR per canonical unit; only checked when both quantity and amount exist
     (r"^fuel\.(diesel|petrol)$", "L", 60, 140), (r"^fuel\.lpg$", "kg", 40, 160), (r"^fuel\.natural_gas$", "m3", 25, 130),
@@ -57,7 +57,14 @@ def match_facility(item: dict, facilities: list[dict]) -> dict:
 
 
 def resolve_period(item: dict) -> dict:
-    """{'reporting_period','allocation','confidence','method'}"""
+    """{'reporting_period','allocation','confidence','method'}; a month with an impossible year is left empty."""
+    found = _written_period(item)
+    if found["reporting_period"] and not plausible_month(found["reporting_period"]):
+        return {"reporting_period": None, "allocation": None, "confidence": 0.3, "method": "none", "impossible": found["reporting_period"]}
+    return found
+
+
+def _written_period(item: dict) -> dict:
     s, e = parse_date(item.get("period_start")), parse_date(item.get("period_end"))
     if s and e:
         alloc = allocate(s, e)
@@ -133,7 +140,8 @@ def row_checks(row: dict, item: dict) -> list[dict]:
         c.append({"code": "facility_assumed", "level": "info", "message": "Assigned to the only facility in the organisation"})
     p = row["period"]
     if not p["reporting_period"]:
-        c.append({"code": "no_period", "level": "warn", "message": "No billing period or date found"})
+        message = f"The date has an impossible year ({p['impossible'][:4]}) - choose the reporting month" if p.get("impossible") else "No billing period or date found"
+        c.append({"code": "no_period", "level": "warn", "message": message})
     else:
         try:
             y, m = map(int, p["reporting_period"].split("-"))

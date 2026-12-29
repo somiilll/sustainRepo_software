@@ -587,9 +587,10 @@ class Engine:
         say("classifying", len(groups), len(groups), f"{len(items)} lines -> {len(groups)} distinct items")
 
         say("building rows")
-        later = [it for it in items if "env" not in it and it.get("group_key") != IGNORED_KEY]      # e.g. a repeat found in a later file
+        skipped = (IGNORED_KEY, UNREADABLE_KEY)      # these lines share one decision each and are never water or waste
+        later = [it for it in items if "env" not in it and it.get("group_key") not in skipped]      # e.g. a repeat found in a later file
         metrics["llm_calls"] += environment.read(later, decisions, env_cache) if self.use_ai else []
-        environment.route_water(items, decisions)
+        environment.route_water([it for it in items if it.get("group_key") not in skipped], decisions)
         rows, skipped = [], []
         by_doc: dict[str, int] = {}
         for it in items:

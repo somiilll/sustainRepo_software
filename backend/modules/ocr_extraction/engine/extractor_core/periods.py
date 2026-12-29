@@ -85,6 +85,12 @@ def parse_month(val, fy_start: int | None = None, fy_start_month: int = 4) -> st
     return f"{d.year:04d}-{d.month:02d}" if d else None
 
 
+def plausible_month(period: str) -> bool:
+    """A reporting month from 2000 up to next year."""
+    m = re.fullmatch(r"(\d{4})-(\d{2})", period)
+    return bool(m) and 2000 <= int(m.group(1)) <= date.today().year + 1 and 1 <= int(m.group(2)) <= 12
+
+
 def month_of(d: date | None) -> str | None:
     return f"{d.year:04d}-{d.month:02d}" if d else None
 

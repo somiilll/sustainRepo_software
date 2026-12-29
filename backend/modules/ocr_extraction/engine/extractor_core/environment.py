@@ -183,6 +183,13 @@ def _one_record(env: dict, decision: dict) -> bool:
     return True
 
 
+def _megalitres(item: dict, env: dict | None, decision: dict) -> None:
+    """On a water line "ML" is a million litres; millilitres are written "ml" or "mL"."""
+    is_water = (env or {}).get("kind") == "water" or candidate(decision) == "water"
+    if is_water and str(item.get("unit") or "").strip() in ("ML", "Ml"):
+        item["unit"] = "million litre"
+
+
 def route_water(items: list[dict], decisions: dict) -> None:
     """Water is never a Scope 3 emission: a line read as water, or coded as water, becomes a water line."""
     for it in items:
@@ -190,6 +197,7 @@ def route_water(items: list[dict], decisions: dict) -> None:
         if key not in decisions:
             continue
         env = it.get("env")
+        _megalitres(it, env, decisions[key])
         if water_by_code(it) and (env or {}).get("kind") != "water":
             env = it["env"] = {"kind": "water", "stream": "withdrawal", "source": "third_party"}
         if env and env["kind"] == "water" and candidate(decisions[key]) != "water":

@@ -65,6 +65,22 @@ export const makeOcrApi = (headers) => {
 
 const NO_REPLY = 'No reply from the server (network error). This usually means the upload is above the size limit of the host, the server is restarting, or the connection dropped. Try fewer or smaller files, then try again.';
 
+/** An upload error with the next step for the user. */
+export const uploadErrText = (e) => {
+  const status = e?.response?.status;
+  const ref = e?.response?.headers?.['x-request-id'];
+  const text = errText(e);
+  const step = {
+    401: 'Your session ended. Sign in again, then upload the files.',
+    404: 'An uploaded file is no longer available. Choose the files again and upload.',
+    422: 'This page is out of date. Reload the page, choose the files again and upload.',
+  }[status];
+  if (step) return `${step}${ref ? ` (ref ${ref})` : ''}`;
+  if (status === 413 && !e.response.data?.detail) return 'The file is too large. Split it into files of 25 MB or less and upload again.';
+  if (status >= 500) return `The server could not process the upload. Wait one minute and upload again. If it fails again, send this reference to support: ${ref || status}.`;
+  return text;
+};
+
 export const errText = (e, fallback = 'Something went wrong') => {
   const res = e?.response;
   const cfg = e?.config || {};

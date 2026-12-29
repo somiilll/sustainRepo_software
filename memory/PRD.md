@@ -1660,6 +1660,11 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 - Water: no input is asked when the line reading or both model picks give one record (`_one_record`). Waste KPI rows never ask over model picks.
 - Review tab: one chip row, "All extractions" + one chip per uploaded file (`ReviewFilter.files`, "job_id:name").
 
+## OCR: review fixes (Dec 2026, user)
+- "ML" on a water line = million litres (`_megalitres`). Title/unreadable lines are never routed to water.
+- Months outside 2000..next year are left empty with a message. Upload errors give a next step (`uploadErrText`).
+- Review: no "To do" tab (default "All"); quantity column shows the amount for spend-based lines, else the quantity.
+
 ## OCR: large files and speed (Dec 2026)
 - One request per file: `POST /api/ocr-invoice/uploads`, then `POST /jobs` with `uploads` (ids). Unused uploads removed after a day.
 - Jobs run in a separate process (`ocr_extraction/worker.py`, started by the web app); progress is kept in `ocr_ext_queue.progress`.

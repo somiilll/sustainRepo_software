@@ -16,7 +16,7 @@ import { splitByJob, tagRows, useReviewPage } from './useReviewPage';
 import { startBulkAction, useBulkAction } from './bulkAction';
 import { SCOPE_COLOR, SCOPE_LABEL, STATUS_BAR, STATUS_CLASS, STATUS_LABEL, STATUS_ORDER, fmtCr, fmtN, rstate, scopeOf } from './utils';
 
-const TABS = ['pending', 'all', 'ready', 'check', 'input', 'unreadable', 'approved', 'rejected'];
+const TABS = ['all', 'ready', 'check', 'input', 'unreadable', 'approved', 'rejected'];
 
 const Ring = ({ pct }) => {
   const r = 26; const c = 2 * Math.PI * r;
@@ -30,24 +30,27 @@ const Ring = ({ pct }) => {
 
 const LEVEL_CLASS = { certain: 'border-emerald-300 bg-emerald-50 text-emerald-800', likely: 'border-sky-300 bg-sky-50 text-sky-800', uncertain: 'border-amber-300 bg-amber-50 text-amber-800', guess: 'border-red-300 bg-red-50 text-red-800' };
 const INPUT_LABEL = { km_travelled: 'Distance', qty_passenger: 'Passengers', qty_room: 'Rooms', qty_nights: 'Nights', qty_days_travelled: 'Days' };
+/** Only what the calculation uses: the amount for spend-based lines, else the quantity and its extra inputs. */
 const QtyCell = ({ r }) => {
-  const extra = Object.entries(r.calc?.fields || {}).filter(([k]) => INPUT_LABEL[k]);
   const pq = r.raw_quantity; const pu = (r.raw_unit || '').trim(); const cq = r.quantity; const cu = r.unit || '';
   const same = cq == null || (pq != null && Math.abs(cq - pq) < 1e-9 && (!pu || pu.toLowerCase() === cu.toLowerCase()));
-  const spend = r.calc?.ef_method === 'spend';
-  const money = r.spend_amount ?? (spend && r.calc?.fields?.spent_value != null ? r.calc.fields.spent_value : r.amount);
+  if (r.calc?.ef_method === 'spend') {
+    const money = r.spend_amount ?? r.calc?.fields?.spent_value ?? r.amount;
+    if (money == null) return <span className="text-stone-400">No amount</span>;
+    return <div data-testid={`ocr-amount-${r.row_id}`}><b>{r.currency === 'INR' ? '₹' : `${r.currency || ''} `}{fmtN(money)}</b></div>;
+  }
+  const extra = Object.entries(r.calc?.fields || {}).filter(([k]) => INPUT_LABEL[k]);
   return (
-    <div>
+    <div data-testid={`ocr-qty-${r.row_id}`}>
       {pq != null ? <><b>{fmtN(pq, 3)}</b> <span className="text-stone-500">{pu || cu}</span></> : cq != null ? <><b>{fmtN(cq, 3)}</b> <span className="text-stone-500">{cu}</span></> : <span className="text-stone-400">No quantity</span>}
-      {pq != null && !same && !spend && <div className="text-xs text-stone-500" title="The value used for the emissions calculation">→ {fmtN(cq, 3)} {cu} for calculation</div>}
+      {pq != null && !same && <div className="text-xs text-stone-500" title="The value used for the calculation">→ {fmtN(cq, 3)} {cu} for calculation</div>}
       {extra.map(([k, v]) => <div key={k} className="text-xs text-stone-500" data-testid={`ocr-input-${r.row_id}-${k}`}>{INPUT_LABEL[k]}: <b>{fmtN(v, 3)}</b> {r.calc.fields[`${k}_unit`] || ''}</div>)}
-      {money != null && <div className="text-xs text-stone-500" data-testid={`ocr-amount-${r.row_id}`}>{r.currency === 'INR' ? '₹' : `${r.currency || ''} `}{fmtN(money)}</div>}
     </div>
   );
 };
 
 export const ReviewTab = ({ api, meta, goUpload }) => {
-  const [filter, setFilter] = useState('pending');
+  const [filter, setFilter] = useState('all');
   const [scope, setScope] = useState('all');
   const [q, setQ] = useState('');
   const [page, setPage] = useState(0);
@@ -234,7 +237,7 @@ export const ReviewTab = ({ api, meta, goUpload }) => {
       {noFac > 0 && <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm"><b>{noFac} record{noFac > 1 ? 's have' : ' has'} no facility.</b> Use Edit to assign one, or choose facilities before the next extraction.</div>}
       <div className="rounded-xl border border-stone-200 bg-white shadow-sm">
         <div className="flex flex-wrap items-center gap-2 border-b p-3">
-          {TABS.filter((k) => k !== 'unreadable' || counts[k] > 0).map((k) => <button key={k} type="button" className={`rounded-full border px-3 py-1 text-sm ${filter === k ? 'border-emerald-600 bg-emerald-50 font-semibold text-emerald-900' : 'border-stone-200 text-stone-600'}`} onClick={() => { setFilter(k); setPage(0); setSel(new Set()); }} data-testid={`ocr-tab-${k}`}>{k === 'pending' ? 'To do' : k === 'all' ? 'All' : STATUS_LABEL[k]} <span className="text-xs text-stone-500">{counts[k] || 0}</span></button>)}
+          {TABS.filter((k) => k !== 'unreadable' || counts[k] > 0).map((k) => <button key={k} type="button" className={`rounded-full border px-3 py-1 text-sm ${filter === k ? 'border-emerald-600 bg-emerald-50 font-semibold text-emerald-900' : 'border-stone-200 text-stone-600'}`} onClick={() => { setFilter(k); setPage(0); setSel(new Set()); }} data-testid={`ocr-tab-${k}`}>{k === 'all' ? 'All' : STATUS_LABEL[k]} <span className="text-xs text-stone-500">{counts[k] || 0}</span></button>)}
           <div className="relative ml-auto"><Search className="absolute left-2 top-2.5 h-4 w-4 text-stone-400" /><input className="w-64 rounded-md border border-stone-300 py-1.5 pl-8 pr-2 text-sm" placeholder="Search item, vendor, category..." value={q} onChange={(e) => { setQ(e.target.value); setPage(0); setSel(new Set()); }} data-testid="ocr-search" /></div>
         </div>
         {filter === 'rejected' && counts.rejected > 0 && <div className="flex items-center justify-between gap-2 border-b bg-rose-50/60 p-2 text-sm" data-testid="ocr-rejected-bar"><span>{counts.rejected} rejected line{counts.rejected > 1 ? 's' : ''}</span><Button size="sm" variant="destructive" disabled={busy} onClick={askPurge} data-testid="ocr-delete-permanently"><Trash2 className="mr-1 h-4 w-4" />Delete permanently{sel.size ? ` (${sel.size} selected)` : ' (all)'}</Button></div>}

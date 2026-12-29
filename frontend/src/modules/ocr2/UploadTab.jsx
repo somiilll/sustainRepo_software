@@ -3,7 +3,7 @@ import { AlertTriangle, CheckCircle2, CloudUpload, FileSpreadsheet, FileText, Im
 import { toast } from 'sonner';
 import { Button } from '../../components/ui/button';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '../../components/ui/dialog';
-import { errText } from './api';
+import { errText, uploadErrText } from './api';
 import { useBulkAction } from './bulkAction';
 import { STATUS_BAR, STATUS_LABEL, STATUS_ORDER, SCOPE_LABEL, ago, fileKind, fmtCr, fmtWait, mmss } from './utils';
 import { FacilityDialog } from './FacilityDialog';
@@ -192,7 +192,7 @@ export const UploadTab = ({ api, usage, refreshUsage, onOpenJob }) => {
       loadJobs();
     } catch (e) {
       if (e?.response?.status === 404) uploaded.current.clear();
-      toast.error(`Upload failed${e.fileName ? ` for ${e.fileName}` : ''}: ${errText(e)}`);
+      toast.error(`Upload failed${e.fileName ? ` for ${e.fileName}` : ''}: ${uploadErrText(e)}`, { duration: 12000 });
     }
     finally { setBusy(false); setReading(''); }
   };
@@ -219,7 +219,7 @@ export const UploadTab = ({ api, usage, refreshUsage, onOpenJob }) => {
       setFacAsk({ peek, files: chosen.map((c) => c.file.name) });
     } catch (e) {
       const mb = chosen.reduce((a, c) => a + c.file.size, 0) / 1048576;
-      toast.error(`Could not read ${e.fileName || 'the files'} (${chosen.length} file(s), ${mb.toFixed(1)} MB): ${errText(e)}`);
+      toast.error(`Could not read ${e.fileName || 'the files'} (${chosen.length} file(s), ${mb.toFixed(1)} MB): ${uploadErrText(e)}`, { duration: 12000 });
       setBusy(false);
     } finally { setReading(''); }
   };
