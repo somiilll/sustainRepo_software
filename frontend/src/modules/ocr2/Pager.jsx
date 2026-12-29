@@ -17,14 +17,12 @@ export const Pager = ({ current, pages, onPage }) => {
   );
   return (
     <nav className="flex flex-wrap items-center gap-1" aria-label="Pages" data-testid="ocr-pager">
-      {step('First', 0, current === 0, 'first')}
       {step('Previous', current - 1, current === 0, 'prev')}
       {pageList(current, pages).map((n) => (typeof n === 'string'
         ? <span key={n} className="px-1 text-stone-400">…</span>
         : <Button key={n} size="sm" variant={n === current ? 'default' : 'ghost'} aria-current={n === current ? 'page' : undefined}
             onClick={() => n !== current && onPage(n)} data-testid={`ocr-page-number-${n + 1}`}>{n + 1}</Button>))}
       {step('Next', current + 1, current >= pages - 1, 'next')}
-      {step('Last', pages - 1, current >= pages - 1, 'last')}
     </nav>
   );
 };

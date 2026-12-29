@@ -9,7 +9,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../../componen
 import { EnergyEditDialog } from './EnergyEditDialog';
 import { EditDialog } from './EditDialog';
 import { WasteDialog } from './EnvRecord';
-import { DischargeBanner } from './DischargeBanner';
+import { DischargeChoice } from './DischargeChoice';
 import { Pager } from './Pager';
 import { SimilarDialog } from './SimilarDialog';
 import { Popover, PopoverContent, PopoverTrigger } from '../../components/ui/popover';
@@ -185,7 +185,9 @@ export const ReviewTab = ({ api, meta, goUpload }) => {
     const st = rstate(r); const g = r.ghg || {}; const sc = scopeOf(r);
     const src = r.source || {};
     const where = src.sheet ? `${src.sheet} · row ${src.row}` : src.page ? `page ${src.page}` : '';
-    const checks = (r.checks || []).filter((c) => c.level !== 'info').slice(0, child ? 1 : 2);
+    const failed = ['couldnt_read', 'failed'].includes(r.state?.state);
+    const need = !child && !r.decision?.question && ['input', 'check', 'unreadable'].includes(st) ? (failed ? r.state.reason : r.trust?.reasons?.[0]) : null;
+    const checks = (r.checks || []).filter((c, i, all) => c.level !== 'info' && c.message !== need && all.findIndex((x) => x.message === c.message) === i).slice(0, child ? 1 : 2);
     return (
       <tr key={r.row_id} className={`border-b align-top ${child ? 'bg-stone-50/70' : ''} ${sel.has(r.row_id) ? 'bg-emerald-50/60' : ''}`} data-testid={`ocr-row-${r.row_id}`}>
         <td className="p-2">{!child && <input type="checkbox" checked={sel.has(r.row_id)} onChange={(e) => setSel((s) => { const n = new Set(s); if (e.target.checked) n.add(r.row_id); else n.delete(r.row_id); return n; })} aria-label="Select row" data-testid={`ocr-select-${r.row_id}`} />}</td>
@@ -202,8 +204,8 @@ export const ReviewTab = ({ api, meta, goUpload }) => {
         </td>
         <td className="min-w-[140px] p-2 text-sm">{r.facility?.id ? <div className="font-medium">{r.facility.name}</div> : <div className="font-medium text-amber-700">No facility</div>}
           <div className="text-xs text-stone-500">{r.reporting_period || 'No period'}{r.period?.allocation ? ` · split ${r.period.allocation.map((a) => `${a.period.slice(5)} ${Math.round(a.share * 100)}%`).join(' / ')}` : ''}</div></td>
-        <td className="min-w-[200px] max-w-[260px] p-2"><div className="flex flex-wrap items-center gap-1"><span className={`rounded-full border px-2 py-0.5 text-xs font-medium ${STATUS_CLASS[st]}`} title={(r.trust?.reasons || []).join('\n')} data-testid={`ocr-status-${r.row_id}`}>{STATUS_LABEL[st] || st}</span>{isPending(r) && <span className="inline-flex items-center gap-1 rounded-full border border-sky-300 bg-sky-50 px-2 py-0.5 text-xs font-medium text-sky-800" data-testid={`ocr-saving-${r.row_id}`}><Loader2 className="h-3 w-3 animate-spin" />{bulk.action === 'approved' ? 'Saving...' : 'Rejecting...'}</span>}{!child && answerUi(r)}{r.review?.saved && <span className="rounded-full border border-emerald-300 bg-emerald-600 px-2 py-0.5 text-xs text-white" data-testid={`ocr-saved-${r.row_id}`}>Saved</span>}{r.review?.edited && <span className="text-[10px] text-stone-500">edited</span>}</div>
-          {!child && !r.decision?.question && ['input', 'check', 'unreadable'].includes(st) && (r.state?.state === 'couldnt_read' || r.state?.state === 'failed' ? r.state.reason : r.trust?.reasons?.[0]) && <div className="mt-1 text-xs text-stone-600" data-testid={`ocr-need-${r.row_id}`}>{r.state?.state === 'couldnt_read' || r.state?.state === 'failed' ? r.state.reason : r.trust.reasons[0]}</div>}
+        <td className="min-w-[200px] max-w-[260px] p-2"><div className="flex flex-wrap items-center gap-1"><span className={`rounded-full border px-2 py-0.5 text-xs font-medium ${STATUS_CLASS[st]}`} title={(r.trust?.reasons || []).join('\n')} data-testid={`ocr-status-${r.row_id}`}>{STATUS_LABEL[st] || st}</span>{isPending(r) && <span className="inline-flex items-center gap-1 rounded-full border border-sky-300 bg-sky-50 px-2 py-0.5 text-xs font-medium text-sky-800" data-testid={`ocr-saving-${r.row_id}`}><Loader2 className="h-3 w-3 animate-spin" />{bulk.action === 'approved' ? 'Saving...' : 'Rejecting...'}</span>}{!child && answerUi(r)}{!child && !r.review?.saved && r.env?.stream === 'discharge' && !r.env.destination && !r.env.values && <DischargeChoice api={api} row={r} jobId={jobOf(r)} onApplied={reload} />}{r.review?.saved && <span className="rounded-full border border-emerald-300 bg-emerald-600 px-2 py-0.5 text-xs text-white" data-testid={`ocr-saved-${r.row_id}`}>Saved</span>}{r.review?.edited && <span className="text-[10px] text-stone-500">edited</span>}</div>
+          {need && <div className="mt-1 text-xs text-stone-600" data-testid={`ocr-need-${r.row_id}`}>{need}</div>}
           {!r.facility?.id && !child && <div className="text-xs text-amber-700">Facility not set</div>}
           {!child && linkedTodo(r) && <div className="mt-1 text-xs font-medium text-amber-700" data-testid={`ocr-linked-todo-${r.row_id}`}>A linked line below still needs a factor - approve or reject it</div>}
           {child && r.companion !== 'energy' && !(r.companion === 'waste_ghg' && r.calc?.formula_id) && !r.review?.saved && ['input', 'check'].includes(st) && <div className="mt-1 text-xs text-amber-700" data-testid={`ocr-linked-needs-${r.row_id}`}>Not added yet. <button type="button" className="font-semibold underline" onClick={() => setDlg({ type: 'factor', row: r })} data-testid={`ocr-linked-choose-factor-${r.row_id}`}>Choose factor</button> to add it.</div>}
@@ -234,7 +236,6 @@ export const ReviewTab = ({ api, meta, goUpload }) => {
           <div className="flex flex-wrap gap-2"><button type="button" className={chip(!filesSel.size)} onClick={() => showFiles(new Set())} data-testid="ocr-jobs-all">All extractions</button>
             {files.map((f, i) => <button key={f.key} type="button" className={chip(filesSel.has(f.key))} title={f.name} onClick={() => toggleFile(f.key)} data-testid={`ocr-file-${f.job}-${i}`}>{f.name}</button>)}</div></div>
       )}
-      <DischargeBanner api={api} jobIds={selJobs.map((j) => j.job_id)} refreshKey={`${counts.all}-${counts.check || 0}`} onApplied={reload} />
       <div className="grid gap-5 rounded-xl border border-stone-200 bg-white p-4 shadow-sm md:grid-cols-[auto_1.4fr_1fr_auto]" data-testid="ocr-summary">
         <div className="flex items-center gap-3"><Ring pct={counts.all ? good / counts.all : 0} /><div><b>{good} of {counts.all} ready</b><div className="text-xs text-stone-500">approved or ready to approve</div></div></div>
         <div><div className="mb-1 text-xs font-semibold uppercase tracking-wide text-stone-500">Review status</div>

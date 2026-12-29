@@ -1670,7 +1670,7 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 - Tanker size with a comma (12,000 L) multiplies correctly. Two-row headers match on the column's own name.
 - Tables side by side are split (`normalise.split_side_by_side`). DG logs count fuel consumed, not filled.
 - Route columns (`item.route`) feed the water/waste reading; months written on a line or bill title are split (`periods.month_range`).
-- Discharge destination asked once per facility (`discharge.py`, `DischargeBanner.jsx`, `ocr_ext_facility_defaults`).
+- Discharge destination is chosen on the line (`DischargeChoice.jsx`), with an optional facility-wide apply (`discharge.py`, `ocr_ext_facility_defaults`).
 - "Usual value" compares the same item only, after 6 earlier values. kVAh converts only with a written power factor.
 - `extractor_core/rowfacts.py`: ditto, nameless and shifted rows are asked, never guessed. SAP field names recognised.
 - Open: PO ordered vs received/cancelled; SAP reversal leaves the reversed original counted.
@@ -1690,6 +1690,6 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 - Checked: one small end-to-end job on a throwaway org passed. Not load tested, not checked in the browser.
 
 ## OCR review navigation (Dec 2026)
-- `ocr2/Pager.jsx` (first/last/numbered pages), list scrolls to top on page change, search includes sheet names (`index.sheet`, `RowStore.add_missing_sheets`). Checked by screenshot.
+- `ocr2/Pager.jsx` (previous, next, numbered pages), list scrolls to top on page change, search includes sheet names (`index.sheet`, `RowStore.add_missing_sheets`). Checked by screenshot.
 - Known gaps explained to user, not fixed: month-wise sheets with a section row above data fail header detection (CL04_Energy_Monthly); stale "usual value" warnings on old jobs; "5 LPG cylinders 19 kg each" with no qty column stays empty; count in description ignored when a qty column exists; downstream electricity asks because Haiku picks "none".
 
