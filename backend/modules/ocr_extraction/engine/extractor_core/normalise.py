@@ -15,7 +15,7 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .units import parse_number
+from .units import normalize_unit, parse_number
 
 SHEET_EXT = {".xlsx", ".xlsm", ".xls", ".csv", ".tsv"}
 DOC_EXT = {".pdf", ".jpg", ".jpeg", ".png", ".webp", ".tif", ".tiff", ".bmp", ".gif", ".avif", ".heic", ".heif"}
@@ -50,6 +50,7 @@ class Table:
     row_nums: list[int] = field(default_factory=list)      # Excel row number of each entry of rows
     meta_rows: list[int] = field(default_factory=list)     # Excel rows holding this table's header and title lines
     own_header: list[str] = field(default_factory=list)    # two-row headers: each column's own name, without the group name
+    grouped: bool = False                 # header read from group / name / unit rows
 
     @property
     def ncols(self) -> int:
@@ -167,6 +168,39 @@ def split_side_by_side(grid: list[list]) -> list[list[list]]:
     return [grid]
 
 
+def _unit_of(v) -> str | None:
+    s = _cell_str(v).strip("()[] ")
+    return s if s and normalize_unit(s) else None
+
+
+def _grouped_heading(grid: list[list], i: int) -> tuple[list[str], list[str], int] | None:
+    """Heading rows ending in a row of units ('Withdrawal' / 'Tanker' / 'Litres') -> (headers, own names, rows used)."""
+    rows = [grid[i]]
+    while i + len(rows) < len(grid) and len(rows) < 4:
+        r = grid[i + len(rows)]
+        if _nonempty(r) < 2 or _numeric_cells(r):
+            break
+        rows.append(r)
+    end = i + len(rows)
+    if len(rows) < 2 or end >= len(grid) or not _numeric_cells(grid[end]):
+        return None
+    below = [(c, v) for c, v in enumerate(rows[-1]) if _cell_str(v) and _cell_str(v) != _cell_str(rows[0][c])]
+    if len(below) < 2 or not all(_unit_of(v) for _c, v in below):
+        return None
+    cells = [[_cell_str(v) for v in r] for r in rows[:-1]]
+    for upper, lower in zip(cells, cells[1:]):          # a group title covers the named columns to its right
+        for c in range(1, len(upper)):
+            upper[c] = upper[c] or (upper[c - 1] if lower[c] else "")
+    units = dict(below)
+    header, own = [], []
+    for c in range(len(rows[0])):
+        parts = list(dict.fromkeys(r[c] for r in cells if r[c]))
+        name, unit = " - ".join(parts), _unit_of(units.get(c))
+        header.append(f"{name} ({unit})" if name and unit else name or unit or "")
+        own.append(parts[-1] if parts else "")
+    return header, own, len(rows)
+
+
 def tables_from_grid(sheet: str, grid: list[list], hidden: bool) -> list[Table]:
     width = max((len(r) for r in grid), default=0)
     grid = [list(r) + [None] * (width - len(r)) for r in grid]
@@ -194,8 +228,13 @@ def tables_from_grid(sheet: str, grid: list[list], hidden: bool) -> list[Table]:
         header_rows = [i + 1]
         own = list(header)
         j = i + 1
+        heading = _grouped_heading(grid, i)
+        if heading:
+            header, own, used = heading
+            header_rows = list(range(i + 1, i + used + 1))
+            j = i + used
         # two-row header: next row also mostly text and the one after has numbers
-        if j < n and _nonempty(grid[j]) >= 2 and _numeric_cells(grid[j]) == 0 and j + 1 < n and _numeric_cells(grid[j + 1]) >= 1:
+        elif j < n and _nonempty(grid[j]) >= 2 and _numeric_cells(grid[j]) == 0 and j + 1 < n and _numeric_cells(grid[j + 1]) >= 1:
             sub = [_cell_str(v) for v in grid[j]]
             own = [b or a for a, b in zip(header, sub)]
             header = [(f"{a} {b}".strip() if a != b else a) for a, b in zip(header, sub)]
@@ -226,7 +265,7 @@ def tables_from_grid(sheet: str, grid: list[list], hidden: bool) -> list[Table]:
             title_rows += [*header_rows, *nums]
             continue
         if body:
-            tables.append(Table(sheet, header, body, nums[0], titles[-3:], hidden, nums, header_rows + title_rows[-3:], own))
+            tables.append(Table(sheet, header, body, nums[0], titles[-3:], hidden, nums, header_rows + title_rows[-3:], own, bool(heading)))
         titles, title_rows = [], []
     return tables
 

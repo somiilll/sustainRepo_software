@@ -67,16 +67,19 @@ def _consumption(env: dict) -> list[str]:
 
 
 def _waste(env: dict, verb: str) -> list[str]:
-    _code, _label, _letter, hazardous, stem = next(c for c in CATS if c[0] == env["category"])
-    total = f"{'' if hazardous else 'non_'}hazardous_waste_{verb}"
-    keys = ["quantity", total, f"{stem}_{verb}"]
+    """Waste of no stated type counts in the total only: no hazardous / non-hazardous split."""
+    keys, total = ["quantity"], None
+    if found := next((c for c in CATS if c[0] == env.get("category")), None):
+        _code, _label, _letter, hazardous, stem = found
+        total = f"{'' if hazardous else 'non_'}hazardous_waste_{verb}"
+        keys += [total, f"{stem}_{verb}"]
     if verb == "generated":
         return keys
     method = env.get("recovery" if verb == "recovered" else "disposal")
     if method:
         operation = "incineration" if method.startswith("incineration") else method
         keys.append(next(op[4] for op in (RECOVERY_OPS if verb == "recovered" else DISPOSAL_OPS) if op[0] == operation))
-        if method != "incineration":        # the breakdown needs to know whether energy was recovered
+        if total and method != "incineration":        # the breakdown needs to know whether energy was recovered
             keys.append(f"{total}_{method}")
     return keys + ([f"waste_{verb}_{env['location']}"] if env.get("location") else [])
 
@@ -143,7 +146,7 @@ def prefill_waste(env: dict, quantity: float | None, unit: str | None) -> dict:
         return {}
     out = {}
     for subcategory, verb in VERBS.items():
-        keys = _waste(env, verb) if env.get("category") else ["quantity"]
+        keys = _waste(env, verb)
         out[subcategory] = {k: v for key in keys for k, v in ((key, quantity), (f"{key}_unit", record_unit))}
     return out
 

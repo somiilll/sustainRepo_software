@@ -1,7 +1,8 @@
 """Water and waste facts of a line: which Environment record it makes besides (or instead of) an emission.
 
 Water: withdrawal, discharge, consumption or recycled. Waste: always generated; also recovered or disposed only when the
-line says so. A fact the line does not show stays empty, and the reviewer is asked when the record cannot do without it.
+line says so. A fact the line does not show stays empty: waste of no stated type counts in the total only, and water
+of no stated source or destination is asked on the line.
 """
 from __future__ import annotations
 
@@ -49,8 +50,8 @@ SYSTEM = (
     "or neither. Goods and services that only involve water (pumps, filters, coolers, dispensers, empty bottles, treatment "
     "chemicals, pipes, testing, repairs) are neither.\n"
     "Water - stream: withdrawal (water taken or bought), discharge (wastewater or effluent sent out), consumption (water used up "
-    "and not returned) or recycled (reused on site). A plain water quantity with nothing saying it is discharged, consumed or recycled is a withdrawal. source: where withdrawn water came from. destination: where discharged water "
-    "went (a treatment plant or sewer of another party is third_party). treatment, water_stress, tds, sent_to_other_org: only if written.\n"
+    "and not returned) or recycled (reused on site). A plain water quantity with nothing saying it is discharged, consumed or recycled is a withdrawal. source: where withdrawn water came from, only when the words (description or supplier) show it: borewell or well is ground; river, lake or canal is surface; water bought or supplied by another party (municipal, water board, industrial estate, tanker, packaged drinking water, a water supplier) is third_party; a bare 'water' or 'water consumption' is unknown. destination: where discharged water "
+    "went (a sewer, a CETP or another party's treatment plant is third_party). treatment, water_stress, tds, sent_to_other_org: only if written.\n"
     "Waste - category: the waste type, judged from the material (used oil, chemical sludge or solvent: other_hazardous; metal, "
     "paper, wood or food scrap: other_non_hazardous). outcome: recovered only when the reporting company itself recycles, reuses "
     "or recovers the waste (in-house, its own plant, reused on its site). disposed when the line says the waste is disposed of, or "
@@ -131,8 +132,8 @@ def _read_batch(texts: list[str]) -> tuple[list[dict], dict | None]:
 
 
 def _reading_text(item: dict) -> str:
-    route = item.get("route")
-    return f"{facts_text(item)} | what happens to it: {route}" if route else facts_text(item)
+    extra = (("supplier", item.get("vendor")), ("what happens to it", item.get("route")))
+    return " | ".join([facts_text(item), *(f"{label}: {value}" for label, value in extra if value)])
 
 
 def read(items: list[dict], decisions: dict, cache: dict | None = None) -> list[dict]:
@@ -169,6 +170,11 @@ def water_decision(env: dict, by_person: bool = False) -> dict:
     return {"activity_id": _water_activity(env), "factor_match": None, "context": {}, "alternatives": [], "question": None, **basis}
 
 
+def chosen(decision: dict) -> bool:
+    """Only a person's pick names a water source; the classification models guess it even for a line that just says 'Water'."""
+    return decision.get("source") == "user" or decision.get("memory_source") == "user"
+
+
 def _one_record(env: dict, decision: dict) -> bool:
     """True when the line's reading, or every model's pick, leads to one record, so there is nothing to ask."""
     if env.get("stream") and (env["stream"] != "withdrawal" or env.get("source")):
@@ -180,10 +186,10 @@ def _one_record(env: dict, decision: dict) -> bool:
     if env.get("stream"):      # a pick that contradicts what the line says is not a real choice
         records = {r for r in records if r and r[0] == env["stream"]}
     if len(records) != 1 or None in records:
-        return False
+        return env.get("stream") == "withdrawal"      # the record is known; only the source is asked
     stream, source = records.pop()
     env["stream"] = stream
-    if source:
+    if source and chosen(decision):
         env.setdefault("source", source)
     return True
 
@@ -218,7 +224,7 @@ def labelled(ghg: dict, env: dict) -> dict:
     if ghg.get("scope") != "water" or not stream:
         return ghg
     place = env.get("destination" if stream == "discharge" else "source")
-    detail = PLACE_LABELS.get(place) or (ghg.get("subcategory_label") if stream == "withdrawal" else "")
+    detail = PLACE_LABELS.get(place, "")
     return {**ghg, "category": f"water_{stream}", "category_label": f"Water {stream}", "subcategory_label": detail}
 
 
@@ -232,7 +238,7 @@ def for_row(item: dict, decision: dict, activity_id: str | None, ghg: dict) -> d
         stream = "discharge" if str(activity_id or "").startswith("wastewater") else "withdrawal"
         env = {"kind": kind, **({"stream": stream} if kind == "water" and activity_id else {})}
     env = clean(env)
-    if env and env.get("stream") == "withdrawal" and ghg.get("subcategory") in SOURCE_OF_SUBCATEGORY:
+    if env and env.get("stream") == "withdrawal" and ghg.get("subcategory") in SOURCE_OF_SUBCATEGORY and chosen(decision):
         env.setdefault("source", SOURCE_OF_SUBCATEGORY[ghg["subcategory"]])
     return env
 
@@ -242,8 +248,6 @@ def question(env: dict | None) -> str | None:
         return None
     if env["kind"] == "water" and not env.get("stream"):
         return "Is this water withdrawal, discharge, consumption or recycled water?"
-    if env["kind"] == "waste" and not env.get("category") and not env.get("records"):
-        return "What type of waste is this? It decides hazardous or non-hazardous."
     return None
 
 

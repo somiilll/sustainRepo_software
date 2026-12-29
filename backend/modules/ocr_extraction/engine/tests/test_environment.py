@@ -14,13 +14,16 @@ def test_recovered_or_disposed_needs_the_words_on_the_line():
 
 def test_unknown_type_is_asked():
     assert environment.question(environment.checked(_answer(kind="water", stream="unknown"), "water"))
-    assert environment.question({"kind": "waste", "outcome": "generated_only"})
+    assert environment.question({"kind": "waste", "outcome": "generated_only"}) is None      # counted in the total only
     assert environment.question({"kind": "water", "stream": "discharge"}) is None
 
 
 def test_classification_alone_gives_a_stream_but_no_waste_type():
-    municipal = environment.for_row({}, {}, "water.municipal", {"subcategory": "Third-party / municipal water"})
-    assert municipal == {"kind": "water", "stream": "withdrawal", "source": "third_party"}
+    ghg = {"subcategory": "Third-party / municipal water"}
+    picked = environment.for_row({}, {"source": "user"}, "water.municipal", ghg)
+    assert picked == {"kind": "water", "stream": "withdrawal", "source": "third_party"}
+    guess = environment.for_row({}, {"source": "jev", "confidence": 1.0}, "water.municipal", ghg)
+    assert guess == {"kind": "water", "stream": "withdrawal"}
     waste = environment.for_row({}, {"factor_match": {"category": "C5 - Waste Generated in Operations"}}, None, {})
     assert waste == {"kind": "waste", "outcome": "generated_only"}
 
@@ -64,3 +67,10 @@ def test_a_purchase_that_only_names_water_stays_a_purchase(monkeypatch):
     environment.read([pump], decisions)
     environment.route_water([pump], decisions)
     assert "env" not in pump and "activity_id" not in decisions["p"]
+
+
+def test_a_model_guess_does_not_name_the_water_source():
+    line = {"description": "Water KL", "group_key": "w", "env": {"kind": "water", "stream": "withdrawal"}}
+    decisions = {"w": {"activity_id": "water.municipal", "confidence": 1.0, "source": "jev"}}
+    environment.route_water([line, dict(line, env=dict(line["env"]))], decisions)
+    assert "source" not in line["env"] and decisions["w"]["question"] is None

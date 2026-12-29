@@ -137,6 +137,14 @@ def needs_destination(row: dict) -> bool:
     return not row.get("derived") and env.get("stream") == "discharge" and not env.get("destination") and not env.get("values")
 
 
+SOURCE_CHECK = "withdrawal_source"
+
+
+def needs_source(row: dict) -> bool:
+    env = row.get("env") or {}
+    return not row.get("derived") and env.get("stream") == "withdrawal" and not env.get("source") and not env.get("values")
+
+
 def row_checks(row: dict, item: dict) -> list[dict]:
     c = []
     calc = row["calc"]
@@ -149,6 +157,8 @@ def row_checks(row: dict, item: dict) -> list[dict]:
     env = row.get("env")
     if needs_destination(row):
         c.append({"code": DISCHARGE_CHECK, "level": "warn", "message": "Choose where this water is discharged"})
+    if needs_source(row):
+        c.append({"code": SOURCE_CHECK, "level": "warn", "message": "Choose where this water comes from"})
     if missing := environment.question(env):
         c.append({"code": "environment_detail", "level": "error", "message": missing})
     elif env and env["kind"] != "neither" and not environment.unit_for(env, row.get("unit")):

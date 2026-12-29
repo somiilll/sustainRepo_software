@@ -178,11 +178,12 @@ def heuristic_spec(t: Table) -> dict:
         if c == keycol or c in roles.values() or not h or _col_numeric_share(t, c) < 0.6:
             continue
         kind = "amount" if re.search(r"amount|cost|\brs\b|inr|₹|value|bill", h, re.I) else "quantity"
-        item_cols[c] = {"description": re.sub(r"[\(\[].*?[\)\]]", "", h).strip(), "unit": header_units.get(c), "value_kind": kind}
+        name = h if t.grouped else re.sub(r"[\(\[].*?[\)\]]", "", h).strip()
+        item_cols[c] = {"description": name, "unit": header_units.get(c), "value_kind": kind}
     # a generic quantity/amount column ("Billed consumption") means one row per reading, not one column per item
     if keycol is not None and item_cols and not has_value:
         return {"shape": "column_items", "columns": {**roles, "period": keycol}, "item_columns": item_cols,
-                "header_units": header_units, "context": context, "score": 0.8, "source": "heuristic"}
+                "header_units": header_units, "context": context, "score": 0.95 if t.grouped else 0.8, "source": "heuristic"}
 
     # ledger with no description column but a clear value: description comes from the sheet/title ("Diesel log")
     if has_value:

@@ -34,15 +34,15 @@ def follow_category(row: dict, item: dict) -> None:
 
 def _labels(env: dict) -> tuple[str, str]:
     category = env.get("category")
-    hazard = "Waste type needed" if not category else "Hazardous waste" if category in environment.HAZARDOUS else "Non-hazardous waste"
+    hazard = "Total only (type not stated)" if not category else "Hazardous waste" if category in environment.HAZARDOUS else "Non-hazardous waste"
     records = ", ".join(env.get("records") or {})
     return hazard, records or OUTCOMES.get(env.get("outcome"), "Generated")
 
 
 def _calc(env: dict, row: dict) -> dict:
     weighed = row.get("quantity") is not None and environment.unit_for(env, row.get("unit"))
-    ready = bool(env.get("records") or (env.get("category") and weighed))
-    missing = [] if ready else ["Waste type" if not env.get("category") else "Weight (kg or MT)"]
+    ready = bool(env.get("records") or weighed)
+    missing = [] if ready else ["Weight (kg or MT)"]
     return {"formula_id": KPI if ready else None, "formula_label": "Waste record", "ef_method": None, "fields": {},
             "missing": missing, "notes": [], "info": [], "status": "ok", "emergent_formula_id": None}
 

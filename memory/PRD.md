@@ -1692,5 +1692,8 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 ## OCR review navigation (Dec 2026)
 - `ocr2/Pager.jsx` (previous, next, numbered pages), list scrolls to top on page change, search includes sheet names (`index.sheet`, `RowStore.add_missing_sheets`). Checked by screenshot.
 - `ocr2/lineMessages.js`: one problem is shown once per review line (most specific message wins; same wording with different values is merged). Display only; stored checks are unchanged.
+- Waste of no stated type is counted in the total only (no hazardous / non-hazardous split, no question). User rule: do not ask for waste type.
+- Heading rows ending in a units row are read together: "Withdrawal - Tanker (Litres)" (`normalise._grouped_heading`).
+- Water source comes only from the words on the line/supplier or a person's choice, never from the category model; otherwise "Choose source" on the line (status Check). Existing extractions need a re-upload.
 - Known gaps explained to user, not fixed: month-wise sheets with a section row above data fail header detection (CL04_Energy_Monthly); stale "usual value" warnings on old jobs; "5 LPG cylinders 19 kg each" with no qty column stays empty; count in description ignored when a qty column exists; downstream electricity asks because Haiku picks "none".
 

@@ -1,6 +1,8 @@
 """OCR Extraction v2 API (mounted at /api/ocr-invoice). Engine: extractor_core; storage: MongoDB + R2."""
 from __future__ import annotations
 
+from typing import Literal
+
 import asyncio
 import copy
 import gzip
@@ -683,22 +685,23 @@ class DischargeRequest(BaseModel):
     job_ids: list[str]
     facility_id: str = ""
     destination: str = ""
-    row_ids: list[str] = []      # empty: every open discharge line of the facility
+    row_ids: list[str] = []      # empty: every open line of the facility with this stream
+    stream: Literal["discharge", "withdrawal"] = "discharge"
 
 
 @router.post("/discharge/apply")
 def discharge_apply(req: DischargeRequest, user: dict = Depends(get_current_user)):
     org = _org(user)
-    if req.destination not in discharge.DESTINATIONS:
-        raise HTTPException(400, "Choose a discharge destination from the list")
+    if req.destination not in discharge.ASKED[req.stream][3]:
+        raise HTTPException(400, "Choose a place from the list")
     updated = 0
     for job_id in req.job_ids:
         job = _read_job(org, job_id)
-        if changed := discharge.apply(job, req.facility_id, req.destination, req.row_ids):
+        if changed := discharge.apply(job, req.facility_id, req.destination, req.row_ids, req.stream):
             _save_job(org, job)
-            AUDIT.record(org, job_id, "edited", _actor(user), note=f"Discharge destination '{req.destination}' set on {changed} lines")
+            AUDIT.record(org, job_id, "edited", _actor(user), note=f"Water {req.stream} place '{req.destination}' set on {changed} lines")
             updated += changed
-    if updated and not req.row_ids:      # only a facility-wide answer becomes the default
+    if updated and not req.row_ids and req.stream == "discharge":      # a facility has one outfall but many sources
         discharge.remember(org, req.facility_id, req.destination)
     return {"updated": updated}
 
