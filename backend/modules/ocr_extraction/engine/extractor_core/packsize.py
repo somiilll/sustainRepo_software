@@ -10,7 +10,7 @@ PACK_WORDS = {"number", "no", "nos", "pcs", "pc", "piece", "ea", "each", "contai
 PACK_UNITS = {"kg": "kg", "kgs": "kg", "g": "g", "gm": "g", "gms": "g", "gram": "g", "grams": "g", "mt": "tonne", "tonne": "tonne", "tonnes": "tonne",
               "l": "litre", "ltr": "litre", "ltrs": "litre", "litre": "litre", "litres": "litre", "liter": "litre", "liters": "litre",
               "ml": "ml", "kl": "kl", "m3": "m3", "m³": "m3", "nm3": "m3", "scm": "m3", "kwh": "kwh", "mwh": "mwh", "gj": "gj"}
-_SIZE = re.compile(r"(?<![\w.])(?:(\d+)\s*[x×*]\s*)?(\d+(?:\.\d+)?)\s*(" + "|".join(sorted(map(re.escape, PACK_UNITS), key=len, reverse=True)) + r")(?![a-z0-9])", re.I)
+_SIZE = re.compile(r"(?<![\w.,])(?:(\d+)\s*[x×*]\s*)?(\d[\d,]*(?:\.\d+)?)\s*(" + "|".join(sorted(map(re.escape, PACK_UNITS), key=len, reverse=True)) + r")(?![a-z0-9])", re.I)
 
 
 def is_pack_count(unit) -> bool:
@@ -24,10 +24,12 @@ def is_pack_count(unit) -> bool:
     return word in PACK_WORDS or word.rstrip("s") in PACK_WORDS or word.endswith("es") and word[:-2] in PACK_WORDS
 
 
-def sizes_in(text: str) -> list[tuple[float, str]]:
+def sizes_in(text: str, count: float | None = None) -> list[tuple[float, str]]:
     found = []
     for mult, num, unit in _SIZE.findall(text or ""):
-        found.append((float(num) * (float(mult) if mult else 1.0), PACK_UNITS[unit.lower()]))
+        times = float(mult) if mult and float(mult) != count else 1.0      # '18 x 12,000 L' on a line of 18: not counted twice
+        if size := float(num.replace(",", "")) * times:
+            found.append((size, PACK_UNITS[unit.lower()]))
     return sorted(set(found))
 
 
@@ -38,7 +40,7 @@ def apply(item: dict, allowed_dims: set[str] | None = None) -> tuple[dict, str |
     if not qty or str(item.get("unit") or "").strip().lower() in ("unit", "units") or not is_pack_count(item.get("unit")) or (allowed_dims is not None and "count" in allowed_dims):
         return item, None, None
     label = f"{qty:g} {item.get('unit')}"
-    found = sizes_in(" ".join(str(item.get(k) or "") for k in ("description", "description_en")))
+    found = sizes_in(" ".join(str(item.get(k) or "") for k in ("description", "description_en")), float(qty))
     if allowed_dims:
         found = [(s, u) for s, u in found if normalize_unit(u) and normalize_unit(u)["dimension"] in allowed_dims]
     if len(found) == 1:

@@ -104,10 +104,21 @@ def _col_numeric_share(t: Table, c: int, n: int = 40) -> float:
                (isinstance(v, str) and parse_value(v) is not None and not re.search(r"[a-z]{3,}", v.lower()))) / len(vals)
 
 
+def _known_name(name: str) -> bool:
+    return any(name == a or len(a) > 2 and (name.startswith(a + " ") or name.endswith(" " + a)) for aliases in ROLE_ALIASES.values() for a in aliases)
+
+
+def _role_names(t: Table) -> list[str]:
+    """The name each column is matched by: its own name when that is known and unique ('Basic Amount', not 'Value Basic Amount')."""
+    joined = [_clean_header(h) for h in t.header]
+    own = [_clean_header(h) for h in t.own_header or t.header]
+    return [o if o and own.count(o) == 1 and _known_name(o) else j for o, j in zip(own, joined)]
+
+
 def heuristic_spec(t: Table) -> dict:
     cfg = load().policy
     fy0 = fy_start_year(" ".join(t.title_lines + [t.sheet]))
-    heads = [_clean_header(h) for h in t.header]
+    heads = _role_names(t)
     roles: dict[str, int] = {}
     # exact alias, then "starts with alias" - numeric columns cannot be description/unit/vendor
     for pass_ in ("exact", "prefix"):
@@ -129,6 +140,10 @@ def heuristic_spec(t: Table) -> dict:
                     continue
                 roles[role] = c
                 break
+    if "description" not in roles:      # a column titled only 'Waste' names the item
+        named = next((c for c, h in enumerate(heads) if h == "waste" and _col_numeric_share(t, c) < 0.5), None)
+        if named is not None:
+            roles["description"] = named
     header_units = {c: unit_from_header(h) for c, h in enumerate(t.header) if unit_from_header(h)}
     month_cols = {c: parse_month(h, fy0, cfg["periods"]["fy_start_month"]) for c, h in enumerate(t.header)}
     month_cols = {c: m for c, m in month_cols.items() if m and c not in roles.values() and _col_numeric_share(t, c) >= 0.5}
@@ -367,6 +382,25 @@ def spec_quality(t: Table, spec: dict, items: list[dict], is_facility=lambda s: 
 
 
 # ------------------------------------------------------------------------------- apply the spec to every row
+_FILLED = re.compile(r"\b(filled|filling|refill\w*|received|purchased|topped|issued|delivered)\b", re.I)
+_CONSUMED = re.compile(r"\b(consumed|consumption|used)\b", re.I)
+
+
+def _counted_columns(t: Table, spec: dict) -> dict:
+    """The item columns to read: 'HSD filled' is left out when 'HSD consumed' is in the same unit."""
+    columns = spec.get("item_columns", {})
+    consumed = {m.get("unit") for c, m in columns.items() if _CONSUMED.search(t.header[c])}
+    return {c: m for c, m in columns.items() if not (_FILLED.search(t.header[c]) and m.get("unit") in consumed)}
+
+
+def filled_only_rows(t: Table, spec: dict) -> list[int]:
+    """Rows with a value only in a column that is not counted; they must not be read again as fuel used."""
+    if spec["shape"] != "column_items":
+        return []
+    counted = _counted_columns(t, spec)
+    skipped = set(spec.get("item_columns", {})) - set(counted)
+    return [t.row_nums[i] for i, row in enumerate(t.rows)
+            if any(parse_value(_get(row, c)) for c in skipped) and not any(parse_value(_get(row, c)) for c in counted)]
 def _get(row, c):
     return row[c] if c is not None and c < len(row) else None
 
@@ -479,7 +513,7 @@ def apply_spec(t: Table, spec: dict, source: dict) -> list[dict]:
                           unit=cell_unit or unit or hu.get(c))
                 items.append(it)
         elif spec["shape"] == "column_items":
-            for c, meta in spec["item_columns"].items():
+            for c, meta in _counted_columns(t, spec).items():
                 v = parse_value(_get(row, c))
                 if v is None or v == 0:
                     continue

@@ -57,6 +57,7 @@ def _rx() -> dict:
         "before": re.compile(rf"(?<![A-Za-z])({cur})\.?\s*({_NUM})(?:\s*({mult})\b)?", re.I),
         "after": re.compile(rf"(?<![\w.,])({_NUM})\s*(?:({mult})\s*)?({cur})\.?(?![A-Za-z])", re.I),
         "unit": re.compile(rf"(?<![\w.,/-])({_NUM})\s*([A-Za-z][A-Za-z0-9³²./]{{0,11}})(?![A-Za-z0-9])"),
+        "multiplied": re.compile(rf"(?<![\w.,/-])({_NUM})\s*(lakhs?|lacs?|crores?|thousand|million|billion)\b", re.I),
         "bare": re.compile(rf"(?<![\w.,/-])({_NUM})(?![\w/]|[.,'’-]\d)"),
     }
 
@@ -106,6 +107,9 @@ def extract_numbers(text: str, col: int | None = None, decimal_comma: bool | Non
     for m in rx["after"].finditer(text):
         if free(m) and (v := num(m.group(1))) is not None:
             take(m, _cand("amount", v * _mult(m.group(2)), m.group(0), col, currency=_currency(m.group(3))))
+    for m in rx["multiplied"].finditer(text):
+        if free(m) and (v := num(m.group(1))) is not None:
+            take(m, _cand("bare", v * _mult(m.group(2)), m.group(0), col))
     for m in rx["unit"].finditer(text):
         if free(m) and (v := num(m.group(1))) is not None and (c := _unit_cand(v, m.group(2), m.group(0), col)):
             take(m, c)

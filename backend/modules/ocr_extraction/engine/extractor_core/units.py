@@ -57,12 +57,14 @@ def parse_locale_number(token: str, decimal_comma: bool | None = None) -> float 
 
 
 def detect_decimal_comma(texts) -> bool | None:
-    """True/False when a sheet's own numbers show its convention ('1.234,56' vs '1,234.56'); None when they do not."""
+    """True/False when all the sheet's numbers show one convention ('1.234,56' vs '1,234.56'); None when mixed or unknown.
+    A mixed sheet never lets one European number change how '14,800' is read."""
     eu = en = 0
     for s in texts:
+        s = re.sub(r"\d{1,2}[./-]\d{1,2}[./-]\d{2,4}", " ", s)      # dates are not numbers
         eu += len(re.findall(r"\d\.\d{3},\d|\d,\d{1,2}(?!\d)", s))
         en += len(re.findall(r"\d,\d{3}\.\d|\d\.\d{1,2}(?![\d,])", s))
-    return True if eu > en else False if en > eu else None
+    return True if eu and not en else False if en and not eu else None
 
 
 def _clean(u: str) -> str:

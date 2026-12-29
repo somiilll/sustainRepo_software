@@ -49,6 +49,7 @@ class Table:
     hidden_sheet: bool = False
     row_nums: list[int] = field(default_factory=list)      # Excel row number of each entry of rows
     meta_rows: list[int] = field(default_factory=list)     # Excel rows holding this table's header and title lines
+    own_header: list[str] = field(default_factory=list)    # two-row headers: each column's own name, without the group name
 
     @property
     def ncols(self) -> int:
@@ -136,6 +137,28 @@ def _grid_from_openpyxl(ws) -> list[list]:
     return grid
 
 
+def _is_table_header(cells: list) -> bool:
+    """Titles of a table of its own: a quantity or amount column, and a date or description column."""
+    from .layout import ROLE_ALIASES, _clean_header          # late import: layout imports this module
+    names = {_clean_header(v) for v in cells if isinstance(v, str)}
+    has = lambda *roles: any(names & set(ROLE_ALIASES[r]) for r in roles)   # noqa: E731
+    return not _numeric_cells(cells) and has("quantity", "amount") and has("description", "date", "period")
+
+
+def split_side_by_side(grid: list[list]) -> list[list[list]]:
+    """Two tables with an empty column between them -> one grid each. Row and column positions stay the same."""
+    width = max((len(r) for r in grid), default=0)
+    used = [any(c < len(r) and _cell_str(r[c]) for r in grid) for c in range(width)]
+    for gap in range(1, width - 1):
+        if used[gap] or not any(used[:gap]) or not any(used[gap + 1:]):
+            continue
+        if any(_is_table_header(r[:gap]) and _is_table_header(r[gap + 1:]) for r in grid[:40]):
+            left = [r[:gap] + [None] * len(r[gap:]) for r in grid]
+            right = [[None] * len(r[:gap + 1]) + r[gap + 1:] for r in grid]
+            return [left, *split_side_by_side(right)]
+    return [grid]
+
+
 def tables_from_grid(sheet: str, grid: list[list], hidden: bool) -> list[Table]:
     width = max((len(r) for r in grid), default=0)
     grid = [list(r) + [None] * (width - len(r)) for r in grid]
@@ -161,10 +184,12 @@ def tables_from_grid(sheet: str, grid: list[list], hidden: bool) -> list[Table]:
             continue
         header = [_cell_str(v) for v in row]
         header_rows = [i + 1]
+        own = list(header)
         j = i + 1
         # two-row header: next row also mostly text and the one after has numbers
         if j < n and _nonempty(grid[j]) >= 2 and _numeric_cells(grid[j]) == 0 and j + 1 < n and _numeric_cells(grid[j + 1]) >= 1:
             sub = [_cell_str(v) for v in grid[j]]
+            own = [b or a for a, b in zip(header, sub)]
             header = [(f"{a} {b}".strip() if a != b else a) for a, b in zip(header, sub)]
             header_rows.append(j + 1)
             j += 1
@@ -188,7 +213,7 @@ def tables_from_grid(sheet: str, grid: list[list], hidden: bool) -> list[Table]:
             nums.append(j + 1)
             j += 1
         if body:
-            tables.append(Table(sheet, header, body, nums[0], titles[-3:], hidden, nums, header_rows + title_rows[-3:]))
+            tables.append(Table(sheet, header, body, nums[0], titles[-3:], hidden, nums, header_rows + title_rows[-3:], own))
         titles, title_rows = [], []
         i = j
     return tables

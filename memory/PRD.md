@@ -1665,6 +1665,12 @@ See /app/memory/CHANGELOG.md ("OCR Extraction v2"). Next: wire Save-all to GHG r
 - Months outside 2000..next year are left empty with a message. Upload errors give a next step (`uploadErrText`).
 - Review: no "To do" tab (default "All"); quantity column shows the amount for spend-based lines, else the quantity.
 
+## OCR: wrong-value fixes (Dec 2026)
+- Numbers: one European number no longer changes a whole sheet; "lakh/crore" multiply; ambiguous "1.250" in mixed sheets is flagged.
+- Tanker size with a comma (12,000 L) multiplies correctly. Two-row headers match on the column's own name.
+- Tables side by side are split (`normalise.split_side_by_side`). DG logs count fuel consumed, not filled.
+- Pending from the user's list: disposal route column, discharge destination, multi-month bills, "usual value" warning, too many questions, kVAh, ditto rows.
+
 ## OCR: only used values raise warnings (Dec 2026, user)
 - "Apr-25" = April 2025 (`periods._MONTH_YEAR`). A date with no year still takes the current year.
 - `validate.unused_side`: spend-based lines raise no quantity/unit warnings; other lines raise no amount/currency warnings.

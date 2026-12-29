@@ -81,7 +81,7 @@ class Engine:
         limit = load().policy["limits"]["max_excel_rows"]
         if (total := sum(len(normalise.non_empty_rows(g)) for _, g, _ in grids)) > limit:
             raise ValueError(f"This file has {total:,} rows. The limit is {limit:,} rows - split the file.")
-        for sheet, grid, hidden in grids:
+        for sheet, grid, hidden in ((s, part, h) for s, g, h in grids for part in normalise.split_side_by_side(g)):
             rows = normalise.non_empty_rows(grid)
             text_of = {no: " | ".join(str(v).strip() for v in cells if v is not None and str(v).strip()) for no, cells in rows}
             ctx = rowscan.Context(sheet=sheet, source=src, hidden=hidden, fy0=fy_start_year(sheet), facilities=self.facilities, alias_of=self._alias_of,
@@ -89,6 +89,7 @@ class Engine:
             fate: dict[int, tuple[str, str | None]] = {}
             reread: dict[int, list[str]] = {}
             by_layout: list[dict] = []
+            european = any(isinstance(v, str) and re.search(r"\d\.\d{3},\d", v) for _, c in rows for v in c)
             for t in normalise.tables_from_grid(sheet, grid, hidden):
                 spec = layout.map_table(t, self.org, self.memory, self.use_ai and len(t.rows) >= 3, metrics)
                 got = layout.apply_spec(t, spec, src) if spec["shape"] != "unknown" else []
@@ -103,6 +104,9 @@ class Engine:
                     for it in got:
                         res = crosscheck.check_item(it, grid[it["source"]["row"] - 1], ctx, repeated, from_row_text=spec.get("columns", {}).get("description") is not None and spec["shape"] != "column_items")
                         it["read_notes"] += res["notes"]
+                        written = (it.get("raw") or {}).get("quantity", "")
+                        if european and re.fullmatch(r"\d{1,3}\.\d{3}", written):      # the sheet uses both number styles
+                            it["read_notes"].append(f"Quantity '{written}' can mean {it['quantity']:g} or {written.replace('.', '')} - confirm it")
                         if res["issues"]:
                             bad.setdefault(it["source"]["row"], []).extend(res["issues"])
                     if len(bad) >= 0.5 * len({it["source"]["row"] for it in got}):
@@ -116,6 +120,7 @@ class Engine:
                 elif got:
                     layout.remember(self.memory, self.org, t, spec)
                     fate.update({no: ("structure", "Column titles or sheet title") for no in t.meta_rows})
+                    fate.update({no: ("summary", "Fuel filled is not counted: the fuel consumed column is used") for no in layout.filled_only_rows(t, spec)})
                 info["tables"].append({"sheet": t.sheet, "first_row": t.first_row, "rows": len(t.rows), "shape": spec["shape"],
                                        "layout_source": spec["source"], "layout_score": round(spec.get("score", 0), 2), "items": len(got),
                                        "checks": quality["signals"], "rejected": rejected, "reread_rows": len(reread),
