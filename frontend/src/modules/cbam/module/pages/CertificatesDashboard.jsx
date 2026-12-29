@@ -1,4 +1,4 @@
-import { compactT } from "../components/resultsOverview";
+import { compactT } from "../components/resultsOverviewUtils";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bar, BarChart, CartesianGrid, Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";

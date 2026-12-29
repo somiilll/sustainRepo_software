@@ -4,7 +4,7 @@ import { fmt } from "../api";
 import { ChartCard, KpiCard } from "../../ui";
 import { fmtCn } from "./CnSelect";
 import { Chip } from "./ResultsBits";
-import { compactT, goodsRows, processRows, totals } from "./resultsOverview";
+import { compactT, goodsRows, processRows, totals } from "./resultsOverviewUtils";
 
 const Th = ({ children, right }) => <th className={`th ${right ? "text-right" : ""}`}>{children}</th>;
 const Num = ({ v, d = 3, bold, none }) => <td className={`td text-right tabular-nums ${bold ? "font-semibold" : ""}`}>{none ? "–" : fmt.n(v, d)}</td>;

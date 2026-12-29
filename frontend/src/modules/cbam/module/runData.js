@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { api } from "./api";
-import { goodsRows, processRows, totals } from "./components/resultsOverview";
+import { goodsRows, processRows, totals } from "./components/resultsOverviewUtils";
 
 /** The emissions reports of one reporting year, each with the goods that leave its route. */
 export function useRunRows(year) {

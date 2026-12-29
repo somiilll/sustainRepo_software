@@ -1,5 +1,5 @@
 import { fmt } from "../api";
-import { ghgQuantity } from "./ghgQuantity";
+import { ghgQuantity } from "./ghgQuantityUtils";
 
 /** Offers the quantity of the facility's GHG records, taken for this process's allocation share. */
 export function UseGhgQuantity({ group, pct, units, current, density, onUse, tid }) {

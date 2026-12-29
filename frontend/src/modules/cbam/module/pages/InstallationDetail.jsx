@@ -18,7 +18,7 @@ import { SteelDataTab } from "../components/SteelDataTab";
 import { GoodsTable } from "../components/GoodsTable";
 import { ResultsNav } from "../components/ResultsNav";
 import { ResultsOverview } from "../components/ResultsOverview";
-import { compactT, processRows } from "../components/resultsOverview";
+import { compactT, processRows } from "../components/resultsOverviewUtils";
 import { Chip } from "../components/ResultsBits";
 import { StepTabs } from "../components/StepTabs";
 import { routeProblems, routesOf } from "../components/routes";

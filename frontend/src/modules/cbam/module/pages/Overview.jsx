@@ -4,7 +4,7 @@ import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAx
 import { Activity, AlertTriangle, Factory, Flame, Layers, Scale } from "lucide-react";
 import { api, fmt } from "../api";
 import { DashboardFrame, useDashboard } from "../dashboard";
-import { compactT, goodsRows, processRows, totals } from "../components/resultsOverview";
+import { compactT, goodsRows, processRows, totals } from "../components/resultsOverviewUtils";
 import { Badge, ChartCard, Empty, ErrorNote, KpiCard, Loading, statusTone } from "../../ui";
 
 const DIRECT = "#5b8def", INDIRECT = "#b9d3fb";
